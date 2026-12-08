@@ -11,3 +11,4 @@ android/.gradle/
 android/local.properties
 ios/App/Pods/
 assets/vendor/_cache/
+web-artifact/
