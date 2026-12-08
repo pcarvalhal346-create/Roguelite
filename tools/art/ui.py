@@ -205,6 +205,51 @@ def build_icons(m: Manifest) -> None:
     m.sheets["icons"]["index"] = index
 
 
+HAND_PAL = {"K": "#1a0f06", "s": "#6a6a78", "m": "#b8b8c8", "W": "#f0ece0", "c": "#1fa5a5", "C": "#6ef3e6"}
+HAND = [  # manopla de osso a apontar para cima (pixel art feita à mão)
+    "....KK......",
+    "...KWmK.....",
+    "...KWmK.....",
+    "...KWmK.....",
+    "...KWmKKK...",
+    "...KWmKWmKK.",
+    ".KKKWmKWmKmK",
+    "KWmKWmmWmmmK",
+    "KWmmWmmmmmsK",
+    "KWmmmmmmmmsK",
+    ".KmmmmmmmsK.",
+    ".KmmmmmmssK.",
+    "..KsmmmssK..",
+    "..KcCCCccK..",
+    "..KcCCCccK..",
+    "...KKKKKK...",
+]
+
+
+def build_tutorial(m: Manifest) -> None:
+    """Mão que toca (2 quadros) e anel de destaque pulsante para o tutorial."""
+    hand = grid(HAND, HAND_PAL)
+    up = blank(14, 20)
+    paste(up, with_outline(hand, "#0d0b12"), 0, 0)
+    press = blank(14, 20)
+    paste(press, with_outline(squash_y(hand, 14), "#0d0b12"), 0, 4)
+    m.sheet("tut_hand", [scale(up, 2), scale(press, 2)], {"tap": (0, 1, 3, -1)}, folder="ui")
+    ring_cols = ["#0b3c49", "#1fa5a5", "#6ef3e6", "#bffff6", "#ffffff"]
+    frames = []
+    for i in range(8):
+        t = i / 8
+        r = 30 + 9 * t
+        f = round_frame(84, r - 3, r, ring_cols)
+        f[..., 3] = (f[..., 3].astype(float) * (1 - t * 0.85)).astype("uint8")
+        frames.append(f)
+    m.sheet("tut_ring", frames, {"pulse": (0, 7, 10, -1)}, folder="ui")
+
+
+def squash_y(a: Arr, h: int) -> Arr:
+    rows = [int(i * a.shape[0] / h) for i in range(h)]
+    return a[rows]
+
+
 def build_ui(m: Manifest) -> None:
     m.image("panel", bevel_frame(48, 48, stone(48, 48)))
     m.image("panel_dark", bevel_frame(48, 48, darken(stone(48, 48), 0.6), gem="#7a2bd9"))
@@ -266,6 +311,7 @@ def build_ui(m: Manifest) -> None:
         "...KKK...",
     ], {"K": "#1a0f06", "a": "#e8c15a", "A": "#fff1b8", "U": "#b07f2a"})
     m.image("arrow", arrow)
+    build_tutorial(m)
     build_icons(m)
     # ícone do app, tela de girar
     for size in (192, 512):

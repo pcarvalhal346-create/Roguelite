@@ -12,6 +12,7 @@ import { Manifest } from '../core/manifest';
 import { Save } from '../core/save';
 import { t } from '../core/i18n';
 import { Bar, text } from '../ui/widgets';
+import { Tutorial } from '../ui/tutorial';
 import type { GameScene } from './GameScene';
 
 interface RoundButton {
@@ -57,6 +58,9 @@ export class HudScene extends Phaser.Scene {
   private bellWas = 0;
   private skillCount = -1;
   private driving = false;
+  private tutorial: Tutorial | null = null;
+  private moved = 0;
+  private lastPos: { x: number; y: number } | null = null;
 
   constructor() {
     super('Hud');
@@ -69,6 +73,9 @@ export class HudScene extends Phaser.Scene {
     this.slots = [];
     this.skillCount = -1;
     this.joyId = -1;
+    this.tutorial = null;
+    this.moved = 0;
+    this.lastPos = null;
   }
 
   private get game_(): GameScene {
@@ -204,6 +211,20 @@ export class HudScene extends Phaser.Scene {
         if (Save.unlockAchievement('first_blood')) this.pushNotice(t('ach.first_blood'), COLORS.gold);
       }
     });
+    if (this.mode === 'run' && Tutorial.active) {
+      const at = (b: RoundButton) => ({ x: b.c.x, y: b.c.y });
+      this.tutorial = new Tutorial(this, {
+        joystick: () => this.joyHome,
+        dash: () => at(this.dash),
+        ult: () => at(this.ultBtn),
+        potion: () => at(this.potion),
+        interact: () => (this.interact.c.visible ? at(this.interact) : null),
+        bell: () => ({ x: this.bellArc.x, y: this.bellArc.y }),
+        playerMoved: () => this.moved,
+      }, T + 112);
+      // avisos descem para não ficarem por baixo do painel do tutorial
+      this.notice.setY(H * 0.42);
+    }
     if (this.mode === 'run') this.roomText.setText(t('hud.room', { r: Run.data.roomIndex + 1, f: Run.data.floor }) + ' · ' + t(`floor.${Run.data.floor}`));
   }
 
@@ -294,6 +315,13 @@ export class HudScene extends Phaser.Scene {
     if (this.mode === 'hub') {
       this.goldText.setText(String(Save.meta.ashes));
       return;
+    }
+
+    if (this.tutorial) {
+      const p = g.w.player;
+      if (this.lastPos) this.moved += Math.hypot(p.x - this.lastPos.x, p.y - this.lastPos.y);
+      this.lastPos = { x: p.x, y: p.y };
+      this.tutorial.update(dt);
     }
 
     this.hp.set(d.hp / st.maxHp);

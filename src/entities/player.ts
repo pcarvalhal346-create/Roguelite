@@ -34,6 +34,8 @@ export class Player {
   private key: string;
   private w: World;
   private castT = 0;
+  private swingT = 0;
+  private swingDir = 1;
 
   constructor(w: World, x: number, y: number) {
     this.w = w;
@@ -59,6 +61,7 @@ export class Player {
     this.hurtCd = Math.max(0, this.hurtCd - dt);
     this.fireCd = Math.max(0, this.fireCd - dt);
     this.castT = Math.max(0, this.castT - dt);
+    this.swingT = Math.max(0, this.swingT - dt);
 
     // dash
     const maxCharges = Run.stats.dashCharges;
@@ -121,6 +124,8 @@ export class Player {
       if (cur !== `${this.key}:dash`) s.play(`${this.key}:dash`);
     } else if (this.hurtCd > 0.3) {
       if (cur !== `${this.key}:hurt`) s.play(`${this.key}:hurt`);
+    } else if (this.swingT > 0) {
+      if (cur !== `${this.key}:attack`) s.play(`${this.key}:attack`);
     } else if (this.castT > 0) {
       if (cur !== `${this.key}:cast`) s.play(`${this.key}:cast`);
     } else if (this.moving) {
@@ -131,7 +136,8 @@ export class Player {
         AudioBus.play('step', { volume: 0.25, vary: 0.15 });
       }
     } else if (cur !== `${this.key}:idle`) s.play(`${this.key}:idle`);
-    if (Math.abs(this.faceX) > 0.15) s.setFlipX(this.faceX < 0);
+    if (this.swingT > 0) s.setFlipX(this.swingDir < 0);
+    else if (Math.abs(this.faceX) > 0.15) s.setFlipX(this.faceX < 0);
     s.setPosition(Math.round(this.x), Math.round(this.y));
     s.setDepth(DEPTH.entityBase + this.y);
     s.setAlpha(this.invuln > 0 && this.dashT <= 0 && Math.floor(this.invuln * 20) % 2 === 0 ? 0.45 : 1);
@@ -142,6 +148,13 @@ export class Player {
 
   cast(): void {
     this.castT = 0.3;
+  }
+
+  /** Golpe corpo a corpo (pá, foice): antecipação, golpe e rasto. */
+  swing(dirX: number): void {
+    this.swingT = 0.25;
+    if (Math.abs(dirX) > 0.15) this.swingDir = dirX;
+    this.sprite.play(`${this.key}:attack`, false);
   }
 
   dash(): void {

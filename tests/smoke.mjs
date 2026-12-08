@@ -113,9 +113,15 @@ try {
     }
     await page.evaluate(() => { window.__ossuario.Input.moveX = 0; window.__ossuario.Input.moveY = 0; });
   };
+  // tutorial da primeira partida: aparece no início e avança com a jogada
+  await sleep(600);
+  await shot('04a-tutorial');
+  const tut0 = await page.evaluate(() => window.__ossuario.Save.meta.tutorial);
   await wiggle(12000);
   await shot('04-combate');
-  step('combate ok');
+  const tut1 = await page.evaluate(() => window.__ossuario.Save.meta.tutorial);
+  if (!(tut0 === 0 && tut1 >= 2)) errors.push(`tutorial não avançou (${tut0} → ${tut1})`);
+  step(`combate ok (tutorial ${tut0} → ${tut1})`);
 
   // desempenho: 300 inimigos
   const perf = await page.evaluate(async () => {
@@ -169,7 +175,12 @@ try {
   // atravessa uma porta de verdade: a sala seguinte deve carregar
   {
     const before = await page.evaluate(() => window.__ossuario.Run.data.roomIndex);
-    if (await active('LevelUp')) await page.evaluate(() => window.__game.scene.getScene('LevelUp').close());
+    // zera os níveis pendentes antes de fechar: senão o próximo nível reabre o modal
+    await page.evaluate(() => { window.__game.scene.getScene('Game').w.pickups.pendingLevels = 0; });
+    for (let i = 0; i < 4 && (await active('LevelUp')); i++) {
+      await page.evaluate(() => window.__game.scene.getScene('LevelUp').close());
+      await sleep(300);
+    }
     await page.evaluate(() => {
       const w = window.__game.scene.getScene('Game').w;
       w.pickups.pendingLevels = 0;

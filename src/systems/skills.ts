@@ -353,7 +353,7 @@ export class Skills {
       rotation: a, scale: (R * 2) / 64, add: true, depth: DEPTH.entityBase + p.y + 30,
     });
     AudioBus.play('sk_shovel', { volume: 0.55 });
-    p.cast();
+    p.swing(Math.cos(a));
     w.enemies.query(p.x, p.y, R, (e) => {
       let d = Math.atan2(e.y - p.y, e.x - p.x) - a;
       while (d > Math.PI) d -= TAU;

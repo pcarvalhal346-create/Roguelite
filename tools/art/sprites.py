@@ -92,12 +92,28 @@ def bell_shape(width: int = 24, height: int = 28, face: bool = False) -> Arr:
 
 
 # ------------------------------------------------------------------ quadros
+#
+# As animações são feitas por partes: o sprite é primeiro posto num quadro com folga e
+# depois dividido em tronco e pernas (esquerda/direita) a partir da caixa do corpo.
+# Cada quadro desloca, inclina, achata ou roda essas partes pixel a pixel.
+
+from PIL import Image as _Img
 
 FR = 40  # quadro padrão (sprite 32x32 + margem para deslocamentos)
 
 
-def framed(a: Arr, size: int = FR) -> Arr:
-    return pad_to(a, size, size, "bottom")
+def framed(a: Arr, size: int = FR, width: int | None = None) -> Arr:
+    w = width or size
+    if a.shape[0] == size and a.shape[1] == w:
+        return a
+    return pad_to(a, w, size, "bottom")
+
+
+def bbox(a: Arr) -> tuple[int, int, int, int]:
+    ys, xs = np.nonzero(a[..., 3])
+    if len(xs) == 0:
+        return 0, 0, a.shape[1], a.shape[0]
+    return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 
 
 def upper_bob(a: Arr, y_to: int, dy: int) -> Arr:
@@ -105,65 +121,197 @@ def upper_bob(a: Arr, y_to: int, dy: int) -> Arr:
         return a.copy()
     out = a.copy()
     top = a[:y_to].copy()
-    out[:y_to + dy] = 0
+    out[:max(0, y_to + dy)] = 0
     paste(out, top, 0, dy)
     return out
 
 
+def region(a: Arr, mask: np.ndarray) -> tuple[Arr, Arr]:
+    """Separa a imagem em (parte dentro da máscara, resto)."""
+    inside = a.copy()
+    inside[~mask] = 0
+    rest = a.copy()
+    rest[mask] = 0
+    return inside, rest
+
+
+def parts(a: Arr) -> dict[str, np.ndarray]:
+    x0, y0, x1, y1 = bbox(a)
+    h = y1 - y0
+    hip = y0 + int(h * 0.68)
+    ys, xs = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    alpha = a[..., 3] > 0
+    lower = alpha & (ys >= hip)
+    cols = np.nonzero(lower.any(axis=0))[0]
+    cx = int(round(cols.mean())) if len(cols) else (x0 + x1) // 2
+    return {
+        "upper": alpha & (ys < hip),
+        "legL": lower & (xs < cx),
+        "legR": lower & (xs >= cx),
+        "hip": np.array(hip),
+    }
+
+
+def squash(a: Arr, sx: float, sy: float) -> Arr:
+    """Achatar/esticar ancorado nos pés (vizinho mais próximo)."""
+    x0, y0, x1, y1 = bbox(a)
+    body = a[y0:y1, x0:x1]
+    w, h = body.shape[1], body.shape[0]
+    nw, nh = max(1, round(w * sx)), max(1, round(h * sy))
+    im = _Img.fromarray(body.astype(np.uint8), "RGBA").resize((nw, nh), _Img.NEAREST)
+    out = blank(a.shape[1], a.shape[0])
+    cx = (x0 + x1) / 2
+    return paste(out, np.array(im), int(round(cx - nw / 2)), y1 - nh)
+
+
+def rotate_fall(a: Arr, deg: float, direction: int = -1) -> Arr:
+    """Tomba o corpo em torno dos pés; direction -1 = cai para trás (cabeça para -x)."""
+    x0, y0, x1, y1 = bbox(a)
+    H, W = a.shape[:2]
+    big = blank(W * 3, H * 3)
+    cx = (x0 + x1) // 2
+    paste(big, a, W * 3 // 2 - cx, H * 3 // 2 - y1)
+    im = _Img.fromarray(big.astype(np.uint8), "RGBA")
+    im = im.rotate(deg * (1 if direction < 0 else -1), resample=_Img.NEAREST, center=(W * 3 // 2, H * 3 // 2))
+    r = crop_alpha(np.array(im))
+    out = blank(W, H)
+    # centra o corpo caído no quadro e o apoia no chão
+    return paste(out, r, (W - r.shape[1]) // 2, min(H, y1 + 1) - r.shape[0])
+
+
+def lean(a: Arr, dx: int) -> Arr:
+    """Inclina o tronco: o topo desloca dx, os pés ficam."""
+    x0, y0, x1, y1 = bbox(a)
+    return shear(a, y0, y1, dx)
+
+
+def smear(a: Arr, color: str, strength: float, reach: float = 0.62, span: tuple[float, float] = (-80, 55)) -> Arr:
+    """Rasto de golpe (arco) à frente do corpo; desenhado em tempo de build."""
+    x0, y0, x1, y1 = bbox(a)
+    w, h = x1 - x0, y1 - y0
+    cx, cy = (x0 + x1) / 2, y0 + h * 0.42
+    R = min(max(w, h) * reach, a.shape[1] - 2 - cx)
+    out = blank(a.shape[1], a.shape[0])
+    rgb = hexrgb(color)
+    for deg10 in range(int(span[0] * 10), int(span[1] * 10), 15):
+        t = (deg10 / 10 - span[0]) / (span[1] - span[0])
+        ang = math.radians(deg10 / 10)
+        thick = 1 + int(2.5 * math.sin(t * math.pi))
+        for k in range(thick):
+            rr = R - k
+            x = int(round(cx + math.cos(ang) * rr))
+            y = int(round(cy + math.sin(ang) * rr))
+            if 0 <= x < out.shape[1] and 0 <= y < out.shape[0]:
+                al = int(255 * strength * (0.35 + 0.65 * t) * (1 - k / (thick + 1)))
+                if al > out[y, x, 3]:
+                    out[y, x] = (*(rgb if k else (255, 255, 255)), al)
+    return stack(a, out)
+
+
+def afterimage(a: Arr, color: str, dx: int, alpha: float) -> Arr:
+    ghost = silhouette(a, hexrgb(color))
+    ghost[..., 3] = (ghost[..., 3].astype(np.float32) * alpha).astype(np.uint8)
+    return shift(ghost, dx, 0)
+
+
+def step_pose(a: Arr, P: dict, lx: int, ly: int, rx: int, ry: int, body: int, tilt: int = 0) -> Arr:
+    up, rest = region(a, P["upper"])
+    lL, _ = region(a, P["legL"])
+    lR, _ = region(a, P["legR"])
+    out = blank(a.shape[1], a.shape[0])
+    paste(out, shift(lL, lx, ly), 0, 0)
+    paste(out, shift(lR, rx, ry), 0, 0)
+    torso = shift(up, 0, body)
+    if tilt:
+        torso = lean(torso, tilt)
+    return paste(out, torso, 0, 0)
+
+
 def anim_idle(a: Arr) -> list[Arr]:
-    h = a.shape[0]
-    return [a, a, upper_bob(a, int(h * 0.55), 1), upper_bob(a, int(h * 0.55), 1)]
+    x0, y0, x1, y1 = bbox(a)
+    chest = y0 + int((y1 - y0) * 0.55)
+    inhale = squash(a, 1.0, 1.0 + 1.0 / max(8, y1 - y0))
+    return [a, a, upper_bob(a, chest, 1), upper_bob(a, chest, 1), a, inhale]
 
 
-def anim_walk(a: Arr, n: int = 4) -> list[Arr]:
-    h = a.shape[0]
-    legs = int(h * 0.70)
-    seq = [(1, 0), (0, -1), (-1, 0), (0, -1), (1, 0), (0, -1)][:n] if n == 6 else [(1, 0), (0, -1), (-1, 0), (0, -1)]
-    out = []
-    for dx, bob in seq:
-        f = rows_shift(a, legs, dx)
-        f = rows_shift(f, int(h * 0.85), dx)
-        out.append(shift(f, 0, bob))
-    return out
+WALK = [  # (perna E dx, dy, perna D dx, dy, tronco dy, inclinação)
+    (1, 0, -1, 0, 0, 1),
+    (1, 0, -1, 0, 1, 1),
+    (0, 0, 0, -2, -1, 0),
+    (-1, 0, 1, 0, 0, 1),
+    (-1, 0, 1, 0, 1, 1),
+    (0, -2, 0, 0, -1, 0),
+]
 
 
-def anim_attack(a: Arr) -> list[Arr]:
-    h = a.shape[0]
-    return [shear(a, 0, int(h * 0.7), -1), shear(a, 0, int(h * 0.7), 2), shear(a, 0, int(h * 0.7), 1)]
+def anim_walk(a: Arr, n: int = 6) -> list[Arr]:
+    P = parts(a)
+    seq = WALK if n == 6 else [WALK[0], WALK[2], WALK[3], WALK[5]]
+    return [step_pose(a, P, *s) for s in seq]
+
+
+def anim_attack(a: Arr, color: str = "#ffe0c8") -> list[Arr]:
+    """Antecipação → golpe com rasto → recuperação."""
+    back = lean(squash(a, 1.08, 0.92), -2)
+    hold = lean(squash(a, 1.1, 0.9), -3)
+    strike = smear(shift(lean(squash(a, 0.94, 1.06), 3), 2, 0), color, 0.95)
+    follow = smear(shift(lean(a, 2), 1, 0), color, 0.45, span=(-20, 70))
+    return [back, hold, strike, follow, lean(a, 1)]
 
 
 def anim_hurt(a: Arr) -> list[Arr]:
-    return [tint_add(shift(a, -1, 0), "#ffffff", 0.45), shift(a, -1, 0)]
+    hit = tint_add(shift(lean(squash(a, 1.1, 0.9), -2), -2, 0), "#ffffff", 0.6)
+    return [hit, shift(lean(a, -1), -1, 0), a]
+
+
+def anim_death(a: Arr, ember: str) -> list[Arr]:
+    hit = tint_add(shift(lean(a, -3), -2, 0), "#ffffff", 0.55)
+    falls = [rotate_fall(a, d) for d in (22, 52, 80)]
+    lying = rotate_fall(a, 90)
+    bounce = shift(lying, 0, -1)
+    return [hit, *falls, bounce, lying, *dissolve_frames(lying, 5, ember=ember)]
 
 
 def anim_cast(a: Arr, glow: str) -> list[Arr]:
     out = []
     for k in (0.0, 0.25, 0.45, 0.25):
-        f = upper_bob(a, int(a.shape[0] * 0.5), -1 if k > 0.3 else 0)
+        f = squash(a, 1.0 - k * 0.08, 1.0 + k * 0.12) if k else a
         f = stack(outline(f, glow), f) if k > 0 else f
         out.append(tint_add(f, glow, k * 0.5))
     return out
+
+
+def anim_dash(a: Arr, glow: str) -> list[Arr]:
+    stretch = shift(lean(squash(a, 1.12, 0.9), 3), 2, 0)
+    return [
+        stack(afterimage(stretch, glow, -7, 0.4), stretch),
+        stack(afterimage(stretch, glow, -14, 0.22), afterimage(stretch, glow, -7, 0.45), stretch),
+        stack(afterimage(a, glow, -6, 0.25), lean(a, 1)),
+    ]
 
 
 def build_character(m: Manifest, key: str, base: Arr, *, glow: str, size: int = FR, k: int = 1,
                     outline_sheet: bool = True, kind: str = "enemy") -> None:
     if k > 1:
         base = scale(base, k)
-    fr = lambda a: framed(a, size)  # noqa: E731
+    # quadro mais largo que alto: o corpo caído ocupa a largura da altura do corpo
+    width = size + (24 if k > 1 else 0)
+    base = framed(base, size, width)
     frames: list[Arr] = []
     anims: dict[str, tuple[int, int, int, int]] = {}
 
     def add(name: str, fs: list[Arr], fps: int, rep: int) -> None:
         anims[name] = (len(frames), len(frames) + len(fs) - 1, fps, rep)
-        frames.extend(fr(f) for f in fs)
+        frames.extend(framed(f, size, width) for f in fs)
 
+    ember = "#ffb347" if kind != "ally" else "#6ef3e6"
     if kind == "ally":
         add("spawn", reveal_frames(base, 6), 14, 0)
-    add("idle", anim_idle(base), 5, -1)
-    add("walk", anim_walk(base), 9, -1)
-    add("attack", anim_attack(base), 12, 0)
-    add("hurt", anim_hurt(base), 14, 0)
-    add("death", dissolve_frames(base, 6, ember="#ffb347" if kind != "ally" else "#6ef3e6"), 12, 0)
+    add("idle", anim_idle(base), 6, -1)
+    add("walk", anim_walk(base), 11, -1)
+    add("attack", anim_attack(base, "#bffff6" if kind == "ally" else "#ffd0a8"), 14, 0)
+    add("hurt", anim_hurt(base), 16, 0)
+    add("death", anim_death(base, ember), 15, 0)
     if kind in ("boss", "player"):
         add("cast", anim_cast(base, glow), 10, 0)
     m.sheet(key, frames, anims)
@@ -206,15 +354,17 @@ def build_players(m: Manifest) -> None:
             anims[name] = (len(frames), len(frames) + len(fs) - 1, fps, rep)
             frames.extend(framed(f) for f in fs)
 
-        add("idle", anim_idle(base), 5, -1)
-        add("run", anim_walk(base, 6), 12, -1)
-        add("dash", [shear(base, 0, 28, -2), shear(base, 0, 28, -3), shear(base, 0, 28, -1)], 16, 0)
-        add("hurt", anim_hurt(base), 14, 0)
-        add("death", dissolve_frames(base, 6, ember=glow), 9, 0)
+        base = framed(base)
+        add("idle", anim_idle(base), 6, -1)
+        add("run", anim_walk(base, 6), 13, -1)
+        add("dash", anim_dash(base, glow), 18, 0)
+        add("hurt", anim_hurt(base), 16, 0)
+        add("death", anim_death(base, glow), 11, 0)
         add("cast", anim_cast(base, glow), 12, 0)
+        add("attack", anim_attack(base, glow), 20, 0)
         m.sheet(key, frames, anims)
         # retrato (rosto ampliado) para o HUD
-        face = base[2:20, 6:26]
+        face = base[10:28, 10:30]
         m.image(f"portrait_{key[3:]}", scale(face, 2), folder="ui")
         # estátua cinzenta para o Hub
         statue = tint_map(base, "#1a1820", "#a8a4b8")
@@ -287,7 +437,8 @@ def build_enemies(m: Manifest) -> None:
 
     for key, src in NPCS.items():
         base = load(src)
-        m.sheet(key, [framed(f) for f in anim_idle(base)], {"idle": (0, 3, 4, -1)})
+        base = framed(base)
+        m.sheet(key, [framed(f) for f in anim_idle(base)], {"idle": (0, 5, 5, -1)})
 
 
 def build_bosses(m: Manifest) -> None:
@@ -297,7 +448,7 @@ def build_bosses(m: Manifest) -> None:
         "b_arauto": tint_map(load("monster/undead/ancient_lich_new"), "#0a0408", "#ff7a5a", keep_sat=0.2),
     }
     for key, base in specs.items():
-        big = scale(base, 2)
+        big = framed(scale(base, 2), 80)
         frames: list[Arr] = []
         anims: dict[str, tuple[int, int, int, int]] = {}
 
@@ -308,11 +459,12 @@ def build_bosses(m: Manifest) -> None:
         add("idle", anim_idle(big), 5, -1)
         add("cast", anim_cast(big, "#ffb347"), 10, 0)
         add("hurt", anim_hurt(big)[:1], 14, 0)
-        add("death", dissolve_frames(big, 8), 9, 0)
+        shake = [tint_add(shift(big, dx, 0), "#ffffff", w) for dx, w in ((-2, 0.6), (2, 0.2), (-1, 0.5), (1, 0.1))]
+        add("death", shake + [squash(big, 1.06, 0.94)] + dissolve_frames(squash(big, 1.06, 0.94), 8), 10, 0)
         hot = tint_add(big, "#ff5a1a", 0.22)
         hot = stack(outline(hot, "#ffb347"), hot)
         add("rage", anim_idle(hot), 7, -1)
-        add("walk", anim_walk(big), 8, -1)
+        add("walk", anim_walk(big), 9, -1)
         m.sheet(key, frames, anims)
 
 

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { installHaptics } from '../core/haptics';
 import { COLORS, DEPTH } from '../config';
 import { floorDef } from '../data/floors';
 import type { ClassId } from '../data/types';
@@ -52,6 +53,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     for (const k of ['LevelUp', 'Pause', 'Shop', 'Event', 'Forge', 'Library', 'Options']) if (this.scene.isActive(k) || this.scene.isPaused(k) || this.scene.isSleeping(k)) this.scene.stop(k);
     Events.clear();
+    installHaptics();
     Input.reset();
     AudioBus.attach(this);
     const hub = this.mode === 'hub';

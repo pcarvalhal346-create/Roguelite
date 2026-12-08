@@ -50,6 +50,9 @@ export interface MetaData {
   totalKills: number;
   bestTime: number;
   lastClass: ClassId;
+  /** Passos do tutorial concluídos e dicas já mostradas. */
+  tutorial: number;
+  tips: string[];
 }
 
 const META_KEY = 'ossuario.meta.v1';
@@ -82,7 +85,7 @@ function write(key: string, value: unknown): void {
 
 export const freshMeta = (): MetaData => ({
   v: SCHEMA, ashes: 0, upgrades: {}, unlocked: ['sineira'], penanceUnlocked: 0, penance: 0, bestiary: [], relicsSeen: [],
-  achievements: [], runs: 0, wins: 0, totalKills: 0, bestTime: 0, lastClass: 'sineira',
+  achievements: [], runs: 0, wins: 0, totalKills: 0, bestTime: 0, lastClass: 'sineira', tutorial: 0, tips: [],
 });
 
 export const Save = {

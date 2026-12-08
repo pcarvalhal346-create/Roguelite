@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Settings, type Quality } from '../core/settings';
 import { AudioBus } from '../core/audio';
 import { Platform } from '../core/platform';
+import { Save } from '../core/save';
 import { t } from '../core/i18n';
 import { Button, Stepper, dim, panel, text } from '../ui/widgets';
 
@@ -55,8 +56,14 @@ export class OptionsScene extends Phaser.Scene {
         Settings.save();
       });
     });
-    new Button(this, W / 2 - 120, top + 470, t('opt.fullscreen'), () => void Platform.requestFullscreen(), { w: 210, h: 40 });
-    new Button(this, W / 2 + 120, top + 470, t('common.back'), () => this.back(), { w: 210, h: 40, sound: 'ui_back' });
+    new Button(this, W / 2 - 230, top + 470, t('opt.fullscreen'), () => void Platform.requestFullscreen(), { w: 210, h: 40 });
+    const tut = new Button(this, W / 2, top + 470, t('opt.tutorial'), () => {
+      Save.meta.tutorial = 0;
+      Save.meta.tips = [];
+      Save.saveMeta();
+      tut.label.setText(t('opt.tutorial_done'));
+    }, { w: 210, h: 40 });
+    new Button(this, W / 2 + 230, top + 470, t('common.back'), () => this.back(), { w: 210, h: 40, sound: 'ui_back' });
   }
 
   private back(): void {
