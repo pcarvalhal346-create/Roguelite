@@ -8,7 +8,7 @@
 
 ## 0. Resumo em uma frase
 
-Roguelite de ação top‑down em **pixel art sombria**, para **celular (paisagem)**, feito em **Godot 4**, com hordas de inimigos, ataques automáticos, salas com objetivos, chefes com padrões de projéteis, invocações, muitos efeitos visuais feitos com **sprites e animações de verdade** (não formas desenhadas por código) e uma mecânica própria: **a Badalada**.
+Roguelite de ação top‑down em **pixel art sombria**, para **celular (paisagem)**, feito em **Phaser 4 (WebGL) + TypeScript**, empacotado com **Capacitor**, com hordas de inimigos, ataques automáticos, salas com objetivos, chefes com padrões de projéteis, invocações, muitos efeitos visuais feitos com **sprites e animações de verdade** (não formas desenhadas por código) e uma mecânica própria: **a Badalada**.
 
 ---
 
@@ -32,7 +32,7 @@ Um mosteiro afundou na terra e foi tomado pela **Ordem da Chama Muda**, um culto
   - Espectral aliado: `#0b3c49` `#1fa5a5` `#6ef3e6` `#e6fffb`
   - Ouro/UI: `#5c3d0e` `#b07f2a` `#e8c15a` `#fff1b8`
   - XP: roxo `#7a2bd9` / `#c48bff`
-- Iluminação dinâmica com `PointLight2D` (tochas, braseiros, projéteis, Badalada) sobre um `CanvasModulate` escuro. O jogo deve parecer **iluminado por fogo**, como nas referências.
+- Iluminação dinâmica com um **mapa de luz** (sprites de luz em gradiente somados sobre uma cor ambiente escura e multiplicados sobre o mundo) para tochas, braseiros, projéteis e Badalada. O jogo deve parecer **iluminado por fogo**, como nas referências.
 - Vinheta escura nas bordas da tela.
 
 ### 1.4 Nome, textos e originalidade (OBRIGATÓRIO)
@@ -55,21 +55,22 @@ Um mosteiro afundou na terra e foi tomado pela **Ordem da Chama Muda**, um culto
 
 ## 3. Regras de ouro (OBRIGATÓRIO)
 
-1. **Engine: Godot 4.3+ (estável mais recente), GDScript tipado.** Projeto nativo, exportável para Android e iOS.
-2. **NÃO é um jogo web/HTML5 em `<canvas>`.** Nada de JavaScript, Phaser, PixiJS, p5.js, Canvas API.
-3. **NÃO desenhar o jogo com código.** Proibido usar `_draw()`, `draw_circle`, `draw_rect`, `Polygon2D`, `ColorRect` ou `Line2D` para representar personagens, inimigos, projéteis, itens, cenário ou efeitos. Todo elemento visível do jogo é **sprite/spritesheet/tileset/textura**.
-   - Exceções permitidas: debug (desligado no build), máscaras/shaders de pós‑processamento, barras de UI feitas com `TextureProgressBar` usando texturas.
-4. **Pouca coisa procedural.** Salas são **cenas desenhadas à mão** em `TileMapLayer` com decoração posicionada manualmente. O procedural se limita a:
+1. **Engine: Phaser 4 (4.2+) com renderer WebGL forçado (`type: Phaser.WEBGL`), TypeScript estrito, Vite.** Empacotado para Android/iOS com **Capacitor**.
+   - *Por que Phaser 4 e não three.js:* o jogo é 2D em pixel art. Phaser 4 já traz spritesheets/atlas, animações, tilemaps, BitmapText, NineSlice, filtros (Glow, Vignette…), luzes 2D, tweens, áudio e multitouch. Em three.js tudo isso teria de ser construído à mão, com mais risco e pior desempenho de batching 2D.
+2. **"Nada de canvas" significa:** nada de API Canvas 2D (`getContext('2d')`), nada de renderer `Phaser.CANVAS`, nada de `Phaser.GameObjects.Graphics`, `Rectangle`, `Arc`, `Polygon`, `Line` ou `generateTexture()` para desenhar personagens, inimigos, projéteis, itens, cenário, UI ou efeitos. Todo elemento visível é **imagem**: sprite/spritesheet/atlas/tileset/flipbook/NineSlice/BitmapText.
+   - Exceções permitidas: overlay de debug desligado no build; `RenderTexture`/`DynamicTexture` usado só para **compor** sprites existentes (ex.: mapa de luz); filtros/shaders de pós‑processamento.
+   - Phaser 4 mudou APIs do Phaser 3: **não usar** `preFX/postFX`, pipelines antigos nem `setTintFill`. Usar `filters.internal/external`, `setTintMode(Phaser.TintModes.FILL)`, `setLighting`. Conferir sempre em `node_modules/phaser/types/phaser.d.ts`.
+3. **Pouca coisa procedural.** Salas são **mapas desenhados à mão** (grades de tiles escritas à mão no código de dados ou JSON do Tiled), com props, luzes, sinos, túmulos e spawns posicionados manualmente. O procedural se limita a:
    - escolher a **ordem** das salas pré‑feitas de cada andar;
    - sortear ofertas de upgrade/loja/relíquias;
    - escolher ondas a partir de **tabelas de spawn definidas em dados**;
-   - pequenas variações (rotação de partícula, pitch de som, desvio de cor ±5%).
-5. **Mobile‑first.** Paisagem, controles de toque, 60 FPS em celular intermediário, textos legíveis em tela de 6".
-6. **Data‑driven.** Habilidades, inimigos, relíquias, ondas e salas são definidos em `Resource` (`.tres`) — nunca números mágicos espalhados em scripts.
-7. **Juice em tudo.** Todo golpe tem: flash branco no alvo, número de dano, partícula/sprite de impacto, som, knockback. Golpes fortes têm hit‑stop e screen‑shake.
-8. **Nada de placeholder no entregável final.** Se faltar um asset, a IA deve usar um asset adequado de outro pacote livre, nunca um quadrado colorido.
-9. **Créditos e licenças**: todo asset externo deve estar listado em `CREDITS.md` com autor, link e licença.
-10. **O projeto deve abrir no Godot e rodar sem erros** (`godot --headless --quit` e uma cena de teste sem erros no console).
+   - pequenas variações (variante de tile de chão, rotação de partícula, pitch de som).
+4. **Mobile‑first.** Paisagem, controles de toque, 60 FPS em celular intermediário, textos legíveis em tela de 6".
+5. **Data‑driven.** Habilidades, inimigos, relíquias, ondas e salas são definidos em módulos de dados tipados (`src/data/*.ts`) — nunca números mágicos espalhados em lógica.
+6. **Juice em tudo.** Todo golpe tem: flash branco no alvo, número de dano, sprite de impacto, som, knockback. Golpes fortes têm hit‑stop e screen‑shake.
+7. **Nada de placeholder no entregável final.** Nunca um quadrado colorido.
+8. **Créditos e licenças**: todo asset externo listado em `CREDITS.md` com autor, link e licença.
+9. **Build sem erros**: `npm run typecheck`, `npm run build` e o teste headless (`npm test`, Playwright) sem erros no console.
 
 ---
 
@@ -77,61 +78,42 @@ Um mosteiro afundou na terra e foi tomado pela **Ordem da Chama Muda**, um culto
 
 | Item | Escolha |
 |---|---|
-| Engine | Godot 4.3+ |
-| Linguagem | GDScript com tipagem estática (`var hp: int`, `func f() -> void`) |
-| Renderer | **Compatibility** (OpenGL ES 3 / WebGL2-level) — máxima compatibilidade com Android/iOS |
-| Resolução base | **640×360**, `stretch/mode = "viewport"`, `stretch/aspect = "expand"` (celulares 19.5:9 ganham largura extra) |
-| Filtro de textura | `Nearest` global, `snap_2d_transforms_to_pixel = true` |
-| Física | Godot Physics 2D; camadas nomeadas (ver 12.4) |
-| Orientação | `sensor_landscape` |
-| Áudio | Buses: `Master`, `Music`, `SFX`, `UI` |
-| Fontes | Bitmap/pixel (seção 6.5) |
-| Controle de versão | Git, `.gitignore` padrão do Godot 4 (ignorar apenas `.godot/` e builds; manter os arquivos `.import`) |
+| Engine | Phaser 4.2+ (`type: Phaser.WEBGL`, `pixelArt: true`, `roundPixels: true`) |
+| Linguagem | TypeScript `strict` |
+| Bundler | Vite |
+| Mobile | Capacitor (Android + iOS), plugins `@capacitor/app`, `@capacitor/haptics`, `@capacitor/status-bar`, `@capacitor/screen-orientation` |
+| Resolução lógica | **altura 540**, largura **960–1280** conforme o aspecto da tela (escala inteira 2× em telas 1080p); `Scale.FIT` + `CENTER_BOTH`; tiles de **32 px** |
+| Física | Própria e leve: colisão círculo × grade de tiles + **grade espacial** para inimigos (sem Arcade bodies em massa) |
+| Luz | **Mapa de luz**: `RenderTexture` preenchido com a cor ambiente + sprites de luz (gradiente PNG) em `ADD`, exibido em `MULTIPLY` sobre o mundo |
+| Áudio | Web Audio do Phaser; arquivos `.ogg` + `.mp3`; buses lógicos Música/SFX/UI |
+| Fontes | **BitmapFont** (PNG + XML) geradas a partir de fontes OFL |
+| Testes | Playwright (Chromium headless) |
 
 ---
 
 ## 5. Estrutura de pastas (OBRIGATÓRIO)
 
 ```
-project.godot
-CREDITS.md
-README.md
-export_presets.cfg
-assets/
-  vendor/            # pacotes originais baixados, intocados (com LICENSE de cada um)
-  sprites/
-    player/          # spritesheets por classe
-    enemies/
-    bosses/
-    allies/
-    projectiles/
-    pickups/
-    props/           # tochas, sarcófagos, estátuas, barris, velas, sinos
-  tilesets/
-  vfx/               # flipbooks de explosão, impacto, fumaça, fogo, anéis, raios
-  ui/                # molduras 9-slice, ícones de habilidade, botões, barras
-  fonts/
-  audio/
-    music/
-    sfx/
-  shaders/
-data/
-  skills/  enemies/  bosses/  relics/  upgrades/  classes/  waves/  floors/
-scenes/
-  main/        (Boot, MainMenu, Hub, Run, GameOver, Victory)
-  player/  enemies/  bosses/  allies/  projectiles/  pickups/  props/
-  rooms/
-    floor1/ floor2/ floor3/   # salas feitas à mão
-  vfx/
-  ui/          (HUD, LevelUpPanel, PauseMenu, Shop, Settings, VirtualJoystick)
-scripts/
-  autoload/    (Game, Events, Audio, Save, Pool, Settings, Loc)
-  components/  (Health, Hurtbox, Hitbox, Knockback, Flash, StatusEffects)
-  systems/     (SkillSystem, WaveDirector, RoomDirector, LootSystem, Badalada)
-  ai/          (estados de inimigos e chefes)
-localization/
-  pt_BR.csv  en.csv
-tests/
+index.html  package.json  tsconfig.json  vite.config.ts  capacitor.config.ts
+CREDITS.md  README.md
+tools/                 # pipeline de arte/áudio (Python): gera public/assets/*
+  art/                 # pixel art autoral (grades de pixels), tiles, VFX, UI
+  audio/               # síntese de SFX e trilhas
+  fonts/               # rasterização das fontes OFL em BitmapFont
+assets/source/         # (opcional) pacotes fornecidos pelo usuário — têm prioridade
+public/assets/
+  sprites/ tiles/ vfx/ ui/ fonts/ audio/
+src/
+  main.ts  config.ts
+  core/        (Events, Pool, Save, Settings, AudioBus, I18n, Platform, Rng)
+  data/        (classes, skills, passives, evolutions, relics, enemies, bosses, waves, rooms, floors, events, meta)
+  scenes/      (Boot, Preload, Menu, Hub, Run, Hud, Modal, Results)
+  entities/    (Player, Enemy, Boss, Ally, Projectile, Pickup, Prop)
+  systems/     (Collision/Grid, EnemyManager, WaveDirector, RoomDirector, SkillSystem, Badalada, Loot, Juice, LightMap, DamageNumbers, Status)
+  ui/          (VirtualJoystick, TouchButton, Panel, Card, Bars)
+  i18n/        (pt-BR.ts, en.ts)
+tests/         (smoke e2e)
+android/  ios/ (gerados pelo Capacitor)
 ```
 
 ---
@@ -141,7 +123,7 @@ tests/
 ### 6.1 Estratégia
 1. **Se a pasta `assets/source/` existir** com pacotes fornecidos pelo usuário (comprados ou baixados), **usar esses pacotes como prioridade** e mapear cada sprite para as entidades do jogo.
 2. Senão, **baixar pacotes de licença livre** (preferência CC0; CC‑BY aceitável com crédito) para `assets/vendor/<nome-do-pacote>/` mantendo o arquivo de licença.
-3. Se o ambiente não tiver internet, a IA deve: (a) criar toda a estrutura e o `AssetDB` apontando para os caminhos esperados; (b) gerar `assets/ASSETS_NECESSARIOS.md` com a lista exata de arquivos e links; (c) produzir **pixel art manual** (PNG desenhado pixel a pixel em spritesheet, com animação de vários quadros) apenas para o que faltar — com contorno escuro, sombreamento em 3 tons e respeitando a paleta. Nunca formas geométricas lisas.
+3. Se o ambiente não tiver internet, a IA deve: (a) criar toda a estrutura com chaves de asset centralizadas (fácil trocar por pacotes depois); (b) gerar `assets/ASSETS_NECESSARIOS.md` com a lista exata de arquivos e links; (c) produzir **pixel art manual** (PNG desenhado pixel a pixel em spritesheet, com animação de vários quadros) apenas para o que faltar — com contorno escuro, sombreamento em 3 tons e respeitando a paleta. Nunca formas geométricas lisas.
 
 ### 6.2 Fontes de assets sugeridas (verificar a licença no momento do download)
 - **0x72 — 16x16 DungeonTileset II** (CC0): tiles de masmorra, heróis, monstros, armas, baús, poções. Base principal do cenário e de vários inimigos.
@@ -151,7 +133,13 @@ tests/
 - **itch.io** (tags `pixel art`, `dark fantasy`, `vfx`, `free`, licença comercial permitida).
 - Fontes de texto: Google Fonts (OFL) — ver 6.5.
 
-> Assets de pacotes diferentes devem ser **unificados**: mesma escala de pixel (base 16 px por tile; personagens 16×16 a 32×32; chefes 48×48 a 96×96), recoloração para a paleta (shader de palette swap ou edição) e a mesma iluminação (Light2D + CanvasModulate).
+> Assets de pacotes diferentes devem ser **unificados**: mesma escala de pixel (base 32 px por tile; personagens 32×32 em quadros de 40×40; brutamontes 72×72; chefes 80×80), recoloração para a paleta (no pipeline de build) e a mesma iluminação (mapa de luz).
+
+### 6.2.1 Pacotes efetivamente usados nesta implementação
+- **Dungeon Crawl Stone Soup 32x32** (CC0) é a base única de arte: cenário, heróis (paperdoll), inimigos, chefes, props, ícones de habilidades e relíquias. Como esses sprites são estáticos, o pipeline (`tools/art/`) gera os quadros de animação a partir da arte original (respiração, passada, inclinação, flash de dano, dissolução em cinza, surgimento do chão, contorno de elite).
+- **Misc Dark Fantasy Scenery** (Ettingrinder, CC0) para props de cenário; **Explosion Set 1** (Master484, CC0) para explosões e impactos.
+- Áudio: pacotes CC0 do OpenGameArt (Kenney via OGA, rubberduck, jaggedstone, StarNinjas, pwl, umplix, Paul Wortmann, haeldb, yd, ogrebane, nene, The Oracle, OwlishMedia). Lista completa em `CREDITS.md`.
+- 0x72 (itch.io) e kenney.nl não aceitaram download automatizado neste ambiente; os sons do Kenney entraram pelas cópias CC0 do OpenGameArt.
 
 ### 6.3 Lista mínima de sprites e animações
 
@@ -185,7 +173,7 @@ tests/
 **Props de cenário**: tocha de parede e de chão (animadas), braseiro, velas, sarcófago (fechado/aberto), estátua, colunas/pilares, barris e caixas destrutíveis (com quebra animada), sino de bronze (objetivo), portões de sala (fechado/abrindo), teia, ossadas, tapetes, poças d'água.
 
 ### 6.4 Efeitos visuais (VFX) — TODOS com sprites/flipbooks
-Cada efeito é uma cena `vfx/*.tscn` com `AnimatedSprite2D` (flipbook) + opcional `CPUParticles2D` **usando textura de sprite** + opcional `PointLight2D` com fade.
+Cada efeito é um **flipbook** (spritesheet animada) tocado por sprites do pool, opcionalmente com um sprite de luz que some com fade.
 
 Lista obrigatória:
 - Impacto genérico (faíscas brancas), impacto espectral (ciano), impacto de fogo
@@ -203,7 +191,7 @@ Lista obrigatória:
 - Abrir baú: raios de luz + moedas pulando
 - Transição de sala: fade com sino ecoando
 
-Shaders permitidos (em `assets/shaders/`): flash branco ao ser atingido, dissolve, outline de elite (contorno colorido pulsante), palette swap, vinheta, preenchimento de telegrafo, distorção da onda.
+Técnicas permitidas: flash branco via `setTintMode(FILL)`, dissolve e contorno de elite **pré‑renderizados em flipbook**, palette swap no pipeline de arte, vinheta como imagem PNG, filtros do Phaser 4 (Glow etc.) com moderação.
 
 ### 6.5 UI e fontes
 - Molduras **9‑slice** com ornamentos góticos (pixel art), botões com estado normal/pressionado/desabilitado.
@@ -229,10 +217,10 @@ Boot → Menu → Hub (Campanário) → Run:
 
 - Duração de uma run completa: **18–25 min** (adequado para celular). Cada sala: 60–120 s.
 - **Salvar no meio da run** automaticamente ao entrar em cada sala (o celular pode fechar o app).
-- Ao sair do app (`NOTIFICATION_APPLICATION_PAUSED`/foco perdido) → pausa automática.
+- Ao sair do app (`visibilitychange` / evento `pause` do Capacitor) → pausa automática.
 
 ### 7.1 Salas e objetivos (feitas à mão)
-Mínimo de **6 salas por andar** desenhadas à mão (o jogo sorteia 5) + 1 sala de chefe + 1 loja + 1 evento por andar. Cada sala tem: tilemap, colisões, pilares, decoração, luzes posicionadas, pontos de spawn (`Marker2D`), portas de entrada/saída.
+Mínimo de **6 salas por andar** desenhadas à mão (o jogo sorteia 5) + 1 sala de chefe + 1 loja + 1 evento por andar. Cada sala tem: tilemap, colisões, pilares, decoração, luzes posicionadas, pontos de spawn marcados, portas de entrada/saída.
 
 Tipos de objetivo (mostrados no topo, como "TOQUE OS SINOS 2/5"):
 - **Sobreviver** X segundos
@@ -247,8 +235,8 @@ Avisos de evento aparecem à direita (ex.: "UMA INCENSADORA ESTÁ LANÇANDO FOGO
 Ao concluir: portas abrem com animação, aparece **recompensa da sala** (escolhida antes de entrar, mostrada como ícone na porta: ouro, relíquia, cura, upgrade raro).
 
 ### 7.2 Diretor de ondas
-- Ondas definidas em `data/waves/*.tres`: lista de entradas `{inimigo, quantidade, intervalo, início, fim, padrão_de_spawn}`.
-- Padrões de spawn: anel em volta do jogador (fora da tela), a partir das portas, em pontos `Marker2D`, "emboscada" (círculos de runas perto do jogador).
+- Ondas definidas em `src/data/waves.ts`: lista de entradas `{inimigo, quantidade, intervalo, início, fim, padrão_de_spawn}`.
+- Padrões de spawn: anel em volta do jogador (fora da tela), a partir das portas, em pontos marcados no mapa, "emboscada" (círculos de runas perto do jogador).
 - Dificuldade escala por andar e por tempo na sala.
 - **Elites** (chance por onda): maiores (escala 1.4), contorno colorido, barra de vida, 1–2 afixos: *Flamejante* (rastro de fogo), *Blindado* (−50% dano frontal), *Veloz*, *Vampírico*, *Invocador*, *Explosivo* (explode ao morrer com telegrafo). Elite sempre dropa baú ou relíquia.
 
@@ -274,7 +262,7 @@ HP 100, Velocidade 70 px/s, Armadura 0, Regeneração 0, Crítico 5% (×1.5), Al
 - **Vibração** (haptics) curta em: dano recebido, Badalada, level up, morte de chefe (desligável).
 - Opções: canhoto (inverter lados), tamanho/opacidade dos botões, sensibilidade, joystick fixo/flutuante.
 - Suporte a **gamepad Bluetooth** e teclado (para testar no PC).
-- Áreas seguras (`DisplayServer.get_display_safe_area()`) respeitadas — nada sob notch/câmera.
+- Áreas seguras (`env(safe-area-inset-*)`) respeitadas — nada sob notch/câmera.
 - Alvos de toque nunca menores que **48 dp**.
 
 ---
@@ -328,7 +316,7 @@ Efeitos únicos que mudam o jeito de jogar (ex.: "Ao badalar, todos os inimigos 
 
 ## 11. Game feel / "Juice" (OBRIGATÓRIO)
 - **Hit flash** branco 0,08 s (shader).
-- **Hit‑stop** de 40–70 ms em críticos, mortes de elite e golpes de chefe (via `Engine.time_scale` controlado ou pausa local).
+- **Hit‑stop** de 40–70 ms em críticos, mortes de elite e golpes de chefe (escala de tempo própria da cena de jogo).
 - **Screen shake** com trauma (decai), intensidade configurável/desligável nas opções.
 - **Knockback** com atrito.
 - **Números de dano**: fonte gótica, branco normal, amarelo crítico (maior + pop), vermelho dano recebido, verde cura. Sobem, espalham levemente e somem. **Agrupar** danos rápidos no mesmo alvo para não poluir. Máximo 40 na tela (pool).
@@ -344,35 +332,34 @@ Efeitos únicos que mudam o jeito de jogar (ex.: "Ao badalar, todos os inimigos 
 
 ## 12. Arquitetura de código
 
-### 12.1 Autoloads
-- `Events` — barramento de sinais global (`enemy_killed`, `player_damaged`, `badalada`, `level_up`, `room_cleared`, ...).
-- `Game` — estado da run (classe, nível, ouro, relíquias, sala/andar atual, seed).
-- `Pool` — object pooling genérico para inimigos, projéteis, VFX, números de dano, pickups.
-- `Audio` — tocar SFX com limite de vozes e variação de pitch; música com crossfade.
-- `Save` — `user://save.json` (meta) e `user://run.json` (run em andamento), versão de schema.
-- `Settings` — volume, vibração, shake, idioma, layout de controles.
-- `Loc` — wrapper de `TranslationServer` (pt_BR padrão, en).
+### 12.1 Serviços globais (`src/core`)
+- `Events` — barramento tipado (`enemyKilled`, `playerDamaged`, `badalada`, `levelUp`, `roomCleared`, ...).
+- `Game`/`RunState` — estado da run (classe, nível, ouro, relíquias, sala/andar, seed).
+- `Pool` — pooling de inimigos, projéteis, VFX, números de dano, pickups.
+- `AudioBus` — SFX com limite de vozes e variação de pitch; música com crossfade.
+- `Save` — `localStorage` (WebView do Capacitor) com chave `.bak` e versão de schema.
+- `Settings` — volume, vibração, shake, idioma, layout de controles, qualidade, cap de FPS.
+- `I18n` — dicionários pt‑BR (padrão) e en.
 
-### 12.2 Componentes (composição, não herança profunda)
-`HealthComponent`, `HurtboxComponent`, `HitboxComponent`, `KnockbackComponent`, `FlashComponent`, `StatusEffectComponent`, `LootDropComponent`, `LightFlickerComponent`.
+### 12.2 Entidades e componentes
+Entidades são classes leves com um `Sprite` do Phaser (e sombra), dados vindos de `src/data`. Lógica compartilhada (vida, knockback, flash, status) em funções/componentes reutilizáveis — composição, não herança profunda.
 
-### 12.3 Dados (`Resource`)
-`SkillData`, `UpgradeData`, `EnemyData`, `BossData`, `RelicData`, `ClassData`, `WaveData`, `RoomData`, `FloorData`. Cada um com ícone, nome/descrição por chave de tradução e números de balanceamento.
+### 12.3 Dados
+`ClassDef`, `SkillDef`, `PassiveDef`, `EvolutionDef`, `RelicDef`, `EnemyDef`, `BossDef`, `WaveDef`, `RoomDef`, `FloorDef`, `EventDef`, `MetaUpgradeDef` — com ícone, chaves de tradução e números de balanceamento.
 
-### 12.4 Camadas de colisão
-1 `world`, 2 `player`, 3 `player_hurtbox`, 4 `enemy`, 5 `enemy_hurtbox`, 6 `player_projectile`, 7 `enemy_projectile`, 8 `pickup`, 9 `ally`.
+### 12.4 Colisão
+Grade de tiles sólidos da sala (paredes, pilares). Jogador, inimigos e projéteis colidem com ela; pilares bloqueiam projéteis. Dano entre entidades via grade espacial (consultas por raio).
 
 ### 12.5 IA
-Máquina de estados simples por inimigo (`Spawn → Chase → Windup → Attack → Recover → Die`). Chefes com fases e lista de padrões em dados (`BulletPattern` resource: quantidade, ângulo, velocidade, rotação, delay, repetições).
+Máquina de estados por inimigo (`Spawn → Chase → Windup → Attack → Recover → Die`). Chefes com fases e padrões de projéteis em dados (`count`, `spread`, `speed`, `spin`, `delay`, `repeat`).
 
 ### 12.6 Performance (OBRIGATÓRIO para mobile)
-- Até **300 inimigos** simultâneos a 60 FPS em celular intermediário (ex.: Snapdragon 7xx / Helio G9x).
-- Inimigos **não** usam `CharacterBody2D`: movimento manual + separação via **grade espacial** (spatial hash) no `EnemyManager`; colisão de dano via `Area2D` com máscaras restritas.
-- Projéteis e VFX **sempre** do pool; nunca `queue_free` em massa durante o combate.
-- Máximo de ~16 `PointLight2D` ativas; luzes de inimigos comuns só nas tochas (E1) e com distância de corte.
-- Atlas de texturas; evitar trocas de material; desativar processamento fora da tela (`VisibleOnScreenEnabler2D`).
-- Opção de qualidade (Baixa/Média/Alta) controlando luzes, partículas, números de dano e shake.
-- Cap de FPS configurável (30/60) para economizar bateria.
+- Até **300 inimigos** simultâneos a 60 FPS em celular intermediário.
+- Sem Arcade bodies por inimigo: movimento manual + separação por grade espacial.
+- Projéteis, VFX, números de dano e pickups **sempre** do pool.
+- Texturas agrupadas (poucos arquivos grandes), sem trocas de filtro por sprite em massa; contorno de elite pré‑renderizado.
+- Opção de qualidade (Baixa/Média/Alta): luzes, partículas, números de dano, shake.
+- Cap de FPS configurável (30/60).
 
 ---
 
@@ -390,14 +377,14 @@ Máquina de estados simples por inimigo (`Spawn → Chase → Windup → Attack 
 │▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ barra de XP ░░░░░░░░░░░░░░░░░░░░░░░░░░│
 └───────────────────────────────────────────────────────────────┘
 ```
-- HUD numa `CanvasLayer` separada, escalável (opção de tamanho de UI).
+- HUD numa cena Phaser paralela (`Hud`), escalável (opção de tamanho de UI).
 - Telas: Menu principal, Seleção de classe, Hub, Level up (3 cartas grandes, tocáveis), Pausa (habilidades/relíquias/estatísticas), Loja, Evento, Resultados (tempo, abates, dano por habilidade), Opções, Créditos.
 - Transições animadas entre telas (fade/slide), nunca cortes secos.
 
 ---
 
 ## 14. Localização
-- Todo texto via chave (`tr("SKILL_SPECTRAL_LANCE_NAME")`), CSVs em `localization/`.
+- Todo texto via chave (`t("skill.lance.name")`), dicionários em `src/i18n/`.
 - **pt_BR** (padrão) e **en** completos.
 
 ---
@@ -410,47 +397,47 @@ Máquina de estados simples por inimigo (`Spawn → Chase → Windup → Attack 
 ---
 
 ## 16. Exportação
-- `export_presets.cfg` com **Android** (arm64‑v8a, min SDK 24, `sensor_landscape`, ícone adaptativo, imersivo/tela cheia) e **iOS**.
-- Ícone do app e splash em pixel art com o sino.
-- README com passos para gerar o APK/AAB.
+- `capacitor.config.ts` + projeto `android/` gerado (`npx cap add android`), orientação paisagem, tela cheia imersiva, ícone e splash em pixel art com o sino.
+- README com os passos para gerar o APK/AAB (`npm run build && npx cap sync android && cd android && ./gradlew assembleDebug`).
+- Também roda no navegador do celular (PWA em tela cheia) para testes rápidos.
 
 ---
 
 ## 17. Ordem de execução para a IA (siga nesta ordem)
 1. Ler este documento inteiro.
-2. Criar o projeto Godot, configurações (seção 4), pastas (seção 5), autoloads e camadas.
-3. Obter/organizar assets (seção 6), gerar `CREDITS.md` e `AssetDB`.
-4. Jogador + joystick + dash + câmera + uma sala de teste com tileset, luzes e props.
-5. Componentes de combate, pool, números de dano, juice (seção 11).
-6. Inimigos E1–E10 com `EnemyData` e IA; diretor de ondas; elites.
-7. Sistema de habilidades, XP, level up com cartas, passivas, evoluções; a **Badalada**.
-8. Salas feitas à mão dos 3 andares, objetivos, portas, recompensas, RoomDirector.
+2. Criar o projeto (Vite + TS + Phaser 4 + Capacitor), configurações (seção 4) e pastas (seção 5).
+3. Obter/organizar assets (seção 6), gerar `CREDITS.md`.
+4. Jogador + joystick + dash + câmera + uma sala de teste com tiles, luzes e props.
+5. Combate, pool, números de dano, juice (seção 11).
+6. Inimigos E1–E10 com dados e IA; diretor de ondas; elites.
+7. Habilidades, XP, level up com cartas, passivas, evoluções; a **Badalada**.
+8. Salas feitas à mão dos 3 andares, objetivos, portas, recompensas.
 9. Chefes com padrões de projéteis e fases.
 10. Relíquias, loja, eventos, ouro.
-11. HUD completo, menus, pausa, resultados, opções, localização.
+11. HUD, menus, pausa, resultados, opções, localização.
 12. Hub e meta‑progressão; save/load.
 13. Áudio (música + SFX) ligado a todos os eventos.
 14. Passada de performance (seção 12.6) e de legibilidade mobile.
-15. Exportação, README, verificação final (seção 18).
+15. Exportação Android, README, verificação final (seção 18).
 
 ---
 
 ## 18. Definição de pronto (checklist final)
-- [ ] Abre no Godot 4.3+ sem erros nem avisos de script.
-- [ ] Nenhum elemento de jogo desenhado com `_draw`/`ColorRect`/`Polygon2D` (buscar no código e confirmar).
-- [ ] Nenhum código HTML/JS/canvas no projeto.
+- [ ] `npm run typecheck` e `npm run build` sem erros.
+- [ ] Teste headless (Playwright) abre o jogo, inicia uma run e roda sem erros no console.
+- [ ] Nenhum `Graphics`/`Rectangle`/`Arc`/`generateTexture`/`getContext('2d')`/`Phaser.CANVAS` no código do jogo.
 - [ ] 3 classes jogáveis, 10 inimigos, 3 chefes, 12+ habilidades, 10+ passivas, 6+ evoluções, 20+ relíquias.
 - [ ] 3 andares com ≥ 6 salas feitas à mão cada + loja + evento + chefe.
 - [ ] A Badalada funciona e tem sinergias visíveis.
-- [ ] Todos os inimigos/jogador/aliados com animações (não sprites estáticos).
+- [ ] Jogador, inimigos e aliados animados (não sprites estáticos).
 - [ ] Todos os ataques com VFX de sprite, som, flash, número de dano.
 - [ ] Iluminação dinâmica e vinheta funcionando.
 - [ ] Controles de toque completos, áreas seguras, opção canhoto.
 - [ ] 60 FPS com 300 inimigos no perfil Média.
-- [ ] Save de meta e de run funcionando; pausa ao minimizar.
-- [ ] pt_BR e en completos.
+- [ ] Save de meta e de run; pausa ao minimizar.
+- [ ] pt‑BR e en completos.
 - [ ] `CREDITS.md` com todos os assets e licenças.
-- [ ] Preset de exportação Android configurado; README explicando build.
+- [ ] Projeto Android do Capacitor gerado; README explicando o build.
 - [ ] Uma run completa pode ser jogada do menu até a vitória.
 
 ---
@@ -474,15 +461,15 @@ arquivo DIRETRIZES_DO_PROJETO.md deste repositório.
 
 1. Leia o DIRETRIZES_DO_PROJETO.md inteiro antes de criar qualquer arquivo.
 2. Siga TODAS as regras marcadas como OBRIGATÓRIO, em especial:
-   - Godot 4.3+ com GDScript tipado, renderer Compatibility, foco em celular (paisagem);
-   - nada de HTML/canvas e nada de gráficos desenhados por código: tudo é sprite,
-     spritesheet animado, tileset, flipbook de VFX ou textura;
+   - Phaser 4 (WebGL) + TypeScript + Vite + Capacitor, foco em celular (paisagem);
+   - nada de Canvas 2D e nada de gráficos desenhados por código: tudo é sprite,
+     spritesheet animado, tileset, flipbook de VFX, NineSlice ou BitmapText;
    - salas feitas à mão (procedural só para ordem das salas, ofertas e ondas);
    - assets de pacotes com licença livre (ou os fornecidos em assets/source/),
      unificados na paleta e listados em CREDITS.md.
 3. Execute as etapas da seção 17 na ordem, sem pular nenhuma e sem deixar placeholders
    ou TODOs.
 4. Ao terminar, percorra o checklist da seção 18 item por item, corrija o que faltar,
-   rode o projeto em modo headless para garantir zero erros, e só então me entregue um
+   rode o teste headless para garantir zero erros, e só então me entregue um
    resumo do que foi feito, como rodar e como exportar o APK.
 ```
