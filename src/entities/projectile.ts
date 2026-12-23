@@ -1,5 +1,7 @@
-import type { ProjectileConfig } from '../config/index.ts';
-import { add, copy, scale, type Vec2, vec } from '../core/math.ts';
+import type { ProjectileConfig, ShotAttack } from '../config/index.ts';
+import { add, copy, distance, scale, type Vec2, vec } from '../core/math.ts';
+import type { Terrain } from '../world/collision.ts';
+import type { ActiveAttack, Enemy } from './enemy.ts';
 
 export class Projectile {
   readonly id: number;
@@ -10,12 +12,19 @@ export class Projectile {
   readonly prevPos: Vec2;
   remaining: number;
   alive = true;
-  /** De um inimigo: acerta em Lucius e não nos guardas. */
-  readonly hostile: boolean;
+  /** O golpe de onde veio, se for de um inimigo: a flecha é a continuação do disparo. */
+  readonly blow: ActiveAttack | null;
 
-  constructor(id: number, config: ProjectileConfig, manaOnHit: number, origin: Vec2, dir: Vec2, hostile = false) {
+  constructor(
+    id: number,
+    config: ProjectileConfig,
+    manaOnHit: number,
+    origin: Vec2,
+    dir: Vec2,
+    blow: ActiveAttack | null = null,
+  ) {
     this.id = id;
-    this.hostile = hostile;
+    this.blow = blow;
     this.config = config;
     this.manaOnHit = manaOnHit;
     this.dir = copy(vec(), dir);
@@ -24,10 +33,33 @@ export class Projectile {
     this.remaining = config.range;
   }
 
+  /** De um inimigo: acerta em Lucius e não nos guardas. */
+  get hostile(): boolean {
+    return this.blow !== null;
+  }
+
   advance(dt: number): void {
     copy(this.prevPos, this.pos);
     const travel = this.config.speed * dt;
     copy(this.pos, add(this.pos, scale(this.dir, travel)));
     this.remaining -= travel;
   }
+
+  touches(body: Vec2, radius: number): boolean {
+    return distance(this.pos, body) < this.config.radius + radius;
+  }
+
+  /** Só o miolo bate no cenário: raspar num pilar não trava o projétil. */
+  blockedBy(terrain: Terrain): boolean {
+    return terrain.hitObstacle(this.pos, this.config.radius * 0.5) !== undefined;
+  }
+}
+
+/** A flecha que o disparo em curso deste inimigo lança. Tem as medidas da linha mostrada no chão. */
+export function arrowFrom(enemy: Enemy, id: number): Projectile {
+  const blow = enemy.attack!;
+  const { speed, reach, width, damage } = blow.config as ShotAttack;
+  const bow = enemy.config.radius;
+  const config = { speed, range: reach - bow, radius: width / 2, damage, knockback: 0 };
+  return new Projectile(id, config, 0, add(enemy.pos, scale(blow.dir, bow)), blow.dir, blow);
 }
