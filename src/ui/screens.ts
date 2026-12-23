@@ -13,8 +13,8 @@ const MOUSE_CONTROLS: Row[] = [
 ];
 
 const touchControls = (): Row[] => [
-  ['Lado esquerdo', 'pousa o polegar e arrasta para andar'],
-  [icon('attack'), 'atacar; mantém premido, ou arrasta para mirar'],
+  [icon('move'), 'andar: pousa o polegar à esquerda e arrasta'],
+  [icon('attack'), 'atacar: mantém premido, ou arrasta para mirar'],
   [icon('dodge'), 'esquivar para onde andas; gasta mana'],
   [icon('rewind'), 'Rewind: voltar três segundos atrás; gasta mana'],
 ];

@@ -202,13 +202,18 @@ body {
 
 /* Os botões ficam num arco à volta do ataque, ao alcance do polegar sem o levantar da base. */
 .pad .dial, .pause-button { position: absolute; display: grid; place-items: center; touch-action: none; }
-.pad .dial { color: var(--soft); opacity: 0.94; }
+.pad .dial {
+  --tint: var(--gold); --core: radial-gradient(circle, rgb(23 21 47 / 0.88) 60%, transparent 61%);
+  color: var(--soft); opacity: 0.94;
+}
+.pad .dial.dodge { --tint: #a98cff; }
+.pad .dial.rewind { --tint: var(--time); }
 .pad .dial .icon { width: 54%; height: 54%; }
-.pad .dial.ready { color: var(--gold); }
+.pad .dial.ready { color: color-mix(in srgb, var(--tint) 72%, #fff); background: var(--core), var(--tint); }
 /* Área de toque maior do que o desenho: no meio de um combate ninguém olha para o polegar. */
 .pad .dial::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
 .pad .dial.held { scale: 0.93; filter: brightness(1.35); }
-.pad .attack { --size: 96px; right: calc(var(--right) + 8px); bottom: calc(var(--bottom) + 8px); --tint: #ffe6ae; }
+.pad .attack { --size: 96px; right: calc(var(--right) + 8px); bottom: calc(var(--bottom) + 8px); }
 .pad .attack .icon { translate: var(--nudge, 0 0); }
 .pad .attack.aiming { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px rgb(23 21 47 / 0.75); }
 .pad .dodge { --size: 70px; right: calc(var(--right) + 122px); bottom: calc(var(--bottom) + 2px); }
@@ -302,7 +307,7 @@ dd { margin: 0; }
 .screen .tip { padding-top: 18px; font-size: 19px; }
 #game:not(.touch) .for-touch, .touch .for-mouse, .turn-hint { display: none; }
 .for-touch .icon { width: 30px; height: 30px; }
-.for-touch div { grid-template-columns: 7em 1fr; align-items: center; }
+.for-touch div { grid-template-columns: 46px 1fr; align-items: center; }
 
 @media (max-height: 620px) {
   .vitals { scale: 0.74; transform-origin: bottom; bottom: 14px; }

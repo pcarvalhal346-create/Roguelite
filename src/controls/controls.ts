@@ -36,7 +36,10 @@ export class Controls {
     this.touch.onAttack = () => (this.#attackBuffer = ATTACK_BUFFER);
     // Num portátil com ecrã tátil manda o último que se usou, dedo ou rato.
     window.addEventListener('pointerdown', (e) => this.useTouch(e.pointerType !== 'mouse'), { capture: true });
-    window.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && this.useTouch(false), { capture: true });
+    window.addEventListener('pointermove', (e) => {
+      // O browser inventa movimentos de rato parado quando a página muda; esses não contam.
+      if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) this.useTouch(false);
+    }, { capture: true });
 
     surface.addEventListener('mousedown', (e) => {
       this.#track(e);

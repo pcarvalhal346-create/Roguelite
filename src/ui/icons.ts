@@ -6,6 +6,7 @@ const ICONS = {
   dodge: '<path d="m27 11 12 13-12 13"/><path d="m17 14 9 10-9 10" opacity=".65"/><path d="m8 17 6 7-6 7" opacity=".35"/>',
   /** Um mostrador partido, com o tempo a andar para trás. */
   rewind: '<path d="M12.5 15A15 15 0 1 1 9.3 27"/><path d="M12 6.5V16h9.5"/><path d="M24 15.5V24l-6 4"/>',
+  move: '<circle cx="24" cy="24" r="16"/><circle cx="28" cy="20" r="6" fill="currentColor"/>',
   pause: '<path d="M18 14v20M30 14v20" stroke-width="5"/>',
   turn: '<rect x="8" y="19" width="32" height="18" rx="3"/><path d="M13 12a16 16 0 0 1 22 0m0-6v6h-6"/>',
 } as const;
