@@ -15,6 +15,16 @@ export class CharacterView {
     this.#facing = facing;
   }
 
+  /** Fora do ecrã não se desenha nem se anima. */
+  set visible(visible: boolean) {
+    this.rig.root.visible = visible;
+    if (this.rig.loose) this.rig.loose.visible = visible;
+  }
+
+  get visible(): boolean {
+    return this.rig.root.visible;
+  }
+
   place(prev: Vec2, pos: Vec2, alpha: number, facing: number, turnRate: number, dt: number): void {
     this.position = lerpVec(prev, pos, alpha);
     this.#facing = lerpAngle(this.#facing, facing, damp(turnRate, dt));

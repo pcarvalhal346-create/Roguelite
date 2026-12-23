@@ -9,8 +9,11 @@
     "aimLookAhead": 0.13,
     "maxLookAhead": 1.8
   },
-  "shadowMapSize": 2048,
-  "maxPixelRatio": 2,
+  "quality": {
+    "high": { "pixelRatio": 2, "shadowMap": 2048, "grass": 1, "bloom": true },
+    "medium": { "pixelRatio": 1.4, "shadowMap": 1536, "grass": 0.6, "bloom": true },
+    "low": { "pixelRatio": 1, "shadowMap": 1024, "grass": 0.3, "bloom": false }
+  },
   "hitStop": { "kill": 0.06, "hurt": 0.09, "stun": 0.05 },
   "shake": { "kill": 0.16, "hurt": 0.42, "stun": 0.3, "strike": 0.1 }
 }

@@ -1,264 +1,159 @@
 import {
-  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, DoubleSide, Group, InstancedMesh,
-  type Material, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, PointLight,
-  Quaternion, ShaderMaterial, Vector3,
+  AdditiveBlending, type BufferGeometry, CatmullRomCurve3, Color, Euler, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
+  PlaneGeometry, Quaternion, Vector3,
 } from 'three';
-import {
-  bushGeometry, clockFaceGeometry, clockHandGeometry, lampGeometry, OBSTACLE_MODELS, RUIN_MODELS, treeGeometry,
-} from '../assets/props.ts';
-import { merge, part } from '../assets/geometry.ts';
-import { NOISE_GLSL, toonMaterial, windUniforms } from '../assets/materials.ts';
-import type { Capsule, ZoneConfig } from '../config/index.ts';
-import { distance, lerpVec, smoothstep, type Vec2, vec } from '../core/math.ts';
-import { createRandom } from '../core/random.ts';
-import { closestOnSegment, distanceToUnion } from '../world/collision.ts';
-import { glowSprite, glowTexture } from './glow.ts';
-import { createMist, fadeIntoMist } from './mist.ts';
+import { merge, withOutlineNormals } from '../assets/geometry.ts';
+import { outlineMaterial, toonMaterial, windUniforms } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
+import { floorDialGeometry, LAMP_LIGHT, lampGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
+import type { ZoneConfig } from '../config/index.ts';
+import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';
+import { createRandom } from '../core/random.ts';
+import { distanceToUnion } from '../world/collision.ts';
+import { glowSprite, glowTexture } from './glow.ts';
+import { type Contact, Land } from './land.ts';
+import { createMist, inTheAir } from './mist.ts';
+import { createMotes, Monument } from './monument.ts';
+import { contactsOf, plantGroves, Vegetation } from './vegetation.ts';
 
-const GRID = 0.85;
-/** O chão visível passa um pouco da linha pisável, para Lucius não ficar com os pés no ar. */
-const RIM = 0.4;
+const OUTLINE = 0.03;
+/** Fiadas de lajes por metro de rua, e lajes por fiada. */
+const ROW = 0.86;
+const LANES = 4;
+const SLAB_KINDS = 3;
 
-/** Todo o cenário de uma zona, construído a partir dos dados. */
+/** Todo o cenário de uma zona, construído a partir dos dados. Peças paradas juntam-se em poucas malhas. */
 export class ZoneView {
   readonly root = new Group();
   readonly #zone: ZoneConfig;
-  readonly #land: Capsule[];
   readonly #random: () => number;
   readonly #mist = createMist();
-  readonly #solid = fadeIntoMist(toonMaterial());
-  readonly #hands: [Mesh, Mesh];
-  readonly #rift: { mesh: Mesh; material: ShaderMaterial; light: PointLight };
-  #open = 0;
+  readonly #motes = createMotes();
+  readonly #land: Land;
+  readonly #vegetation: Vegetation;
+  readonly #monument: Monument;
+  /** Pedra e madeira pousadas no chão, e a dos destroços que flutuam. */
+  readonly #grounded = inTheAir(toonMaterial(), { painted: true, grounded: true });
+  readonly #floating = inTheAir(toonMaterial(), { painted: true });
 
   constructor(zone: ZoneConfig) {
     this.#zone = zone;
     this.#random = createRandom(zone.seed);
-    this.#land = [...zone.ground, ...zone.scenery.groves.map((g) => ({ a: vec(g.x, g.z), b: vec(g.x, g.z), radius: g.radius }))];
-    this.root.add(this.#mist.mesh);
-    this.#addGround();
+    const { groves, lamps } = zone.scenery;
+    const growths = plantGroves(zone, this.#random);
+    const contacts: Contact[] = [
+      ...contactsOf(growths),
+      ...lamps.map((p) => ({ ...p, radius: 0.3 })),
+      ...zone.obstacles.flatMap(({ a, b, radius }) => (b ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({ ...lerpVec(a, b, t), radius })) : [{ ...a, radius: radius * 1.1 }])),
+    ];
+    this.#land = new Land(zone, groves.map((g) => ({ a: vec(g.x, g.z), b: vec(g.x, g.z), radius: g.radius })), contacts);
+    this.#vegetation = new Vegetation(zone, this.#land, growths, this.#random);
+    this.#monument = new Monument(zone, this.#floating, this.#random);
+    this.root.add(this.#mist.root, this.#land.mesh, this.#vegetation.root, this.#monument.root, this.#motes.mesh);
     this.#addRoad();
     this.#addObstacles();
-    this.#addGroves();
-    this.#addGrass();
     this.#addLamps();
     this.#addRuins();
-    this.#hands = this.#addClock();
-    this.#rift = this.#addRift();
+  }
+
+  /** Quanta relva se desenha, de 0 a 1. */
+  set density(value: number) {
+    this.#vegetation.density = value;
   }
 
   update(time: number, dt: number, focus: Vec2, exitOpen: boolean): void {
     windUniforms.uWindTime.value = time;
-    this.#mist.update(time, focus.x, focus.z);
-    this.#open += ((exitOpen ? 1 : 0) - this.#open) * Math.min(1, dt * 1.8);
-    // O relógio está parado. Quando o caminho abre, anda para trás.
-    this.#hands[0].rotation.z += dt * 0.6 * this.#open;
-    this.#hands[1].rotation.z += dt * 3.4 * this.#open;
-    const { mesh, material, light } = this.#rift;
-    material.uniforms.uTime!.value = time;
-    material.uniforms.uOpen!.value = this.#open;
-    mesh.scale.set(0.35 + 0.65 * smoothstep(this.#open), 1, 1);
-    light.intensity = 14 + 60 * this.#open + Math.sin(time * 3) * 4;
+    this.#mist.update(focus.x, focus.z);
+    this.#motes.update(time, focus.x, focus.z);
+    this.#monument.update(time, dt, exitOpen);
+    this.#land.uniforms.uFracture.value.z = this.#monument.open;
   }
 
   reset(): void {
-    this.#open = 0;
-    this.#hands[0].rotation.z = 0.32;
-    this.#hands[1].rotation.z = -0.22;
+    this.#monument.reset();
   }
 
-  #add(geometry: BufferGeometry, at: Vector3, yaw = 0, scale = 1, tilt = 0, material: Material = this.#solid): Mesh {
-    const mesh = new Mesh(geometry, material);
-    mesh.position.copy(at);
-    mesh.rotation.set(tilt, yaw, tilt * 0.6);
-    mesh.scale.setScalar(scale);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.root.add(mesh);
-    return mesh;
+  /** Uma malha com contorno para muitas peças que nunca se mexem. */
+  #addSolid(pieces: BufferGeometry[], floating = false): void {
+    const geometry = withOutlineNormals(merge(pieces));
+    const mesh = new Mesh(geometry, floating ? this.#floating : this.#grounded);
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.root.add(mesh, new Mesh(geometry, inTheAir(outlineMaterial(OUTLINE))));
   }
 
-  /** Malha em grelha irregular: plana onde se anda, a cair em falésia fora da borda. */
-  #addGround(): void {
-    const xs = this.#land.flatMap((g) => [Math.min(g.a.x, g.b.x) - g.radius, Math.max(g.a.x, g.b.x) + g.radius]);
-    const zs = this.#land.flatMap((g) => [Math.min(g.a.z, g.b.z) - g.radius, Math.max(g.a.z, g.b.z) + g.radius]);
-    const [x0, x1, z0, z1] = [Math.min(...xs) - 4, Math.max(...xs) + 4, Math.min(...zs) - 4, Math.max(...zs) + 4];
-    const columns = Math.ceil((x1 - x0) / GRID);
-    const rows = Math.ceil((z1 - z0) / GRID);
-    const points: { p: Vector3; edge: number }[] = [];
-    for (let r = 0; r <= rows; r++) {
-      for (let c = 0; c <= columns; c++) {
-        const p = vec(x0 + (c + (this.#random() - 0.5) * 0.6) * GRID, z0 + (r + (this.#random() - 0.5) * 0.6) * GRID);
-        const edge = distanceToUnion(p, this.#land) - RIM;
-        const rough = this.#random();
-        const y = edge < 0 ? 0 : -Math.min(9, edge * (3.4 + rough * 2.4) + rough * 0.5);
-        points.push({ p: new Vector3(p.x, y, p.z), edge });
-      }
-    }
-
-    const positions: number[] = [];
-    const colors: number[] = [];
-    const face = (ia: number, ib: number, ic: number) => {
-      const corners = [points[ia]!, points[ib]!, points[ic]!];
-      if (corners.every((v) => v.p.y < -8.5)) return;
-      const color = this.#groundColor(corners.map((v) => v.p), Math.max(...corners.map((v) => v.edge)));
-      for (const { p } of corners) {
-        positions.push(p.x, p.y, p.z);
-        colors.push(color.r, color.g, color.b);
-      }
-    };
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < columns; c++) {
-        const i = r * (columns + 1) + c;
-        const below = i + columns + 1;
-        face(i, below, i + 1);
-        face(i + 1, below, below + 1);
-      }
-    }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
-    geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
-    geometry.setAttribute('aFx', new BufferAttribute(new Float32Array((positions.length / 3) * 2), 2));
-    geometry.computeVertexNormals();
-    const ground = new Mesh(geometry, this.#solid);
-    ground.receiveShadow = true;
-    this.root.add(ground);
-  }
-
-  #groundColor(corners: Vector3[], edge: number): Color {
-    const centre = vec((corners[0]!.x + corners[1]!.x + corners[2]!.x) / 3, (corners[0]!.z + corners[1]!.z + corners[2]!.z) / 3);
-    const roll = this.#random();
-    const choose = (list: readonly number[]) => new Color(list[Math.floor(roll * list.length)]!);
-    if (edge > 0) return choose([PALETTE.rock, PALETTE.rockLight]);
-    const road = this.#distanceToRoad(centre);
-    const color = road < 1.5 + roll * 0.9 ? choose([PALETTE.dirt, PALETTE.dirtLight]) : choose([PALETTE.grassMid, PALETTE.grassDeep, PALETTE.grassMid]);
-    // Perto da Fratura a terra perde a cor e fica violeta.
-    const corruption = 1 - smoothstep((distance(centre, this.#zone.exit) - 2) / 8);
-    return color.lerp(new Color(PALETTE.rock), corruption * 0.85);
-  }
-
-  #distanceToRoad(p: Vec2): number {
-    const { road } = this.#zone;
-    let best = Infinity;
-    for (let i = 1; i < road.length; i++) best = Math.min(best, distance(p, closestOnSegment(p, road[i - 1]!, road[i]!)));
-    return best;
-  }
-
-  /** Lajes da rua, com falhas. Para lá da saída continuam, soltas, em direção ao relógio. */
+  /** Lajes da rua, mais soltas nas margens. Para lá da saída continuam, a pairar, em direção ao relógio. */
   #addRoad(): void {
-    const { road, exit, scenery } = this.#zone;
-    const matrices: Matrix4[] = [];
-    const tint: Color[] = [];
-    const place = (at: Vector3, yaw: number, tilt: number, size: number) => {
-      const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
-      q.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0.4).normalize(), tilt));
-      matrices.push(new Matrix4().compose(at, q, new Vector3(size, 1, size)));
-      tint.push(new Color(PALETTE.stone[Math.floor(this.#random() * 3)]!).lerp(new Color(PALETTE.stoneDark), 0.35 + this.#random() * 0.3));
+    const { road, exit, scenery, ground } = this.#zone;
+    const random = this.#random;
+    const kinds = Array.from({ length: SLAB_KINDS }, () => ({ matrices: [] as Matrix4[], tints: [] as Color[] }));
+    const place = (at: Vector3, yaw: number, tilt: number, width: number, length: number, tint: Color) => {
+      const kind = kinds[Math.floor(random() * SLAB_KINDS)]!;
+      const turn = new Quaternion().setFromEuler(new Euler((random() - 0.5) * tilt, yaw, (random() - 0.5) * tilt, 'YXZ'));
+      kind.matrices.push(new Matrix4().compose(at, turn, new Vector3(width, 1, length)));
+      kind.tints.push(tint);
     };
-    for (let i = 1; i < road.length; i++) {
-      const a = road[i - 1]!;
-      const b = road[i]!;
-      const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-      const count = Math.floor(distance(a, b) / 0.8);
-      for (let k = 0; k < count; k++) {
-        for (const lane of [-1, 0, 1]) {
-          if (this.#random() < 0.24) continue;
-          const c = lerpVec(a, b, (k + 0.5) / count);
-          const offset = lane * 0.86 + (this.#random() - 0.5) * 0.12;
-          const p = vec(c.x + Math.cos(yaw) * offset, c.z - Math.sin(yaw) * offset);
-          if (distanceToUnion(p, this.#zone.ground) > -0.3) continue;
-          place(new Vector3(p.x, 0.015, p.z), yaw + (this.#random() - 0.5) * 0.14, 0, 0.86 + this.#random() * 0.2);
-        }
+    const tone = (): Color => new Color(PALETTE.stone[Math.floor(random() * 3)]!).lerp(new Color(PALETTE.stoneDark), 0.12 + random() * 0.34);
+
+    const curve = new CatmullRomCurve3(road.map((p) => new Vector3(p.x, 0, p.z)), false, 'centripetal');
+    const rows = Math.floor(curve.getLength() / ROW);
+    for (let row = 0; row < rows; row++) {
+      const t = (row + 0.5) / rows;
+      const [c, ahead] = [curve.getPointAt(t), curve.getTangentAt(t)];
+      const yaw = Math.atan2(ahead.x, ahead.z);
+      let across = -LANES / 2 + (row % 2 ? 0.28 : -0.1);
+      for (let lane = 0; lane < LANES; lane++) {
+        const width = 0.8 + random() * 0.32;
+        const middle = across + width / 2;
+        across += width + 0.05;
+        const margin = Math.abs(middle) / (LANES / 2);
+        const p = vec(c.x + Math.cos(yaw) * middle, c.z - Math.sin(yaw) * middle);
+        if (random() < 0.06 + 0.42 * margin ** 3) continue;
+        if (distanceToUnion(p, ground) > -0.35 || distance(p, scenery.dial) < scenery.dial.radius + 0.45) continue;
+        const sunk = random() * 0.03 * (1 + margin);
+        place(new Vector3(p.x, 0.012 - sunk, p.z), yaw + (random() - 0.5) * 0.05, 0.02 + 0.03 * margin, width, ROW - 0.05, tone());
       }
     }
-    for (let k = 0; k < 14; k++) {
-      const t = 0.24 + k / 17;
+    for (let k = 0; k < 16; k++) {
+      const t = 0.3 + (k / 16) * 0.9;
       const p = lerpVec(exit, scenery.clock, t);
-      const spread = (this.#random() - 0.5) * 2.4;
-      place(new Vector3(p.x + spread, 0.1 + t * 1.6 + this.#random() * 0.5, p.z - spread), this.#random() * 3, 0.15 + this.#random() * 0.5, 0.7 + this.#random() * 0.4);
+      const side = (random() - 0.5) * 2.6;
+      place(new Vector3(p.x + side, 0.1 + t * 1.5 + random() * 0.6, p.z - side), random() * 3, 0.3 + t * 0.6, 0.7 + random() * 0.5, 0.7 + random() * 0.4, tone());
     }
-    const slab = part(new BoxGeometry(0.78, 0.09, 0.74), 0xffffff);
-    const slabs = new InstancedMesh(slab, this.#solid, matrices.length);
-    matrices.forEach((m, i) => {
-      slabs.setMatrixAt(i, m);
-      slabs.setColorAt(i, tint[i]!);
-    });
-    slabs.receiveShadow = true;
-    slabs.castShadow = true;
-    slabs.frustumCulled = false;
-    this.root.add(slabs);
+    for (const { matrices, tints } of kinds) {
+      const slabs = new InstancedMesh(slabGeometry(random), inTheAir(toonMaterial({ rimStrength: 0.15 }), { painted: true }), matrices.length);
+      matrices.forEach((m, i) => {
+        slabs.setMatrixAt(i, m);
+        slabs.setColorAt(i, tints[i]!);
+      });
+      slabs.receiveShadow = true;
+      slabs.computeBoundingSphere();
+      this.root.add(slabs);
+    }
+
+    const dial = new Mesh(floorDialGeometry(scenery.dial.radius, random), inTheAir(toonMaterial({ rimStrength: 0.15 }), { painted: true }));
+    dial.position.set(scenery.dial.x, 0, scenery.dial.z);
+    dial.rotation.y = Math.PI / 4;
+    dial.receiveShadow = true;
+    this.root.add(dial);
   }
 
   #addObstacles(): void {
-    for (const o of this.#zone.obstacles) {
-      const model = OBSTACLE_MODELS[o.model];
-      if (!model) throw new Error(`Obstáculo sem modelo: "${o.model}"`);
-      const b = o.b ?? o.a;
-      const yaw = o.b ? -Math.atan2(b.z - o.a.z, b.x - o.a.x) : this.#random() * 6;
-      this.#add(model(o, this.#random), new Vector3((o.a.x + b.x) / 2, 0, (o.a.z + b.z) / 2), yaw);
-    }
-  }
-
-  #addGroves(): void {
-    const taken: Vec2[] = [];
-    for (const grove of this.#zone.scenery.groves) {
-      for (let i = 0; i < 26; i++) {
-        const angle = this.#random() * Math.PI * 2;
-        const d = Math.sqrt(this.#random()) * (grove.radius - 0.3);
-        const p = vec(grove.x + Math.cos(angle) * d, grove.z + Math.sin(angle) * d);
-        const fromPath = distanceToUnion(p, this.#zone.ground);
-        const tree = fromPath > 1.1;
-        if (fromPath < 0.35 || taken.some((q) => distance(p, q) < (tree ? 1.5 : 0.9))) continue;
-        taken.push(p);
-        const at = new Vector3(p.x, 0, p.z);
-        if (tree) this.#add(treeGeometry(this.#random, this.#random() < 0.2), at, 0, 0.85 + this.#random() * 0.5);
-        else this.#add(bushGeometry(this.#random), at, this.#random() * 6, 0.9 + this.#random() * 0.5);
-      }
-    }
-  }
-
-  #addGrass(): void {
-    const blade = (x: number, lean: number) =>
-      part(new ConeGeometry(0.045, 0.34, 3), 0xffffff, { at: [x, 0.15, 0], rotate: [0, 0, lean] });
-    const tuft = merge([blade(-0.08, 0.3), blade(0, 0), blade(0.08, -0.32)]);
-    const flower = merge([
-      part(new ConeGeometry(0.02, 0.3, 3), PALETTE.grassMid, { at: [0, 0.15, 0] }),
-      part(new ConeGeometry(0.075, 0.12, 5), PALETTE.time, { at: [0, 0.34, 0], rotate: [Math.PI, 0, 0] }),
-    ]);
-    const scatter = (count: number, minRoad: number): Matrix4[] => {
-      const list: Matrix4[] = [];
-      for (let tries = 0; list.length < count && tries < count * 12; tries++) {
-        const g = this.#land[Math.floor(this.#random() * this.#land.length)]!;
-        const c = lerpVec(g.a, g.b, this.#random());
-        const p = vec(c.x + (this.#random() - 0.5) * 2 * g.radius, c.z + (this.#random() - 0.5) * 2 * g.radius);
-        if (distanceToUnion(p, this.#land) > 0 || this.#distanceToRoad(p) < minRoad) continue;
-        const size = 0.7 + this.#random() * 0.7;
-        const spin = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), this.#random() * 6);
-        list.push(new Matrix4().compose(new Vector3(p.x, 0, p.z), spin, new Vector3(size, size, size)));
-      }
-      return list;
-    };
-    const tufts = scatter(520, 2);
-    const grass = new InstancedMesh(tuft, this.#solid, tufts.length);
-    tufts.forEach((m, i) => {
-      grass.setMatrixAt(i, m);
-      grass.setColorAt(i, new Color(i % 3 ? PALETTE.grassMid : PALETTE.grassLight).multiplyScalar(1.25));
-    });
-    const blooms = scatter(70, 2.2);
-    const flowers = new InstancedMesh(flower, new MeshBasicMaterial({ vertexColors: true }), blooms.length);
-    blooms.forEach((m, i) => flowers.setMatrixAt(i, m));
-    for (const mesh of [grass, flowers]) {
-      mesh.frustumCulled = false;
-      this.root.add(mesh);
-    }
+    this.#addSolid(
+      this.#zone.obstacles.map((o) => {
+        const model = OBSTACLE_MODELS[o.model];
+        if (!model) throw new Error(`Obstáculo sem modelo: "${o.model}"`);
+        const b = o.b ?? o.a;
+        const yaw = o.b ? -Math.atan2(b.z - o.a.z, b.x - o.a.x) : this.#random() * 6;
+        return model(o, this.#random).rotateY(yaw).translate((o.a.x + b.x) / 2, 0, (o.a.z + b.z) / 2);
+      }),
+    );
   }
 
   #addLamps(): void {
-    const pole = lampGeometry();
-    const flame = part(new BoxGeometry(0.24, 0.34, 0.24), 0xffe2a0);
-    const lit = new MeshBasicMaterial({ vertexColors: true });
-    const poolGeometry = new PlaneGeometry(6, 6).rotateX(-Math.PI / 2);
+    const { lamps } = this.#zone.scenery;
+    const lamp = lampGeometry();
+    this.#addSolid(lamps.map(({ x, z }) => lamp.clone().rotateY(this.#random() * 6).translate(x, 0, z)));
+    const poolGeometry = new PlaneGeometry(7, 7).rotateX(-Math.PI / 2);
     const poolMaterial = new MeshBasicMaterial({
       map: glowTexture(),
       color: PALETTE.gold,
@@ -267,86 +162,25 @@ export class ZoneView {
       blending: AdditiveBlending,
       depthWrite: false,
     });
-    for (const { x, z } of this.#zone.scenery.lamps) {
-      this.#add(pole, new Vector3(x, 0, z), this.#random());
-      this.#add(flame, new Vector3(x, 2.6, z), 0, 1, 0, lit).castShadow = false;
-      const glow = glowSprite(PALETTE.gold, 3.4, 0.5);
-      glow.position.set(x, 2.6, z);
+    for (const { x, z } of lamps) {
+      const glow = glowSprite(PALETTE.gold, 3, 0.34);
+      glow.position.set(x, LAMP_LIGHT, z);
       const pool = new Mesh(poolGeometry, poolMaterial);
-      pool.position.set(x, 0.09, z);
+      pool.position.set(x, 0.1, z);
       this.root.add(glow, pool);
     }
   }
 
   #addRuins(): void {
-    for (const r of this.#zone.scenery.ruins) {
-      const model = RUIN_MODELS[r.model];
-      if (!model) throw new Error(`Ruína sem modelo: "${r.model}"`);
-      this.#add(model(), new Vector3(r.x, r.y, r.z), MathUtils.degToRad(r.yaw), r.scale, MathUtils.degToRad(r.tilt));
-    }
-  }
-
-  #addClock(): [Mesh, Mesh] {
-    const { x, y, z, radius } = this.#zone.scenery.clock;
-    const face = new Group();
-    face.position.set(x, y, z);
-    face.rotation.set(-0.42, Math.PI / 4, 0.12, 'YXZ');
-    const metal = new MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x7a4c12, emissiveIntensity: 0.7 });
-    const hour = new Mesh(clockHandGeometry(radius * 0.5, radius * 0.06), metal);
-    const minute = new Mesh(clockHandGeometry(radius * 0.76, radius * 0.045), metal);
-    hour.position.z = 0.1;
-    minute.position.z = 0.25;
-    const glow = glowSprite(PALETTE.violet, radius * 4.4, 0.55);
-    glow.position.z = -1.5;
-    face.add(glow, new Mesh(clockFaceGeometry(radius), metal), hour, minute);
-    this.root.add(face);
-    return [hour, minute];
-  }
-
-  /** A Fratura: uma fenda fechada que se abre quando a zona fica segura. */
-  #addRift(): { mesh: Mesh; material: ShaderMaterial; light: PointLight } {
-    const { x, z } = this.#zone.exit;
-    const material = new ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uOpen: { value: 0 },
-        uViolet: { value: new Color(PALETTE.violet) },
-        uGold: { value: new Color(PALETTE.gold) },
-        uBlue: { value: new Color(PALETTE.timeBright) },
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime, uOpen; uniform vec3 uViolet, uGold, uBlue;
-        varying vec2 vUv;
-        ${NOISE_GLSL}
-        void main() {
-          // Borda rasgada: ruído que sobe devagar, como vidro a partir ao contrário.
-          float jag = (noise(vec2(vUv.y * 5.0, uTime * 0.7)) - 0.5) * 0.3 + (noise(vec2(vUv.y * 17.0, uTime * 1.6)) - 0.5) * 0.14;
-          float width = (1.0 - vUv.y * vUv.y) * 0.74;
-          float d = abs(vUv.x + jag * 0.7) / max(width, 0.001);
-          float depths = fbm(vec2(vUv.x * 1.6 + jag, vUv.y * 2.2 + uTime * 0.35));
-          vec3 inside = mix(uViolet * 0.16, uViolet, smoothstep(0.3, 0.7, depths));
-          inside += uBlue * smoothstep(0.62, 0.8, depths) * 0.7;
-          float rim = smoothstep(0.72, 0.93, d);
-          vec3 color = mix(inside, mix(uGold, uBlue, 0.3), rim);
-          float alpha = smoothstep(1.0, 0.93, d) * (0.75 + 0.25 * uOpen);
-          gl_FragColor = vec4(color * (0.75 + 0.45 * uOpen), alpha);
-          #include <colorspace_fragment>
-        }`,
-      transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
-    });
-    const mesh = new Mesh(new PlaneGeometry(2.6, 4.6), material);
-    mesh.position.set(x, 2.3, z);
-    mesh.rotation.y = Math.PI / 4;
-    const glow = glowSprite(PALETTE.violet, 7, 0.5);
-    glow.position.set(x, 2, z);
-    const light = new PointLight(PALETTE.violet, 14, 14, 1.6);
-    light.position.set(x + 0.8, 2.2, z + 0.8);
-    this.root.add(mesh, glow, light);
-    return { mesh, material, light };
+    this.#addSolid(
+      this.#zone.scenery.ruins.map((r) => {
+        const model = RUIN_MODELS[r.model];
+        if (!model) throw new Error(`Ruína sem modelo: "${r.model}"`);
+        const tilt = MathUtils.degToRad(r.tilt) * 0.6;
+        const turn = new Quaternion().setFromEuler(new Euler(tilt, MathUtils.degToRad(r.yaw), tilt * 0.6));
+        return model(this.#random).applyMatrix4(new Matrix4().compose(new Vector3(r.x, r.y, r.z), turn, new Vector3(r.scale, r.scale, r.scale)));
+      }),
+      true,
+    );
   }
 }

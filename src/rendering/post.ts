@@ -1,0 +1,168 @@
+import {
+  type Camera, Color, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, type Scene, ShaderMaterial, Vector2, WebGLRenderTarget,
+  type WebGLRenderer,
+} from 'three';
+import { PALETTE } from '../assets/palette.ts';
+
+/** Cada nível tem metade do tamanho do anterior: o brilho espalha-se sem custar quase nada. */
+const LEVELS = 5;
+
+const VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+/** Reduz para metade com treze leituras: sem isto os pontos de luz pequenos tremiam. */
+const DOWN = /* glsl */ `
+  uniform sampler2D uSource; uniform vec2 uTexel; uniform float uFirst; varying vec2 vUv;
+  vec3 at(float x, float y) { return texture2D(uSource, vUv + vec2(x, y) * uTexel).rgb; }
+  void main() {
+    vec3 c = at(0.0, 0.0) * 0.125;
+    c += (at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0)) * 0.125;
+    c += (at(-2.0, 0.0) + at(2.0, 0.0) + at(0.0, -2.0) + at(0.0, 2.0)) * 0.0625;
+    c += (at(-2.0, -2.0) + at(2.0, -2.0) + at(-2.0, 2.0) + at(2.0, 2.0)) * 0.03125;
+    if (uFirst > 0.5) {
+      // Só o que passa do branco brilha, com entrada suave.
+      float peak = max(c.r, max(c.g, c.b));
+      float soft = clamp(peak - 0.72, 0.0, 0.6);
+      c *= max(soft * soft / 2.4, peak - 1.02) / max(peak, 1e-4);
+      c = min(c, vec3(6.0));
+    }
+    gl_FragColor = vec4(c, 1.0);
+  }`;
+
+const UP = /* glsl */ `
+  uniform sampler2D uSource, uFiner; uniform vec2 uTexel; varying vec2 vUv;
+  vec3 at(float x, float y) { return texture2D(uSource, vUv + vec2(x, y) * uTexel).rgb; }
+  void main() {
+    vec3 c = at(0.0, 0.0) * 4.0 + (at(-1.0, 0.0) + at(1.0, 0.0) + at(0.0, -1.0) + at(0.0, 1.0)) * 2.0;
+    c += at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0);
+    gl_FragColor = vec4(texture2D(uFiner, vUv).rgb + c / 16.0 * 0.92, 1.0);
+  }`;
+
+const FINAL = /* glsl */ `
+  uniform sampler2D uSource, uGlow; uniform float uBloom, uSlow, uGrey, uAspect; uniform vec3 uTint, uShade; varying vec2 vUv;
+  float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+  void main() {
+    vec2 centre = vUv - 0.5;
+    vec3 color = texture2D(uSource, vUv).rgb;
+    if (uSlow > 0.001) {
+      // O tempo a esticar: as cores separam-se um pouco para as bordas.
+      vec2 pull = centre * dot(centre, centre) * 0.034 * uSlow;
+      color.r = texture2D(uSource, vUv - pull).r;
+      color.b = texture2D(uSource, vUv + pull).b;
+    }
+    color += texture2D(uGlow, vUv).rgb * uBloom;
+
+    // Sombras frias e luzes quentes, como na pintura.
+    float l = luma(color);
+    color *= mix(vec3(0.93, 0.95, 1.1), vec3(1.05, 1.0, 0.93), smoothstep(0.04, 0.6, l));
+
+    // Mundo abrandado: tudo o que não brilha arrefece.
+    vec3 cold = mix(vec3(l), vec3(l) * uTint * 1.5, 0.65);
+    color = mix(color, cold, uSlow * 0.72 * (1.0 - smoothstep(0.7, 1.6, l)));
+    color = mix(color, vec3(l) * vec3(0.86, 0.84, 1.05), uGrey);
+
+    // Ombro suave no canal mais forte, para os tons não mudarem ao clarear.
+    float peak = max(color.r, max(color.g, color.b));
+    float mapped = peak < 0.62 ? peak : 0.62 + 0.38 * (1.0 - exp(-(peak - 0.62) / 0.38 * 0.8));
+    color *= mapped / max(peak, 1e-4);
+    color = mix(color, vec3(mapped), smoothstep(1.4, 5.0, peak) * 0.7);
+    color = mix(vec3(luma(color)), color, 1.08);
+
+    float edge = length(centre * vec2(mix(1.0, uAspect, 0.35), 1.0)) * 1.25;
+    color = mix(color, color * uShade, smoothstep(0.42, 1.02, edge) * (0.72 + 0.28 * uSlow));
+    gl_FragColor = vec4(max(color, 0.0), 1.0);
+    #include <colorspace_fragment>
+    // Um grão mínimo desfaz as faixas nos degradês escuros.
+    gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  }`;
+
+const pass = (fragmentShader: string, uniforms: ShaderMaterial['uniforms']): ShaderMaterial =>
+  new ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+
+/** Luz final: a cena é desenhada com cores acima do branco, que aqui se transformam em brilho. */
+export class PostProcess {
+  /** 0 = normal, 1 = mundo abrandado. */
+  slow = 0;
+  /** 0 = normal, 1 = sem cor (derrota). */
+  grey = 0;
+  bloom = true;
+  readonly #renderer: WebGLRenderer;
+  readonly #camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  readonly #quad = new Mesh(new PlaneGeometry(2, 2));
+  readonly #scene: WebGLRenderTarget;
+  readonly #down: WebGLRenderTarget[] = [];
+  readonly #up: WebGLRenderTarget[] = [];
+  readonly #downPass = pass(DOWN, { uSource: { value: null }, uTexel: { value: new Vector2() }, uFirst: { value: 0 } });
+  readonly #upPass = pass(UP, { uSource: { value: null }, uFiner: { value: null }, uTexel: { value: new Vector2() } });
+  readonly #finalPass = pass(FINAL, {
+    uSource: { value: null },
+    uGlow: { value: null },
+    uBloom: { value: 1 },
+    uSlow: { value: 0 },
+    uGrey: { value: 0 },
+    uAspect: { value: 1 },
+    uTint: { value: new Color(PALETTE.time) },
+    uShade: { value: new Color(0x5a4f9c) },
+  });
+
+  constructor(renderer: WebGLRenderer) {
+    this.#renderer = renderer;
+    this.#quad.frustumCulled = false;
+    const flat = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false } as const;
+    this.#scene = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, stencilBuffer: true, minFilter: LinearFilter, magFilter: LinearFilter });
+    for (let i = 0; i < LEVELS; i++) {
+      this.#down.push(new WebGLRenderTarget(1, 1, flat));
+      if (i < LEVELS - 1) this.#up.push(new WebGLRenderTarget(1, 1, flat));
+    }
+  }
+
+  resize(width: number, height: number): void {
+    this.#scene.setSize(width, height);
+    for (let i = 0; i < LEVELS; i++) {
+      const size = [width, height].map((v) => Math.max(2, v >> (i + 1))) as [number, number];
+      this.#down[i]!.setSize(...size);
+      this.#up[i]?.setSize(...size);
+    }
+    this.#finalPass.uniforms.uAspect!.value = width / height;
+  }
+
+  render(scene: Scene, camera: Camera): void {
+    this.#renderer.setRenderTarget(this.#scene);
+    this.#renderer.render(scene, camera);
+    if (this.bloom) this.#spreadGlow();
+    const { uSource, uGlow, uBloom, uSlow, uGrey } = this.#finalPass.uniforms;
+    uSource!.value = this.#scene.texture;
+    uGlow!.value = this.bloom ? this.#up[0]!.texture : null;
+    uBloom!.value = this.bloom ? 0.62 : 0;
+    uSlow!.value = this.slow;
+    uGrey!.value = this.grey;
+    this.#draw(this.#finalPass, null);
+  }
+
+  #spreadGlow(): void {
+    const { uniforms: down } = this.#downPass;
+    let source = this.#scene;
+    this.#down.forEach((target, i) => {
+      down.uSource!.value = source.texture;
+      down.uTexel!.value.set(1 / source.width, 1 / source.height);
+      down.uFirst!.value = i === 0 ? 1 : 0;
+      this.#draw(this.#downPass, target);
+      source = target;
+    });
+    const { uniforms: up } = this.#upPass;
+    for (let i = LEVELS - 2; i >= 0; i--) {
+      up.uSource!.value = source.texture;
+      up.uFiner!.value = this.#down[i]!.texture;
+      up.uTexel!.value.set(1 / source.width, 1 / source.height);
+      this.#draw(this.#upPass, this.#up[i]!);
+      source = this.#up[i]!;
+    }
+  }
+
+  #draw(material: ShaderMaterial, target: WebGLRenderTarget | null): void {
+    this.#quad.material = material;
+    this.#renderer.setRenderTarget(target);
+    this.#renderer.render(this.#quad, this.#camera);
+  }
+}

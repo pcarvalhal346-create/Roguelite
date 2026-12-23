@@ -1,6 +1,6 @@
 import {
   BufferAttribute, type BufferGeometry, CatmullRomCurve3, Color, Euler, LatheGeometry, Matrix4, Quaternion,
-  BufferGeometry as Geometry, Shape, ShapeGeometry, Vector2, Vector3,
+  BufferGeometry as Geometry, Shape, ShapeGeometry, ShapeUtils, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -157,4 +157,119 @@ export function ellipse(cx: number, cy: number, rx: number, ry: number, count = 
     const a = (i / count) * Math.PI * 2;
     return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
   });
+}
+
+/** Malha de triângulos soltos, com faces planas. */
+export function facets(positions: number[]): BufferGeometry {
+  const geometry = new Geometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Pedra talhada: caixa com todas as arestas cortadas. `chip` desvia os cantos, para nenhuma sair igual. */
+export function bevelBox(width: number, height: number, depth: number, bevel = 0.04, chip = 0, random: () => number = Math.random): BufferGeometry {
+  const half = [width / 2, height / 2, depth / 2] as const;
+  const b = Math.min(bevel, ...half.map((v) => v * 0.8));
+  const points: Vector3[] = [];
+  for (let i = 0; i < 8; i++) {
+    const sign = [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1] as const;
+    const nudge = new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(chip * 2);
+    for (let axis = 0; axis < 3; axis++) {
+      points.push(new Vector3(...(half.map((v, k) => sign[k]! * (k === axis ? v : v - b)) as [number, number, number])).add(nudge));
+    }
+  }
+  const positions: number[] = [];
+  const normal = new Vector3();
+  const triangle = (a: Vector3, c: Vector3, d: Vector3) => {
+    normal.crossVectors(c.clone().sub(a), d.clone().sub(a));
+    // A caixa é convexa à volta da origem: isso chega para saber que lado é o de fora.
+    const outward = normal.dot(a.clone().add(c).add(d)) > 0;
+    for (const p of outward ? [a, c, d] : [a, d, c]) positions.push(p.x, p.y, p.z);
+  };
+  const at = (corner: number, axis: number) => points[corner * 3 + axis]!;
+  for (let axis = 0; axis < 3; axis++) {
+    const [u, v] = [1 << (axis + 1) % 3, 1 << (axis + 2) % 3];
+    for (const side of [0, 1 << axis]) {
+      const face = [side, side | u, side | u | v, side | v].map((c) => at(c, axis));
+      triangle(face[0]!, face[1]!, face[2]!);
+      triangle(face[0]!, face[2]!, face[3]!);
+      // Aresta entre esta face e a do eixo seguinte.
+      const next = (axis + 1) % 3;
+      for (const other of [0, u]) {
+        const [p, q] = [side | other, side | other | v];
+        triangle(at(p, axis), at(q, axis), at(q, next));
+        triangle(at(p, axis), at(q, next), at(p, next));
+      }
+    }
+  }
+  for (let i = 0; i < 8; i++) triangle(at(i, 0), at(i, 1), at(i, 2));
+  return facets(positions);
+}
+
+/** Placa com o contorno dado (plano XY) e a face da frente biselada, de z = 0 a z = `depth`. Não tem fundo. */
+export function bevelPrism(outline: readonly (readonly [number, number])[], depth: number, bevel = 0.03): BufferGeometry {
+  let points = outline.map(([x, y]) => new Vector2(x, y));
+  if (ShapeUtils.area(points) < 0) points = points.reverse();
+  const count = points.length;
+  const edge = (i: number) => {
+    const d = points[(i + 1) % count]!.clone().sub(points[i]!).normalize();
+    return new Vector2(-d.y, d.x);
+  };
+  const inner = points.map((p, i) => {
+    const [a, b] = [edge((i + count - 1) % count), edge(i)];
+    const direction = a.clone().add(b);
+    return p.clone().addScaledVector(direction, bevel / Math.max(0.5, 1 + a.dot(b)));
+  });
+  const positions: number[] = [];
+  const quad = (a: Vector2, b: Vector2, za: number, c: Vector2, d: Vector2, zc: number) =>
+    positions.push(a.x, a.y, za, b.x, b.y, za, d.x, d.y, zc, a.x, a.y, za, d.x, d.y, zc, c.x, c.y, zc);
+  for (let i = 0; i < count; i++) {
+    const j = (i + 1) % count;
+    quad(points[i]!, points[j]!, 0, points[i]!, points[j]!, depth - bevel);
+    quad(points[i]!, points[j]!, depth - bevel, inner[i]!, inner[j]!, depth);
+  }
+  for (const face of ShapeUtils.triangulateShape(inner, [])) {
+    for (const i of face) positions.push(inner[i!]!.x, inner[i!]!.y, depth);
+  }
+  return facets(positions);
+}
+
+/** Pedaço de anel entre dois raios, para `bevelPrism`. Os ângulos medem-se a partir do eixo X. */
+export function arcOutline(inner: number, outer: number, from: number, to: number, steps = 4): [number, number][] {
+  const arc = (r: number, a: number, b: number) =>
+    Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+      const t = a + ((b - a) * i) / steps;
+      return [Math.cos(t) * r, Math.sin(t) * r];
+    });
+  return [...arc(outer, from, to), ...arc(inner, to, from)];
+}
+
+/**
+ * Peça torneada em que cada anel pode variar com o ângulo: caneluras, topos partidos, rochas.
+ * Os anéis vão de baixo para cima e as faces são planas.
+ */
+export function turned(rings: readonly ((angle: number, k: number) => readonly [radius: number, y: number])[], sides: number, capped = true): BufferGeometry {
+  const points = rings.map((ring) =>
+    Array.from({ length: sides }, (_, k) => {
+      const a = (k / sides) * Math.PI * 2;
+      const [r, y] = ring(a, k);
+      return new Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+    }),
+  );
+  const positions: number[] = [];
+  const push = (...corners: Vector3[]) => corners.forEach((p) => positions.push(p.x, p.y, p.z));
+  for (let j = 0; j + 1 < points.length; j++) {
+    for (let k = 0; k < sides; k++) {
+      const n = (k + 1) % sides;
+      const [a, b, c, d] = [points[j]![k]!, points[j]![n]!, points[j + 1]![k]!, points[j + 1]![n]!];
+      push(a, c, b, b, c, d);
+    }
+  }
+  if (capped) {
+    const top = points.at(-1)!;
+    const middle = top.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(sides);
+    for (let k = 0; k < sides; k++) push(middle, top[(k + 1) % sides]!, top[k]!);
+  }
+  return facets(positions);
 }

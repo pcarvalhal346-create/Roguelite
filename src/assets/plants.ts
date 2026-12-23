@@ -1,0 +1,204 @@
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, Vector3 } from 'three';
+import { merge, part, taperedTube, type Triple, withOutlineNormals } from './geometry.ts';
+import { PALETTE } from './palette.ts';
+
+type Random = () => number;
+
+/** `solid` leva contorno; `leaves` são as folhas soltas que lhe quebram a silhueta. */
+export interface Plant {
+  solid: BufferGeometry;
+  full: BufferGeometry;
+}
+
+interface Foliage {
+  low: number;
+  high: number;
+  light: number;
+}
+
+const FOLIAGE = {
+  green: { low: 0x1f6b62, high: 0x5fb35a, light: 0xb2dc68 },
+  teal: { low: 0x1f5672, high: 0x3d9f88, light: 0x86d6a4 },
+  gold: { low: 0x8f7a45, high: 0xe0bd55, light: 0xffeb9a },
+  violet: { low: 0x463a8c, high: 0x8f78d6, light: 0xcdb9ff },
+} satisfies Record<string, Foliage>;
+
+/** Triângulos soltos com normal e cor próprias. Fazer cada folha com `part` seria lento. */
+class LeafBuilder {
+  readonly #position: number[] = [];
+  readonly #normal: number[] = [];
+  readonly #color: number[] = [];
+  readonly #glow: number[] = [];
+
+  triangle(a: Vector3, b: Vector3, c: Vector3, normal: Vector3, base: Color, tip: Color = base, glow = 0): void {
+    for (const [p, color] of [[a, base], [b, base], [c, tip]] as const) {
+      this.#position.push(p.x, p.y, p.z);
+      this.#normal.push(normal.x, normal.y, normal.z);
+      this.#color.push(color.r, color.g, color.b);
+      this.#glow.push(glow, 0);
+    }
+  }
+
+  build(): BufferGeometry {
+    const geometry = new BufferGeometry();
+    const set = (name: string, data: number[], size: number) =>
+      geometry.setAttribute(name, new BufferAttribute(new Float32Array(data), size));
+    set('position', this.#position, 3);
+    set('normal', this.#normal, 3);
+    set('color', this.#color, 3);
+    set('aFx', this.#glow, 2);
+    return geometry;
+  }
+}
+
+type Puff = readonly [x: number, y: number, z: number, radius: number];
+
+/** Copa em tufos: bolas irregulares com luz de conjunto, e folhas largas por cima, como pinceladas. */
+function canopy(puffs: readonly Puff[], { low, high, light }: Foliage, leafCount: number, leafSize: number, random: Random): Plant {
+  const centre = new Vector3();
+  for (const [x, y, z] of puffs) centre.add(new Vector3(x, y, z).divideScalar(puffs.length));
+  const bottom = Math.min(...puffs.map(([, y, , r]) => y - r * 0.8));
+  const top = Math.max(...puffs.map(([, y, , r]) => y + r * 0.8));
+  centre.y -= (top - bottom) * 0.12;
+  const colors = [new Color(low), new Color(high), new Color(light)] as const;
+  /** Escuro por baixo, vivo ao meio, claro no topo. */
+  const shade = (y: number, lift = 0): Color => {
+    const t = Math.min(1, Math.max(0, (y - bottom) / (top - bottom) + lift));
+    return t < 0.62 ? colors[0].clone().lerp(colors[1], t / 0.62) : colors[1].clone().lerp(colors[2], ((t - 0.62) / 0.38) * 0.55);
+  };
+  /** Mistura da normal do tufo com a da copa inteira: a luz desenha a copa, não cada bola. */
+  const soften = (p: Vector3, own: Vector3) => own.clone().lerp(p.clone().sub(centre).normalize(), 0.42).normalize();
+
+  const solids = puffs.map(([x, y, z, r]) => {
+    const ball = part(new IcosahedronGeometry(r, 1), high, { at: [x, y, z], scale: 1 });
+    const position = ball.getAttribute('position');
+    const normal = ball.getAttribute('normal');
+    const color = ball.getAttribute('color');
+    const [p, own, middle] = [new Vector3(), new Vector3(), new Vector3(x, y, z)];
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i).sub(middle);
+      own.copy(p).normalize();
+      const bump = 1 + 0.09 * Math.sin(own.x * 7 + x * 9 + r * 20) + 0.08 * Math.sin(own.z * 8 + own.y * 6 + z * 7);
+      p.multiplyScalar(bump);
+      p.y *= 0.84;
+      p.add(middle);
+      position.setXYZ(i, p.x, p.y, p.z);
+      const n = soften(p, own);
+      normal.setXYZ(i, n.x, n.y, n.z);
+      shade(p.y).toArray(color.array, i * 3);
+    }
+    return ball;
+  });
+
+  const leaves = new LeafBuilder();
+  const [dir, side, along] = [new Vector3(), new Vector3(), new Vector3()];
+  for (let made = 0, tries = 0; made < leafCount && tries < leafCount * 6; tries++) {
+    const [x, y, z, r] = puffs[Math.floor(random() * puffs.length)]!;
+    dir.set(random() - 0.5, random() * 0.9 - 0.32, random() - 0.5).normalize();
+    const at = new Vector3(dir.x * r, dir.y * r * 0.84, dir.z * r).multiplyScalar(1.02).add(new Vector3(x, y, z));
+    if (puffs.some(([px, py, pz, pr]) => Math.hypot(at.x - px, (at.y - py) / 0.84, at.z - pz) < pr * 0.97)) continue;
+    made++;
+    const normal = soften(at, dir);
+    const color = shade(at.y, random() * 0.26 - 0.06);
+    const dark = color.clone().multiplyScalar(0.86);
+    side.set(random() - 0.5, random() - 0.5, random() - 0.5).cross(dir).normalize();
+    along.crossVectors(dir, side);
+    // Três folhas abertas em leque, um pouco levantadas da copa.
+    const spin = random() * 6;
+    for (let k = 0; k < 3; k++) {
+      const a = spin + (k - 1) * 0.95;
+      const size = leafSize * (0.8 + random() * 0.5);
+      const out = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(along, Math.sin(a)).addScaledVector(dir, 0.32).normalize();
+      const wide = new Vector3().crossVectors(out, dir).normalize().multiplyScalar(size * 0.3);
+      const middle = at.clone().addScaledVector(out, size * 0.45);
+      const tip = at.clone().addScaledVector(out, size);
+      leaves.triangle(at, middle.clone().add(wide), tip, normal, dark, color);
+      leaves.triangle(at, middle.clone().sub(wide), tip, normal, dark, color);
+    }
+  }
+  const solid = merge(solids);
+  return { solid, full: merge([solid, leaves.build()]) };
+}
+
+function trunk(height: number, lean: number, branches: readonly Triple[], random: Random): BufferGeometry {
+  const bend = (t: number): Triple => [lean * t * t, height * t, Math.sin(t * 3) * 0.09];
+  const pieces = [
+    part(taperedTube([bend(0), bend(0.35), bend(0.7), bend(1)], (t) => 0.17 * (1 - t * 0.55) + 0.12 * (1 - t) ** 6, { segments: 6, sides: 7 }), PALETTE.bark, { top: PALETTE.barkLight }),
+  ];
+  const fork = bend(0.62);
+  for (const [x, y, z] of branches) {
+    pieces.push(
+      part(taperedTube([fork, [fork[0] + (x - fork[0]) * 0.55, fork[1] + (y - fork[1]) * 0.3, z * 0.55], [x, y, z]], (t) => 0.095 - 0.05 * t, { segments: 4, sides: 5 }), PALETTE.bark, { top: PALETTE.barkLight }),
+    );
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + random();
+    const d = 0.36 + random() * 0.12;
+    pieces.push(part(taperedTube([[0, 0.24, 0], [Math.cos(a) * d * 0.5, 0.09, Math.sin(a) * d * 0.5], [Math.cos(a) * d, -0.05, Math.sin(a) * d]], (t) => 0.1 - 0.07 * t, { segments: 3, sides: 5 }), PALETTE.bark));
+  }
+  return merge(pieces);
+}
+
+export type TreeKind = keyof typeof FOLIAGE;
+
+/** Duas silhuetas: copa larga em guarda-sol, e copa alta em chama. */
+export function treePlant(kind: TreeKind, random: Random): Plant {
+  const tall = kind === 'teal' || kind === 'gold';
+  const height = tall ? 1.9 : 1.75;
+  const lean = tall ? 0.16 : -0.22;
+  const puffs: Puff[] = tall
+    ? [[lean, height + 0.15, 0, 0.86], [lean + 0.5, height - 0.3, 0.25, 0.62], [lean - 0.55, height - 0.22, 0.1, 0.64], [lean + 0.05, height - 0.3, -0.5, 0.6], [lean - 0.05, height + 0.95, 0.02, 0.62], [lean + 0.03, height + 1.5, 0, 0.36]]
+    : [[lean, height + 0.5, 0, 0.9], [lean + 0.82, height + 0.12, 0.15, 0.68], [lean - 0.78, height + 0.05, 0.3, 0.66], [lean + 0.2, height + 0.05, -0.78, 0.66], [lean + 0.12, height - 0.02, 0.76, 0.6], [lean - 0.4, height + 0.86, -0.25, 0.56]];
+  const branches = puffs.slice(1, 4).map(([x, y, z]): Triple => [x * 0.8, y - 0.1, z * 0.8]);
+  const crown = canopy(puffs, FOLIAGE[kind], 84, 0.34, random);
+  const wood = trunk(height, lean, branches, random);
+  return { solid: withOutlineNormals(merge([wood, crown.solid])), full: merge([wood, crown.full]) };
+}
+
+export function bushPlant(kind: TreeKind, random: Random): Plant {
+  const { solid, full } = canopy([[0, 0.28, 0, 0.42], [0.42, 0.2, 0.1, 0.32], [-0.38, 0.22, 0.12, 0.34], [0.06, 0.2, -0.32, 0.3]], FOLIAGE[kind], 34, 0.24, random);
+  return { solid: withOutlineNormals(solid), full };
+}
+
+/** Tufo de relva. A cor vem do chão: aqui só se guarda a altura de cada vértice, de 0 a 1. */
+export function grassTuft(random: Random, blades = 6): BufferGeometry {
+  const leaves = new LeafBuilder();
+  const up = new Vector3(0, 1, 0);
+  const [base, tip] = [new Color(0, 0, 0), new Color(1, 1, 1)];
+  const middle = new Color(0.55, 0.55, 0.55);
+  for (let i = 0; i < blades; i++) {
+    const a = (i / blades) * Math.PI * 2 + random();
+    const root = new Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(0.05 + random() * 0.09);
+    const height = 0.2 + random() * 0.15;
+    const wide = new Vector3(-Math.sin(a + 0.6), 0, Math.cos(a + 0.6)).multiplyScalar(0.034);
+    const knee = root.clone().add(new Vector3(Math.cos(a) * 0.05, height * 0.6, Math.sin(a) * 0.05));
+    const end = root.clone().add(new Vector3(Math.cos(a) * 0.15, height, Math.sin(a) * 0.15));
+    leaves.triangle(root.clone().add(wide), root.clone().sub(wide), knee, up, base, middle);
+    leaves.triangle(knee.clone().addScaledVector(wide, 0.7), knee.clone().addScaledVector(wide, -0.7), end, up, middle, tip);
+  }
+  return leaves.build();
+}
+
+/** Flores do tempo: pétalas com luz própria, viradas para cima, que é de onde a câmara as vê. */
+export function flowerCluster(color: number, heart: number, random: Random): BufferGeometry {
+  const leaves = new LeafBuilder();
+  const up = new Vector3(0, 1, 0);
+  const [petal, edge, stem] = [new Color(color), new Color(color).lerp(new Color(0xffffff), 0.45), new Color(PALETTE.grassDeep)];
+  const parts: BufferGeometry[] = [];
+  for (let f = 0; f < 3; f++) {
+    const turn = (f / 3) * Math.PI * 2 + random();
+    const at = new Vector3(Math.cos(turn) * 0.13 * (0.5 + random()), 0.2 + random() * 0.16, Math.sin(turn) * 0.13);
+    const size = 0.085 + random() * 0.03;
+    const root = new Vector3(at.x * 0.4, 0, at.z * 0.4);
+    leaves.triangle(root.clone().setX(root.x + 0.014), root.clone().setX(root.x - 0.014), at, up, stem);
+    for (let k = 0; k < 5; k++) {
+      const a = turn + (k / 5) * Math.PI * 2;
+      const point = (angle: number, d: number, y: number) => new Vector3(at.x + Math.cos(angle) * d, at.y + y, at.z + Math.sin(angle) * d);
+      const [left, right] = [point(a - 0.45, size * 0.72, 0.018), point(a + 0.45, size * 0.72, 0.018)];
+      leaves.triangle(at, left, right, up, petal, petal, 0.55);
+      leaves.triangle(left, right, point(a, size * 1.15, 0.03), up, petal, edge, 0.55);
+    }
+    parts.push(part(new CylinderGeometry(size * 0.26, size * 0.26, 0.012, 5), heart, { at: [at.x, at.y + 0.014, at.z], glow: 0.8 }));
+  }
+  return merge([leaves.build(), ...parts]);
+}

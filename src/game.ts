@@ -126,6 +126,7 @@ export class Game {
   }
 
   #render(alpha: number, frameDt: number): void {
+    if (this.view.quality.measure(frameDt)) this.#resized = true;
     if (this.#resized) {
       this.view.resize(this.#host.clientWidth, this.#host.clientHeight, window.devicePixelRatio);
       this.#resized = false;

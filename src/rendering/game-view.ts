@@ -2,7 +2,7 @@ import {
   Color, DirectionalLight, Group, HemisphereLight, PCFShadowMap, Scene, WebGLRenderer,
 } from 'three';
 import { createCharacter } from '../assets/index.ts';
-import { add, scale, type Vec2 } from '../core/math.ts';
+import { add, damp, distance, scale, type Vec2 } from '../core/math.ts';
 import view from '../data/view.json' with { type: 'json' };
 import type { Enemy } from '../entities/enemy.ts';
 import type { World } from '../world/world.ts';
@@ -13,16 +13,24 @@ import { Effects } from './effects.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
 import { TelegraphLayer } from './telegraphs.ts';
+import { PostProcess } from './post.ts';
+import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { ZoneView } from './zone-view.ts';
 
 /** Luz baixa, da frente-esquerda do ecrã: ilumina o lado das personagens que a câmara vê. */
 const SUN_OFFSET = { x: -5, y: 24, z: 19 };
+/** Folga para lá do ecrã, em metros: dá tempo à capa de assentar antes de se ver. */
+const OFFSCREEN = 3;
 const GHOST_INTERVAL = 0.05;
+/** Velocidade com que a cor do mundo muda quando ele abranda ou acaba. */
+const MOOD_SPEED = { slow: 14, back: 5, grey: 1.6 };
 
 /** Desenha um `World`. Lê o estado e ouve os eventos; nunca altera nada na simulação. */
 export class GameView {
   readonly camera = new CameraRig();
+  readonly quality = new AdaptiveQuality(matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
   readonly #renderer: WebGLRenderer;
+  readonly #post: PostProcess;
   readonly #scene = new Scene();
   readonly #actors = new Group();
   readonly #zone: ZoneView;
@@ -36,17 +44,18 @@ export class GameView {
   #world!: World;
   #time = 0;
   #ghostTimer = 0;
+  #size = { width: 1, height: 1, pixelRatio: 1 };
 
   constructor(canvas: HTMLCanvasElement, world: World) {
-    this.#renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    this.#renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
+    this.#post = new PostProcess(this.#renderer);
     this.#renderer.shadowMap.enabled = true;
     this.#renderer.shadowMap.type = PCFShadowMap;
     this.#scene.background = new Color(PALETTE.mistDeep);
     this.#zone = new ZoneView(world.zone);
     this.#scene.add(this.#zone.root, this.#actors);
-    this.#scene.add(new HemisphereLight(0xa9b4ff, 0x54406e, 1.75));
+    this.#scene.add(new HemisphereLight(0x9fb0ff, 0x5a4478, 1.5));
     this.#sun.castShadow = true;
-    this.#sun.shadow.mapSize.setScalar(view.shadowMapSize);
     this.#sun.shadow.bias = -0.0006;
     this.#sun.shadow.normalBias = 0.03;
     this.#scene.add(this.#sun, this.#sun.target);
@@ -69,13 +78,14 @@ export class GameView {
     this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, world.player.config.rewind.seconds, this.#effects.dialShape);
     for (const enemy of world.enemies) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing));
     this.#zone.reset();
+    this.#post.slow = this.#post.grey = 0;
     this.camera.snapTo(world.player.pos);
     this.#listen(world);
   }
 
   resize(width: number, height: number, pixelRatio: number): void {
-    this.#renderer.setPixelRatio(Math.min(pixelRatio, view.maxPixelRatio));
-    this.#renderer.setSize(width, height, false);
+    this.#size = { width, height, pixelRatio };
+    this.#applyQuality();
     this.camera.resize(width, height);
     const radius = this.camera.visibleRadius;
     const shadow = this.#sun.shadow.camera;
@@ -84,6 +94,26 @@ export class GameView {
     shadow.near = 1;
     shadow.far = 90;
     shadow.updateProjectionMatrix();
+  }
+
+  set qualityChoice(choice: QualityChoice) {
+    this.quality.choice = choice;
+    this.#applyQuality();
+  }
+
+  #applyQuality(): void {
+    const { width, height, pixelRatio } = this.#size;
+    const level = view.quality[this.quality.level];
+    this.#renderer.setPixelRatio(Math.min(pixelRatio, level.pixelRatio));
+    this.#renderer.setSize(width, height, false);
+    this.#post.resize(this.#renderer.domElement.width, this.#renderer.domElement.height);
+    this.#post.bloom = level.bloom;
+    this.#zone.density = level.grass;
+    const { shadow } = this.#sun;
+    if (shadow.mapSize.x === level.shadowMap) return;
+    shadow.mapSize.setScalar(level.shadowMap);
+    shadow.map?.dispose();
+    shadow.map = null;
   }
 
   /** `dt` é 0 em pausa: a cena continua visível mas nada se mexe. */
@@ -109,7 +139,8 @@ export class GameView {
         continue;
       }
       character.place(enemy.prevPos, enemy.pos, alpha, enemy.facing, 20, worldDt);
-      character.rig.update(enemyPose(enemy), worldDt);
+      character.visible = distance(enemy.pos, this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
+      if (character.visible) character.rig.update(enemyPose(enemy), worldDt);
     }
     this.#projectiles.update(this.#world.projectiles, alpha, this.#time);
     this.#telegraphs.update(this.#world.enemies, (e) => this.#enemies.get(e)!.position);
@@ -118,7 +149,15 @@ export class GameView {
     this.camera.update(this.#player.position, aim, dt);
     this.#zone.update(this.#time, dt, this.#player.position, this.#world.cleared);
     this.#followWithSun(this.#player.position);
-    this.#renderer.render(this.#scene, this.camera.camera);
+    this.#setMood(dt);
+    this.#post.render(this.#scene, this.camera.camera);
+  }
+
+  #setMood(dt: number): void {
+    const post = this.#post;
+    const slowed = this.#world.slowLeft > 0;
+    post.slow += ((slowed ? 1 : 0) - post.slow) * damp(slowed ? MOOD_SPEED.slow : MOOD_SPEED.back, dt);
+    post.grey += ((this.#world.player.alive ? 0 : 0.85) - post.grey) * damp(MOOD_SPEED.grey, dt);
   }
 
   positionOf(enemy: Enemy): Vec2 {
