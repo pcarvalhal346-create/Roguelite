@@ -34,11 +34,12 @@
   "enemies": [
     { "type": "warrior", "group": 1, "at": { "x": 0, "z": -12.5 }, "patrol": [{ "x": 1.4, "z": -9.5 }, { "x": -1.2, "z": -14 }] },
     { "type": "warrior", "group": 2, "at": { "x": -3, "z": -23 }, "patrol": [{ "x": -2, "z": -24 }, { "x": -6.5, "z": -20 }] },
-    { "type": "warrior", "group": 2, "at": { "x": 6.5, "z": -20 }, "patrol": [] },
-    { "type": "warrior", "group": 3, "at": { "x": -22, "z": -22 }, "patrol": [{ "x": -22, "z": -19 }, { "x": -20, "z": -26 }] },
-    { "type": "warrior", "group": 3, "at": { "x": -26, "z": -25.5 }, "patrol": [] },
-    { "type": "warrior", "group": 3, "at": { "x": -22.5, "z": -29.5 }, "patrol": [] },
-    { "type": "warrior", "group": 3, "at": { "x": -28, "z": -23 }, "patrol": [] }
+    { "type": "archer", "group": 2, "at": { "x": 5.5, "z": -24.5 }, "patrol": [] },
+    { "type": "warrior", "group": 3, "at": { "x": -20, "z": -20.5 }, "patrol": [{ "x": -22, "z": -19 }, { "x": -19, "z": -25 }] },
+    { "type": "warrior", "group": 3, "at": { "x": -25, "z": -26.5 }, "patrol": [] },
+    { "type": "warrior", "group": 3, "at": { "x": -21.5, "z": -29.5 }, "patrol": [] },
+    { "type": "archer", "group": 3, "at": { "x": -28.5, "z": -22 }, "patrol": [] },
+    { "type": "archer", "group": 3, "at": { "x": -22, "z": -17.5 }, "patrol": [] }
   ],
   "scenery": {
     "groves": [
