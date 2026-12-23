@@ -21,6 +21,16 @@ export const NOISE_GLSL = /* glsl */ `
 /** Vento comum a relva, árvores e flores. O tempo é atualizado uma vez por frame. */
 export const windUniforms = { uWindTime: { value: 0 } };
 
+const SWAY_GLSL = /* glsl */ `
+  if (uSway > 0.0) {
+    vec3 origin = modelMatrix[3].xyz;
+    #ifdef USE_INSTANCING
+      origin = instanceMatrix[3].xyz;
+    #endif
+    float gust = sin(uWindTime * 1.3 + origin.x * 0.35 + origin.z * 0.2) + 0.5 * sin(uWindTime * 2.9 + position.y * 1.7 + origin.x);
+    transformed.xz += vec2(0.8, 0.45) * gust * uSway * max(position.y - uSwayFrom, 0.0);
+  }`;
+
 let ramp: DataTexture | undefined;
 
 /** Três tons com passagens curtas: sombra, meio-tom e luz. É isto que dá o ar de animação. */
@@ -46,6 +56,8 @@ export interface ToonOptions {
   rimStrength?: number;
   /** Quanto o vento move os vértices, por metro de altura. */
   sway?: number;
+  /** Altura a partir da qual o vento se faz sentir. */
+  swayFrom?: number;
 }
 
 export interface ToonUniforms {
@@ -76,7 +88,7 @@ export function patchShader<M extends Material>(material: M, key: string, patch:
 export type ToonMaterial = MeshToonMaterial & { toon: ToonUniforms };
 
 /** Material base de tudo o que é sólido: tons lisos, recorte luminoso, metal e luz própria por vértice. */
-export function toonMaterial({ side, rim = 0x9fb4ff, rimStrength = 0.55, sway = 0 }: ToonOptions = {}): ToonMaterial {
+export function toonMaterial({ side, rim = 0x9fb4ff, rimStrength = 0.55, sway = 0, swayFrom = 0.4 }: ToonOptions = {}): ToonMaterial {
   const material = new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }) as ToonMaterial;
   if (side !== undefined) material.side = side;
   material.toon = { uHeat: { value: 1 }, uDissolve: { value: 0 } };
@@ -85,6 +97,7 @@ export function toonMaterial({ side, rim = 0x9fb4ff, rimStrength = 0.55, sway = 
     ...windUniforms,
     uRim: { value: new Color(rim).multiplyScalar(rimStrength) },
     uSway: { value: sway },
+    uSwayFrom: { value: swayFrom },
   };
   return patchShader(material, 'toon', (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -95,21 +108,14 @@ export function toonMaterial({ side, rim = 0x9fb4ff, rimStrength = 0.55, sway = 
         attribute vec2 aFx;
         varying vec2 vFx;
         varying vec3 vRest;
-        uniform float uSway, uWindTime;`,
+        uniform float uSway, uSwayFrom, uWindTime;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vFx = aFx;
         vRest = position;
-        if (uSway > 0.0) {
-          vec3 origin = modelMatrix[3].xyz;
-          #ifdef USE_INSTANCING
-            origin = instanceMatrix[3].xyz;
-          #endif
-          float gust = sin(uWindTime * 1.3 + origin.x * 0.35 + origin.z * 0.2) + 0.5 * sin(uWindTime * 2.9 + position.y * 1.7 + origin.x);
-          transformed.xz += vec2(0.8, 0.45) * gust * uSway * max(position.y - 0.4, 0.0);
-        }`,
+        ${SWAY_GLSL}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -162,6 +168,16 @@ export function outlineMaterial(width: number, color: number = PALETTE.outline, 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;\nuniform float uWidth, uDissolve;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aSmooth * uWidth * (1.0 - step(0.001, uDissolve));');
+  });
+}
+
+/** O mesmo vento do `toonMaterial`, para o contorno acompanhar a copa. */
+export function swayWithWind<M extends Material>(material: M, sway: number, swayFrom = 0.4): M {
+  return patchShader(material, 'sway', (shader) => {
+    Object.assign(shader.uniforms, windUniforms, { uSway: { value: sway }, uSwayFrom: { value: swayFrom } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uSway, uSwayFrom, uWindTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${SWAY_GLSL}`);
   });
 }
 

@@ -130,7 +130,10 @@ export interface SceneryConfig {
   groves: (Vec2 & { radius: number })[];
   lamps: Vec2[];
   ruins: (Vec2 & { model: string; y: number; yaw: number; tilt: number; scale: number })[];
+  /** Mostrador monumental, de pé atrás da Fratura. */
   clock: Vec2 & { y: number; radius: number };
+  /** Mostrador embutido no chão da última praça. */
+  dial: Vec2 & { radius: number };
 }
 
 export interface ZoneConfig {

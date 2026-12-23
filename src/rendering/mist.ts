@@ -1,29 +1,35 @@
-import { Color, type Material, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
-import { NOISE_GLSL, patchShader } from '../assets/materials.ts';
+import { Color, Group, type Material, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { patchShader, windUniforms } from '../assets/materials.ts';
+import { noiseTexture } from '../assets/noise.ts';
 import { PALETTE } from '../assets/palette.ts';
 
 const MIST_LEVEL = -13;
+/** Farrapos soltos à frente das falésias: é o que dá profundidade ao vazio. */
+const WISP_LEVEL = -4.2;
 /** Altura a que as falésias já desapareceram por completo na névoa. */
-const HIDDEN_AT = -6;
+const HIDDEN_AT = -7.5;
+
+/** Cor para dentro do shader, já em espaço linear. */
+export const glslColor = (hex: number): string => `vec3(${new Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
 
 const MIST_GLSL = /* glsl */ `
-  uniform float uMistTime; uniform vec3 uMistDeep; uniform vec3 uMistLight;
+  uniform sampler2D uNoise; uniform float uWindTime;
+  float mistBody(vec2 world, float pace) {
+    vec2 drift = vec2(uWindTime * 0.0012, -uWindTime * 0.002) * pace;
+    float warp = texture2D(uNoise, world * 0.0125 + drift).r;
+    float wide = texture2D(uNoise, world * 0.009 + warp * 0.17 - drift * 0.6).g;
+    float crest = texture2D(uNoise, world * 0.026 + warp * 0.25 + drift * 1.6).r;
+    return wide * 0.68 + crest * 0.32;
+  }
   vec3 mistColor(vec2 world) {
-    vec2 p = world * 0.07;
-    vec2 drift = vec2(uMistTime * 0.012, -uMistTime * 0.02);
-    float warp = fbm(p * 1.3 + drift);
-    float n = fbm(p + warp * 1.6 - drift * 0.6);
-    return mix(uMistDeep, uMistLight, smoothstep(0.34, 0.74, n) * 0.75);
+    float body = mistBody(world, 1.0);
+    vec3 color = mix(${glslColor(PALETTE.mistDeep)}, ${glslColor(PALETTE.mistLight)}, smoothstep(0.3, 0.7, body));
+    return mix(color, ${glslColor(PALETTE.mistWarm)}, smoothstep(0.56, 0.78, body) * 0.55);
   }`;
 
-const uniforms = {
-  uMistTime: { value: 0 },
-  uMistDeep: { value: new Color(PALETTE.mistDeep) },
-  uMistLight: { value: new Color(PALETTE.mistLight) },
-};
+const uniforms = { uNoise: { value: noiseTexture() }, ...windUniforms };
 
-/** Mar de névoa por baixo das ilhas. */
-export function createMist(): { mesh: Mesh; update(time: number, x: number, z: number): void } {
+const plane = (y: number, body: string, transparent: boolean): Mesh => {
   const material = new ShaderMaterial({
     uniforms,
     vertexShader: /* glsl */ `
@@ -35,55 +41,86 @@ export function createMist(): { mesh: Mesh; update(time: number, x: number, z: n
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vPos;
-      ${NOISE_GLSL}
       ${MIST_GLSL}
       void main() {
-        gl_FragColor = vec4(mistColor(vPos), 1.0);
+        ${body}
         #include <colorspace_fragment>
       }`,
+    transparent,
     depthWrite: false,
   });
-  const mesh = new Mesh(new PlaneGeometry(160, 160).rotateX(-Math.PI / 2), material);
-  mesh.position.y = MIST_LEVEL;
-  mesh.renderOrder = -10;
+  const mesh = new Mesh(new PlaneGeometry(130, 130).rotateX(-Math.PI / 2), material);
+  mesh.position.y = y;
+  return mesh;
+};
+
+/** Mar de névoa por baixo das ilhas, em duas alturas que se movem a ritmos diferentes. */
+export function createMist(): { root: Group; update(x: number, z: number): void } {
+  const root = new Group();
+  const sea = plane(MIST_LEVEL, 'gl_FragColor = vec4(mistColor(vPos), 1.0);', false);
+  sea.renderOrder = -10;
+  const wisps = plane(
+    WISP_LEVEL,
+    `float body = mistBody(vPos * 1.7 + 31.0, 3.2);
+     vec3 color = mix(${glslColor(PALETTE.mistLight)}, ${glslColor(PALETTE.mistWarm)}, smoothstep(0.55, 0.8, body) * 0.7);
+     gl_FragColor = vec4(color, smoothstep(0.46, 0.8, body) * 0.62);`,
+    true,
+  );
+  wisps.renderOrder = -5;
+  root.add(sea, wisps);
   return {
-    mesh,
-    update(time, x, z) {
-      uniforms.uMistTime.value = time;
-      mesh.position.x = x;
-      mesh.position.z = z;
+    root,
+    update(x, z) {
+      root.position.set(x, 0, z);
     },
   };
 }
 
+export interface AirOptions {
+  /** Pinceladas de cor e escurecimento junto ao chão, para nada parecer pousado por cima. */
+  painted?: boolean;
+  grounded?: boolean;
+}
+
 /**
- * Faz um `toonMaterial` desvanecer-se na névoa à medida que desce. Usa a cor exata da névoa que
- * está por trás de cada píxel, por isso o fundo das falésias não deixa recorte.
+ * Mete um material no ar da zona: sombras de nuvens, e a névoa a engolir o que desce. A névoa usa a cor
+ * exata do que está por trás de cada píxel, por isso o fundo das falésias não deixa recorte.
  */
-export function fadeIntoMist<M extends Material>(material: M): M {
-  return patchShader(material, 'mist', (shader) => {
+export function inTheAir<M extends Material>(material: M, { painted = false, grounded = false }: AirOptions = {}): M {
+  return patchShader(material, `air${painted ? '-painted' : ''}${grounded ? '-grounded' : ''}`, (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vMistPos;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
-        vec4 mistPos = vec4(transformed, 1.0);
+        vec4 placed = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
-          mistPos = instanceMatrix * mistPos;
+          placed = instanceMatrix * placed;
         #endif
-        vMistPos = (modelMatrix * mistPos).xyz;`,
+        vWorld = (modelMatrix * placed).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `varying vec3 vMistPos;\n${MIST_GLSL}\nvoid main() {`)
+      .replace('void main() {', `varying vec3 vWorld;\n${MIST_GLSL}\nvoid main() {`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        ${painted ? /* glsl */ `
+        float blot = texture2D(uNoise, (vWorld.xz + vWorld.y * vec2(0.8, 0.6)) * 0.21).r;
+        diffuseColor.rgb *= mix(vec3(0.86, 0.84, 0.95), vec3(1.1, 1.09, 1.03), smoothstep(0.36, 0.62, blot));` : ''}
+        ${grounded ? /* glsl */ `
+        diffuseColor.rgb *= mix(vec3(0.6, 0.56, 0.78), vec3(1.0), smoothstep(-0.15, 0.85, vWorld.y));` : ''}`,
+      )
       .replace(
         '#include <opaque_fragment>',
         /* glsl */ `
-        float mistAmount = smoothstep(-0.4, ${HIDDEN_AT.toFixed(1)}, vMistPos.y);
+        float cloud = smoothstep(0.4, 0.62, texture2D(uNoise, vWorld.xz * 0.013 + uWindTime * vec2(0.0036, 0.0017)).g);
+        outgoingLight *= mix(vec3(0.8, 0.79, 0.93), vec3(1.0), cloud);
+        float mistAmount = smoothstep(-0.8, ${HIDDEN_AT.toFixed(1)}, vWorld.y);
         if (mistAmount > 0.0) {
           // Câmara ortográfica: o raio de visão tem a mesma direção em todo o ecrã.
           vec3 ray = vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z);
-          vec2 behind = vMistPos.xz - ray.xz / ray.y * (vMistPos.y - ${MIST_LEVEL.toFixed(1)});
+          vec2 behind = vWorld.xz - ray.xz / ray.y * (vWorld.y - ${MIST_LEVEL.toFixed(1)});
           outgoingLight = mix(outgoingLight, mistColor(behind), mistAmount);
         }
         #include <opaque_fragment>`,
