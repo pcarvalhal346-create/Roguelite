@@ -187,6 +187,7 @@ export class Game {
     events.on('playerHurt', freeze(view.hitStop.hurt));
     events.on('enemyStunned', freeze(view.hitStop.stun));
     events.on('collapseBurst', freeze(view.hitStop.collapse));
+    events.on('playerRewound', ({ struck }) => struck && freeze(view.hitStop.stun)());
     events.on('playerDied', () => this.#end(DEFEAT_DELAY));
     events.on('zoneCleared', () => this.#tell('fratura', () => this.#hud.announce('A Fratura abriu-se', 'Atravessa-a.')));
     events.on('zoneCompleted', () =>

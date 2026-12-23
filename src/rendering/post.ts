@@ -62,6 +62,10 @@ const FINAL = /* glsl */ `
       bent = max(bent, push);
     }
     vec3 color = texture2D(uSource, at).rgb;
+    if (!(min(color.r, min(color.g, color.b)) >= 0.0)) {
+      // Um píxel estragado por uma conta fora da escala toma a cor do vizinho.
+      color = max(texture2D(uSource, at + 2.0 / vec2(textureSize(uSource, 0))).rgb, 0.0);
+    }
     if (bent > 0.0005) {
       color.r = texture2D(uSource, at + (at - vUv) * 0.16).r;
       color.b = texture2D(uSource, at - (at - vUv) * 0.16).b;

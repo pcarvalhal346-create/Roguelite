@@ -1,7 +1,7 @@
-import { useSkill } from '../combat/skills.ts';
+import { releaseRewind, useSkill } from '../combat/skills.ts';
 import type { AbilitiesConfig, PlayerConfig, ProjectileAbility, SkillId } from '../config/index.ts';
 import {
-  add, angleOf, clamp, copy, damp, distance, fromAngle, length, lerp, normalize, scale, sub, type Vec2, vec,
+  add, angleOf, clamp, copy, damp, distance, fromAngle, length, lerp, lerpVec, normalize, scale, sub, type Vec2, vec,
 } from '../core/math.ts';
 import type { FlowField } from '../world/navigation.ts';
 import type { World } from '../world/world.ts';
@@ -33,6 +33,14 @@ export interface Echo {
 
 interface Moment extends Echo {
   at: number;
+}
+
+/** Viagem de volta em curso. */
+interface Return {
+  time: number;
+  /** Por onde passou, do mais antigo para o mais recente. */
+  path: Vec2[];
+  echo: Echo;
 }
 
 const ARRIVE = 0.02;
@@ -70,6 +78,7 @@ export class Player {
   readonly skills: Set<SkillId>;
   readonly skillCooldowns: Record<SkillId, number> = { shift: 0, stasis: 0, collapse: 0 };
 
+  #return: Return | null = null;
   #skillWish: PlayerIntent['skill'] = null;
   #skillBuffer = 0;
   #dodgeDir = vec(0, 1);
@@ -105,6 +114,11 @@ export class Player {
     return this.dodgeLeft > 0;
   }
 
+  /** Está fora do tempo, a caminho do eco. */
+  get rewinding(): boolean {
+    return this.#return !== null;
+  }
+
   /** Invulnerável por ter esquivado, e não por ter acabado de levar um golpe. */
   get evading(): boolean {
     return this.invulnerableLeft > 0 && this.sinceHurt > this.config.hitInvulnerability;
@@ -117,6 +131,10 @@ export class Player {
       return;
     }
     this.#tick(dt, world);
+    if (this.#return) {
+      this.#travelBack(dt, this.#return, world);
+      return;
+    }
     this.#remember();
     if (intent.rewind && this.#rewind(world)) return;
     this.#updateDodge(dt, intent, world);
@@ -129,7 +147,7 @@ export class Player {
 
   /** Devolve `false` se o golpe foi evitado. */
   hurt(amount: number): boolean {
-    if (!this.alive || this.invulnerableLeft > 0) return false;
+    if (!this.alive || this.rewinding || this.invulnerableLeft > 0) return false;
     this.health = Math.max(0, this.health - amount);
     this.invulnerableLeft = this.config.hitInvulnerability;
     this.sinceHurt = 0;
@@ -165,7 +183,7 @@ export class Player {
     this.echo = this.#clock - oldest.at >= MIN_PAST ? oldest : null;
   }
 
-  /** Volta ao eco. Devolve se voltou mesmo. */
+  /** Sai do tempo e começa a voltar ao eco. Devolve se partiu mesmo. */
   #rewind(world: World): boolean {
     const cfg = this.config.rewind;
     if (this.rewindCooldown > 0 || !this.echo) return false;
@@ -173,26 +191,42 @@ export class Player {
       world.events.emit('manaDenied', undefined);
       return false;
     }
-    const from = copy(vec(), this.pos);
-    // Voltar atrás nunca tira vida.
-    const healed = Math.max(0, this.echo.health - this.health);
     this.mana -= cfg.manaCost;
     this.rewindCooldown = cfg.cooldown;
-    this.health += healed;
-    this.facing = this.echo.facing;
-    copy(this.pos, this.echo.pos);
-    world.terrain.resolve(this.pos, this.config.radius);
-    copy(this.prevPos, this.pos);
-    copy(this.velocity, vec());
-    this.invulnerableLeft = Math.max(this.invulnerableLeft, cfg.invulnerability);
-    this.dodgeLeft = this.#dodgeBuffer = this.slowLeft = 0;
+    this.dodgeLeft = this.#dodgeBuffer = this.slowLeft = this.#skillBuffer = 0;
     this.windupLeft = null;
     this.moveTarget = null;
+    copy(this.velocity, vec());
+    this.#return = { time: 0, path: this.#past.map(({ pos }) => pos), echo: this.echo };
     // A história recomeça aqui, senão dava para saltar entre dois pontos.
     this.#past = [];
     this.echo = null;
-    world.events.emit('playerRewound', { from, to: copy(vec(), this.pos), healed });
+    world.events.emit('rewindStarted', { from: copy(vec(), this.pos), to: copy(vec(), this.#return.echo.pos) });
     return true;
+  }
+
+  /** Percorre ao contrário o caminho dos últimos segundos, cada vez mais depressa, e rebenta à chegada. */
+  #travelBack(dt: number, back: Return, world: World): void {
+    const cfg = this.config.rewind;
+    const { path, echo } = back;
+    back.time += dt;
+    const left = 1 - Math.min(1, back.time / cfg.travel) ** 1.5;
+    if (left > 1e-6) {
+      const at = left * (path.length - 1);
+      const i = Math.floor(at);
+      copy(this.pos, lerpVec(path[i]!, path[Math.min(i + 1, path.length - 1)]!, at - i));
+      return;
+    }
+    this.#return = null;
+    // Voltar atrás nunca tira vida.
+    const healed = Math.max(0, echo.health - this.health);
+    this.health += healed;
+    this.facing = echo.facing;
+    copy(this.pos, echo.pos);
+    world.terrain.resolve(this.pos, this.config.radius);
+    copy(this.prevPos, this.pos);
+    this.invulnerableLeft = Math.max(this.invulnerableLeft, cfg.invulnerability);
+    world.events.emit('playerRewound', { at: copy(vec(), this.pos), healed, struck: releaseRewind(world) });
   }
 
   #updateDodge(dt: number, intent: PlayerIntent, world: World): void {

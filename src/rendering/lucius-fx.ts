@@ -1,7 +1,7 @@
 import type { SkinnedMesh } from 'three';
 import { capturePose, type PoseSnapshot } from '../assets/character-model.ts';
 import { PALETTE } from '../assets/palette.ts';
-import { add, normalize, scale, sub, type Vec2 } from '../core/math.ts';
+import { add, distance, normalize, scale, sub, type Vec2 } from '../core/math.ts';
 import type { Effects } from './effects.ts';
 
 const { time: BLUE, timeBright: WHITE, violet: VIOLET, gold: GOLD, goldBright: PALE_GOLD } = PALETTE;
@@ -113,27 +113,67 @@ export class LuciusFx {
     this.#fx.ghost(this.#body(), GOLD, { life: 0.8, opacity: 1 });
   }
 
-  /** `poses` são o caminho desfeito, do mais recente para o mais antigo. */
-  rewind(from: Vec2, to: Vec2, poses: PoseSnapshot[]): void {
+  /**
+   * Rewind, primeiro tempo: Lucius estala como vidro e o que resta corre para trás pelo caminho.
+   * `poses` são o caminho desfeito, do mais recente para o mais antigo.
+   */
+  rewindAway(from: Vec2, to: Vec2, poses: PoseSnapshot[], travel: number, radius: number): void {
     const { particles } = this.#fx;
     const body = this.#body();
+    this.#wake = { ...from };
     poses.forEach((pose, i) => {
-      this.#fx.ghost(body, i % 2 ? VIOLET : BLUE, { pose, delay: i * 0.028, life: 0.45, opacity: 0.8 });
-      // A anca é o primeiro osso: diz por onde ele passou.
-      const step = { x: pose[12]!, y: 0.9, z: pose[14]! };
-      particles.emit({ at: step, shape: 'shard', count: 4, color: BLUE, fade: GOLD, force: 1.4, size: [0.06, 0.13], life: [0.25, 0.5], gather: [0.5, 1.6], swirl: -3, delay: [i * 0.028, i * 0.028 + 0.06] });
+      // O mesmo compasso da viagem, que começa devagar e acaba a correr.
+      const delay = travel * (i / Math.max(1, poses.length - 1)) ** (2 / 3);
+      this.#fx.ghost(body, i ? (i % 2 ? VIOLET : BLUE) : PALE_GOLD, { pose, delay, life: i ? 0.4 : 0.32, opacity: i ? 0.85 : 1 });
     });
-    this.#fx.streak(from, to, 1, { core: WHITE, edge: VIOLET, thread: GOLD, width: 0.8, force: 0.7 }, 0.45);
-    this.#fx.wave(from, 2.6, VIOLET, BLUE, 0.4, { inward: true });
-    this.#fx.sigil(from, { radius: 1.5, life: 0.5, rim: VIOLET, core: BLUE, draw: 0.1, fade: 0.8, to: 0.4, from: 1, spin: -9 });
-    // Chegada: tudo se fecha nele, ao contrário dos ponteiros, e só depois rebenta em luz.
-    particles.emit({ at: at3(to, 0.9), shape: 'spark', count: 30, color: GOLD, fade: WHITE, force: 1.5, size: [0.09, 0.16], life: [0.22, 0.42], gather: [2.2, 4.5], flat: 0.6, swirl: -2.6 });
-    particles.emit({ at: at3(to, 0.2), shape: 'glow', count: 20, color: GOLD, fade: BLUE, force: 1.4, size: [0.08, 0.2], grow: 0.2, life: [0.7, 1.3], radius: 1, speed: [0.2, 0.7], gravity: -3.2, swirl: -3.4, delay: [0.15, 0.45] });
-    this.#fx.sigil(to, { radius: 2.7, life: 1.25, rim: GOLD, core: VIOLET, draw: 0.3, fade: 0.5, from: 1.15, to: 1, spin: -4.5, pool: 0.7 });
-    this.#fx.wave(to, 3.4, PALE_GOLD, GOLD, 0.5);
-    this.#fx.flash(to, CHEST, PALE_GOLD, 2.6, 0.24);
-    this.#fx.light(to, 2.2, GOLD, 9, 9, 0.6);
-    this.#fx.ripple(to, 0.8, 5, 0.018, 0.55);
+    this.#fx.flash(from, CHEST, PALE_GOLD, 2.4, 0.16);
+    this.#fx.light(from, 1.8, GOLD, 8, 7, 0.35);
+    this.#fx.wave(from, 3, GOLD, VIOLET, travel * 1.2, { inward: true });
+    this.#fx.sigil(from, { radius: 1.7, life: travel + 0.3, rim: GOLD, core: VIOLET, draw: 0.1, fade: 0.8, to: 0.3, from: 1, spin: -14, pool: 0.6 });
+    particles.emit({ at: at3(from, 1), shape: 'shard', count: 30, color: PALE_GOLD, fade: VIOLET, force: 1.6, size: [0.09, 0.22], grow: 0.4, life: [0.5, 1], radius: 0.35, speed: [2, 9], drag: 6, flat: 0.8, swirl: -2 });
+    particles.emit({ at: at3(from, 1), shape: 'spark', count: 16, color: WHITE, fade: GOLD, force: 1.8, size: [0.1, 0.18], life: [0.18, 0.36], speed: [6, 14], drag: 5 });
+    // No destino, tudo se junta: o aviso de que vai rebentar.
+    this.#fx.sigil(to, { radius, life: travel + 0.1, rim: GOLD, core: BLUE, draw: 0.75, fade: 0.05, from: 1.12, to: 0.94, spin: -11, pool: 0.65 });
+    this.#fx.wave(to, radius * 1.1, GOLD, BLUE, travel, { inward: true });
+    particles.emit({ at: at3(to, 0.9), shape: 'spark', count: 46, color: GOLD, fade: WHITE, force: 1.7, size: [0.1, 0.18], life: [travel * 0.6, travel], gather: [1.5, radius * 1.3], flat: 0.55, swirl: -2.8 });
+  }
+
+  #wake: Vec2 = { x: 0, z: 0 };
+
+  /** Durante a viagem, é só uma ponta de luz a abrir caminho para trás. */
+  rewinding(): void {
+    const at = this.#where();
+    const { particles } = this.#fx;
+    if (distance(at, this.#wake) > 0.25) {
+      this.#fx.streak(this.#wake, at, 1, { core: WHITE, edge: BLUE, thread: GOLD, width: 1, force: 0.75 }, 0.42);
+      particles.emit({ at: at3(at, 0.9), shape: 'shard', count: 3, color: GOLD, fade: BLUE, force: 1.5, size: [0.07, 0.15], grow: 0.4, life: [0.35, 0.8], radius: 0.35, speed: [0.5, 2.5], drag: 2, swirl: -2 });
+      this.#wake = { ...at };
+    }
+    particles.emit({ at: at3(at, 1), shape: 'glow', count: 1, color: PALE_GOLD, fade: BLUE, force: 1.6, size: [0.9, 1.1], grow: 0.4, life: [0.09, 0.14] });
+  }
+
+  /** Segundo tempo: os segundos desfeitos rebentam todos à volta de onde ele estava. */
+  rewindBurst(at: Vec2, radius: number): void {
+    const { particles } = this.#fx;
+    const body = this.#body();
+    this.#fx.flash(at, 1.2, BLUE, 2.3, 0.16);
+    this.#fx.light(at, 2.6, GOLD, 5.5, radius * 3.2, 0.7);
+    this.#fx.ripple(at, 0.7, radius * 2.4, 0.04, 0.65);
+    this.#fx.wave(at, radius * 1.5, WHITE, GOLD, 0.55, { force: 0.7 });
+    this.#fx.wave(at, radius, PALE_GOLD, BLUE, 0.4, { height: 0.35, force: 0.35 });
+    // Dois mostradores a correr ao contrário um do outro: o de fora volta atrás, o de dentro recomeça.
+    this.#fx.sigil(at, { radius: radius * 1.12, life: 1.6, rim: GOLD, core: BLUE, draw: 0.06, fade: 0.75, from: 0.45, spin: -5.5, pool: 0.35 });
+    this.#fx.sigil(at, { radius: 1.5, life: 0.95, height: CHEST, rim: WHITE, core: GOLD, draw: 0.1, fade: 0.8, from: 0.3, to: 1.7, spin: 9, pool: 0, force: 0.7 });
+    // Ponteiros de luz cravados em roda, um por hora.
+    for (let hour = 0; hour < 12; hour++) {
+      const dir = { x: Math.cos((hour / 12) * Math.PI * 2), z: Math.sin((hour / 12) * Math.PI * 2) };
+      this.#fx.streak(add(at, scale(dir, 0.5)), add(at, scale(dir, radius * (hour % 3 ? 0.95 : 1.3))), 0.45, { core: WHITE, edge: hour % 3 ? BLUE : GOLD, thread: GOLD, width: hour % 3 ? 0.3 : 0.5, force: 0.8 }, 0.32);
+    }
+    particles.emit({ at: at3(at, 0.9), shape: 'spark', count: 54, color: WHITE, fade: GOLD, force: 1.9, size: [0.12, 0.26], life: [0.26, 0.58], speed: [9, 23], flat: 0.45, drag: 4.2 });
+    particles.emit({ at: at3(at, 0.9), shape: 'shard', count: 44, color: PALE_GOLD, fade: BLUE, force: 1.6, size: [0.09, 0.25], grow: 0.4, life: [0.7, 1.4], speed: [4, 13], flat: 0.75, drag: 2.6, gravity: 6 });
+    particles.emit({ at: at3(at, 0.3), shape: 'smoke', count: 10, color: BLUE, fade: VIOLET, force: 0.38, size: [0.9, 1.6], grow: 2, life: [0.45, 0.85], speed: [3, 6], flat: 0.12, drag: 3 });
+    particles.emit({ at: at3(at, 0.2), shape: 'glow', count: 26, color: GOLD, fade: BLUE, force: 1.4, size: [0.07, 0.18], grow: 0.2, life: [0.8, 1.6], radius: radius * 0.6, speed: [0.2, 0.7], gravity: -3, swirl: -3.2, delay: [0.1, 0.5] });
+    this.#fx.ghost(body, GOLD, { life: 0.6, opacity: 1 });
   }
 
   /** Um inimigo desfaz-se: o que dele resta sobe e entra no mostrador. */

@@ -4,6 +4,7 @@ import {
 import { createCharacter } from '../assets/index.ts';
 import { add, damp, distance, scale, type Vec2 } from '../core/math.ts';
 import view from '../data/view.json' with { type: 'json' };
+import type { ZoneConfig } from '../config/index.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { Script } from '../story/script.ts';
 import type { World } from '../world/world.ts';
@@ -35,13 +36,14 @@ export class GameView {
   readonly #post: PostProcess;
   readonly #scene = new Scene();
   readonly #actors = new Group();
-  readonly #zone: ZoneView;
+  #zone!: ZoneView;
+  #shownZone = '';
   readonly #effects: Effects;
   readonly #magic: LuciusFx;
   readonly #telegraphs: TelegraphLayer;
   readonly #projectiles: ProjectileLayer;
-  readonly #sun = new DirectionalLight(0xffe0b0, 2.9);
-  readonly #sky = new HemisphereLight(0x9fb0ff, 0x5a4478, 1.5);
+  readonly #sun = new DirectionalLight();
+  readonly #sky = new HemisphereLight();
   onSound: (name: string) => void = () => {};
   onHush: (on: boolean) => void = () => {};
   #cutscene: Cutscene | null = null;
@@ -58,8 +60,7 @@ export class GameView {
     this.#renderer.shadowMap.enabled = true;
     this.#renderer.shadowMap.type = PCFShadowMap;
     this.#scene.background = new Color(PALETTE.mistDeep);
-    this.#zone = new ZoneView(world.zone);
-    this.#scene.add(this.#zone.root, this.#actors);
+    this.#scene.add(this.#actors);
     this.#scene.add(this.#sky);
     this.#sun.castShadow = true;
     this.#sun.shadow.bias = -0.0006;
@@ -93,10 +94,28 @@ export class GameView {
     this.#cutscene = null;
   }
 
-  /** Começa a desenhar outra tentativa na mesma zona. */
+  /** Constrói o cenário, se a zona não for a que já lá está. */
+  #stage(zone: ZoneConfig): void {
+    if (zone.id === this.#shownZone) return;
+    this.#shownZone = zone.id;
+    this.#zone?.dispose();
+    this.#zone = new ZoneView(zone);
+    this.#zone.density = view.quality[this.quality.level].grass;
+    this.#scene.add(this.#zone.root);
+    const { sun, sky, colors } = this.#zone.look;
+    this.#sun.color.set(sun.color);
+    this.#sun.intensity = sun.strength;
+    this.#sky.color.set(sky.above);
+    this.#sky.groundColor.set(sky.below);
+    this.#sky.intensity = sky.strength;
+    (this.#scene.background as Color).set(colors.mistDeep);
+  }
+
+  /** Começa a desenhar outra tentativa, nesta zona ou noutra. */
   attach(world: World): void {
     this.cut();
     this.#world = world;
+    this.#stage(world.zone);
     this.#effects.clear();
     this.#telegraphs.clear();
     for (const { rig } of this.#enemies.values()) rig.dispose();
@@ -104,7 +123,7 @@ export class GameView {
     this.#player?.rig.dispose();
     this.#echo?.dispose();
     this.#player = this.#spawn('lucius', world.player.facing);
-    this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, world.player.config.rewind.seconds);
+    this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, world.player.config.rewind);
     for (const enemy of world.enemies) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing));
     this.#zone.reset();
     this.#post.slow = this.#post.grey = 0;
@@ -163,8 +182,12 @@ export class GameView {
     if (player.dodging) this.#magic.dodging(dt);
     if (player.alive && this.#player.visible) this.#magic.idle(dt, player.mana / player.config.maxMana);
     const { rewind } = player.config;
-    const canRewind = player.alive && player.rewindCooldown <= 0 && player.mana >= rewind.manaCost;
-    this.#echo.update(!scene && canRewind && player.echo ? player.echo.pos : null, this.#player.position, dt);
+    if (player.rewinding) this.#magic.rewinding();
+    const ready = !scene && player.alive && player.rewindCooldown <= 0 ? (player.echo?.pos ?? null) : null;
+    this.#echo.update(ready, this.#player.position, player.rewinding ? 0 : dt, {
+      able: player.mana >= rewind.manaCost,
+      armed: ready !== null && this.#world.enemies.some((e) => e.solid && distance(e.pos, ready) < rewind.radius + e.config.radius),
+    });
 
     const worldDt = dt * this.#world.timeScale;
     const present = new Set(this.#world.enemies);
@@ -195,7 +218,7 @@ export class GameView {
 
   #setMood(dt: number, stopped: boolean): void {
     const post = this.#post;
-    const slowed = this.#world.slowLeft > 0;
+    const slowed = this.#world.timeScale < 1;
     post.slow += ((slowed ? 1 : 0) - post.slow) * damp(slowed ? MOOD_SPEED.slow : MOOD_SPEED.back, dt);
     // O tempo parado não tem cor.
     const grey = stopped ? 0.8 : this.#world.player.alive ? 0 : 0.85;
@@ -264,7 +287,17 @@ export class GameView {
       magic.perfectDodge(from);
       this.camera.shake(shake.stun);
     });
-    events.on('playerRewound', ({ from, to }) => magic.rewind(from, to, this.#echo.unwind(9)));
+    events.on('rewindStarted', ({ from, to }) => {
+      const { travel, radius } = player.config.rewind;
+      magic.rewindAway(from, to, this.#echo.unwind(10), travel, radius);
+      this.#player.visible = false;
+    });
+    events.on('playerRewound', ({ at, struck }) => {
+      this.#player.visible = true;
+      this.#player.rig.cast?.(true);
+      magic.rewindBurst(at, player.config.rewind.radius);
+      this.camera.shake(struck ? shake.collapse : shake.stun);
+    });
     events.on('skillUsed', ({ id, from, at }) => {
       const { radius } = player.abilities[id];
       this.#player.rig.cast?.(id !== 'shift');

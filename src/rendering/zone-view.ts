@@ -1,19 +1,19 @@
 import {
   AdditiveBlending, type BufferGeometry, CatmullRomCurve3, Color, Euler, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
-  PlaneGeometry, Quaternion, Vector3,
+  type Material, PlaneGeometry, Quaternion, Vector3,
 } from 'three';
 import { merge, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial, windUniforms } from '../assets/materials.ts';
-import { PALETTE } from '../assets/palette.ts';
-import { floorDialGeometry, LAMP_LIGHT, lampGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
+import { floorDialGeometry, LAMP_LIGHT, lampGeometry, mushroomGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
 import type { ZoneConfig } from '../config/index.ts';
 import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import { distanceToUnion } from '../world/collision.ts';
 import { glowSprite, glowTexture } from './glow.ts';
 import { type Contact, Land } from './land.ts';
+import { applyLook, lookOf, type LookSettings } from './looks.ts';
 import { createMist, inTheAir } from './mist.ts';
-import { createMotes, Monument } from './monument.ts';
+import { createLeaves, createMotes, Monument } from './monument.ts';
 import { contactsOf, plantGroves, Vegetation } from './vegetation.ts';
 
 const OUTLINE = 0.03;
@@ -21,16 +21,20 @@ const OUTLINE = 0.03;
 const ROW = 0.86;
 const LANES = 4;
 const SLAB_KINDS = 3;
+/** Até onde chegam os anéis de laje de um adro, para lá do mostrador. */
+const COURT_EDGE = 5.6;
 
 /** Todo o cenário de uma zona, construído a partir dos dados. Peças paradas juntam-se em poucas malhas. */
 export class ZoneView {
   readonly root = new Group();
   /** O que resta hoje. Esconde-se quando uma cutscene mostra a cidade de antes. */
   readonly present = new Group();
+  readonly look: LookSettings;
   readonly #zone: ZoneConfig;
   readonly #random: () => number;
   readonly #mist = createMist();
-  readonly #motes = createMotes();
+  readonly #motes: ReturnType<typeof createMotes>;
+  readonly #leaves: ReturnType<typeof createLeaves> | null;
   readonly #land: Land;
   readonly #vegetation: Vegetation;
   readonly #monument: Monument;
@@ -40,20 +44,25 @@ export class ZoneView {
 
   constructor(zone: ZoneConfig) {
     this.#zone = zone;
+    const look = (this.look = lookOf(zone.look));
+    applyLook(look);
     this.#random = createRandom(zone.seed);
+    this.#motes = createMotes(look.motes);
+    this.#leaves = look.leaves ? createLeaves(look.leaves) : null;
     const { groves, lamps } = zone.scenery;
-    const growths = plantGroves(zone, this.#random);
+    const growths = plantGroves(zone, look, this.#random);
     const contacts: Contact[] = [
       ...contactsOf(growths),
       ...lamps.map((p) => ({ ...p, radius: 0.3 })),
       ...zone.obstacles.flatMap(({ a, b, radius }) => (b ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({ ...lerpVec(a, b, t), radius })) : [{ ...a, radius: radius * 1.1 }])),
     ];
     this.#land = new Land(zone, groves.map((g) => ({ a: vec(g.x, g.z), b: vec(g.x, g.z), radius: g.radius })), contacts);
-    this.#vegetation = new Vegetation(zone, this.#land, growths, this.#random);
+    this.#vegetation = new Vegetation(zone, look, this.#land, growths, this.#random);
     this.#monument = new Monument(zone, this.#floating, this.#random);
     this.present.add(this.#land.mesh, this.#vegetation.root, this.#monument.root);
     this.root.add(this.#mist.root, this.present, this.#motes.mesh);
-    this.#addRoad();
+    if (this.#leaves) this.present.add(this.#leaves.mesh);
+    this.#addFloor();
     this.#addObstacles();
     this.#addLamps();
     this.#addRuins();
@@ -73,12 +82,25 @@ export class ZoneView {
     windUniforms.uWindTime.value = time;
     this.#mist.update(focus.x, focus.z);
     this.#motes.update(time, focus.x, focus.z);
+    this.#leaves?.update(dt, focus.x, focus.z, this.#monument.open);
     this.#monument.update(time, dt, exitOpen);
     this.#land.uniforms.uFracture.value.z = this.#monument.open;
   }
 
   reset(): void {
     this.#monument.reset();
+  }
+
+  /** Quem muda de zona deita esta fora: na placa gráfica nada se apaga sozinho. */
+  dispose(): void {
+    this.root.removeFromParent();
+    this.#land.dispose();
+    this.root.traverse((node) => {
+      if (node instanceof InstancedMesh) node.dispose();
+      if (!(node instanceof Mesh)) return;
+      (node.geometry as BufferGeometry).dispose();
+      (node.material as Material).dispose();
+    });
   }
 
   /** Uma malha com contorno para muitas peças que nunca se mexem. */
@@ -89,9 +111,10 @@ export class ZoneView {
     this.present.add(mesh, new Mesh(geometry, inTheAir(outlineMaterial(OUTLINE))));
   }
 
-  /** Lajes da rua, mais soltas nas margens. Para lá da saída continuam, a pairar, em direção ao relógio. */
-  #addRoad(): void {
+  /** O que se pisa: uma rua, um trilho ou um adro, e o mostrador no meio. */
+  #addFloor(): void {
     const { road, exit, scenery, ground } = this.#zone;
+    const { floor, slabs: stones, slabShade } = this.look;
     const random = this.#random;
     const kinds = Array.from({ length: SLAB_KINDS }, () => ({ matrices: [] as Matrix4[], tints: [] as Color[] }));
     const place = (at: Vector3, yaw: number, tilt: number, width: number, length: number, tint: Color) => {
@@ -100,10 +123,13 @@ export class ZoneView {
       kind.matrices.push(new Matrix4().compose(at, turn, new Vector3(width, 1, length)));
       kind.tints.push(tint);
     };
-    const tone = (): Color => new Color(PALETTE.stone[Math.floor(random() * 3)]!).lerp(new Color(PALETTE.stoneDark), 0.12 + random() * 0.34);
+    const tone = (): Color => new Color(stones[Math.floor(random() * 3)]!).lerp(new Color(slabShade), 0.12 + random() * 0.34);
+    const free = (p: Vec2) => distanceToUnion(p, ground) <= -0.35 && distance(p, scenery.dial) >= scenery.dial.radius + 0.45;
 
+    // Lajes da rua, mais soltas nas margens; num trilho ficaram só algumas.
     const curve = new CatmullRomCurve3(road.map((p) => new Vector3(p.x, 0, p.z)), false, 'centripetal');
     const rows = Math.floor(curve.getLength() / ROW);
+    const lost = floor === 'trail' ? 0.55 : 0.06;
     for (let row = 0; row < rows; row++) {
       const t = (row + 0.5) / rows;
       const [c, ahead] = [curve.getPointAt(t), curve.getTangentAt(t)];
@@ -115,12 +141,25 @@ export class ZoneView {
         across += width + 0.05;
         const margin = Math.abs(middle) / (LANES / 2);
         const p = vec(c.x + Math.cos(yaw) * middle, c.z - Math.sin(yaw) * middle);
-        if (random() < 0.06 + 0.42 * margin ** 3) continue;
-        if (distanceToUnion(p, ground) > -0.35 || distance(p, scenery.dial) < scenery.dial.radius + 0.45) continue;
+        if (random() < lost + 0.42 * margin ** 3) continue;
+        if (!free(p) || (floor === 'court' && distance(p, scenery.dial) < COURT_EDGE + scenery.dial.radius)) continue;
         const sunk = random() * 0.03 * (1 + margin);
         place(new Vector3(p.x, 0.012 - sunk, p.z), yaw + (random() - 0.5) * 0.05, 0.02 + 0.03 * margin, width, ROW - 0.05, tone());
       }
     }
+    // Adro: fiadas em círculo à volta do mostrador, a desfazerem-se para fora.
+    for (let r = scenery.dial.radius + 0.55; floor === 'court' && r < scenery.dial.radius + COURT_EDGE; r += ROW) {
+      const count = Math.round((r * Math.PI * 2) / 1.12);
+      const out = (r - scenery.dial.radius) / COURT_EDGE;
+      const start = random() * 6;
+      for (let i = 0; i < count; i++) {
+        const a = start + (i / count) * Math.PI * 2;
+        const p = vec(scenery.dial.x + Math.cos(a) * r, scenery.dial.z + Math.sin(a) * r);
+        if (random() < 0.05 + 0.5 * out ** 3 || !free(p)) continue;
+        place(new Vector3(p.x, 0.012 - random() * 0.03 * (1 + out), p.z), Math.PI / 2 - a, 0.02 + 0.03 * out, (r * Math.PI * 2) / count - 0.05, ROW - 0.05, tone());
+      }
+    }
+    // Para lá da saída continuam, a pairar, em direção ao relógio.
     for (let k = 0; k < 16; k++) {
       const t = 0.3 + (k / 16) * 0.9;
       const p = lerpVec(exit, scenery.clock, t);
@@ -159,20 +198,22 @@ export class ZoneView {
 
   #addLamps(): void {
     const { lamps } = this.#zone.scenery;
-    const lamp = lampGeometry();
-    this.#addSolid(lamps.map(({ x, z }) => lamp.clone().rotateY(this.#random() * 6).translate(x, 0, z)));
+    if (!lamps.length) return;
+    const { lamp, lampLight } = this.look;
+    const [geometry, height] = lamp === 'lamp' ? [lampGeometry(), LAMP_LIGHT] : [mushroomGeometry(this.#random), 0.9];
+    this.#addSolid(lamps.map(({ x, z }) => geometry.clone().rotateY(this.#random() * 6).translate(x, 0, z)));
     const poolGeometry = new PlaneGeometry(7, 7).rotateX(-Math.PI / 2);
     const poolMaterial = new MeshBasicMaterial({
       map: glowTexture(),
-      color: PALETTE.gold,
+      color: lampLight,
       transparent: true,
       opacity: 0.2,
       blending: AdditiveBlending,
       depthWrite: false,
     });
     for (const { x, z } of lamps) {
-      const glow = glowSprite(PALETTE.gold, 3, 0.34);
-      glow.position.set(x, LAMP_LIGHT, z);
+      const glow = glowSprite(lampLight, 3, 0.34);
+      glow.position.set(x, height, z);
       const pool = new Mesh(poolGeometry, poolMaterial);
       pool.position.set(x, 0.1, z);
       this.present.add(glow, pool);

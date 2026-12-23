@@ -9,7 +9,8 @@ import type { ZoneConfig } from '../config/index.ts';
 import { clamp, distance, lerpVec, type Vec2, vec } from '../core/math.ts';
 import { distanceToUnion } from '../world/collision.ts';
 import type { Contact, Land } from './land.ts';
-import { glslColor, inTheAir } from './mist.ts';
+import type { LookSettings } from './looks.ts';
+import { inTheAir } from './mist.ts';
 
 type Random = () => number;
 
@@ -27,7 +28,7 @@ const PATCH = 9;
 const TREES = { sway: 0.028, swayFrom: 0.9 };
 
 /** Onde nasce cada árvore e arbusto. Decide-se antes do chão, que escurece à volta deles. */
-export function plantGroves(zone: ZoneConfig, random: Random): Growth[] {
+export function plantGroves(zone: ZoneConfig, look: LookSettings, random: Random): Growth[] {
   const growths: Growth[] = [];
   zone.scenery.groves.forEach((grove, index) => {
     const near = distance(grove, zone.exit) < 12.5;
@@ -38,9 +39,11 @@ export function plantGroves(zone: ZoneConfig, random: Random): Growth[] {
       const fromPath = distanceToUnion(p, zone.ground);
       const tree = fromPath > 1.15;
       if (fromPath < 0.45 || growths.some((q) => distance(p, q) < (tree && q.tree ? 1.65 : 0.85))) continue;
-      const roll = random();
-      const kind: TreeKind = near ? (roll < 0.7 ? 'violet' : 'teal') : roll < 0.5 ? 'green' : roll < 0.82 ? 'teal' : 'gold';
-      growths.push({ ...p, kind, tree, size: tree ? 0.85 + random() * 0.45 : 0.85 + random() * 0.6, spin: random() * 6, grove: index });
+      const kinds = near ? look.nearExit : look.trees;
+      let roll = random();
+      const [kind] = kinds.find(([, share]) => (roll -= share) < 0) ?? kinds[0]!;
+      const [small, large] = look.treeSize;
+      growths.push({ ...p, kind, tree, size: tree ? small + random() * (large - small) : 0.85 + random() * 0.6, spin: random() * 6, grove: index });
     }
   });
   return growths;
@@ -68,10 +71,12 @@ export class Vegetation {
   readonly #random: Random;
   readonly #zone: ZoneConfig;
   readonly #land: Land;
+  readonly #look: LookSettings;
 
-  constructor(zone: ZoneConfig, land: Land, growths: readonly Growth[], random: Random) {
+  constructor(zone: ZoneConfig, look: LookSettings, land: Land, growths: readonly Growth[], random: Random) {
     this.#zone = zone;
     this.#land = land;
+    this.#look = look;
     this.#random = random;
     this.#addTrees(growths);
     this.#addGrass();
@@ -101,14 +106,14 @@ export class Vegetation {
     }
   }
 
-  /** Pontos ao acaso em cima do chão. `keep` devolve a probabilidade de ficar. */
-  #scatter(count: number, keep: (p: Vec2, edge: number) => number): Vec2[] {
+  /** Pontos ao acaso em cima do chão, `count` por cada mil metros quadrados. `keep` devolve a probabilidade de ficar. */
+  #scatter(rate: number, keep: (p: Vec2, edge: number) => number): Vec2[] {
     const areas = [...this.#zone.ground, ...this.#zone.scenery.groves.map((g) => ({ a: g, b: g, radius: g.radius }))];
     const weights = areas.map((g) => g.radius * (g.radius * 3.1 + 2 * distance(g.a, g.b)));
     const total = weights.reduce((a, b) => a + b, 0);
     const random = this.#random;
     const found: Vec2[] = [];
-    for (let i = 0; i < count; i++) {
+    for (let i = 0, count = (rate * total) / 1000; i < count; i++) {
       let roll = random() * total;
       const area = areas.find((_, k) => (roll -= weights[k]!) < 0) ?? areas[0]!;
       const c = lerpVec(area.a, area.b, random());
@@ -123,7 +128,7 @@ export class Vegetation {
   #addGrass(): void {
     const random = this.#random;
     const dial = this.#zone.scenery.dial;
-    const spots = this.#scatter(17000, (p, edge) => {
+    const spots = this.#scatter(12853 * this.#look.grass, (p, edge) => {
       if (this.#land.bareAt(p) < 0.12 || distance(p, dial) < dial.radius + 0.15) return 0;
       // Tufos em manchas, cerrados junto às margens; o meio fica aberto, que é onde se luta.
       const clump = clamp((sampleNoise(0, p.x * 0.055 + 0.4, p.z * 0.055) - 0.4) * 4.5, 0, 1);
@@ -144,7 +149,9 @@ export class Vegetation {
     for (const p of spots) {
       const key = `${Math.floor(p.x / PATCH)},${Math.floor(p.z / PATCH)}`;
       const tall = 0.75 + sampleNoise(1, p.x * 0.07, p.z * 0.07) * 0.7 + random() * 0.3;
-      patches.set(key, [...(patches.get(key) ?? []), placed(p, random() * 6, tall)]);
+      let patch = patches.get(key);
+      if (!patch) patches.set(key, (patch = []));
+      patch.push(placed(p, random() * 6, tall));
     }
     const material = this.#land.paint(
       inTheAir(toonMaterial({ leafy: true, rimStrength: 0, sway: 0.32, swayFrom: 0.05 })),
@@ -154,8 +161,8 @@ export class Vegetation {
       vec2 root = instanceMatrix[3].xz;
       vec3 ground = paintGround(root, faded, bare);
       float height = color.r;
-      vec3 tip = mix(ground * 1.35 + ${glslColor(PALETTE.grassTip)} * 0.16, ${glslColor(PALETTE.grassTip)}, 0.22);
-      tip = mix(tip, ground * 1.3 + ${glslColor(PALETTE.violet)} * 0.2, faded);
+      vec3 tip = mix(ground * 1.35 + uGrassTip * 0.16, uGrassTip, 0.22);
+      tip = mix(tip, ground * 1.3 + uFadedLight * 0.2, faded);
       vColor.rgb = mix(ground * 0.94, tip, height * height);`,
     );
     const tuft = grassTuft(random);
@@ -174,7 +181,7 @@ export class Vegetation {
       { geometry: flowerCluster(0xc6a8ff, 0xffffff, this.#random), seed: 0.8 },
     ];
     for (const { geometry, seed } of kinds) {
-      const spots = this.#scatter(1500, (p, edge) => {
+      const spots = this.#scatter(1134 * this.#look.flowers, (p, edge) => {
         if (this.#land.bareAt(p) < 0.3 || edge < 0.2 || distance(p, this.#zone.scenery.dial) < this.#zone.scenery.dial.radius + 0.4) return 0;
         // Cada cor tem os seus canteiros, quase sempre nas margens.
         const bed = sampleNoise(1, p.x * 0.05 + seed, p.z * 0.05 + seed) > 0.68;

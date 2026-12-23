@@ -144,6 +144,6 @@ test('o Rewind desfaz um Time Shift', () => {
   run(world, 1);
   world.step(STEP, use('shift', vec(6, 0)));
   run(world, 0.5);
-  world.step(STEP, intent({ rewind: true }));
+  run(world, 0.4, intent({ rewind: true }));
   assert.ok(distance(world.player.pos, vec()) < 0.1);
 });

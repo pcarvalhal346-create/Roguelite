@@ -222,9 +222,54 @@ export function echoMaterial(color: number, opacity: number): MeshBasicMaterial 
   return patchShader(material, 'echo', (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vEdge;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvEdge = 1.0 - abs(normalize(transformedNormal).z);');
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvEdge = 1.0 - abs(transformedNormal.z) / max(length(transformedNormal), 1e-4);');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vEdge;')
-      .replace('#include <opaque_fragment>', 'outgoingLight *= 1.0 + 1.2 * vEdge;\ndiffuseColor.a *= 0.16 + 0.84 * vEdge * vEdge;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', `// Em triângulos muito finos o valor interpolado foge da escala, e dava pontos pretos.
+        float edge = clamp(vEdge, 0.0, 1.0);
+        outgoingLight *= 1.0 + 1.2 * edge;
+        diffuseColor.a *= 0.16 + 0.84 * edge * edge;
+        #include <opaque_fragment>`);
   });
+}
+
+export interface HologramUniforms {
+  uTime: IUniform<number>;
+  /** Presença, de 0 a 1. */
+  uShown: IUniform<number>;
+  /** 1 com mana para voltar, 0 sem ela: fica apagado e cinzento. */
+  uAble: IUniform<number>;
+}
+
+/** Corpo do holograma do Rewind: vidro azul aceso no contorno, com o tempo a escorrer por ele para trás. */
+export function hologramMaterial(): { material: MeshBasicMaterial; uniforms: HologramUniforms } {
+  const material = new MeshBasicMaterial({ transparent: true });
+  const uniforms: HologramUniforms = { uTime: { value: 0 }, uShown: { value: 0 }, uAble: { value: 1 } };
+  const colors = { uGlass: { value: new Color(0x2f6fd8) }, uEdge: { value: new Color(PALETTE.timeBright) }, uSand: { value: new Color(PALETTE.gold) }, uDull: { value: new Color(PALETTE.violet) } };
+  patchShader(material, 'hologram', (shader) => {
+    Object.assign(shader.uniforms, uniforms, colors);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vEdge; varying vec3 vRest;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvEdge = 1.0 - abs(transformedNormal.z) / max(length(transformedNormal), 1e-4);\nvRest = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying float vEdge; varying vec3 vRest;
+        uniform float uTime, uShown, uAble; uniform vec3 uGlass, uEdge, uSand, uDull;
+        ${NOISE_GLSL}`)
+      .replace('#include <opaque_fragment>', /* glsl */ `
+        // Aparece e desaparece grão a grão, como areia.
+        float grain = noise(vRest.xy * 16.0 + vRest.z * 9.0);
+        if (grain > uShown * 1.1) discard;
+        float rim = smoothstep(0.35, 0.95, clamp(vEdge, 0.0, 1.0));
+        float lines = smoothstep(0.25, 0.5, abs(fract(vRest.y * 13.0 - uTime * 0.9) - 0.5));
+        // Uma faixa dourada que o percorre de cima a baixo.
+        float sweep = smoothstep(0.16, 0.0, abs(fract(vRest.y * 0.42 + uTime * 0.55) - 0.5));
+        float lift = smoothstep(0.0, 1.9, vRest.y);
+        vec3 color = uGlass * (0.95 + 1.1 * lift) + uEdge * (rim * 2.1 + lines * 0.4) + uSand * sweep * (1.1 + rim);
+        color = mix(uDull * (0.4 + rim), color, 0.25 + 0.75 * uAble);
+        outgoingLight = color;
+        diffuseColor.a = clamp(0.62 + 0.4 * rim + 0.1 * lines + 0.3 * sweep, 0.0, 0.97) * mix(0.45, 1.0, uAble);
+        #include <opaque_fragment>`);
+  });
+  return { material, uniforms };
 }

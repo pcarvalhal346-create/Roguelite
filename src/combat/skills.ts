@@ -59,6 +59,19 @@ function shift(world: World, wish: Vec2): Vec2 {
   return copy(vec(), player.pos);
 }
 
+/** Os segundos desfeitos pelo Rewind libertam-se à volta de Lucius. Devolve quantos inimigos apanharam. */
+export function releaseRewind(world: World): number {
+  const { player } = world;
+  const { radius, damage, knockback, stun } = player.config.rewind;
+  const caught = world.enemies.filter((e) => e.solid && distance(e.pos, player.pos) < radius + e.config.radius);
+  world.shatterArrows((p) => distance(p.pos, player.pos) < radius);
+  for (const enemy of caught) {
+    world.hurtEnemy(enemy, damage, normalize(sub(enemy.pos, player.pos)), knockback);
+    if (enemy.alive && !enemy.config.boss) world.stunEnemy(enemy, stun);
+  }
+  return caught.length;
+}
+
 export function stepFields(world: World, dt: number): void {
   for (const field of world.fields) {
     field.time += dt;

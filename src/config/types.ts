@@ -22,7 +22,22 @@ export interface PlayerConfig {
     /** Esquivar com um golpe a menos de `window` segundos de acertar abranda o mundo. */
     perfect: { window: number; slowDuration: number; slowScale: number; manaRefund: number };
   };
-  rewind: { seconds: number; manaCost: number; cooldown: number; invulnerability: number };
+  rewind: {
+    seconds: number;
+    manaCost: number;
+    cooldown: number;
+    /** Quanto demora a voltar pelo caminho andado. Durante a viagem nada lhe toca. */
+    travel: number;
+    /** A que velocidade corre o resto do mundo enquanto ele volta. */
+    worldPace: number;
+    /** Proteção depois de chegar. */
+    invulnerability: number;
+    /** Ao chegar, os três segundos desfeitos rebentam à volta dele. */
+    radius: number;
+    damage: number;
+    knockback: number;
+    stun: number;
+  };
 }
 
 export interface ProjectileConfig {

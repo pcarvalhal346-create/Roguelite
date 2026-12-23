@@ -21,6 +21,12 @@ const FOLIAGE = {
   teal: { low: 0x1f5672, high: 0x3d9f88, light: 0x86d6a4 },
   gold: { low: 0x8f7a45, high: 0xe0bd55, light: 0xffeb9a },
   violet: { low: 0x463a8c, high: 0x8f78d6, light: 0xcdb9ff },
+  /** Árvores velhas da floresta, a meio de um outono que não acaba. */
+  elder: { low: 0x7a4a44, high: 0xd9893f, light: 0xffd87a },
+  amber: { low: 0x8a6a3c, high: 0xe0b04c, light: 0xfff0a0 },
+  dusk: { low: 0x173e55, high: 0x2f8088, light: 0x8fd6c0 },
+  /** Já sem cor nenhuma: só luz. */
+  silver: { low: 0x46518c, high: 0x95a6d6, light: 0xe9f2ff },
 } satisfies Record<string, Foliage>;
 
 /** Triângulos soltos com normal e cor próprias. Fazer cada folha com `part` seria lento. */
@@ -120,30 +126,45 @@ function canopy(puffs: readonly Puff[], { low, high, light }: Foliage, leafCount
   return { solid, full: merge([solid, leaves.build()]) };
 }
 
-function trunk(height: number, lean: number, branches: readonly Triple[], random: Random): BufferGeometry {
+function trunk(height: number, lean: number, branches: readonly Triple[], random: Random, thick = 1): BufferGeometry {
   const bend = (t: number): Triple => [lean * t * t, height * t, Math.sin(t * 3) * 0.09];
   const pieces = [
-    part(taperedTube([bend(0), bend(0.35), bend(0.7), bend(1)], (t) => 0.17 * (1 - t * 0.55) + 0.12 * (1 - t) ** 6, { segments: 6, sides: 7 }), PALETTE.bark, { top: PALETTE.barkLight }),
+    part(taperedTube([bend(0), bend(0.35), bend(0.7), bend(1)], (t) => thick * (0.17 * (1 - t * 0.55) + 0.12 * (1 - t) ** 6), { segments: 6, sides: 7 }), PALETTE.bark, { top: PALETTE.barkLight }),
   ];
   const fork = bend(0.62);
   for (const [x, y, z] of branches) {
     pieces.push(
-      part(taperedTube([fork, [fork[0] + (x - fork[0]) * 0.55, fork[1] + (y - fork[1]) * 0.3, z * 0.55], [x, y, z]], (t) => 0.095 - 0.05 * t, { segments: 4, sides: 5 }), PALETTE.bark, { top: PALETTE.barkLight }),
+      part(taperedTube([fork, [fork[0] + (x - fork[0]) * 0.55, fork[1] + (y - fork[1]) * 0.3, z * 0.55], [x, y, z]], (t) => thick * (0.095 - 0.05 * t), { segments: 4, sides: 5 }), PALETTE.bark, { top: PALETTE.barkLight }),
     );
   }
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + random();
-    const d = 0.36 + random() * 0.12;
-    pieces.push(part(taperedTube([[0, 0.24, 0], [Math.cos(a) * d * 0.5, 0.09, Math.sin(a) * d * 0.5], [Math.cos(a) * d, -0.05, Math.sin(a) * d]], (t) => 0.1 - 0.07 * t, { segments: 3, sides: 5 }), PALETTE.bark));
+    const d = (0.36 + random() * 0.12) * thick;
+    pieces.push(part(taperedTube([[0, 0.24, 0], [Math.cos(a) * d * 0.5, 0.09, Math.sin(a) * d * 0.5], [Math.cos(a) * d, -0.05, Math.sin(a) * d]], (t) => thick * (0.1 - 0.07 * t), { segments: 3, sides: 5 }), PALETTE.bark));
   }
   return merge(pieces);
 }
 
 export type TreeKind = keyof typeof FOLIAGE;
 
-/** Duas silhuetas: copa larga em guarda-sol, e copa alta em chama. */
+/** Árvore antiga: tronco de muitos anos e uma copa em andares, larga como um telhado. */
+function elderPlant(kind: TreeKind, random: Random): Plant {
+  const height = 2.5;
+  const lean = 0.3;
+  const puffs: Puff[] = [
+    [lean, height + 0.75, 0, 1.05], [lean + 1.25, height + 0.2, 0.2, 0.82], [lean - 1.2, height + 0.05, 0.35, 0.86], [lean + 0.25, height + 0.12, -1.2, 0.84],
+    [lean + 0.1, height, 1.15, 0.8], [lean - 0.65, height + 1.25, -0.35, 0.72], [lean + 0.7, height + 1.3, 0.1, 0.62], [lean - 1.75, height - 0.45, -0.3, 0.5],
+  ];
+  const branches = [...puffs.slice(1, 5), puffs[7]!].map(([x, y, z]): Triple => [x * 0.82, y - 0.15, z * 0.82]);
+  const crown = canopy(puffs, FOLIAGE[kind], 120, 0.36, random);
+  const wood = trunk(height, lean, branches, random, 2);
+  return { solid: withOutlineNormals(merge([wood, crown.solid])), full: merge([wood, crown.full]) };
+}
+
+/** Copa larga em guarda-sol, ou alta em chama. */
 export function treePlant(kind: TreeKind, random: Random): Plant {
-  const tall = kind === 'teal' || kind === 'gold';
+  if (kind === 'elder') return elderPlant(kind, random);
+  const tall = kind === 'teal' || kind === 'gold' || kind === 'dusk' || kind === 'silver';
   const height = tall ? 1.9 : 1.75;
   const lean = tall ? 0.16 : -0.22;
   const puffs: Puff[] = tall

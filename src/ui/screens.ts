@@ -9,7 +9,8 @@ import { type Stop, Wheel, type WheelOptions } from './wheel.ts';
 
 const TIPS = [
   'Esquivar no último instante abranda o mundo.',
-  'O Rewind devolve-te o lugar e a vida de há três segundos. A mana não volta.',
+  'O holograma repete o que fizeste há três segundos. O Rewind leva-te até ele, com a vida que tinhas, e rebenta à chegada.',
+  'Se o aro à volta do holograma se acender, há alguém ao alcance do Rewind.',
   'A marca azul na barra de vida mostra a vida que o Rewind te devolve.',
   'Quando o contorno do ataque fica claro, a direção já não muda. É a altura de sair.',
   'Se um guarda investir contra um pilar, fica atordoado.',
@@ -40,7 +41,7 @@ const COMMANDS: Command[] = [
   { name: 'Mover', text: 'Clica no chão, ou mantém premido.', keys: ['mouseRight'], touch: 'move' },
   { name: 'Atacar', text: 'Lança estilhaços para o cursor.', keys: ['mouseLeft'], touch: 'attack' },
   { name: 'Esquivar', text: 'No último instante, abranda o mundo.', keys: ['Espaço'], touch: 'dodge' },
-  { name: 'Rewind', text: 'Volta três segundos atrás.', keys: ['E'], touch: 'rewind' },
+  { name: 'Rewind', text: 'Volta ao holograma e rebenta à chegada.', keys: ['E'], touch: 'rewind' },
   { name: 'Time Shift', text: 'Atravessa o espaço até ao cursor.', keys: ['Q'], touch: 'shift', skill: 'shift' },
   { name: 'Stasis', text: 'Para o tempo onde apontares.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
   { name: 'Time Collapse', text: 'Puxa tudo para um ponto, e rebenta.', keys: ['R'], touch: 'collapse', skill: 'collapse' },

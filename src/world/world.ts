@@ -21,7 +21,10 @@ export interface GameEvents {
   manaDenied: void;
   /** Esquivou no último instante: o mundo abranda. */
   perfectDodge: { from: Vec2 };
-  playerRewound: { from: Vec2; to: Vec2; healed: number };
+  /** Lucius saiu do tempo e vai a caminho do eco. */
+  rewindStarted: { from: Vec2; to: Vec2 };
+  /** Chegou. `struck`: quantos inimigos apanhou o rebentamento. */
+  playerRewound: { at: Vec2; healed: number; struck: number };
   /** `at`: onde pousou, ou o centro da área. */
   skillUsed: { id: SkillId; from: Vec2; at: Vec2 };
   collapseBurst: { at: Vec2 };
@@ -123,6 +126,7 @@ export class World {
 
   /** Velocidade a que corre tudo o que não é de Lucius. */
   get timeScale(): number {
+    if (this.player.rewinding) return this.player.config.rewind.worldPace;
     return this.slowLeft > 0 ? this.player.config.dodge.perfect.slowScale : 1;
   }
 
@@ -132,6 +136,7 @@ export class World {
 
   /** Quanto tempo passa para os inimigos enquanto passam `dt` segundos para Lucius. */
   enemyTime(dt: number): number {
+    if (this.player.rewinding) return dt * this.player.config.rewind.worldPace;
     const slowed = Math.min(dt, this.slowLeft);
     return dt - slowed * (1 - this.player.config.dodge.perfect.slowScale);
   }
@@ -291,12 +296,13 @@ export class World {
       for (const other of living.slice(i + 1)) {
         pushApart(enemy.pos, enemy.config.radius, other.pos, other.config.radius, yields(enemy, other));
       }
-      if (player.alive && !player.dodging && enemy.attack?.phase !== 'strike') {
+      if (player.alive && !player.dodging && !player.rewinding && enemy.attack?.phase !== 'strike') {
         pushApart(player.pos, player.config.radius, enemy.pos, enemy.config.radius, enemy.config.boss ? 1 : 0.5);
       }
     });
     for (const enemy of living) this.terrain.resolve(enemy.pos, enemy.config.radius);
-    this.terrain.resolve(player.pos, player.config.radius);
+    // A voltar atrás, o caminho pode passar por cima de um vão que ele atravessou com o Time Shift.
+    if (!player.rewinding) this.terrain.resolve(player.pos, player.config.radius);
   }
 
   #stepProjectiles(dt: number, enemyDt: number): void {
@@ -353,7 +359,7 @@ export class World {
   /** Uma memória só se apanha com calma, depois do combate. */
   #findMemory(): void {
     const memory = this.memories[0];
-    if (!memory || this.phase !== 'playing' || this.inCombat || distance(this.player.pos, memory.at) > MEMORY_REACH) return;
+    if (!memory || this.phase !== 'playing' || this.player.rewinding || this.inCombat || distance(this.player.pos, memory.at) > MEMORY_REACH) return;
     this.memories.shift();
     this.player.skills.add(memory.skill);
     this.events.emit('memoryFound', { memory });
@@ -361,7 +367,7 @@ export class World {
   }
 
   #checkExit(): void {
-    if (this.phase !== 'playing' || !this.cleared) return;
+    if (this.phase !== 'playing' || !this.cleared || this.player.rewinding) return;
     if (distance(this.player.pos, this.zone.exit) > this.zone.exit.radius) return;
     this.phase = 'won';
     this.events.emit('zoneCompleted', undefined);

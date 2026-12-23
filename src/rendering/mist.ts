@@ -1,20 +1,17 @@
-import { BackSide, Color, Group, type Material, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry } from 'three';
+import { BackSide, Group, type Material, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry } from 'three';
 import { NOISE_GLSL, patchShader, windUniforms } from '../assets/materials.ts';
 import { noiseTexture } from '../assets/noise.ts';
-import { PALETTE } from '../assets/palette.ts';
+import { lookGlsl, lookUniforms } from './looks.ts';
 
 const MIST_LEVEL = -13;
 /** Farrapos soltos à frente das falésias: é o que dá profundidade ao vazio. */
 const WISP_LEVEL = -4.2;
 /** Altura a que as falésias já desapareceram por completo na névoa. */
 const HIDDEN_AT = -7.5;
-const HORIZON = 0x3a2f78;
-
-/** Cor para dentro do shader, já em espaço linear. */
-export const glslColor = (hex: number): string => `vec3(${new Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
 
 const MIST_GLSL = /* glsl */ `
   uniform sampler2D uNoise; uniform float uWindTime;
+  ${lookGlsl('mistDeep', 'mistLight', 'mistWarm')}
   float mistBody(vec2 world, float pace) {
     vec2 drift = vec2(uWindTime * 0.0012, -uWindTime * 0.002) * pace;
     float warp = texture2D(uNoise, world * 0.0125 + drift).r;
@@ -24,11 +21,11 @@ const MIST_GLSL = /* glsl */ `
   }
   vec3 mistColor(vec2 world) {
     float body = mistBody(world, 1.0);
-    vec3 color = mix(${glslColor(PALETTE.mistDeep)}, ${glslColor(PALETTE.mistLight)}, smoothstep(0.3, 0.7, body));
-    return mix(color, ${glslColor(PALETTE.mistWarm)}, smoothstep(0.56, 0.78, body) * 0.55);
+    vec3 color = mix(uMistDeep, uMistLight, smoothstep(0.3, 0.7, body));
+    return mix(color, uMistWarm, smoothstep(0.56, 0.78, body) * 0.55);
   }`;
 
-const uniforms = { uNoise: { value: noiseTexture() }, ...windUniforms };
+const uniforms = { uNoise: { value: noiseTexture() }, ...windUniforms, ...lookUniforms };
 
 const plane = (y: number, body: string, transparent: boolean): Mesh => {
   const material = new ShaderMaterial({
@@ -43,6 +40,7 @@ const plane = (y: number, body: string, transparent: boolean): Mesh => {
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vPos, vCentre;
+      ${lookGlsl('horizon')}
       ${MIST_GLSL}
       void main() {
         ${body}
@@ -59,21 +57,23 @@ const plane = (y: number, body: string, transparent: boolean): Mesh => {
 /** Céu de noite. A câmara do jogo nunca o vê: só o título e as cutscenes. */
 function createSky(): Mesh {
   const material = new ShaderMaterial({
+    uniforms: lookUniforms,
     vertexShader: /* glsl */ `
       varying vec3 vDir;
       void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       varying vec3 vDir;
+      ${lookGlsl('horizon', 'skyLow', 'skyMid', 'skyTop', 'cloud')}
       ${NOISE_GLSL}
       void main() {
         vec3 dir = normalize(vDir);
         float up = dir.y;
-        vec3 color = mix(${glslColor(HORIZON)}, ${glslColor(0x7a56ad)}, smoothstep(-0.12, 0.05, up));
-        color = mix(color, ${glslColor(0x2b2468)}, smoothstep(0.03, 0.3, up));
-        color = mix(color, ${glslColor(0x110e30)}, smoothstep(0.25, 0.8, up));
+        vec3 color = mix(uHorizon, uSkyLow, smoothstep(-0.12, 0.05, up));
+        color = mix(color, uSkyMid, smoothstep(0.03, 0.3, up));
+        color = mix(color, uSkyTop, smoothstep(0.25, 0.8, up));
         // A costura do céu fica virada para onde nenhuma câmara olha.
         vec2 sphere = vec2(atan(dir.x + dir.z, dir.z - dir.x) * 1.6, up * 3.0);
-        color = mix(color, ${glslColor(0x8d62b8)}, smoothstep(0.52, 0.8, fbm(sphere * vec2(1.6, 4.0))) * smoothstep(-0.05, 0.12, up) * smoothstep(0.6, 0.15, up) * 0.45);
+        color = mix(color, uCloud, smoothstep(0.52, 0.8, fbm(sphere * vec2(1.6, 4.0))) * smoothstep(-0.05, 0.12, up) * smoothstep(0.6, 0.15, up) * 0.45);
         vec2 cell = floor(sphere * 34.0);
         vec2 spot = fract(sphere * 34.0) - 0.5 - (vec2(hash(cell), hash(cell + 7.0)) - 0.5) * 0.7;
         float bright = step(0.9, hash(cell + 3.0)) * hash(cell + 11.0);
@@ -94,12 +94,12 @@ function createSky(): Mesh {
 export function createMist(): { root: Group; sky: Mesh; update(x: number, z: number): void } {
   const root = new Group();
   // Ao longe, o mar de névoa funde-se com o céu, para não se ver onde acaba.
-  const sea = plane(MIST_LEVEL, `gl_FragColor = vec4(mix(mistColor(vPos), ${glslColor(HORIZON)}, smoothstep(30.0, 62.0, distance(vPos, vCentre))), 1.0);`, false);
+  const sea = plane(MIST_LEVEL, `gl_FragColor = vec4(mix(mistColor(vPos), uHorizon, smoothstep(30.0, 62.0, distance(vPos, vCentre))), 1.0);`, false);
   sea.renderOrder = -10;
   const wisps = plane(
     WISP_LEVEL,
     `float body = mistBody(vPos * 1.7 + 31.0, 3.2);
-     vec3 color = mix(${glslColor(PALETTE.mistLight)}, ${glslColor(PALETTE.mistWarm)}, smoothstep(0.55, 0.8, body) * 0.7);
+     vec3 color = mix(uMistLight, uMistWarm, smoothstep(0.55, 0.8, body) * 0.7);
      gl_FragColor = vec4(color, smoothstep(0.46, 0.8, body) * 0.62);`,
     true,
   );

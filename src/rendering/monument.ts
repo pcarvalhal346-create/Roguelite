@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, Group, InstancedMesh, type Material, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { AdditiveBlending, Color, DoubleSide, Group, InstancedMesh, type Material, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { merge, withOutlineNormals } from '../assets/geometry.ts';
 import { NOISE_GLSL, outlineMaterial, toonMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
@@ -81,9 +81,9 @@ export class Monument {
 }
 
 /** Poeira de tempo suspensa no ar, à volta de quem joga. */
-export function createMotes(count = 150): { mesh: Mesh; update(time: number, x: number, z: number): void } {
+export function createMotes([gold, blue]: readonly [number, number], count = 150): { mesh: Mesh; update(time: number, x: number, z: number): void } {
   const material = new ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uFocus: { value: { x: 0, y: 0 } }, uGold: { value: new Color(PALETTE.gold) }, uBlue: { value: new Color(PALETTE.time) } },
+    uniforms: { uTime: { value: 0 }, uFocus: { value: { x: 0, y: 0 } }, uGold: { value: new Color(gold) }, uBlue: { value: new Color(blue) } },
     vertexShader: /* glsl */ `
       uniform float uTime; uniform vec2 uFocus;
       varying vec2 vUv; varying float vLight; varying float vKind;
@@ -122,6 +122,67 @@ export function createMotes(count = 150): { mesh: Mesh; update(time: number, x: 
     mesh,
     update(time, x, z) {
       material.uniforms.uTime!.value = time;
+      material.uniforms.uFocus!.value = { x, y: z };
+    },
+  };
+}
+
+/**
+ * Folhas que ficaram paradas a meio da queda. Lucius traz tempo consigo: as que estão perto dele
+ * rodam e afastam-se. Quando o caminho se abre, caem todas.
+ */
+export function createLeaves(colors: readonly number[], count = 260): { mesh: Mesh; update(dt: number, x: number, z: number, falling: number): void } {
+  const tints = Array.from({ length: 4 }, (_, i) => new Color(colors[i % colors.length]!));
+  const material = new ShaderMaterial({
+    uniforms: { uFall: { value: 0 }, uFocus: { value: { x: 0, y: 0 } }, uTints: { value: tints } },
+    vertexShader: /* glsl */ `
+      uniform float uFall; uniform vec2 uFocus; uniform vec3 uTints[4];
+      varying vec2 vUv; varying vec3 vTint; varying float vShade;
+      ${NOISE_GLSL}
+      mat3 turn(vec3 axis, float a) {
+        float s = sin(a), c = cos(a), k = 1.0 - c;
+        return mat3(k * axis.x * axis.x + c, k * axis.x * axis.y + axis.z * s, k * axis.x * axis.z - axis.y * s,
+          k * axis.x * axis.y - axis.z * s, k * axis.y * axis.y + c, k * axis.y * axis.z + axis.x * s,
+          k * axis.x * axis.z + axis.y * s, k * axis.y * axis.z - axis.x * s, k * axis.z * axis.z + c);
+      }
+      void main() {
+        vUv = uv * 2.0 - 1.0;
+        float id = float(gl_InstanceID);
+        vec3 seed = vec3(hash(vec2(id, 5.0)), hash(vec2(id, 6.0)), hash(vec2(id, 7.0)));
+        const vec3 BOX = vec3(34.0, 7.0, 34.0);
+        float fall = uFall * (0.55 + 0.5 * seed.x);
+        vec3 at = seed * BOX - vec3(uFocus.x, fall, uFocus.y);
+        at.xz += vec2(sin(fall * 1.6 + id), cos(fall * 1.3 + id * 2.0)) * 0.4;
+        at = mod(at + BOX * vec3(0.5, 0.0, 0.5), BOX) - BOX * vec3(0.5, 0.0, 0.5);
+        float near = smoothstep(3.2, 0.5, length(at.xz)) * smoothstep(4.0, 1.5, at.y);
+        at.xz += normalize(at.xz + 0.001) * near * 0.7;
+        float spin = id * 2.4 + fall * 2.2 + near * 3.0;
+        mat3 pose = turn(normalize(seed - 0.45), spin);
+        float size = (0.1 + 0.07 * seed.z) * smoothstep(0.05, 0.6, at.y) * smoothstep(7.0, 6.2, at.y);
+        vec3 normal = pose * vec3(0.0, 0.0, 1.0);
+        vShade = 0.72 + 0.5 * abs(normal.y) + near * 0.5;
+        vTint = uTints[int(mod(id, 4.0))];
+        vec3 world = at + vec3(uFocus.x, 0.1, uFocus.y) + pose * (position * vec3(0.62, 1.0, 1.0) * size);
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; varying vec3 vTint; varying float vShade;
+      void main() {
+        // Folha em lança, com a nervura mais clara.
+        float wide = 0.92 * (1.0 - vUv.y * vUv.y) * (1.0 - 0.28 * vUv.y);
+        if (abs(vUv.x) > wide) discard;
+        float vein = smoothstep(0.1, 0.0, abs(vUv.x));
+        gl_FragColor = vec4(vTint * (vShade + vein * 0.35), 1.0);
+        #include <colorspace_fragment>
+      }`,
+    side: DoubleSide,
+  });
+  const mesh = new InstancedMesh(new PlaneGeometry(2, 2), material, count);
+  mesh.frustumCulled = false;
+  return {
+    mesh,
+    update(dt, x, z, falling) {
+      material.uniforms.uFall!.value += dt * falling;
       material.uniforms.uFocus!.value = { x, y: z };
     },
   };

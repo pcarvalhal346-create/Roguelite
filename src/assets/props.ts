@@ -7,6 +7,9 @@ type Random = () => number;
 type Outline = readonly (readonly [number, number])[];
 
 const TURN = Math.PI * 2;
+/** Madeira que o tempo parado transformou em pedra. */
+const PETRIFIED = 0x7b6f96;
+const PETRIFIED_LIGHT = 0xb9aebb;
 const BRASS = { metal: 0.9, top: PALETTE.goldBright } as const;
 const pick = <T>(list: readonly T[], random: Random): T => list[Math.floor(random() * list.length)]!;
 const jitter = (random: Random, amount: number): number => (random() - 0.5) * amount;
@@ -133,6 +136,81 @@ export const OBSTACLE_MODELS: Record<string, (o: ObstacleConfig, random: Random)
     return merge(pieces);
   },
 };
+
+/** Obstáculos da floresta: madeira que virou pedra, e pedra que se lembra das horas. */
+Object.assign(OBSTACLE_MODELS, {
+  /** Tronco cortado: os anéis lá dentro são os de um mostrador. */
+  stump({ radius: r, height: h }: ObstacleConfig, random: Random) {
+    const shift = random() * 9;
+    const ridge = (a: number, k: number) => (k % 2 ? 0.93 : 1.03) + 0.05 * Math.sin(a * 3 + shift);
+    const cut = (a: number) => h + 0.1 * Math.sin(a + shift);
+    const top = h + 0.02;
+    const pieces = [
+      part(turned([(a, k) => [r * 1.3 * ridge(a, k), -0.05], (a, k) => [r * 1.02 * ridge(a, k), h * 0.28], (a, k) => [r * 0.94 * ridge(a, k), h * 0.7], (a, k) => [r * 0.98 * ridge(a, k), cut(a)], (a) => [r * 0.84, cut(a) - 0.05]], 20), PETRIFIED, { top: PETRIFIED_LIGHT }),
+      part(new CylinderGeometry(r * 0.88, r * 0.88, 0.1, 24), 0xd8cbb8, { at: [0, top - 0.06, 0] }),
+      ...[0.7, 0.47, 0.25].map((d) => part(bevelPrism(arcOutline(r * d, r * (d + 0.035), random() * TURN, random() * TURN + TURN * 0.8, 22), 0.03, 0.004), 0xa58f84, { rotate: [-Math.PI / 2, 0, 0], at: [0, top - 0.02, 0] })),
+    ];
+    for (let hour = 0; hour < 12; hour++) {
+      const a = (hour / 12) * TURN;
+      pieces.push(part(new BoxGeometry(r * (hour % 3 ? 0.09 : 0.16), 0.03, r * 0.035), PALETTE.brass, { ...BRASS, at: [Math.cos(a) * r * 0.78, top, Math.sin(a) * r * 0.78], rotate: [0, -a, 0] }));
+    }
+    for (const [a, length, width] of [[0.9, 0.36, 0.05], [2.7, 0.56, 0.035]] as const) {
+      pieces.push(part(new BoxGeometry(r * length, 0.03, r * width), 0xfff0c8, { metal: 0.6, glow: 0.25, at: [Math.cos(a) * r * length * 0.5, top + 0.02, Math.sin(a) * r * length * 0.5], rotate: [0, -a, 0] }));
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TURN + jitter(random, 0.5);
+      const d = r * (1.5 + random() * 0.4);
+      const side = a + jitter(random, 0.7);
+      pieces.push(part(taperedTube([[Math.cos(a) * r * 0.7, h * 0.34, Math.sin(a) * r * 0.7], [Math.cos(a) * r * 1.15, 0.12, Math.sin(a) * r * 1.15], [Math.cos(side) * d, -0.06, Math.sin(side) * d]], (t) => r * (0.24 - 0.17 * t), { segments: 5, sides: 6 }), PETRIFIED, { top: PETRIFIED_LIGHT }));
+    }
+    return merge(pieces);
+  },
+
+  /** Pedra ao alto, com um relógio de sol gravado que ainda dá luz. */
+  menhir({ radius: r, height: h }: ObstacleConfig, random: Random) {
+    const lean = jitter(random, 0.12);
+    const shift = random() * 9;
+    const rough = (a: number, level: number) => 1 + 0.09 * Math.sin(a * 2 + shift + level) + 0.05 * Math.sin(a * 5 - shift);
+    const levels = [[1.08, -0.05], [1, h * 0.2], [0.92, h * 0.55], [0.76, h * 0.86], [0.34, h * 1.02]] as const;
+    const pieces = [
+      part(turned(levels.map(([d, y], i) => (a: number) => [r * d * rough(a, i), y + (i > 2 ? 0.14 * Math.sin(a + shift) : 0)] as const), 9), 0x8d96b4, { top: 0xc8d0d8, rotate: [lean, 0, -lean] }),
+      part(turned([() => [r * 1.12, 0], () => [r * 1.06, 0.16], () => [r * 0.9, 0.2]], 9), PALETTE.moss, { top: 0x9cc06a }),
+    ];
+    // O mostrador vê-se de cima e da frente, que é de onde a câmara olha.
+    const facing = Math.PI / 4;
+    const dial = [
+      part(bevelPrism(arcOutline(r * 0.36, r * 0.42, 0, TURN * 0.999, 28), 0.03, 0.004), PALETTE.time, { glow: 1 }),
+      ...Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * TURN;
+        return part(new BoxGeometry(r * 0.13, r * 0.045, 0.03), PALETTE.time, { glow: 1, at: [Math.cos(a) * r * 0.27, Math.sin(a) * r * 0.27, 0.015], rotate: [0, 0, a] });
+      }),
+      part(new BoxGeometry(r * 0.05, r * 0.32, 0.03), PALETTE.timeBright, { glow: 1, at: [0, r * 0.1, 0.02], rotate: [0, 0, 0.4] }),
+    ];
+    pieces.push(...dial.map((g) => g.rotateX(-0.22).translate(0, h * 0.62, r * 0.98).rotateY(facing)));
+    for (let i = 0; i < 3; i++) {
+      const a = random() * TURN;
+      const size = r * (0.2 + random() * 0.16);
+      pieces.push(boulder(size, random, { at: [Math.cos(a) * r * 1.25, size * 0.4, Math.sin(a) * r * 1.25] }, 0x9ba4bd));
+    }
+    return merge(pieces);
+  },
+
+  /** Raiz que sai da terra e volta a entrar. */
+  root({ a, b = a, radius: r, height: h }: ObstacleConfig, random: Random) {
+    const span = Math.hypot(b.x - a.x, b.z - a.z) + r;
+    const half = span / 2;
+    const pieces = [
+      part(taperedTube([[-half - 0.4, -0.35, jitter(random, 0.3)], [-half * 0.72, h * 0.62, 0.05], [-half * 0.12, h * 0.82, -0.08], [half * 0.5, h * 0.62, 0.06], [half + 0.4, -0.35, jitter(random, 0.4)]], (t) => r * (1.02 - 0.34 * Math.abs(t - 0.4)), { segments: 16, sides: 8 }), PETRIFIED, { top: PETRIFIED_LIGHT }),
+      part(taperedTube([[-half * 0.8, -0.2, r * 0.8], [-half * 0.2, h * 0.42, r * 0.7], [half * 0.4, h * 0.3, r * 0.85], [half * 0.86, -0.2, r * 0.9]], (t) => r * (0.5 - 0.2 * t), { segments: 11, sides: 6 }), PETRIFIED, { top: PETRIFIED_LIGHT }),
+    ];
+    for (let i = 0; i < 4; i++) {
+      const x = -half + (i + 0.5) * (span / 4);
+      const side = i % 2 ? 1 : -1;
+      pieces.push(part(taperedTube([[x, h * 0.5, 0], [x + 0.15, h * 0.28, side * r], [x + jitter(random, 0.6), -0.1, side * r * 1.9]], (t) => r * (0.34 - 0.24 * t), { segments: 4, sides: 5 }), PETRIFIED, { top: PETRIFIED_LIGHT }));
+    }
+    return merge(pieces);
+  },
+});
 
 /** O que ficou agarrado por baixo quando o chão se partiu. */
 function underside(radius: number, depth: number, random: Random, scale: Triple = [1, 1, 1]): BufferGeometry {
@@ -269,6 +347,54 @@ export const RUIN_MODELS: Record<string, (random: Random) => BufferGeometry> = {
     return merge(pieces);
   },
 };
+
+Object.assign(RUIN_MODELS, {
+  /** Sino de torre, tombado, com o badalo de fora. */
+  bell(random: Random) {
+    const profile = [[1.02, 0], [0.98, 0.16], [0.8, 0.46], [0.66, 0.9], [0.6, 1.3], [0.46, 1.56], [0.16, 1.68]] as const;
+    const pose = { at: [0.1, 0.32, 0] as Triple, rotate: [0.16, 0, 0.5] as Triple };
+    const inside = [[0.5, 1.4], [0.58, 0.9], [0.74, 0.46], [0.92, 0.14], [0.98, 0]] as const;
+    return merge([
+      underside(1.75, 2.1, random),
+      turf(1.75, random, [1, 1, 1]),
+      part(turned(profile.map(([d, y]) => () => [d, y] as const), 22), PALETTE.brass, { ...BRASS, ...pose }),
+      part(turned(inside.map(([d, y]) => () => [d * 0.93, y] as const), 22), 0x6d4a3a, pose),
+      ...[[0.95, 0.08], [0.74, 0.62], [0.63, 1.1]].map(([d, y]) => part(new TorusGeometry(d!, 0.035, 5, 26).rotateX(Math.PI / 2).translate(0, y!, 0), PALETTE.goldBright, { ...BRASS, ...pose })),
+      part(new TorusGeometry(0.2, 0.06, 6, 12).translate(0, 1.84, 0), PALETTE.iron, { metal: 0.5, ...pose }),
+      part(taperedTube([[0, 1.3, 0], [0.12, 0.5, 0.05], [0.2, -0.1, 0.1]], (t) => 0.05 + 0.12 * t ** 4, { segments: 7, sides: 6 }), PALETTE.iron, { metal: 0.5, ...pose }),
+      ...Array.from({ length: 5 }, () => block([0.3, 0.2, 0.24], random, { at: [jitter(random, 2.6), 0.14, jitter(random, 2.6)], rotate: [jitter(random, 0.5), random() * 3, 0] })),
+    ]);
+  },
+
+  /** Ponteiro gigante espetado numa ilha, com a roda que o movia. */
+  hand(random: Random) {
+    return merge([
+      underside(1.7, 2, random, [1, 1, 0.9]),
+      turf(1.7, random, [1, 1, 0.9]),
+      clockHandGeometry(4.2, 0.2).rotateZ(Math.PI - 0.22).translate(0.5, 3.3, 0),
+      ...gear(0.95, 0.16, 15, PALETTE.brass, { ...BRASS }).map((g) => g.rotateX(-0.9).rotateY(0.6).translate(-0.7, 0.34, 0.45)),
+      ...Array.from({ length: 5 }, () => boulder(0.16 + random() * 0.16, random, { at: [0.5 + jitter(random, 1.1), 0.12, jitter(random, 1.1)] })),
+    ]);
+  },
+});
+
+/** Cogumelos com luz própria: na floresta não há candeeiros. */
+export function mushroomGeometry(random: Random): BufferGeometry {
+  const pieces: BufferGeometry[] = [];
+  const stems = [[0, 0, 0.95, 0.42], [0.42, 0.2, 0.58, 0.28], [-0.36, 0.28, 0.44, 0.24], [0.08, -0.42, 0.34, 0.2], [-0.3, -0.24, 0.24, 0.15]] as const;
+  for (const [x, z, height, cap] of stems) {
+    const [lx, lz] = [x * 1.25 + jitter(random, 0.1), z * 1.25 + jitter(random, 0.1)];
+    pieces.push(
+      part(taperedTube([[x * 0.7, -0.04, z * 0.7], [x * 0.85, height * 0.5, z * 0.85], [lx, height, lz]], (t) => cap * (0.26 - 0.1 * t), { segments: 5, sides: 7 }), 0xcfd9e6, { top: 0xffffff, glow: 0.12 }),
+      part(turned([() => [cap * 0.2, -0.02], () => [cap * 0.98, 0], () => [cap, 0.05], () => [cap * 0.78, cap * 0.42], () => [cap * 0.36, cap * 0.62], () => [0.02, cap * 0.67]], 14), 0x3fb4d8, { at: [lx, height, lz], top: 0xc9f7ff, glow: 0.62 }),
+      ...Array.from({ length: 5 }, (_, i) => {
+        const a = (i / 5) * TURN + x * 3;
+        return part(new SphereGeometry(cap * 0.09, 6, 4), PALETTE.goldBright, { at: [lx + Math.cos(a) * cap * 0.62, height + cap * 0.48, lz + Math.sin(a) * cap * 0.62], glow: 1 });
+      }),
+    );
+  }
+  return merge(pieces);
+}
 
 /** Candeeiro de ferro forjado. O vidro é luz própria. */
 export function lampGeometry(): BufferGeometry {

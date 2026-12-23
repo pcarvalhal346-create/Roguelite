@@ -90,7 +90,8 @@ export class Sound {
         this.#safely(() => this.#mixer?.sink(perfect.slowDuration));
         this.#play('perfect', { duration: perfect.slowDuration });
       }),
-      events.on('playerRewound', () => this.#play('rewind')),
+      events.on('rewindStarted', () => this.#play('rewind', { duration: world.player.config.rewind.travel })),
+      events.on('playerRewound', () => this.#play('rewindBurst')),
       events.on('skillUsed', ({ id }) => {
         const { stasis, collapse } = world.player.abilities;
         this.#play(id, id === 'shift' ? undefined : { duration: id === 'stasis' ? stasis.duration : collapse.windup });

@@ -16,5 +16,16 @@
     "inputBuffer": 0.15,
     "perfect": { "window": 0.2, "slowDuration": 0.5, "slowScale": 0.2, "manaRefund": 22 }
   },
-  "rewind": { "seconds": 3, "manaCost": 35, "cooldown": 12, "invulnerability": 0.35 }
+  "rewind": {
+    "seconds": 3,
+    "manaCost": 35,
+    "cooldown": 14,
+    "travel": 0.32,
+    "worldPace": 0.15,
+    "invulnerability": 0.35,
+    "radius": 3.4,
+    "damage": 45,
+    "knockback": 1.4,
+    "stun": 0.7
+  }
 }

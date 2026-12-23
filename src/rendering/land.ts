@@ -4,10 +4,10 @@ import {
 } from 'three';
 import { patchShader, toonMaterial } from '../assets/materials.ts';
 import { sampleNoise } from '../assets/noise.ts';
-import { PALETTE } from '../assets/palette.ts';
 import type { Capsule, ZoneConfig } from '../config/index.ts';
 import { clamp, distance, smoothstep, type Vec2, vec } from '../core/math.ts';
-import { glslColor, inTheAir } from './mist.ts';
+import { lookGlsl, lookUniforms } from './looks.ts';
+import { inTheAir } from './mist.ts';
 
 /** O chão visível passa um pouco da linha pisável, para Lucius não ficar com os pés no ar. */
 const RIM = 0.4;
@@ -15,7 +15,8 @@ const RAGGED = 0.6;
 /** Passo da grelha onde se procura o contorno das ilhas. */
 const CELL = 0.5;
 const CLIFF_STEP = 0.85;
-const MAP_SIZE = 256;
+/** Píxeis do mapa do chão. As zonas compridas precisam do dobro, para os caminhos não ficarem esborratados. */
+const MAP_SIZE = { small: 256, large: 512, from: 80 };
 /** Alcance das distâncias guardadas no mapa, em metros. */
 const ROAD_RANGE = 5;
 const EDGE_RANGE = 4;
@@ -141,6 +142,7 @@ const CLIFF: readonly (readonly [number, number, number])[] = [
 /** Pintura do chão, partilhada com a relva: a base de cada tufo tem a cor do sítio onde nasce. */
 const PAINT_GLSL = /* glsl */ `
   uniform sampler2D uLand; uniform vec4 uLandRect; uniform vec3 uFracture;
+  ${lookGlsl('grassDeep', 'grassMid', 'grassLight', 'grassTip', 'dirt', 'dirtLight', 'pebble', 'faded', 'fadedLight', 'rockDark', 'rock', 'rockLight')}
   float fadedAt(vec2 p, float mid) {
     return 1.0 - smoothstep(3.0, 12.5, distance(p, uFracture.xy) + (mid - 0.5) * 6.0);
   }
@@ -153,17 +155,17 @@ const PAINT_GLSL = /* glsl */ `
 
     // Manchas largas, de contorno pincelado; quase sem contraste dentro de cada uma.
     float tone = big * 0.62 + mid * 0.38 + (small - 0.5) * 0.16;
-    vec3 grass = mix(${glslColor(PALETTE.grassDeep)}, ${glslColor(PALETTE.grassMid)}, smoothstep(0.38, 0.45, tone));
-    grass = mix(grass, ${glslColor(PALETTE.grassLight)}, smoothstep(0.55, 0.63, tone) * 0.62);
-    vec3 grey = mix(${glslColor(PALETTE.faded)}, ${glslColor(PALETTE.fadedLight)}, smoothstep(0.42, 0.62, tone));
+    vec3 grass = mix(uGrassDeep, uGrassMid, smoothstep(0.38, 0.45, tone));
+    grass = mix(grass, uGrassLight, smoothstep(0.55, 0.63, tone) * 0.62);
+    vec3 grey = mix(uFaded, uFadedLight, smoothstep(0.42, 0.62, tone));
     grass = mix(grass, grey, smoothstep(0.25, 0.75, faded) * 0.92);
 
     float road = land.r * ${ROAD_RANGE.toFixed(1)} + (mid - 0.5) * 2.6 + (small - 0.5) * 0.9;
     bare = 1.0 - smoothstep(1.62, 1.72, road);
     float pebble = smoothstep(0.24, 0.16, texture2D(uNoise, p * 0.115).b) * smoothstep(0.5, 0.6, small);
-    vec3 dirt = mix(${glslColor(PALETTE.dirt)}, ${glslColor(PALETTE.dirtLight)}, smoothstep(0.44, 0.58, small * 0.6 + big * 0.4));
-    dirt = mix(dirt, ${glslColor(PALETTE.stone[1])}, pebble * 0.55);
-    dirt = mix(dirt, ${glslColor(PALETTE.faded)} * 0.9, smoothstep(0.2, 0.8, faded) * 0.8);
+    vec3 dirt = mix(uDirt, uDirtLight, smoothstep(0.44, 0.58, small * 0.6 + big * 0.4));
+    dirt = mix(dirt, uPebble, pebble * 0.55);
+    dirt = mix(dirt, uFaded * 0.9, smoothstep(0.2, 0.8, faded) * 0.8);
     // A relva faz sombra na terra, junto à orla.
     dirt *= mix(vec3(0.66, 0.6, 0.76), vec3(1.0), smoothstep(1.72, 1.35, road));
     vec3 color = mix(grass, dirt, bare);
@@ -197,9 +199,14 @@ export class Land {
       uLandRect: { value: this.#rect },
       /** Posição da Fratura e quanto está aberta. */
       uFracture: { value: { x: zone.exit.x, y: zone.exit.z, z: 0 } },
+      ...lookUniforms,
     };
     this.mesh = new Mesh(this.#build(), this.#material());
     this.mesh.receiveShadow = true;
+  }
+
+  dispose(): void {
+    this.uniforms.uLand.value.dispose();
   }
 
   /** Metros até à borda visível. Negativo = em cima do chão. */
@@ -235,30 +242,31 @@ export class Land {
 
   #bake(contacts: readonly Contact[]): DataTexture {
     const { x, y, z: width, w: depth } = this.#rect;
-    const data = new Uint8Array(MAP_SIZE * MAP_SIZE * 4).fill(255);
-    const [sx, sz] = [width / MAP_SIZE, depth / MAP_SIZE];
-    for (let r = 0; r < MAP_SIZE; r++) {
-      for (let c = 0; c < MAP_SIZE; c++) {
+    const size = Math.max(width, depth) > MAP_SIZE.from ? MAP_SIZE.large : MAP_SIZE.small;
+    const data = new Uint8Array(size * size * 4).fill(255);
+    const [sx, sz] = [width / size, depth / size];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
         const [px, pz] = [x + (c + 0.5) * sx, y + (r + 0.5) * sz];
-        const i = (r * MAP_SIZE + c) * 4;
+        const i = (r * size + c) * 4;
         data[i] = clamp(this.#road(px, pz) / ROAD_RANGE, 0, 1) * 255;
         data[i + 1] = clamp(-this.#edge(px, pz) / EDGE_RANGE, 0, 1) * 255;
       }
     }
     for (const { x: cx, z: cz, radius } of contacts) {
       const wide = radius * 1.9 + 0.25;
-      const [c0, c1] = [cx - wide, cx + wide].map((v) => clamp(Math.floor((v - x) / sx), 0, MAP_SIZE - 1)) as [number, number];
-      const [r0, r1] = [cz - wide, cz + wide].map((v) => clamp(Math.floor((v - y) / sz), 0, MAP_SIZE - 1)) as [number, number];
+      const [c0, c1] = [cx - wide, cx + wide].map((v) => clamp(Math.floor((v - x) / sx), 0, size - 1)) as [number, number];
+      const [r0, r1] = [cz - wide, cz + wide].map((v) => clamp(Math.floor((v - y) / sz), 0, size - 1)) as [number, number];
       for (let r = r0; r <= r1; r++) {
         for (let c = c0; c <= c1; c++) {
           const d = Math.hypot(x + (c + 0.5) * sx - cx, y + (r + 0.5) * sz - cz);
           const light = 0.12 + 0.88 * smoothstep((d - radius * 0.55) / (wide - radius * 0.55));
-          const i = (r * MAP_SIZE + c) * 4 + 2;
+          const i = (r * size + c) * 4 + 2;
           data[i] = data[i]! * light;
         }
       }
     }
-    const map = new DataTexture(data, MAP_SIZE, MAP_SIZE, RGBAFormat);
+    const map = new DataTexture(data, size, size, RGBAFormat);
     map.wrapS = map.wrapT = ClampToEdgeWrapping;
     map.minFilter = map.magFilter = LinearFilter;
     map.needsUpdate = true;
@@ -367,8 +375,8 @@ export class Land {
       } else {
         float warp = texture2D(uNoise, p * 0.09).r;
         float layer = texture2D(uNoise, vec2(0.21, vWorld.y * 0.105 + warp * 0.12)).r;
-        vec3 rock = mix(${glslColor(PALETTE.rockDark)}, ${glslColor(PALETTE.rock)}, smoothstep(0.36, 0.4, layer));
-        rock = mix(rock, ${glslColor(PALETTE.rockLight)}, smoothstep(0.55, 0.59, layer) * 0.8);
+        vec3 rock = mix(uRockDark, uRock, smoothstep(0.36, 0.4, layer));
+        rock = mix(rock, uRockLight, smoothstep(0.55, 0.59, layer) * 0.8);
         rock *= 0.9 + 0.2 * texture2D(uNoise, vec2(p.x - p.y, vWorld.y * 2.0) * 0.12).g;
         // Sombra do lábio, e musgo a escorrer.
         rock *= mix(vec3(0.5, 0.46, 0.66), vec3(1.0), smoothstep(-0.35, -0.95, vWorld.y));

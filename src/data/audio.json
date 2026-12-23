@@ -27,6 +27,7 @@
     "fallen": { "bus": "player", "volume": 0.433, "vary": 0, "gap": 1, "priority": 8 },
     "fracture": { "bus": "player", "volume": 0.288, "vary": 0, "gap": 1, "priority": 8 },
     "crossed": { "bus": "player", "volume": 0.309, "vary": 0, "gap": 1, "priority": 8 },
+    "rewindBurst": { "bus": "player", "volume": 0.6, "vary": 0, "gap": 0.2, "priority": 9 },
     "shift": { "bus": "player", "volume": 0.9, "vary": 20, "gap": 0.1, "priority": 8 },
     "stasis": { "bus": "player", "volume": 0.7, "vary": 0, "gap": 0.2, "priority": 8 },
     "collapse": { "bus": "player", "volume": 0.7, "vary": 0, "gap": 0.2, "priority": 8 },
