@@ -1,5 +1,6 @@
 import { clamp } from '../core/math.ts';
 import data from '../data/audio.json' with { type: 'json' };
+import type { Bank } from './bank.ts';
 import { effects } from './effects.ts';
 import { Voice } from './voice.ts';
 
@@ -14,8 +15,22 @@ export interface PlayOptions {
   duration?: number;
   /** Instante, dentro da preparação, em que a direção do ataque fica presa. */
   lock?: number;
+  /** Gravação a usar em vez da habitual: cada inimigo tem a sua voz. */
+  clip?: string;
   /** Quantas vezes este som já tocou. */
   take?: number;
+}
+
+interface EffectConfig {
+  bus: string;
+  volume: number;
+  vary: number;
+  gap: number;
+  priority: number;
+  /** Gravação que toca com a síntese, a que volume, e quanto fica desta. */
+  clip?: string;
+  gain?: number;
+  synth?: number;
 }
 
 /** Prioridade da música: nunca cede o lugar a um efeito, nem acaba com a tentativa. */
@@ -43,12 +58,14 @@ export class Mixer {
   readonly #bend: ConstantSourceNode;
   readonly #noise: AudioBuffer;
   readonly #played = new Map<EffectName, { at: number; take: number }>();
+  readonly #bank: Bank | null;
   #voices: Voice[] = [];
   /** Vozes cortadas a meio, à espera de se calarem. */
   #leaving: Voice[] = [];
 
-  constructor(ctx: BaseAudioContext, random: () => number = Math.random) {
+  constructor(ctx: BaseAudioContext, bank: Bank | null = null, random: () => number = Math.random) {
     this.ctx = ctx;
+    this.#bank = bank;
     this.random = random;
     const { limiter, buses, space } = data;
 
@@ -80,7 +97,8 @@ export class Mixer {
     const reverb = ctx.createConvolver();
     reverb.buffer = this.#echoes(space.seconds);
     reverb.connect(this.#game);
-    this.#time.connect(this.#gain(space.world, reverb));
+    // A música já traz a sua sala.
+    this.buses.world.connect(this.#gain(space.world, reverb));
     this.buses.player.connect(this.#gain(space.player, reverb));
 
     this.#noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -98,7 +116,7 @@ export class Mixer {
 
   /** Devolve `null` se o som não chegou a tocar: repetido, ou sem lugar para ele. */
   play(name: EffectName, options: PlayOptions = {}): Voice | null {
-    const { bus, volume, vary, gap, priority } = data.effects[name];
+    const { bus, volume, vary, gap, priority, clip, gain = 1, synth = 1 }: EffectConfig = data.effects[name];
     const now = this.ctx.currentTime;
     const last = this.#played.get(name) ?? { at: -Infinity, take: -1 };
     // Dois sons iguais no mesmo instante só se somam em volume.
@@ -113,7 +131,14 @@ export class Mixer {
     if (!voice) return null;
     const take = last.take + 1;
     this.#played.set(name, { at: now, take });
-    effects[name](voice, { take, ...options });
+    const wanted = options.clip ?? clip;
+    const buffer = wanted ? this.#bank?.pick(wanted, this.random) : null;
+    if (buffer) {
+      // As gravações já vêm com o volume certo; o `volume` é só para a síntese.
+      voice.sample(buffer, gain / volume);
+      voice.synth = synth;
+    }
+    if (voice.synth) effects[name]?.(voice, { take, ...options });
     return voice;
   }
 
@@ -193,11 +218,11 @@ export class Mixer {
   }
 
   /** Volumes escolhidos pelo jogador, por cima da mistura. */
-  setVolumes(music: number, effects: number): void {
+  setVolumes(music: number, effects: number, time = FADE): void {
     // Ao quadrado: a meio da escala deve soar a metade.
     const share: Record<Bus, number> = { music: music ** 2, world: effects ** 2, player: effects ** 2, ui: effects ** 2 };
     for (const bus of Object.keys(share) as Bus[]) {
-      this.buses[bus].gain.setTargetAtTime(data.buses[bus] * share[bus], this.ctx.currentTime, FADE);
+      this.buses[bus].gain.setTargetAtTime(data.buses[bus] * share[bus], this.ctx.currentTime, bus === 'music' ? time : FADE);
     }
   }
 

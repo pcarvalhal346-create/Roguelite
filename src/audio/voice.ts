@@ -63,6 +63,8 @@ export class Voice {
   readonly priority: number;
   readonly random: () => number;
   end: number;
+  /** Volume do que se sintetiza, quando há uma gravação por cima. */
+  synth = 1;
   readonly #ctx: BaseAudioContext;
   readonly #noise: AudioBuffer;
   readonly #bend: AudioNode | null;
@@ -137,6 +139,23 @@ export class Voice {
     return this;
   }
 
+  /** Uma gravação, inteira. */
+  sample(buffer: AudioBuffer, gain: number, at = 0): this {
+    const source = this.#ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = this.#pitch;
+    // Há browsers que não sabem desafinar gravações: nesses, o tempo lento só abafa.
+    if (this.#bend && source.detune) {
+      this.#bend.connect(source.detune);
+      this.#bent.push(source.detune);
+    }
+    const level = this.#keep(this.#ctx.createGain());
+    level.gain.value = gain;
+    source.connect(level).connect(this.#out);
+    this.#run(source, this.start + at, this.start + at + buffer.duration / this.#pitch);
+    return this;
+  }
+
   /** Cala-se já, sem estalido. */
   stop(at: number, fade = CUT): void {
     if (at + fade >= this.end) return;
@@ -154,7 +173,8 @@ export class Voice {
     this.#bent.length = this.#nodes.length = this.#sources.length = 0;
   }
 
-  #envelope({ at = 0, attack = 0.002, hold = 0, decay, gain, swell, tremble }: Shape) {
+  #envelope({ at = 0, attack = 0.002, hold = 0, decay, gain: asked, swell, tremble }: Shape) {
+    const gain = asked * this.synth;
     const t0 = this.start + at;
     const peak = t0 + attack;
     const t1 = peak + hold + decay;

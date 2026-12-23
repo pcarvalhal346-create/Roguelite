@@ -3,9 +3,11 @@ import { clamp, distance, dot, sub, type Vec2, vec } from '../core/math.ts';
 import data from '../data/audio.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
 import type { Enemy } from '../entities/enemy.ts';
+import { closestOnSegment } from '../world/collision.ts';
 import type { World } from '../world/world.ts';
 import { type EffectName, Mixer, type PlayOptions } from './mixer.ts';
-import { Music } from './music.ts';
+import { Bank } from './bank.ts';
+import { type Mood, Music, TRACKS } from './music.ts';
 import type { Voice } from './voice.ts';
 
 /** Em pausa, espera que o último clique acabe antes de adormecer o áudio. */
@@ -18,14 +20,26 @@ const yaw = (view.camera.yaw * Math.PI) / 180;
 const SCREEN_RIGHT = vec(Math.cos(yaw), -Math.sin(yaw));
 
 const WINDUPS: Record<AttackConfig['kind'], EffectName> = { cone: 'slashWindup', charge: 'lungeWindup', shot: 'bowDraw', blink: 'blinkOut', chimes: 'chimeCall' };
+/** A voz de cada inimigo: `cast` em audio.json. */
+const CAST = data.cast as Record<string, Partial<Record<'hit' | 'alert' | 'windup' | 'rush' | 'death' | 'step', string>>>;
+const SPEAKERS = data.speakers as Record<string, string>;
 /** Os que põem círculos no chão só soam quando o círculo rebenta. */
 const STRIKES: Partial<Record<AttackConfig['kind'], EffectName>> = { cone: 'slash', charge: 'lunge', shot: 'shot' };
+
+/** Metade da largura da calçada. */
+const PAVING = 2.2;
+
+function onPaving({ road, scenery: { dial } }: World['zone'], pos: Vec2): boolean {
+  if (distance(pos, dial) < dial.radius) return true;
+  return road.some((a, i) => i > 0 && distance(pos, closestOnSegment(pos, road[i - 1]!, a)) < PAVING);
+}
 
 /**
  * Liga os eventos do jogo aos sons e trata do que os browsers exigem ao áudio.
  * Se alguma coisa falhar, cala-se de vez: o jogo nunca para por causa do som.
  */
 export class Sound {
+  readonly #bank = new Bank(TRACKS);
   #ctx: AudioContext | null = null;
   #mixer: Mixer | null = null;
   #music: Music | null = null;
@@ -67,9 +81,11 @@ export class Sound {
     this.#safely(() => {
       if (!this.#ctx) {
         this.#ctx = new AudioContext();
-        this.#mixer = new Mixer(this.#ctx);
+        this.#mixer = new Mixer(this.#ctx, this.#bank);
         this.#mixer.setVolumes(this.#hushed ? 0 : this.#volumes.music, this.#volumes.effects);
-        this.#music = new Music(this.#mixer);
+        this.#music = new Music(this.#mixer, this.#bank);
+        if (this.#world) this.#music.enter(this.#world.zone.id);
+        void this.#bank.load(this.#ctx);
       }
       if (this.#ctx.state !== 'running') this.#settle();
     });
@@ -79,7 +95,10 @@ export class Sound {
     for (const off of this.#unsubscribe) off();
     this.#gestures.clear();
     this.#world = world;
-    this.#safely(() => this.#mixer?.reset());
+    this.#safely(() => {
+      this.#mixer?.reset();
+      this.#music?.enter(world.zone.id);
+    });
 
     const { events } = world;
     const { perfect } = world.player.config.dodge;
@@ -96,21 +115,27 @@ export class Sound {
         const { stasis, collapse } = world.player.abilities;
         this.#play(id, id === 'shift' ? undefined : { duration: id === 'stasis' ? stasis.duration : collapse.windup });
       }),
+      events.on('skillUsed', () => this.#play('effort')),
       events.on('collapseBurst', ({ at }) => this.#play('collapseBurst', { ...this.#at(at), volume: 1 })),
       events.on('hazardStruck', ({ hazard }) => this.#play(hazard.leap ? 'blinkIn' : 'chime', this.#at(hazard.at))),
       events.on('memoryFound', () => this.#play('memory')),
       events.on('bossTurned', () => this.#play('turnBack')),
       events.on('manaDenied', () => this.#play('denied')),
       events.on('playerHurt', ({ amount }) => this.#play('hurt', { volume: clamp(0.75 + amount / 80, 0.75, 1.1) })),
-      events.on('playerDied', () => this.#play('fallen')),
+      events.on('playerDied', () => {
+        this.#play('fallen');
+        this.#play('defeat');
+      }),
       events.on('projectileEnded', ({ pos, reason, hostile }) => {
         if (reason === 'obstacle') this.#play('stone', this.#at(pos));
         if (reason === 'range' && !hostile) this.#play('fizzle', this.#at(pos));
       }),
-      events.on('enemyAlerted', ({ enemy }) => this.#play('alert', this.#at(enemy.pos))),
+      events.on('enemyAlerted', ({ enemy }) => this.#play('alert', { ...this.#at(enemy.pos), clip: CAST[enemy.config.model]?.alert })),
       events.on('enemyWindup', ({ enemy, attack }) => {
         const { windup: duration, trackFraction } = attack;
-        this.#gesture(enemy, WINDUPS[attack.kind], { duration, lock: duration * trackFraction });
+        const { windup: heave, rush } = CAST[enemy.config.model] ?? {};
+        const clip = attack.kind === 'cone' ? heave : attack.kind === 'charge' ? (rush ?? heave) : undefined;
+        this.#gesture(enemy, WINDUPS[attack.kind], { duration, lock: duration * trackFraction, clip });
       }),
       events.on('enemyStrike', ({ enemy, attack }) => {
         const duration = attack.kind === 'charge' ? attack.reach / attack.speed : undefined;
@@ -118,8 +143,11 @@ export class Sound {
         if (strike) this.#gesture(enemy, strike, { duration });
       }),
       events.on('enemyStunned', ({ enemy }) => this.#gesture(enemy, 'crash')),
-      events.on('enemyHurt', ({ enemy }) => this.#play('hit', this.#at(enemy.pos))),
-      events.on('enemyDied', ({ enemy }) => this.#gesture(enemy, 'death')),
+      events.on('enemyHurt', ({ enemy }) => {
+        this.#play('hit', this.#at(enemy.pos));
+        this.#play('impact', { ...this.#at(enemy.pos), clip: CAST[enemy.config.model]?.hit });
+      }),
+      events.on('enemyDied', ({ enemy }) => this.#gesture(enemy, 'death', { clip: CAST[enemy.config.model]?.death })),
       events.on('zoneCleared', () => this.#play('fracture')),
       events.on('zoneCompleted', () => this.#play('crossed')),
     ];
@@ -130,8 +158,32 @@ export class Sound {
     if (this.#ctx?.state !== 'running') return;
     this.#safely(() => {
       this.#mixer!.sweep();
-      this.#music!.update(this.#world?.inCombat ?? false);
+      this.#music!.update(this.#mood);
     });
+  }
+
+  get #mood(): Mood {
+    const world = this.#world;
+    if (!world) return 'calm';
+    const { boss, phase } = world;
+    if (phase === 'lost' || boss?.state === 'turning') return 'hush';
+    if (boss && !boss.alive) return 'after';
+    if (!world.inCombat) return 'calm';
+    return boss && boss.phase > 1 ? 'second' : 'fight';
+  }
+
+  /** Um pé no chão. Quem não é Lucius só se ouve de perto. */
+  step(model: string, pos: Vec2, effort: number): void {
+    if (model === 'lucius') {
+      const clip = this.#world && onPaving(this.#world.zone, pos) ? 'passo-pedra' : 'passo-erva';
+      this.#play('step', { clip, volume: 0.45 + 0.55 * effort });
+    } else this.#play('tread', { ...this.#at(pos), clip: CAST[model]?.step });
+  }
+
+  /** Quem fala numa cena tem uma voz, mesmo sem palavras. */
+  speak(who: string | undefined): void {
+    const clip = who && SPEAKERS[who];
+    if (clip) this.#play('speak', { clip });
   }
 
   #play(name: EffectName, options?: PlayOptions): Voice | null {
@@ -169,7 +221,7 @@ export class Sound {
   /** Cala a música, para o silêncio também contar. */
   hush(on: boolean): void {
     this.#hushed = on;
-    this.#safely(() => this.#mixer?.setVolumes(on ? 0 : this.#volumes.music, this.#volumes.effects));
+    this.#safely(() => this.#mixer?.setVolumes(on ? 0 : this.#volumes.music, this.#volumes.effects, 0.35));
   }
 
   /** Sons dos menus. Ouvem-se também em pausa, com o resto calado. */

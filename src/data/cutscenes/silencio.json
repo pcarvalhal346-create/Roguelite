@@ -17,7 +17,7 @@
   ],
   "cues": [
     {"at": 0, "do": "hush", "amount": 1},
-    {"at": 0.6, "do": "sound", "name": "chime"},
-    {"at": 6.4, "do": "hush", "amount": 0}
+    {"at": 0.4, "do": "sound", "name": "rest"},
+    {"at": 6.9, "do": "hush", "amount": 0}
   ]
 }

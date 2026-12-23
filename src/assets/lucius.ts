@@ -221,6 +221,11 @@ export class LuciusRig implements CharacterRig {
   readonly #cape: Cape;
   readonly #b: Record<string, Bone>;
   #stride = 0;
+
+  get gait(): number {
+    return this.#stride;
+  }
+
   /** 0 = passeio, 1 = corrida. */
   #run = 0;
   #lastSpeed = 0;

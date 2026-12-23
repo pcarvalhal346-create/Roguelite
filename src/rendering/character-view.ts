@@ -9,10 +9,24 @@ export class CharacterView {
   /** Posição desenhada neste frame. */
   position: Vec2 = vec();
   #facing: number;
+  #feet: number;
 
   constructor(rig: CharacterRig, facing: number) {
     this.rig = rig;
     this.#facing = facing;
+    this.#feet = this.#planted;
+  }
+
+  get #planted(): number {
+    return Math.floor((this.rig.gait ?? 0) / Math.PI - 0.5);
+  }
+
+  /** Assentou um pé desde a última vez que se perguntou? */
+  stepped(): boolean {
+    const feet = this.#planted;
+    const landed = feet !== this.#feet;
+    this.#feet = feet;
+    return landed;
   }
 
   /** Fora do ecrã não se desenha nem se anima. */

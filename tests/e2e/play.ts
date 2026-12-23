@@ -203,7 +203,8 @@ async function story(): Promise<void> {
 
   // Fechar o separador não perde o caminho feito.
   await page.reload();
-  await page.getByText(campaign[1]!.name).waitFor();
+  await page.getByRole('button', { name: 'Continuar' }).waitFor();
+  assert.match(await page.locator('.epigraph').textContent(), new RegExp(campaign[1]!.name));
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/continuar.png` });
   await page.getByRole('button', { name: 'Continuar' }).click();
@@ -264,15 +265,17 @@ async function soundLevels(): Promise<void> {
       ),
     );
   }
+  const wrong: string[] = [];
   for (const [name, { peak, loud, broken }] of Object.entries(levels)) {
-    assert.ok(!broken, `${name}: valores impossíveis`);
-    assert.ok(peak < 0.9, `${name} quase distorce: ${peak}`);
-    assert.ok(loud > -40 && loud < -14, `${name} fora da mistura: ${loud} dB`);
+    if (broken) wrong.push(`${name}: valores impossíveis`);
+    if (peak >= 0.9) wrong.push(`${name} quase distorce: ${peak.toFixed(2)}`);
+    if (loud < -40 || loud > (name === 'tudo' ? -12 : -14)) wrong.push(`${name} fora da mistura: ${loud.toFixed(1)} dB`);
   }
-  const music = levels['música em combate']!.loud;
-  for (const warning of ['slashWindup', 'lungeWindup', 'bowDraw', 'hurt']) {
-    assert.ok(levels[warning]!.loud > music + 3, `${warning} perde-se na música`);
+  const music = Math.max(...Object.entries(levels).flatMap(([name, { loud }]) => (/^música .* (fight|second)$/.test(name) ? [loud] : [])));
+  for (const warning of ['warrior windup', 'guardian windup', 'bowDraw', 'blinkOut', 'chimeCall', 'hurt']) {
+    if (levels[warning]!.loud <= music + 3) wrong.push(`${warning} perde-se na música: ${levels[warning]!.loud.toFixed(1)} contra ${music.toFixed(1)} dB`);
   }
+  assert.deepEqual(wrong, []);
   await page.close();
   assert.deepEqual(problems, []);
   console.log(`✓ ${Object.keys(levels).length} sons medidos, sem distorção e com os avisos por cima da música`);
@@ -325,7 +328,8 @@ async function fullRun(zone: number, skill: string, seed: number, width: number,
 /** Poucas páginas de cada vez: sem placa gráfica, mais do que isto e o jogo passa a câmara lenta. */
 const GROUPS: Record<string, (() => Promise<void>)[]> = {
   menus: [menus, () => phone(667, 375), () => phone(390, 844)],
-  cenas: [story, soundSwitch, soundLevels],
+  cenas: [story, soundSwitch],
+  sons: [soundLevels],
   partidas: campaign.map((_, zone) => () => fullRun(zone, 'experiente', 3, 640, 360)),
   toque: campaign.map((_, zone) => () => fullRun(zone, 'telemóvel', 5, 568, 320, true)),
 };

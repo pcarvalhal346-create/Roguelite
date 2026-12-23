@@ -70,6 +70,8 @@ export class Game {
     this.#controls.onPause = () => (this.#mode === 'story' ? this.#endStory(true) : this.#screens.back() || this.#togglePause());
     this.#cinema.onSkip = () => this.#endStory(true);
     this.view.onSound = (name) => this.#sound.cue(name as EffectName);
+    this.view.onStep = (model, pos, effort) => this.#sound.step(model, pos, effort);
+    this.#cinema.onLine = (who) => this.#sound.speak(who);
     this.view.onHush = (on) => this.#sound.hush(on);
     this.#controls.onFocusLost = () => this.#mode === 'playing' && this.#pause();
     this.#controls.onDeviceChange = (touch) => host.classList.toggle('touch', touch);

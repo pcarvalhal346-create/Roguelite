@@ -1,0 +1,380 @@
+"""
+Passos, armas, magia, bichos e vozes. Cada som junta camadas: gravações em domínio público (SFX Kit, CC0),
+instrumentos do FluidR3 (MIT) e sons feitos aqui de raiz, vozes incluídas. Fica tudo em src/audio/bank.
+
+    npm pack @fastmotion/sfx@0.7.0 && tar -xzf fastmotion-sfx-0.7.0.tgz
+    python3 tools/audio/foley.py package/sounds [som…]
+"""
+import pathlib
+import sys
+
+import numpy as np
+
+import score
+from common import RATE, band, level, load, save
+
+KIT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '.')
+rng = np.random.default_rng(7)
+
+
+# ── Peças soltas ────────────────────────────────────────────────────────────
+
+def seconds(t): return np.zeros(int(t * RATE))
+def ramp(t): return np.arange(int(t * RATE)) / RATE
+
+
+def bend(x, rate):
+    """Mais depressa e mais agudo, ou o contrário, como uma fita."""
+    return np.interp(np.arange(0, len(x) - 1, rate), np.arange(len(x)), x)
+
+
+def shape(x, attack=0.0, hold=0.0, decay=None):
+    n, a, h = len(x), max(1, int(attack * RATE)), int(hold * RATE)
+    env = np.ones(n)
+    env[:a] = np.linspace(0, 1, a)[:n]
+    if decay:
+        t = np.maximum(0, np.arange(n) - a - h) / RATE
+        env *= 10 ** (-3 * t / decay)
+    return x * env
+
+
+def clip(path, rate=1.0, low=0.0, high=RATE / 2, reverse=False, length=None, decay=None):
+    x = load(next(KIT.glob(f'*/{path}.flac')))[0]
+    if rate != 1: x = bend(x, rate)
+    if low or high < RATE / 2: x = band(x, low, high)
+    if reverse: x = x[::-1]
+    if length: x = x[:int(length * RATE)] * np.minimum(1, np.linspace(6, 0, min(len(x), int(length * RATE))))
+    return shape(x, 0.001, 0, decay) if decay else x
+
+
+def mix(*layers):
+    """[(som, volume, atraso), …] somados."""
+    layers = [(x, gain, int(at * RATE)) for x, gain, at in ((*l, 0)[:3] for l in layers)]
+    out = np.zeros(max(len(x) + at for x, _, at in layers))
+    for x, gain, at in layers: out[at:at + len(x)] += x / (np.abs(x).max() + 1e-9) * gain
+    return out
+
+
+def ring(freq, modes, length, attack=0.001):
+    """Um corpo que ressoa: [(razão, volume, duração), …]."""
+    t = ramp(length)
+    return shape(sum(g * np.sin(2 * np.pi * freq * r * t + rng.uniform(0, 6)) * 10 ** (-3 * t / (length * d)) for r, g, d in modes), attack)
+
+
+STEEL = [(1, 1, .9), (1.51, .7, .8), (2.13, .8, .7), (2.76, .5, .6), (3.44, .5, .45), (4.6, .35, .35), (5.9, .25, .25), (7.3, .2, .2)]
+CHURCH = [(.5, .5, 1), (1, .8, .9), (1.19, .55, .7), (1.5, .3, .55), (2, .7, .5), (2.6, .25, .35), (3.1, .2, .3), (4.2, .16, .2)]
+GLASS = [(1, 1, 1), (2.32, .5, .7), (4.25, .3, .45), (6.63, .14, .3)]
+
+
+def instrument(program, notes, length, velocity=90, hold=None, spread=0.0):
+    """Uma ou mais notas de um instrumento verdadeiro."""
+    p = score.Piece(60, length)
+    p.part('a', program, 120, 64, 45)
+    for i, n in enumerate(notes): p.play('a', i * spread, hold or length, n, velocity, 0)
+    return p.render().mean(0)[:int((length + 0.4) * RATE)]
+
+
+def grains(length, count, low, high, size=(0.004, 0.03), rise=0.2):
+    """Folhas, cascalho, poeira: muitos estalidos pequenos, mais juntos no meio."""
+    out = seconds(length)
+    for _ in range(count):
+        n = int(rng.uniform(*size) * RATE)
+        at = int(np.clip(rng.beta(1.6, 3) if rise < .5 else rng.uniform(), 0, .98) * (len(out) - n))
+        grain = band(rng.standard_normal(n), rng.uniform(low, (low + high) / 2), rng.uniform((low + high) / 2, high), 1)
+        out[at:at + n] += grain * np.exp(-np.linspace(0, 6, n)) * rng.uniform(.2, 1)
+    return out
+
+
+def air(length, low, high, peak=0.4):
+    """Uma lufada: ruído que abre e fecha."""
+    t = np.linspace(0, 1, int(length * RATE))
+    env = np.where(t < peak, (t / peak) ** 2, ((1 - t) / (1 - peak)) ** 2)
+    return band(rng.standard_normal(len(t)), low, high) * env
+
+
+# ── Vozes ───────────────────────────────────────────────────────────────────
+
+VOWELS = {'a': (730, 1200, 2500, 3400), 'o': (480, 860, 2450, 3300), 'u': (340, 760, 2300, 3200), 'e': (520, 1750, 2500, 3500), 'i': (310, 2150, 2900, 3600), 'h': (600, 1500, 2500, 3500)}
+
+
+def curve(points, n):
+    at, value = zip(*points)
+    return np.interp(np.linspace(0, 1, n), at, value)
+
+
+def voice(length, pitch_, loud, vowels, breath=0.25, strain=0.2, size=1.0, rough=0.0):
+    """
+    Uma garganta: impulsos da glote com altura, tremor e esforço, ar por cima, e as ressonâncias da boca.
+    `pitch_`, `loud` e `vowels` são curvas [(instante de 0 a 1, valor), …]. `size` maior é um corpo maior.
+    """
+    n = int(length * RATE)
+    f0 = curve(pitch_, n) * (1 + 0.012 * np.interp(np.arange(n), np.arange(0, n + 400, 400), rng.standard_normal(n // 400 + 2)[:len(np.arange(0, n + 400, 400))]))
+    phase = np.cumsum(f0 / RATE)
+    cycle = phase % 1
+    open_ = 0.62 - 0.22 * strain
+    # Abre devagar e fecha de repente: é o fecho que dá brilho à voz.
+    glottis = np.where(cycle < open_, np.sin(np.pi * (cycle / open_) ** 1.7), 0)
+    source = np.diff(glottis, prepend=0) * RATE / f0 * 0.12
+    if rough: source *= 1 - rough * (np.floor(phase) % 2) * (0.6 + 0.4 * rng.random()) # voz que se parte ao meio
+    noise = rng.standard_normal(n) * (0.35 + 0.65 * glottis)
+    source = source * (1 - breath) + noise * breath * 0.5
+    names, times = [v for _, v in vowels], [t for t, _ in vowels]
+    out = np.zeros(n)
+    for k, (width, gain) in enumerate(((90, 1), (110, .7), (160, .35), (220, .22))):
+        track = np.interp(np.linspace(0, 1, n), times, [VOWELS[v][k] for v in names]) / size
+        out += resonate(source, track, width / size ** .5) * gain
+    out = np.tanh(out / (np.abs(out).max() + 1e-9) * (1 + 3 * strain))
+    return shape(out * curve(loud, n), 0.004)
+
+
+def resonate(x, freq, width):
+    """Filtro ressonante com a frequência a mudar."""
+    r = np.exp(-np.pi * width / RATE)
+    a1, a2 = 2 * r * np.cos(2 * np.pi * freq / RATE), -r * r
+    y, y1, y2 = np.empty(len(x)), 0.0, 0.0
+    for i, (s, a) in enumerate(zip((x * (1 - r)).tolist(), a1.tolist())):
+        y1, y2 = s + a * y1 + a2 * y2, y1
+        y[i] = y1
+    return y
+
+
+def effort(length, high, low, strain=.5, vowels=((0, 'h'), (.15, 'a'), (1, 'o')), size=1.0, breath=.3, **more):
+    return voice(length, [(0, high * .85), (.12, high), (1, low)], [(0, 0), (.06, .5), (.18, 1), (.55, .6), (1, 0)], vowels, breath, strain, size, **more)
+
+
+def exhale(length, size=1.0, low=700, high=5200):
+    n = int(length * RATE)
+    return band(rng.standard_normal(n), low / size, high / size) * curve([(0, 0), (.12, 1), (.4, .5), (1, 0)], n)
+
+
+def bugle(length, notes, breath=.35):
+    """O chamamento do Eco Errante: um veado ouvido através de uma parede."""
+    n = int(length * RATE)
+    f = curve(notes, n) * (1 + .012 * np.sin(2 * np.pi * 6.5 * ramp(length)[:n]))
+    phase = 2 * np.pi * np.cumsum(f) / RATE
+    tone = np.sin(phase) + .45 * np.sin(2 * phase) + .3 * np.sin(3.01 * phase) + .15 * np.sin(4.02 * phase)
+    hiss = resonate(rng.standard_normal(n), f * 2, 260) * 9
+    env = curve([(0, 0), (.08, .8), (.35, 1), (.75, .7), (1, 0)], n)
+    return (np.tanh(tone * 1.2) * (1 - breath) + hiss * breath) * env
+
+
+def helmet(x):
+    """Ouvido de dentro de um elmo."""
+    return band(x, 260, 2600) + np.convolve(band(x, 500, 1500), np.r_[np.zeros(190), .5, np.zeros(150), .3], 'full')[:len(x)]
+
+
+# ── Os sons ─────────────────────────────────────────────────────────────────
+
+W, I, C, S, F, M, R = 'whoosh', 'impact', 'cinematic', 'shimmer', 'foley', 'mechanical', 'reverse-whoosh'
+
+
+def rattle(length=.22, count=5, pitch_=1900):
+    out = seconds(length)
+    for _ in range(count):
+        x = ring(pitch_ * rng.uniform(.75, 1.35), STEEL, rng.uniform(.03, .08))
+        at = int(rng.uniform(0, .6) * (len(out) - len(x)))
+        out[at:at + len(x)] += x * rng.uniform(.3, 1)
+    return out
+
+
+def step(kind, i):
+    rate = [1, 1.12, .92, 1.05][i % 4]
+    if kind == 'pedra': return mix((clip(f'{I}-light-soft', .8 * rate, 90, 3800, decay=.13), 1), (clip(f'{F}-wood-touch', 1.25 * rate, 700), .3, .004), (grains(.09, 14, 2200, 7800), .3, .012))
+    if kind == 'erva': return mix((clip(f'{F}-fabric-touch', .9 * rate, 200, 5200, length=.2), .7), (grains(.2, 46, 1800, 8800), .8), (clip(f'{I}-light-soft', .62 * rate, 60, 700, decay=.1), .55))
+    if kind == 'ferro': return mix((clip(f'{I}-medium-soft', .85 * rate, 60, 2600, decay=.16), 1), (rattle(.2, 5, 2300 * rate), .45, .01), (grains(.08, 9, 2000, 6500), .18, .01))
+    if kind == 'casco': return mix((clip(f'{F}-wood-touch', .7 * rate, 150, 3500), .8), (grains(.18, 30, 1800, 8000), .7, .01))
+    return mix((clip(f'{I}-heavy-soft', .7 * rate, 30, 1500), 1), (clip(f'{I}-deep-soft', .9 * rate, 25, 400, decay=.5), .7), (rattle(.3, 6, 900), .32, .02), (grains(.2, 20, 900, 5000), .25, .02))
+
+
+SOUNDS = {}
+
+
+def sound(volume, takes=1):
+    def add(make):
+        name = make.__name__.replace('_', '-')
+        for i in range(takes): SOUNDS[f'{name}-{i + 1}' if takes > 1 else name] = (make, i, volume)
+        return make
+    return add
+
+
+@sound(-17.5, 4)
+def passo_pedra(i): return step('pedra', i)
+@sound(-25, 4)
+def passo_erva(i): return step('erva', i)
+@sound(-20, 3)
+def passo_ferro(i): return step('ferro', i)
+@sound(-20, 2)
+def passo_casco(i): return step('casco', i)
+@sound(-18, 2)
+def passo_sineiro(i): return step('sineiro', i)
+
+# Lucius
+@sound(-21, 3)
+def estilhaco(i):
+    note = [1174.7, 1396.9, 1760][i]
+    return mix((clip(f'{W}-fast-soft', [1.4, 1.5, 1.32][i], 500), 1), (ring(note, GLASS, .32, .004), .32, .03), (clip(f'{F}-glass-touch', 1.5 + .1 * i, 1500, length=.16), .22, .02))
+@sound(-19, 3)
+def acerta(i): return mix((clip(f'{I}-medium-hard', [1, .9, 1.1][i], 60), 1), (clip(f'{F}-glass-touch', [1.7, 1.5, 1.9][i], 1800, length=.2), .4, .006), (grains(.14, 18, 3000, 11000), .3, .01))
+@sound(-22, 2)
+def no_ferro(i): return mix((ring([620, 740][i], STEEL, .42), .8), (clip(f'{M}-latch-heavy', [.9, 1.05][i], 300), .5), (clip(f'{I}-heavy-soft', 1, 60, 2000), .7))
+@sound(-22, 2)
+def nas_folhas(i): return mix((grains(.3, 70, 1500, 8500), 1), (clip(f'{F}-wood-touch', [.7, .8][i], 200, 3000), .7), (clip(f'{F}-paper-touch', .8, 600), .5))
+@sound(-19, 2)
+def no_sino(i): return mix((ring([147, 165][i], CHURCH, 1.1), .9), (ring([590, 655][i], STEEL, .4), .4), (clip(f'{I}-heavy-firm', .8, 50, 1800), .7))
+@sound(-21, 2)
+def esquiva(i): return mix((clip(f'{W}-fast-medium', [.95, 1.08][i]), 1), (clip(f'{F}-fabric-slide', 1.25, 300), .45, .02), (exhale(.2), .2, .03))
+@sound(-18)
+def rewind(_):
+    clock = clip('time-clock-fast', 3.2, 300, reverse=True)[:int(.32 * RATE)]
+    back = clip(f'{R}-short-strong', 1.08)[:int(.42 * RATE)]
+    chords = instrument(score.CELESTA, ['D5', 'A5', 'D6', 'F6'], .5, 100)[:int(.32 * RATE)][::-1]
+    return mix((back, 1), (clock * np.linspace(.3, 1, len(clock)), .5), (chords, .5))
+@sound(-15)
+def rewind_chega(_):
+    return mix((clip(f'{C}-slam-big', 1.05, length=1.7), 1), (clip('boom-hit-medium', 1.1), .6), (clip(f'{S}-medium-bright', 1, 900), .42, .02), (instrument(score.BELLS, ['D4', 'A4'], 1.4, 110), .4), (clip(f'{F}-glass-touch', .9, 1200), .3, .03), (grains(.7, 70, 2500, 10000), .22, .05))
+@sound(-18)
+def salto(_): return mix((clip('zip-in-hard', 1.15, 300), .8), (clip(f'{W}-fast-hard', .9), 1, .08), (clip(f'{S}-short-bright', 1.1, 1500), .4, .12), (clip('bass-sub-drop-short', 1.8, 40, 400, length=.4), .4, .1))
+@sound(-19)
+def pausa(_):
+    slow = seconds(2.1)
+    for k, at in enumerate([0, .16, .38, .7, 1.16, 1.75]):
+        tick = clip('time-clock', 1.15 - .1 * k, 200)[:int(.2 * RATE)]
+        slow[int(at * RATE):int(at * RATE) + len(tick)] += shape(tick, .001, 0, .3) * (1 - .1 * k)
+    return mix((clip('bass-sub-drop-medium', 1.3, 35, 300, length=1.4), .8), (clip(f'{S}-long-soft', .85, 700), .5, .02), (slow, .75), (instrument(score.OOH, ['D4', 'A4', 'D5'], 1.8, 80), .35))
+@sound(-18)
+def colapso(_): return mix((clip('riser-1s-strong', 1.31)[:int(.76 * RATE)], 1), (clip(f'{R}-medium-strong', .94)[:int(.75 * RATE)], .8), (clip('time-clock-fast', 2, 400)[:int(.72 * RATE)], .35))
+@sound(-14.5)
+def colapso_rebenta(_): return mix((clip(f'{C}-slam-massive', 1.1, length=2.4)[int(.07 * RATE):], 1), (clip(f'{C}-metal-big', .9, 200, length=1.6), .35), (clip('bass-sub-drop-medium', 1.1, 30, 300), .7), (clip(f'{F}-glass-touch', .7, 900), .4, .02), (grains(1.1, 130, 2000, 11000), .3, .04))
+@sound(-19)
+def perfeita(_): return mix((clip(f'{S}-medium-sparkle', .8, 800), .6), (clip('bass-sub-drop-short', 1.1, 35, 260), .9), (instrument(score.BELLS, ['D5'], 1.6, 80), .5), (clip(f'{R}-short-soft', 1.2), .3))
+@sound(-19, 3)
+def dor(i): return mix((effort([.24, .3, .2][i], [205, 190, 235][i], [120, 105, 140][i], .55), 1), (clip(f'{I}-medium-soft', 1, 60, 1600), .8), (clip(f'{F}-fabric-touch', 1, 300), .3))
+@sound(-24, 3)
+def esforco(i): return effort([.16, .2, .15][i], [185, 170, 200][i], [130, 118, 150][i], .35, ((0, 'h'), (.2, ['a', 'e', 'a'][i]), (1, 'h')), breath=.5)
+@sound(-19)
+def ultimo_ar(_): return mix((effort(.7, 175, 78, .3, ((0, 'h'), (.1, 'a'), (.6, 'o'), (1, 'u')), breath=.45), 1), (exhale(.8), .3, .25), (clip(f'{F}-fabric-slide', .8, 200), .4, .5), (clip(f'{I}-medium-soft', .75, 50, 1500), .7, .72))
+
+# Guarda e arqueiro
+@sound(-22, 2)
+def guarda_alerta(i): return mix((helmet(effort([.3, .36][i], [135, 122][i], [98, 88][i], .5, ((0, 'h'), (.2, 'e'), (1, 'a')), 1.12)), 1), (rattle(.3, 7), .3, .03))
+@sound(-22, 2)
+def guarda_ergue(i): return mix((clip(f'{M}-slider-heavy', [1.1, 1][i], 500, length=.5), .55), (helmet(effort(.34, [112, 125][i], [96, 104][i], .6, ((0, 'h'), (.3, 'u'), (1, 'o')), 1.15, rough=.4)), .8, .05), (ring(1450, STEEL, .5, .05), .25, .1))
+@sound(-19, 2)
+def espada(i): return mix((clip(f'{W}-medium-hard', [1.25, 1.12][i]), 1), (ring([1180, 1320][i], STEEL, .7, .02), .28, .1), (helmet(effort(.22, 165, 105, .75, size=1.12)), .5, .05))
+@sound(-20)
+def investida(_): return mix((clip(f'{W}-slow-medium', 1.4), .8), (rattle(.55, 14), .5), (helmet(effort(.5, 150, 118, .8, ((0, 'h'), (.1, 'a'), (1, 'a')), 1.12, rough=.3)), .8, .02))
+@sound(-16)
+def embate(_): return mix((clip(f'{I}-heavy-hard', .85), 1), (clip(f'{C}-metal-big', 1.25, 150, length=1.1), .55), (rattle(.5, 16), .5, .03), (grains(.5, 50, 600, 6000), .5, .03))
+@sound(-19, 2)
+def guarda_cai(i): return mix((helmet(effort(.5, [140, 128][i], 70, .5, ((0, 'h'), (.1, 'a'), (.7, 'o'), (1, 'u')), 1.12, .4)), 1), (rattle(.6, 18, 1500), .6, .28), (clip(f'{I}-heavy-soft', .9, 50, 2200), .8, .34), (clip(f'{S}-short-soft', .8, 900), .25, .4))
+@sound(-23, 2)
+def arco_puxa(i): return mix((clip(f'{M}-ratchet-light', [.55, .62][i], 150, 3200), .6), (clip(f'{F}-wood-slide', [.75, .7][i], 200, 4000), 1), (exhale(.35)[::-1], .25, .1))
+@sound(-19, 2)
+def arco_solta(i): return mix((instrument(score.PIZZ, [['D2', 'A1'][i]], .4, 120), 1), (clip('swish-hard', [1.05, .95][i]), .9, .01), (clip(f'{F}-wood-touch', 1.1), .5))
+@sound(-23, 2)
+def arqueiro_alerta(i): return mix((effort(.2, [215, 240][i], [170, 185][i], .3, ((0, 'h'), (.3, 'e'), (1, 'i')), .92, .45), 1), (clip(f'{F}-fabric-touch', 1.1, 300), .5))
+@sound(-20, 2)
+def arqueiro_cai(i): return mix((effort(.42, [250, 225][i], 110, .4, ((0, 'h'), (.1, 'e'), (.8, 'a'), (1, 'u')), .92, .45), 1), (clip(f'{F}-fabric-slide', .9, 200), .6, .2), (clip(f'{F}-wood-touch', .7), .5, .36), (clip(f'{S}-short-soft', .8, 900), .25, .35))
+
+# Eco Errante
+@sound(-19, 2)
+def errante_chama(i): return mix((bugle([.8, .7][i], [(0, 280), (.15, 520), (.5, [880, 760][i]), (.8, 700), (1, 340)]), 1), (exhale(.8, 1.4), .3), (grains(.6, 40, 1500, 7000), .2))
+@sound(-21, 2)
+def errante_some(i): return mix((clip(f'{R}-short-soft', [1.1, 1.2][i], 200), .8), (grains(.45, 110, 1500, 8500), 1), (bugle(.4, [(0, 620), (1, 1250)], .7), .3))
+@sound(-18, 2)
+def errante_cai_em_cima(i): return mix((clip(f'{I}-heavy-firm', [.9, .82][i]), 1), (voice(.42, [(0, 95), (.2, 125), (1, 62)], [(0, 0), (.08, 1), (.5, .7), (1, 0)], [(0, 'a'), (1, 'o')], .4, .9, 1.45, .7), .8), (grains(.35, 80, 900, 7000), .5, .01), (ring(2100, STEEL, .16), .2))
+@sound(-19)
+def errante_desfaz(_): return mix((bugle(1.0, [(0, 700), (.2, 640), (1, 170)], .5), 1), (grains(1.2, 240, 1500, 9000, rise=.9), .8, .1), (clip(f'{S}-medium-soft', .8, 900), .25, .3))
+
+# Guardião da Meia-Noite
+def giant(length, a, b, vowels, rough=.6): return voice(length, [(0, a), (.3, a * 1.08), (1, b)], [(0, 0), (.15, .9), (.6, 1), (1, 0)], vowels, .22, .8, 1.75, rough)
+@sound(-17, 2)
+def sineiro_fala(i): return mix((giant([1.3, 1.1][i], [68, 62][i], [50, 56][i], [(0, 'u'), (.3, 'o'), (.6, 'a'), (1, 'u')]), 1), (instrument(score.CHOIR, [['D2', 'A2'], ['D2', 'Eb2']][i], 1.2, 90), .7), (ring(73.4, CHURCH, 1.6, .02), .45))
+@sound(-15.5, 2)
+def martelo(i): return mix((clip(f'{C}-slam-big', [.88, .8][i], length=1.9), 1), (ring([98, 87][i], CHURCH, 1.8), .55), (clip(f'{I}-heavy-hard', .7), .7), (grains(.7, 70, 400, 5000), .4, .03))
+@sound(-18)
+def martelo_ergue(_): return mix((giant(.8, 58, 82, [(0, 'u'), (.5, 'o'), (1, 'a')]), .9), (clip(f'{M}-ratchet-heavy', .7, 120, 3500), .6), (clip(f'{W}-slow-soft', .8), .5, .1))
+@sound(-17, 3)
+def badalada(i): return mix((ring([146.8, 174.6, 130.8][i], CHURCH, 1.7), 1), (instrument(score.BELLS, [['D4', 'F4', 'C4'][i]], 1.5, 110), .7), (clip(f'{I}-deep-firm', 1, 30, 500), .8), (grains(.3, 26, 800, 6000), .2, .02))
+@sound(-17)
+def badaladas_chama(_): return mix((ring(73.4, CHURCH, 2.2), 1), (giant(1.1, 62, 74, [(0, 'o'), (.5, 'a'), (1, 'o')]), .7), (clip('riser-1s-soft', 1, 120), .5))
+@sound(-15)
+def vira_o_dia(_):
+    bell = ring(110, CHURCH, 3.35)[::-1]
+    clock = clip('time-clock-fast', 1.5, 300, reverse=True)
+    choir = instrument(score.CHOIR, ['D3', 'A3', 'Eb4'], 3.3, 110)[:int(3.35 * RATE)]
+    return mix((bell * np.linspace(.1, 1, len(bell)), 1), (clock, .4, .3), (choir * np.linspace(.15, 1, len(choir)), .8), (giant(1.2, 64, 92, [(0, 'u'), (.4, 'o'), (1, 'a')]), .7, .1), (clip(f'{C}-slam-massive', .95, length=2.2), .95, 3.3))
+@sound(-15)
+def sineiro_cala(_): return mix((clip(f'{C}-metal-massive', .9, length=2.8), .9), (ring(73.4, CHURCH, 3.4), .9), (giant(1.6, 76, 38, [(0, 'a'), (.5, 'o'), (1, 'u')]), .8), (rattle(1.2, 30, 800), .4, .25), (instrument(score.CHOIR, ['D3', 'F#3', 'A3'], 2.6, 85), .5, .5))
+@sound(-19)
+def martela_o_ar(_): return mix((clip(f'{W}-slow-hard', .8), 1), (giant(.6, 88, 66, [(0, 'a'), (1, 'o')]), .6, .05))
+
+# O mundo
+@sound(-22, 2)
+def pedra(i): return mix((clip(f'{I}-light-hard', [.8, .95][i]), 1), (grains(.3, 26, 1200, 7000), .5, .02), (clip(f'{F}-glass-touch', 1.8, 2500, length=.14), .2))
+@sound(-15.5)
+def fratura(_): return mix((clip(f'{C}-thunder-big', 1.1, length=3), 1), (clip(f'{F}-glass-touch', .6, 700), .5, .05), (grains(1.8, 170, 1800, 10000), .35, .06), (clip(f'{S}-long-bright', .8, 900), .4, .15), (instrument(score.CHOIR, ['D3', 'A3', 'E4'], 2.6, 80), .4, .1))
+@sound(-17)
+def travessia(_): return mix((clip(f'{R}-long-strong', 1), 1), (clip(f'{S}-long-sparkle', .9, 800), .5, .9), (clip('boom-hit-soft', .9), .7, 1.1), (instrument(score.OOH, ['D4', 'A4', 'E5'], 2.6, 90), .6, .4))
+@sound(-19)
+def apaga(_): return mix((clip('faller-2s-soft', .8, 100), .8), (grains(2.4, 260, 1500, 9000, rise=.9), .7), (instrument(score.OOH, ['D4', 'Eb4'], 2.4, 70)[::-1], .5))
+@sound(-27, 2)
+def coruja(i): return mix((instrument(score.OCARINA, [['A4', 'G4'][i]], .32, 60, .22), .9), (instrument(score.OCARINA, [['A4', 'G4'][i]], .8, 70, .6), 1, .5))
+@sound(-28, 2)
+def ramo(i): return mix((clip(f'{F}-wood-slide', [.5, .42][i], 120, 2600), 1), (grains(.5, 26, 1500, 7000), .3, .2))
+@sound(-26, 2)
+def lufada(i): return mix((air([2.2, 2.8][i], 250, 2400), 1), (grains([2.2, 2.8][i], 420, 1800, 9000, rise=.9), .55))
+@sound(-28)
+def chamamento_ao_longe(_): return band(mix((bugle(1.3, [(0, 260), (.2, 480), (.55, 760), (1, 300)], .3), 1)), 200, 1400)
+@sound(-27)
+def sino_ao_longe(_): return band(ring(146.8, CHURCH, 3.5, .01), 80, 1100)
+@sound(-29, 2)
+def grilo(i):
+    t = ramp(1.5)
+    return np.sin(2 * np.pi * [4300, 4750][i] * t) * (np.sin(2 * np.pi * [34, 29][i] * t) > .1) * (np.sin(2 * np.pi * 2.1 * t) > -.1) * np.minimum(1, np.minimum(t * 6, (1.5 - t) * 6))
+@sound(-28)
+def portada(_): return band(mix((clip(f'{F}-wood-slide', .6, 150, 2200), .7), (clip(f'{I}-light-soft', .7, 90, 1600), 1, .7), (clip(f'{I}-light-soft', .78, 90, 1600), .5, .98)), 80, 1900)
+
+# Vozes sem palavras, para quem fala nas cenas
+@sound(-22)
+def voz_desconhecida(_):
+    whisper = mix((exhale(.5, 1, 900, 6500), 1), (exhale(.5, 1.2, 900, 6500), .9, .3), (exhale(.5, .9, 900, 6500), 1, .65))
+    return mix((whisper[::-1], .6), (instrument(score.OOH, ['D4', 'Eb4', 'A4'], 1.6, 80)[::-1], 1), (clip('time-clock', .8, 300)[:int(1.2 * RATE)], .25))
+@sound(-23)
+def voz_de_mulher(_): return mix((instrument(score.OOH, ['A4', 'F5'], 1.6, 80, spread=.25), 1), (instrument(score.CELESTA, ['A5', 'D6'], 1.4, 70, spread=.25), .4))
+
+# Oficina, equipamento e menus
+@sound(-20, 2)
+def bigorna(i): return mix((ring([880, 960][i], STEEL, .9), .8), (clip(f'{I}-heavy-firm', 1.2, 150), .8), (grains(.2, 14, 4000, 12000), .3))
+@sound(-18)
+def fabrica(_): return mix((bigorna(0), .8), (bigorna(1), .9, .34), (bigorna(0), 1, .68), (clip(f'{S}-medium-sparkle', 1, 900), .5, .74), (instrument(score.CELESTA, ['D5', 'A5', 'D6'], 1.2, 90, spread=.07), .5, .76))
+@sound(-17)
+def nivel(_): return mix((instrument(score.HARP, ['D4', 'F#4', 'A4', 'D5', 'F#5', 'A5', 'D6'], 1.8, 90, spread=.055), .9), (instrument(score.BELLS, ['D5'], 2, 90), .5, .38), (instrument(score.HORN, ['D4', 'A4'], 1.6, 95, 1), .6, .36), (clip(f'{S}-long-bright', 1, 900), .35, .36))
+@sound(-20)
+def no_da_grelha(_): return mix((clip(f'{M}-lock-light', 1.1, 200), .7), (instrument(score.CELESTA, ['A5', 'D6'], 1, 95, spread=.06), 1, .2), (clip(f'{S}-short-bright', 1, 1200), .4, .2))
+@sound(-22)
+def equipa(_): return mix((clip(f'{M}-latch-heavy', 1), 1), (clip(f'{F}-fabric-slide', 1.2, 250), .6), (ring(1500, STEEL, .3), .2, .07))
+@sound(-23, 2)
+def apanha(i): return mix((clip('money-coin-stack', [1.1, 1.25][i], 500, length=.3), .6), (clip(f'{S}-short-soft', [1.1, 1.2][i], 900), .5), (clip(f'{F}-fabric-touch', 1.3), .4))
+@sound(-18)
+def reliquia(_): return mix((clip(f'{S}-long-sparkle', 1, 700), .6), (instrument(score.CELESTA, ['D5', 'A5', 'E6', 'F#6'], 1.6, 100, spread=.09), .9), (clip('boom-hit-soft', 1.1), .5), (instrument(score.OOH, ['D4', 'A4', 'F#5'], 1.6, 85), .5))
+@sound(-19)
+def arca(_): return mix((clip('props-box-open', .8), 1), (clip(f'{M}-lock-heavy', .9), .7), (clip(f'{S}-medium-soft', .9, 800), .4, .45))
+@sound(-21, 2)
+def recolhe(i): return mix((clip(f'{F}-wood-touch', [.9, .8][i]), .9), (clip(f'{I}-light-firm', .9), .7), (grains(.25, 30, 1500, 7000), .4, .02))
+@sound(-26)
+def pagina(_): return clip('props-page-turn', 1.15)
+
+
+if __name__ == '__main__':
+    wanted = sys.argv[2:]
+    for name, (make, i, volume) in SOUNDS.items():
+        if wanted and not any(name.startswith(w) for w in wanted): continue
+        rng = np.random.default_rng(sum(map(ord, name)))
+        x = make(i)
+        top = np.abs(x).max()
+        last = np.nonzero(np.abs(x) > top * 0.003)[0][-1] + 1
+        x = band(x[:last], 28, 16000)
+        fade = min(len(x), int(0.03 * RATE))
+        x[-fade:] *= np.linspace(1, 0, fade)
+        save(name, level(x, volume), '64k')

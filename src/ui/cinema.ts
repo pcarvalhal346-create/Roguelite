@@ -9,6 +9,7 @@ const SKIP_KEYS = ['Space', 'Enter', 'NumpadEnter'];
 export class Cinema {
   readonly root = el('div', 'cinema');
   onSkip: () => void = () => {};
+  onLine: (who?: string) => void = () => {};
   readonly #who = el('span', 'who');
   readonly #text = el('span', 'said');
   readonly #line = el('p', 'caption', this.#who, this.#text);
@@ -63,5 +64,6 @@ export class Cinema {
     this.#who.textContent = line.who ?? '';
     this.#text.textContent = line.text;
     replay(this.#line, 'on');
+    this.onLine(line.who);
   }
 }

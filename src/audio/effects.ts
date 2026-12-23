@@ -31,7 +31,8 @@ export function tick(voice: Voice, at: number, gain: number, low = false): Voice
 
 type Recipe = (voice: Voice, options: PlayOptions) => void;
 
-export const effects: Record<EffectName, Recipe> = {
+/** Os que faltam aqui só existem como gravação. */
+export const effects: Partial<Record<EffectName, Recipe>> = {
   /** Tique, taque: atacar em cadência soa a um relógio a andar. */
   bolt(v, { take = 0 }) {
     const tock = take % 2 === 1;

@@ -1,6 +1,7 @@
 /** Corre dentro da página: toca cada som para um ficheiro em memória e mede-o. */
-import { type EffectName, Mixer, type PlayOptions } from '../../src/audio/mixer.ts';
-import { Music } from '../../src/audio/music.ts';
+import { Bank } from '../../src/audio/bank.ts';
+import { type EffectName, Mixer } from '../../src/audio/mixer.ts';
+import { Music, TRACKS } from '../../src/audio/music.ts';
 import data from '../../src/data/audio.json' with { type: 'json' };
 
 const RATE = 44100;
@@ -15,10 +16,12 @@ export interface Level {
   broken: boolean;
 }
 
+const bank = new Bank(TRACKS);
+
 async function measure(seconds: number, play: (mixer: Mixer, ctx: OfflineAudioContext) => void): Promise<Level> {
   const ctx = new OfflineAudioContext(2, RATE * seconds, RATE);
   let seed = 1;
-  play(new Mixer(ctx, () => (seed = (seed * 16807) % 2147483647) / 2147483647), ctx);
+  play(new Mixer(ctx, bank, () => (seed = (seed * 16807) % 2147483647) / 2147483647), ctx);
   const audio = await ctx.startRendering();
   const [left, right] = [audio.getChannelData(0), audio.getChannelData(1)];
   const heard = await asHeard(audio);
@@ -51,18 +54,34 @@ function asHeard(audio: AudioBuffer): Promise<AudioBuffer> {
 
 export async function listen(): Promise<Record<string, Level>> {
   const levels: Record<string, Level> = {};
-  const names = Object.keys(data.effects) as EffectName[];
+  // Estes não têm som próprio: dependem de quem os faz, e medem-se à parte.
+  const borrowed = ['step', 'tread', 'impact', 'speak'];
+  const names = (Object.keys(data.effects) as EffectName[]).filter((name) => !borrowed.includes(name));
+  await bank.load(new OfflineAudioContext(1, 1, RATE));
   await Promise.all(names.map(async (name) => {
     levels[name] = await measure(5, (mixer) => mixer.play(name));
   }));
+  /** Cada inimigo com a sua voz, e cada um com o seu passo. */
+  const event = { hit: 'impact', alert: 'alert', windup: 'slashWindup', rush: 'lungeWindup', death: 'death', step: 'tread' } as const;
+  for (const [who, clips] of Object.entries(data.cast)) {
+    for (const [what, clip] of Object.entries(clips)) levels[`${who} ${what}`] = await measure(5, (mixer) => mixer.play(event[what as keyof typeof event], { clip }));
+  }
+  for (const clip of ['passo-pedra', 'passo-erva']) levels[clip] = await measure(2, (mixer) => mixer.play('step', { clip }));
+  for (const [who, clip] of Object.entries(data.speakers)) levels[who] = await measure(4, (mixer) => mixer.play('speak', { clip }));
   /** O pior momento possível: tudo a acontecer ao mesmo tempo. */
-  levels.tudo = await measure(3, (mixer) => {
-    const all: PlayOptions[] = [{ pan: -0.5 }, { pan: 0.5 }];
-    names.forEach((name, i) => mixer.play(name, all[i % 2]));
-  });
-  for (const fighting of [false, true]) {
+  const chaos = names.filter((name) => data.effects[name].bus !== 'ui' && !['rest', 'defeat', 'memory', 'levelUp', 'relic'].includes(name));
+  levels.tudo = await measure(3, (mixer) => chaos.forEach((name, i) => mixer.play(name, { pan: i % 2 ? 0.5 : -0.5 })));
+  for (const [zone, { calm, fight, second }] of Object.entries(data.music.zones) as unknown as [string, Record<string, string>][]) {
+    await bank.keep([calm, fight, second].filter(Boolean) as string[]);
     // Fora do tempo real, a música marca-se toda de uma vez.
-    levels[fighting ? 'música em combate' : 'música'] = await measure(30, (mixer) => new Music(mixer).update(fighting, 30));
+    for (const mood of ['calm', 'fight', 'second'] as const) {
+      if (mood === 'second' && !second) continue;
+      levels[`música ${zone} ${mood}`] = await measure(20, (mixer) => {
+        const music = new Music(mixer, bank);
+        music.enter(zone);
+        music.update(mood, 20);
+      });
+    }
   }
   return levels;
 }

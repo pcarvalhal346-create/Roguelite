@@ -1,117 +1,172 @@
 import data from '../data/audio.json' with { type: 'json' };
+import type { Bank } from './bank.ts';
 import { tick } from './effects.ts';
 import { AMBIENT, type Mixer } from './mixer.ts';
-import { hz } from './notes.ts';
+import type { Voice } from './voice.ts';
 
 /** Marca-se com esta folga, para um fotograma lento não deixar buracos na música. */
 const LOOKAHEAD = 0.5;
-const { calm, combat, chords, chordSeconds, wind, clock } = data.music;
-/** Colcheias, agrupadas em 3 + 3 + 2: empurra para a frente sem precisar de melodia. */
-const STEP = 60 / combat.bpm / 2;
-const STEPS_PER_BAR = 8;
-const ACCENTS = [0, 3, 6];
-const BARS_PER_PHRASE = 4;
+const { volumes, loops, zones, wind, clock } = data.music;
+
+/** `hush` é o silêncio de propósito: quando o Guardião vira o dia, e quando Lucius cai. */
+export type Mood = 'calm' | 'fight' | 'second' | 'after' | 'hush';
+
+interface ZoneSound {
+  calm?: string;
+  fight?: string;
+  second?: string;
+  /** Depois de vencido o guardião. */
+  after?: string;
+  wind: number;
+  /** O relógio partido, ao longe. */
+  clock: number;
+  /** O que se ouve de vez em quando: [som, espera mínima, espera máxima]. */
+  around: [string, number, number][];
+}
+
+const ZONES = zones as unknown as Record<string, ZoneSound>;
+export const TRACKS = Object.keys(loops);
+
+/** As músicas de que uma zona precisa. */
+export const tracksOf = (zone: string): string[] => {
+  const { calm, fight, second, after } = ZONES[zone]!;
+  return [calm, fight, second, after].filter((name) => name !== undefined);
+};
 
 /**
- * Vento, um acorde grave que respira e um relógio partido ao longe. Em combate, o relógio acerta o
- * passo e traz o pulso consigo. Sorteia-se quase tudo, para não se decorar o que vem a seguir.
+ * Uma peça a repetir. O ficheiro traz a cauda do último acorde, e a volta seguinte começa por cima dela:
+ * por isso não se ouve a costura.
  */
+class Track {
+  readonly name: string;
+  readonly #mixer: Mixer;
+  readonly #out: AudioNode;
+  readonly #buffer: AudioBuffer;
+  #next: number;
+  #voices: Voice[] = [];
+
+  constructor(mixer: Mixer, out: AudioNode, name: string, buffer: AudioBuffer, at: number) {
+    this.name = name;
+    this.#mixer = mixer;
+    this.#out = out;
+    this.#buffer = buffer;
+    this.#next = at;
+  }
+
+  update(until: number): void {
+    while (this.#next < until) {
+      const voice = this.#mixer.voice(this.#out, AMBIENT, { at: this.#next })?.sample(this.#buffer, 1);
+      if (voice) this.#voices = [...this.#voices.slice(-1), voice];
+      this.#next += loops[this.name as keyof typeof loops];
+    }
+  }
+
+  stop(at: number, fade: number): void {
+    for (const voice of this.#voices) voice.stop(at, fade);
+  }
+}
+
+/** Cada zona tem uma peça de passeio e uma de combate, e à volta delas o vento, um relógio partido e o que por lá anda. */
 export class Music {
   readonly #mixer: Mixer;
+  readonly #bank: Bank;
+  readonly #air: GainNode;
+  readonly #wind: GainNode;
   readonly #calm: GainNode;
   readonly #fight: GainNode;
-  readonly #pad: BiquadFilterNode;
-  #chord = 0;
-  #nextChord = 0;
+  #zone: ZoneSound = ZONES.fratura!;
+  #mood: Mood = 'calm';
+  #stroll: Track | null = null;
+  #battle: Track | null = null;
   #nextTick = 2;
-  #nextStep = 0;
-  #step = 0;
   #low = false;
-  #fighting = false;
-  /** Até quando vale a pena marcar o pulso: ao sair de combate, ainda se ouve enquanto se apaga. */
-  #pulseUntil = 0;
+  #around: { clip: string; min: number; max: number; at: number }[] = [];
 
-  constructor(mixer: Mixer) {
+  constructor(mixer: Mixer, bank: Bank) {
     this.#mixer = mixer;
-    const { ctx } = mixer;
-    this.#calm = ctx.createGain();
-    this.#calm.gain.value = calm.volume;
-    this.#calm.connect(mixer.buses.music);
-    this.#fight = ctx.createGain();
-    this.#fight.gain.value = 0;
-    this.#fight.connect(mixer.buses.music);
-
-    this.#pad = ctx.createBiquadFilter();
-    this.#pad.frequency.value = 520;
-    this.#pad.Q.value = 0.6;
-    this.#pad.connect(this.#calm);
-    this.#sway(this.#pad.frequency, 0.085, 230);
-
+    this.#bank = bank;
+    const { ctx, buses } = mixer;
+    const gain = (value: number, to: AudioNode) => {
+      const node = ctx.createGain();
+      node.gain.value = value;
+      node.connect(to);
+      return node;
+    };
+    this.#air = gain(volumes.air, buses.music);
+    this.#wind = gain(1, this.#air);
+    this.#calm = gain(volumes.calm, buses.music);
+    this.#fight = gain(volumes.fight, buses.music);
     this.#blow(330, 0.9, wind, 150, 0.071, 0.043);
     this.#blow(980, 6, wind * 0.3, 320, 0.113, 0.067);
   }
 
+  /** Outra zona: a peça antiga apaga-se devagar, a não ser que seja a mesma. */
+  enter(id: string): void {
+    const now = this.#mixer.ctx.currentTime;
+    this.#zone = ZONES[id]!;
+    this.#battle?.stop(now, 1.2);
+    this.#battle = null;
+    if (this.#stroll && this.#stroll.name !== this.#zone.calm) {
+      this.#stroll.stop(now, 2);
+      this.#stroll = null;
+    }
+    this.#wind.gain.setTargetAtTime(this.#zone.wind, now, 0.8);
+    this.#around = this.#zone.around.map(([clip, min, max]) => ({ clip, min, max, at: now + this.#between(min, max) }));
+    void this.#bank.keep(tracksOf(id));
+  }
+
   /** Chama-se em cada fotograma; marca o que falta até `horizon` segundos à frente. */
-  update(fighting: boolean, horizon = LOOKAHEAD): void {
+  update(mood: Mood, horizon = LOOKAHEAD): void {
     const now = this.#mixer.ctx.currentTime;
     const until = now + horizon;
-    if (fighting !== this.#fighting) this.#change(fighting, now);
-    if (fighting) this.#pulseUntil = until;
-
-    while (this.#nextChord < until) this.#nextChord = this.#playChord(Math.max(this.#nextChord, now));
+    if (mood !== this.#mood) this.#change(mood, now);
+    this.#stroll = this.#start(this.#stroll, mood === 'after' ? this.#zone.after : this.#zone.calm, this.#calm, now);
+    if (mood === 'fight' || mood === 'second') {
+      const piece = mood === 'second' ? (this.#zone.second ?? this.#zone.fight) : this.#zone.fight;
+      this.#battle = this.#start(this.#battle, piece, this.#fight, now);
+    }
+    this.#stroll?.update(until);
+    this.#battle?.update(until);
     while (this.#nextTick < until) this.#nextTick = this.#playClock(Math.max(this.#nextTick, now));
-    while (this.#nextStep < Math.min(until, this.#pulseUntil)) {
-      this.#playStep(Math.max(this.#nextStep, now), this.#step++);
-      this.#nextStep = Math.max(this.#nextStep, now) + STEP;
+    for (const thing of this.#around) {
+      if (thing.at > until) continue;
+      this.#playAround(thing.clip, Math.max(thing.at, now));
+      thing.at = until + this.#between(thing.min, thing.max);
     }
   }
 
-  #change(fighting: boolean, now: number): void {
-    this.#fighting = fighting;
-    const time = fighting ? combat.fadeIn : combat.fadeOut;
-    this.#fight.gain.setTargetAtTime(fighting ? combat.volume : 0, now, time);
-    this.#calm.gain.setTargetAtTime(calm.volume * (fighting ? calm.underCombat : 1), now, time);
-    this.#pulseUntil = now + time * 4;
-    // Se o pulso anterior ainda não se apagou, continua de onde ia.
-    if (fighting && this.#nextStep < now) {
-      this.#step = 0;
-      this.#nextStep = now + 0.05;
-    }
+  #start(current: Track | null, name: string | undefined, out: AudioNode, now: number): Track | null {
+    if (current?.name === name) return current;
+    const buffer = name && this.#bank.track(name);
+    // Enquanto a nova não está aberta, fica a que lá estava.
+    if (name && !buffer) return current;
+    current?.stop(now, 1.5);
+    return buffer ? new Track(this.#mixer, out, name!, buffer, now + 0.05) : null;
   }
 
-  #playChord(at: number): number {
-    const { random } = this.#mixer;
-    const [min, max] = chordSeconds as [number, number];
-    const length = min + random() * (max - min);
-    const notes = chords[this.#chord]!.map(hz);
-    // Volta ao primeiro acorde, a casa, vez sim, vez não.
-    this.#chord = this.#chord === 0 ? 1 + Math.floor(random() * (chords.length - 1)) : 0;
-
-    const pad = this.#mixer.voice(this.#pad, AMBIENT, { at });
-    const shape = { attack: length * 0.4, hold: length * 0.5, decay: 9 };
-    notes.forEach((note, i) => {
-      const gain = 0.2 / (1 + i * 0.25);
-      pad?.tone({ ...shape, wave: 'sawtooth', from: note * 0.9975, gain: gain * 0.5 })
-        .tone({ ...shape, wave: 'triangle', from: note * 1.0025, gain });
-    });
-
-    // De vez em quando, um sino longínquo repete uma nota do acorde.
-    if (random() < 0.65) {
-      const note = notes[2 + Math.floor(random() * 3)]! * 2;
-      this.#mixer
-        .voice(this.#calm, AMBIENT, { at: at + length * (0.35 + random() * 0.4), pan: random() * 1.2 - 0.6 })
-        ?.tone({ from: note, attack: 0.012, decay: 4, gain: 0.07 })
-        .tone({ from: note * 2.003, attack: 0.012, decay: 2.2, gain: 0.03 })
-        .tone({ from: note * 2.4, attack: 0.012, decay: 1.3, gain: 0.014 });
+  #change(mood: Mood, now: number): void {
+    const was = this.#mood;
+    this.#mood = mood;
+    const fighting = mood === 'fight' || mood === 'second';
+    if (!fighting || (mood === 'second' && this.#zone.second)) {
+      this.#battle?.stop(now, mood === 'hush' ? 0.35 : 2.6);
+      this.#battle = null;
     }
-    return at + length;
+    const quiet = fighting || mood === 'hush';
+    this.#calm.gain.setTargetAtTime(quiet ? 0 : volumes.calm, now, quiet ? 0.18 : 1.4);
+    this.#air.gain.setTargetAtTime(volumes.air * (fighting ? 0.4 : 1), now, 0.8);
+    // Quem volta de um combate recomeça a peça, em vez de a apanhar a meio de uma frase.
+    if (!quiet && was !== 'calm') {
+      this.#stroll?.stop(now, 0.05);
+      this.#stroll = null;
+    }
   }
 
   /** Está partido: arrasta-se, falha, e às vezes tropeça em três tiques seguidos. */
   #playClock(at: number): number {
     const { random } = this.#mixer;
     const fate = random();
-    if (this.#fighting) return at + 1;
+    if (!this.#zone.clock || this.#mood === 'fight' || this.#mood === 'second') return at + 1;
     if (fate < 0.13) return at + 1.6 + random() * 2.2;
     const stutter = fate > 0.9 ? 3 : 1;
     for (let i = 0; i < stutter; i++) this.#distantTick(at + i * 0.13, (0.75 + random() * 0.25) / (1 + i * 0.5));
@@ -120,50 +175,23 @@ export class Music {
 
   #distantTick(at: number, gain: number): void {
     this.#low = !this.#low;
-    const voice = this.#mixer.voice(this.#calm, AMBIENT, { at, volume: clock * gain, pan: 0.35, pitch: 0.72 });
+    const voice = this.#mixer.voice(this.#air, AMBIENT, { at, volume: clock * this.#zone.clock * gain, pan: 0.35, pitch: 0.72 });
     if (!voice) return;
     tick(voice, 0, 1, this.#low);
     // O eco nas fachadas é o que o põe longe.
     tick(voice, 0.21, 0.3, this.#low);
   }
 
-  #playStep(at: number, index: number): void {
+  #playAround(clip: string, at: number): void {
     const { random } = this.#mixer;
-    const step = index % STEPS_PER_BAR;
-    const bar = Math.floor(index / STEPS_PER_BAR);
-    const accent = ACCENTS.indexOf(step);
-    const voice = this.#mixer.voice(this.#fight, AMBIENT, { at });
-    if (!voice) return;
-
-    if (accent >= 0 || random() > 0.12) tick(voice, 0, accent >= 0 ? 0.24 : 0.1 + random() * 0.05, accent >= 0);
-    if (step === 0 && bar % (BARS_PER_PHRASE * 2) === BARS_PER_PHRASE) this.#playStrings(at);
-    // O último compasso da frase deixa cair um tempo, para se dar pela volta.
-    const breath = bar % BARS_PER_PHRASE === BARS_PER_PHRASE - 1 && accent === 1;
-    if (accent < 0 || breath) return;
-
-    const weight = accent === 0 ? 1 : 0.68;
-    voice
-      .tone({ from: 128, to: 47, glide: 0.09, attack: 0.002, decay: 0.3, gain: 0.55 * weight })
-      .noise({ filter: 'lowpass', from: 700, to: 200, decay: 0.05, gain: 0.3 * weight });
-    const line = combat.bass[bar % combat.bass.length]!;
-    const note = hz(line[accent]!);
-    voice
-      .tone({ wave: 'sawtooth', from: note, attack: 0.006, decay: 0.42, gain: 0.3 * weight, lowpass: [900, 170] })
-      .tone({ wave: 'triangle', from: note * 2, attack: 0.006, decay: 0.3, gain: 0.16 * weight });
+    const buffer = this.#bank.pick(clip, random);
+    if (!buffer) return;
+    const placed = { at, volume: volumes.around * (0.6 + random() * 0.4), pan: random() * 1.6 - 0.8, pitch: 0.92 + random() * 0.16 };
+    this.#mixer.voice(this.#mixer.buses.music, 0, placed)?.sample(buffer, 1);
   }
 
-  /** Cordas a tremer, quase sem altura definida: crescem durante uma frase e cortam-se na seguinte. */
-  #playStrings(at: number): void {
-    const { random } = this.#mixer;
-    const length = STEP * STEPS_PER_BAR * BARS_PER_PHRASE;
-    const pair = combat.strings[Math.floor(random() * combat.strings.length)]!;
-    const voice = this.#mixer.voice(this.#fight, AMBIENT, { at, pan: random() < 0.5 ? -0.4 : 0.4 });
-    for (const note of pair) {
-      voice?.tone({
-        wave: 'sawtooth', from: hz(note), attack: length * 0.8, decay: length * 0.35, gain: 0.07,
-        lowpass: [420, 1500], tremble: [1 / STEP, 2 / STEP],
-      });
-    }
+  #between(min: number, max: number): number {
+    return min + this.#mixer.random() * (max - min);
   }
 
   /** Vento: ruído contínuo com a cor e a força a variar devagar. */
@@ -180,7 +208,7 @@ export class Music {
     filter.Q.value = q;
     const gain = ctx.createGain();
     gain.gain.value = volume;
-    source.connect(filter).connect(gain).connect(this.#calm);
+    source.connect(filter).connect(gain).connect(this.#wind);
     source.start();
     this.#sway(filter.frequency, colour, drift);
     this.#sway(gain.gain, strength, volume * 0.6);

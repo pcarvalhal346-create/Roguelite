@@ -50,6 +50,7 @@ export class GameView {
   readonly #sky = new HemisphereLight();
   onSound: (name: string) => void = () => {};
   onHush: (on: boolean) => void = () => {};
+  onStep: (model: string, pos: Vec2, effort: number) => void = () => {};
   #cutscene: Cutscene | null = null;
   readonly #enemies = new Map<Enemy, CharacterView>();
   #player!: CharacterView;
@@ -197,7 +198,9 @@ export class GameView {
     // Num guião com Lucius em cena, o combate ainda não começou: os guardas não existem.
     const staged = scene?.script.lucius !== undefined && !scene.script.foes;
     this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
-    this.#player.rig.update(scene?.pose(playerPose(player)) ?? playerPose(player), dt);
+    const pose = scene?.pose(playerPose(player)) ?? playerPose(player);
+    this.#player.rig.update(pose, dt);
+    if (this.#player.stepped() && pose.action === 'move' && pose.speed > 0.12) this.onStep('lucius', this.#player.position, pose.speed);
     if (player.dodging) this.#magic.dodging(dt);
     if (player.alive && this.#player.visible) this.#magic.idle(dt, player.mana / player.config.maxMana);
     const { rewind } = player.config;
@@ -219,7 +222,10 @@ export class GameView {
       character.place(enemy.prevPos, enemy.pos, alpha, enemy.facing, 20, worldDt);
       character.visible = !staged && !enemy.vanished && distance(enemy.pos, scene ? scene.focus : this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
       character.rig.chill?.(enemy.pace === 0 ? 1 : (1 - enemy.pace) * 0.5);
-      if (character.visible) character.rig.update(scene?.foePose(enemyPose(enemy)) ?? enemyPose(enemy), worldDt * enemy.pace, dt);
+      if (!character.visible) continue;
+      const pose = scene?.foePose(enemyPose(enemy)) ?? enemyPose(enemy);
+      character.rig.update(pose, worldDt * enemy.pace, dt);
+      if (character.stepped() && pose.action === 'move' && pose.speed > 0.15) this.onStep(enemy.config.model, enemy.pos, pose.speed);
     }
     this.#projectiles.update(this.#world.projectiles, alpha, this.#time);
     this.#telegraphs.update(this.#world.enemies, this.#world.hazards, (e) => this.positionOf(e));
