@@ -1,10 +1,11 @@
 import { thinkEnemy } from '../ai/enemy-brain.ts';
+import { imminentBlows } from '../combat/imminence.ts';
 import type { AttackConfig, GameConfig, ZoneConfig } from '../config/index.ts';
 import { EventBus } from '../core/events.ts';
 import { add, copy, distance, length, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { Enemy } from '../entities/enemy.ts';
 import { Player, type PlayerIntent } from '../entities/player.ts';
-import { Projectile } from '../entities/projectile.ts';
+import { arrowFrom, Projectile } from '../entities/projectile.ts';
 import { Terrain } from './collision.ts';
 import { FlowField, NavGrid } from './navigation.ts';
 
@@ -89,7 +90,7 @@ export class World {
     return this.enemiesLeft === 0;
   }
 
-  /** Velocidade a que corre tudo o que não é Lucius. */
+  /** Velocidade a que corre tudo o que não é de Lucius. */
   get timeScale(): number {
     return this.slowLeft > 0 ? this.player.config.dodge.perfect.slowScale : 1;
   }
@@ -98,18 +99,44 @@ export class World {
     return this.enemies.some((e) => e.engaged);
   }
 
+  /** Quanto tempo passa para os inimigos enquanto passam `dt` segundos para Lucius. */
+  enemyTime(dt: number): number {
+    const slowed = Math.min(dt, this.slowLeft);
+    return dt - slowed * (1 - this.player.config.dodge.perfect.slowScale);
+  }
+
   step(dt: number, intent: PlayerIntent): void {
     if (this.phase === 'playing') this.stats.time += dt;
     this.player.step(dt, intent, this);
-    this.#stepEnemies(dt);
-    this.#stepProjectiles(dt);
+    const enemyDt = this.enemyTime(dt);
+    this.slowLeft = Math.max(0, this.slowLeft - dt);
+    this.#stepEnemies(enemyDt);
+    for (const enemy of this.enemies) copy(enemy.velocity, scale(sub(enemy.pos, enemy.prevPos), 1 / dt));
+    this.#stepProjectiles(dt, enemyDt);
     this.#checkExit();
+  }
+
+  /** Lucius acabou de esquivar. Se fugiu a um golpe mesmo a chegar, o mundo abranda. */
+  judgeDodge(): void {
+    if (this.slowLeft > 0) return;
+    const { window, slowDuration, manaRefund } = this.player.config.dodge.perfect;
+    const blows = imminentBlows(this, window).filter((blow) => !blow.outplayed);
+    if (blows.length === 0) return;
+    for (const blow of blows) blow.outplayed = true;
+    this.slowLeft = slowDuration;
+    this.player.gainMana(manaRefund);
+    this.events.emit('perfectDodge', { from: copy(vec(), this.player.pos) });
   }
 
   spawnBolt(origin: Vec2, dir: Vec2): void {
     const { projectile, manaOnHit } = this.player.bolt;
     this.projectiles.push(new Projectile(this.#nextProjectileId++, projectile, manaOnHit, origin, dir));
     this.stats.shots++;
+  }
+
+  /** O disparo em curso deste inimigo passa a flecha. */
+  spawnArrow(enemy: Enemy): void {
+    this.projectiles.push(arrowFrom(enemy, this.#nextProjectileId++));
   }
 
   /** Devolve se o golpe fez dano. */
@@ -168,7 +195,6 @@ export class World {
       }
     }
     this.#separateBodies();
-    for (const enemy of this.enemies) copy(enemy.velocity, scale(sub(enemy.pos, enemy.prevPos), 1 / dt));
     this.enemies = this.enemies.filter((e) => e.alive || e.stateTime < e.config.dyingTime);
   }
 
@@ -188,16 +214,18 @@ export class World {
     this.terrain.resolve(player.pos, player.config.radius);
   }
 
-  #stepProjectiles(dt: number): void {
+  #stepProjectiles(dt: number, enemyDt: number): void {
     for (const p of this.projectiles) {
-      p.advance(dt);
-      const target = this.#firstEnemyTouching(p);
-      if (target) {
+      p.advance(p.hostile ? enemyDt : dt);
+      const target = p.hostile ? undefined : this.#firstEnemyTouching(p);
+      if (this.#strikesPlayer(p)) {
+        this.#endProjectile(p, 'player');
+      } else if (target) {
         this.stats.hits++;
         this.player.gainMana(p.manaOnHit);
         this.#endProjectile(p, 'enemy');
         this.hurtEnemy(target, p.config.damage, p.dir, p.config.knockback);
-      } else if (this.terrain.hitObstacle(p.pos, p.config.radius * 0.5)) {
+      } else if (p.blockedBy(this.terrain)) {
         this.#endProjectile(p, 'obstacle');
       } else if (p.remaining <= 0) {
         this.#endProjectile(p, 'range');
@@ -206,19 +234,30 @@ export class World {
     this.projectiles = this.projectiles.filter((p) => p.alive);
   }
 
+  /** Uma flecha evitada passa por Lucius e segue caminho; já não lhe pode acertar. */
+  #strikesPlayer(p: Projectile): boolean {
+    const { blow } = p;
+    const { player } = this;
+    if (!blow || blow.touched || !player.alive || !p.touches(player.pos, player.config.radius)) return false;
+    blow.touched = true;
+    blow.landed = this.hurtPlayer(p.config.damage);
+    return blow.landed;
+  }
+
   #firstEnemyTouching(p: Projectile): Enemy | undefined {
     let best: Enemy | undefined;
     let bestDistance = Infinity;
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
       const d = distance(p.pos, enemy.pos);
-      if (d < p.config.radius + enemy.config.radius && d < bestDistance) [best, bestDistance] = [enemy, d];
+      if (p.touches(enemy.pos, enemy.config.radius) && d < bestDistance) [best, bestDistance] = [enemy, d];
     }
     return best;
   }
 
-  #endProjectile(p: Projectile, reason: 'enemy' | 'obstacle' | 'range'): void {
+  #endProjectile(p: Projectile, reason: GameEvents['projectileEnded']['reason']): void {
     p.alive = false;
+    if (p.blow && !p.blow.landed) this.stats.evaded++;
     this.events.emit('projectileEnded', { pos: copy(vec(), p.pos), dir: p.dir, reason, hostile: p.hostile });
   }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gameConfig } from '../../src/config/index.ts';
-import { distance, vec } from '../../src/core/math.ts';
+import { distance, length, vec } from '../../src/core/math.ts';
 import { distanceToUnion } from '../../src/world/collision.ts';
 import { World } from '../../src/world/world.ts';
 import { arena, intent, run } from './helpers.ts';
@@ -36,4 +36,57 @@ test('na zona real, há caminho a pé do início até à saída', () => {
   const world = new World({ ...gameConfig, zone: { ...gameConfig.zone, enemies: [] } });
   run(world, 15, intent({ moveTo: world.zone.exit }));
   assert.equal(world.phase, 'won');
+});
+
+test('o manípulo manda na direção e na intensidade, e apaga o destino do rato', () => {
+  const [full, half, over] = [1, 0.5, 5].map((strength) => {
+    const world = arena();
+    run(world, 0.2, intent({ moveTo: vec(-9, 0) }));
+    world.player.pos.x = 0;
+    run(world, 1, intent({ heading: vec(strength, 0) }));
+    assert.equal(world.player.moveTarget, null);
+    return world.player.pos.x;
+  });
+  assert.ok(Math.abs(full! - gameConfig.player.moveSpeed) < 0.5, String(full));
+  assert.ok(Math.abs(half! / full! - 0.5) < 0.06, String(half));
+  assert.equal(over, full, 'mais do que 1 vale 1');
+});
+
+test('largar o manípulo, ou deixá-lo ao centro, para Lucius sem o desviar', () => {
+  for (const heading of [null, vec()]) {
+    const world = arena();
+    run(world, 0.5, intent({ heading: vec(1, 0) }));
+    const { x } = world.player.pos;
+    run(world, 1, intent({ heading }));
+    assert.ok(world.player.pos.x > x && world.player.pos.x < x + 0.6);
+    assert.equal(world.player.pos.z, 0);
+    assert.ok(length(world.player.velocity) < 0.05);
+  }
+});
+
+test('com o manípulo Lucius desliza nos pilares e nas margens', () => {
+  const pillar = arena({ pillars: [{ at: vec(3, 0.2) }] });
+  run(pillar, 2, intent({ heading: vec(1, 0) }));
+  assert.ok(pillar.player.pos.x > 7, JSON.stringify(pillar.player.pos));
+
+  const edge = arena({ start: vec(19, 0) });
+  run(edge, 1.5, intent({ heading: vec(0.5, -0.86) }));
+  assert.ok(edge.player.pos.z < -4, JSON.stringify(edge.player.pos));
+  assert.ok(length(edge.player.pos) <= 20 - edge.player.config.radius + 1e-3);
+});
+
+test('a esquiva segue `dodgeDir` quando existe, mesmo que o toque fique à espera', () => {
+  const world = arena();
+  run(world, 0.6, intent({ dodge: true, dodgeDir: vec(1, 0), aim: vec(0, -10) }));
+  assert.ok(world.player.pos.x > 4 && Math.abs(world.player.pos.z) < 1e-6);
+
+  // Toque dado antes de o cooldown acabar: a direção é a do toque.
+  world.player.dodgeCooldown = 0.1;
+  const { x } = world.player.pos;
+  run(world, 0.6, intent({ dodge: true, dodgeDir: vec(0, 1), aim: vec(0, -10) }));
+  assert.ok(world.player.pos.z > 4 && Math.abs(world.player.pos.x - x) < 0.2, JSON.stringify(world.player.pos));
+
+  run(world, 0.3);
+  run(world, 0.6, intent({ dodge: true, aim: vec(world.player.pos.x, -100) }));
+  assert.ok(world.player.pos.z < 2, 'sem `dodgeDir` continua a ir para a mira');
 });
