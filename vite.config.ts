@@ -1,11 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  // Caminhos relativos: a pasta dist/ funciona em qualquer subdiretório.
   base: './',
-  build: {
-    target: 'es2020',
-    assetsInlineLimit: 0,
-    chunkSizeWarningLimit: 2000,
-  },
-  server: { host: true },
+  build: { target: 'es2022', chunkSizeWarningLimit: 900 },
 });
