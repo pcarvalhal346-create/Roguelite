@@ -87,6 +87,15 @@ export class Terrain {
     return distanceToUnion(pos, this.ground) <= -radius && !this.hitObstacle(pos, radius);
   }
 
+  /** Um projétil consegue ir a direito de um ponto ao outro? O vazio não o trava. */
+  isLineClear(from: Vec2, to: Vec2, radius: number): boolean {
+    const steps = Math.max(1, Math.ceil(distance(from, to) / 0.35));
+    for (let i = 0; i <= steps; i++) {
+      if (this.hitObstacle(lerpVec(from, to, i / steps), radius)) return false;
+    }
+    return true;
+  }
+
   /** Um círculo consegue ir a direito de um ponto ao outro? */
   isPathFree(from: Vec2, to: Vec2, radius: number): boolean {
     // Encostado a uma parede o ponto de partida toca-lhe sempre; a folga evita falsos bloqueios.

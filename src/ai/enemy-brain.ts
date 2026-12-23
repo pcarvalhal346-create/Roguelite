@@ -1,14 +1,20 @@
 import type { AttackConfig } from '../config/index.ts';
+import { CRASH_PROGRESS } from '../combat/imminence.ts';
 import { circleInCone } from '../combat/shapes.ts';
 import {
-  add, angleOf, copy, distance, fromAngle, normalize, scale, sub, turnTowards, type Vec2, vec,
+  add, angleOf, copy, cross, distance, fromAngle, normalize, scale, sub, turnTowards, type Vec2, vec,
 } from '../core/math.ts';
-import type { Enemy, EnemyState } from '../entities/enemy.ts';
+import { type Enemy, type EnemyState, startAttack } from '../entities/enemy.ts';
+import { closestOnSegment } from '../world/collision.ts';
 import type { World } from '../world/world.ts';
 
 const IDLE_TIME = 1.6;
-/** Se uma investida perder mais do que isto do avanço num passo, bateu em algo. */
-const CRASH_PROGRESS = 0.65;
+/** De quanto em quanto tempo quem dispara escolhe um sítio novo. */
+const POST_TIME = 0.8;
+const POST_DIRECTIONS = 12;
+const POST_STRIDES = [3.5, 1.5];
+/** Folga à volta da linha de vista, para a flecha não raspar nos pilares. */
+const SIGHT = 0.35;
 
 type Behaviour = (enemy: Enemy, world: World, dt: number) => void;
 
@@ -48,10 +54,11 @@ const behaviours: Record<EnemyState, Behaviour> = {
     }
 
     const mayAttack = world.attackers < world.zone.maxAttackers;
-    if (mayAttack) {
-      const attack = chooseAttack(enemy, world, gap);
-      if (attack) return beginAttack(enemy, world, attack, toPlayer);
-    } else if (gap < enemy.config.holdDistance) {
+    const attack = mayAttack && chooseAttack(enemy, world, gap);
+    if (attack) return beginAttack(enemy, world, attack, toPlayer);
+    if (enemy.config.keepAway !== undefined) return reposition(enemy, world, toPlayer, gap, dt);
+
+    if (!mayAttack && gap < enemy.config.holdDistance) {
       // Espera a sua vez a circular: pressiona sem somar dano impossível de evitar.
       const side = scale(vec(-toPlayer.z, toPlayer.x), enemy.orbit);
       const back = scale(toPlayer, gap < enemy.config.holdDistance * 0.75 ? -0.8 : 0);
@@ -104,7 +111,10 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
       return;
     }
 
-    if (cfg.kind === 'shot') return beginRecovery(enemy, world);
+    if (cfg.kind === 'shot') {
+      world.spawnArrow(enemy);
+      return beginRecovery(enemy, world);
+    }
 
     const travel = Math.min(cfg.speed * dt, cfg.reach - attack.travelled);
     const progress = world.terrain.move(enemy.pos, scale(attack.dir, travel), enemy.config.radius);
@@ -140,30 +150,70 @@ function chooseAttack(enemy: Enemy, world: World, gap: number): AttackConfig | u
   return enemy.config.attacks.find((attack) => {
     if ((enemy.cooldowns.get(attack.id) ?? 0) > 0) return false;
     if (gap < attack.minRange || gap > attack.maxRange) return false;
-    // Só investe com caminho livre. Pôr um pilar no meio durante a preparação é mérito do jogador.
-    return attack.kind !== 'charge' || world.terrain.isPathFree(enemy.pos, world.player.pos, world.player.config.radius);
+    // Só ataca de longe com caminho livre. Pôr um pilar no meio durante a preparação é mérito do jogador.
+    if (attack.kind === 'charge') {
+      return world.terrain.isPathFree(enemy.pos, world.player.pos, world.player.config.radius);
+    }
+    return attack.kind !== 'shot' || seesPlayer(enemy.pos, world);
   });
+}
+
+const seesPlayer = (from: Vec2, { terrain, player }: World): boolean =>
+  terrain.isLineClear(from, player.pos, SIGHT);
+
+/** Quem luta à distância nunca espera parado: procura linha de vista, foge de perto e muda de sítio entre tiros. */
+function reposition(enemy: Enemy, world: World, toPlayer: Vec2, gap: number, dt: number): void {
+  const { attacks, chaseSpeed, keepAway, radius } = enemy.config;
+  const range = Math.max(...attacks.map((a) => a.maxRange));
+  if (gap > range || !seesPlayer(enemy.pos, world)) {
+    enemy.post = null;
+    walk(enemy, world, world.paths.directionFrom(enemy.pos, radius), chaseSpeed, dt);
+    return;
+  }
+  enemy.postLeft -= dt;
+  if (!enemy.post || enemy.postLeft <= 0 || distance(enemy.pos, enemy.post) < 0.2) {
+    enemy.post = choosePost(enemy, world);
+    enemy.postLeft = POST_TIME;
+  }
+  const heading = normalize(sub(enemy.post, enemy.pos));
+  if (gap < keepAway!) walk(enemy, world, heading, chaseSpeed, dt);
+  else walk(enemy, world, heading, chaseSpeed * 0.5, dt, toPlayer);
+}
+
+/** O melhor sítio à volta: à distância certa, com Lucius à vista e sem passar por cima dele. */
+function choosePost(enemy: Enemy, world: World): Vec2 {
+  const { player, terrain } = world;
+  const { holdDistance, radius } = enemy.config;
+  const away = angleOf(sub(enemy.pos, player.pos));
+  let best = enemy.pos;
+  let bestScore = -Infinity;
+  for (const stride of POST_STRIDES) {
+    for (let i = 0; i < POST_DIRECTIONS; i++) {
+      const dir = fromAngle(away + (i / POST_DIRECTIONS) * Math.PI * 2);
+      const spot = add(enemy.pos, scale(dir, stride));
+      if (!terrain.isPathFree(enemy.pos, spot, radius)) continue;
+      let score = -Math.abs(distance(spot, player.pos) - holdDistance);
+      if (!seesPlayer(spot, world)) score -= 3;
+      if (distance(player.pos, closestOnSegment(player.pos, enemy.pos, spot)) < player.config.radius + radius + 0.4) score -= 4;
+      // Mantém o sentido em que já circula, para não andar aos ziguezagues.
+      if (cross(sub(enemy.pos, player.pos), dir) * enemy.orbit > 0) score += 0.6;
+      if (score > bestScore) [best, bestScore] = [spot, score];
+    }
+  }
+  return copy(vec(), best);
 }
 
 function beginAttack(enemy: Enemy, world: World, config: AttackConfig, dir: Vec2): void {
   enemy.enter('attack');
   enemy.facing = angleOf(dir);
-  enemy.attack = {
-    config,
-    phase: 'windup',
-    time: 0,
-    origin: copy(vec(), enemy.pos),
-    dir: copy(vec(), dir),
-    travelled: 0,
-    touched: false,
-    landed: false,
-  };
+  enemy.attack = startAttack(config, enemy.pos, dir);
   world.events.emit('enemyWindup', { enemy, attack: config });
 }
 
 function beginRecovery(enemy: Enemy, world: World): void {
   const attack = enemy.attack!;
-  if (!attack.landed) world.stats.evaded++;
+  // O disparo só se decide quando a flecha acabar.
+  if (!attack.landed && attack.config.kind !== 'shot') world.stats.evaded++;
   attack.phase = 'recover';
   attack.time = 0;
   enemy.cooldowns.set(attack.config.id, attack.config.cooldown + attack.config.recover);
