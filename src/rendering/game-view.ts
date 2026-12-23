@@ -163,7 +163,7 @@ export class GameView {
     });
     events.on('perfectDodge', ({ from }) => {
       // O instante parte-se: vários mostradores abrem-se do sítio onde o golpe ia acertar.
-      [1.6, 3.4, 6.5].forEach((radius, i) => fx.dial(from, 0.16 + i * 0.02, i === 1 ? PALETTE.gold : PALETTE.time, radius, 0.45 + i * 0.2));
+      [1.4, 2.9, 5].forEach((radius, i) => fx.dial(from, 0.16 + i * 0.02, i === 1 ? PALETTE.gold : PALETTE.time, radius, 0.45 + i * 0.2));
       fx.flash(from, 1.1, PALETTE.timeBright, 5, 0.25);
       fx.burst({ at: from, height: 1.1, color: PALETTE.gold, count: 26, speed: 9, gravity: 0, life: 0.9 });
       fx.ghost(this.#player.rig.body, PALETTE.gold, { life: 0.8, opacity: 1 });
