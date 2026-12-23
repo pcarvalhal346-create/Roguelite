@@ -120,7 +120,7 @@ export class Game {
   }
 
   #noIntent(): PlayerIntent {
-    return { moveTo: null, steering: false, attack: false, dodge: false, aim: this.world.player.pos };
+    return { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, aim: this.world.player.pos };
   }
 
   #setMode(mode: Mode): void {

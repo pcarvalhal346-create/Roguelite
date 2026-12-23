@@ -1,10 +1,11 @@
 import {
   AdditiveBlending, BoxGeometry, type BufferGeometry, Color, DoubleSide, DynamicDrawUsage, type Group, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, type Object3D, Quaternion, RingGeometry, TetrahedronGeometry, Vector3,
+  MeshBasicMaterial, Quaternion, RingGeometry, type SkinnedMesh, TetrahedronGeometry, Vector3,
 } from 'three';
-import { merge, part } from '../assets/parts.ts';
+import { freezePose } from '../assets/character-model.ts';
+import { merge, part } from '../assets/geometry.ts';
 import { angleOf, clamp, fromAngle, smoothstep, type Vec2 } from '../core/math.ts';
-import { PALETTE } from './palette.ts';
+import { PALETTE } from '../assets/palette.ts';
 
 interface Particle {
   life: number;
@@ -121,28 +122,21 @@ export class Effects {
   }
 
   /** Eco: uma cópia imóvel da pose atual que se apaga. */
-  ghost(source: Object3D, color: number, life = 0.42): void {
+  ghost(body: SkinnedMesh, color: number, life = 0.42): void {
     if (this.#ghosts >= MAX_GHOSTS) return;
     this.#ghosts++;
     const material = new MeshBasicMaterial({
       color, transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false,
     });
-    source.updateMatrixWorld();
-    const copies: Mesh[] = [];
-    source.traverse((o) => {
-      if (!(o instanceof Mesh) || o.userData.silhouette) return;
-      const copy = new Mesh(o.geometry as BufferGeometry, material);
-      copy.matrixAutoUpdate = false;
-      copy.matrix.copy(o.matrixWorld);
-      copies.push(copy);
-    });
-    this.#parent.add(...copies);
+    const copy = freezePose(body, material);
+    this.#parent.add(copy);
     this.#timed.add({
       age: 0,
       life,
       update: (t) => (material.opacity = 0.4 * (1 - smoothstep(t))),
       end: () => {
-        copies.forEach((c) => c.removeFromParent());
+        copy.removeFromParent();
+        copy.skeleton.dispose();
         material.dispose();
         this.#ghosts--;
       },

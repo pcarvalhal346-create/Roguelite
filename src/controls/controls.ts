@@ -89,8 +89,11 @@ export class Controls {
     const intent: PlayerIntent = {
       moveTo: this.clickedGround(picker) ?? dragged,
       steering: this.#moveHeld,
+      heading: null,
       attack: this.#attackHeld || this.#attackBuffer > 0,
       dodge: this.#dodge,
+      dodgeDir: null,
+      rewind: false,
       aim: this.aim(picker, world),
     };
     this.#attackBuffer = Math.max(0, this.#attackBuffer - dt);

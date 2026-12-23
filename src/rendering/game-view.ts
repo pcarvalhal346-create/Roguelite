@@ -9,7 +9,7 @@ import type { World } from '../world/world.ts';
 import { CameraRig } from './camera-rig.ts';
 import { CharacterView, enemyPose, playerPose } from './character-view.ts';
 import { Effects } from './effects.ts';
-import { PALETTE } from './palette.ts';
+import { PALETTE } from '../assets/palette.ts';
 import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
 import { TelegraphLayer } from './telegraphs.ts';
 import { ZoneView } from './zone-view.ts';
@@ -90,7 +90,7 @@ export class GameView {
     this.#player.rig.update(playerPose(player), dt);
     if (player.dodging && (this.#ghostTimer -= dt) <= 0) {
       this.#ghostTimer = GHOST_INTERVAL;
-      this.#effects.ghost(this.#player.rig.root, PALETTE.time);
+      this.#effects.ghost(this.#player.rig.body, PALETTE.time);
     }
 
     const present = new Set(this.#world.enemies);
@@ -124,6 +124,7 @@ export class GameView {
   #spawn(model: string, facing: number): CharacterView {
     const character = new CharacterView(createCharacter(model), facing);
     this.#actors.add(character.rig.root);
+    if (character.rig.loose) this.#actors.add(character.rig.loose);
     return character;
   }
 

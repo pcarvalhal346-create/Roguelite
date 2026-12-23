@@ -16,7 +16,11 @@ export interface GameEvents {
   playerEvaded: void;
   playerDied: void;
   manaDenied: void;
-  projectileEnded: { pos: Vec2; dir: Vec2; reason: 'enemy' | 'obstacle' | 'range' };
+  /** Esquivou no último instante: o mundo abranda. */
+  perfectDodge: { from: Vec2 };
+  playerRewound: { from: Vec2; to: Vec2; healed: number };
+  /** `hostile`: a flecha era de um inimigo. */
+  projectileEnded: { pos: Vec2; dir: Vec2; reason: 'enemy' | 'player' | 'obstacle' | 'range'; hostile: boolean };
   enemyAlerted: { enemy: Enemy };
   enemyWindup: { enemy: Enemy; attack: AttackConfig };
   enemyStrike: { enemy: Enemy; attack: AttackConfig };
@@ -54,6 +58,8 @@ export class World {
   phase: WorldPhase = 'playing';
   /** Quantos inimigos estão a preparar ou a executar um golpe. */
   attackers = 0;
+  /** Tempo real que falta de mundo abrandado. */
+  slowLeft = 0;
 
   #nextProjectileId = 1;
 
@@ -81,6 +87,11 @@ export class World {
 
   get cleared(): boolean {
     return this.enemiesLeft === 0;
+  }
+
+  /** Velocidade a que corre tudo o que não é Lucius. */
+  get timeScale(): number {
+    return this.slowLeft > 0 ? this.player.config.dodge.perfect.slowScale : 1;
   }
 
   get inCombat(): boolean {
@@ -208,7 +219,7 @@ export class World {
 
   #endProjectile(p: Projectile, reason: 'enemy' | 'obstacle' | 'range'): void {
     p.alive = false;
-    this.events.emit('projectileEnded', { pos: copy(vec(), p.pos), dir: p.dir, reason });
+    this.events.emit('projectileEnded', { pos: copy(vec(), p.pos), dir: p.dir, reason, hostile: p.hostile });
   }
 
   #checkExit(): void {

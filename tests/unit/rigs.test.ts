@@ -29,7 +29,7 @@ const POSES: [string, Partial<CharacterPose>][] = [
   ['a acabar de recuperar', { action: 'recover', attackId: 'slash', progress: 1 }],
 ];
 
-for (const name of ['lucius', 'warrior']) {
+for (const name of ['lucius', 'warrior', 'archer']) {
   for (const [label, partial] of POSES) {
     test(`${name} ${label} não atravessa o chão`, () => {
       const y = lowest(name, partial);

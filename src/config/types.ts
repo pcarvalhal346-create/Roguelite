@@ -19,7 +19,10 @@ export interface PlayerConfig {
     manaCost: number;
     /** Um toque dado ligeiramente cedo ainda conta. */
     inputBuffer: number;
+    /** Esquivar com um golpe a menos de `window` segundos de acertar abranda o mundo. */
+    perfect: { window: number; slowDuration: number; slowScale: number; manaRefund: number };
   };
+  rewind: { seconds: number; manaCost: number; cooldown: number; invulnerability: number };
 }
 
 export interface ProjectileConfig {
@@ -71,7 +74,15 @@ export interface ChargeAttack extends AttackBase {
   wallStun: number;
 }
 
-export type AttackConfig = ConeAttack | ChargeAttack;
+/** Disparo à distância: a telegrafia é a linha por onde a flecha vai passar. */
+export interface ShotAttack extends AttackBase {
+  kind: 'shot';
+  width: number;
+  /** Velocidade da flecha. O dano é o do ataque. */
+  speed: number;
+}
+
+export type AttackConfig = ConeAttack | ChargeAttack | ShotAttack;
 
 export interface EnemyConfig {
   name: string;
@@ -87,6 +98,8 @@ export interface EnemyConfig {
   /** Distância a que espera a sua vez quando já há atacantes suficientes. */
   holdDistance: number;
   dyingTime: number;
+  /** Quem luta à distância recua quando Lucius está mais perto do que isto. */
+  keepAway?: number;
   attacks: AttackConfig[];
 }
 

@@ -11,9 +11,21 @@ export interface PlayerIntent {
   moveTo: Vec2 | null;
   /** O destino está a ser arrastado (botão premido)? */
   steering: boolean;
+  /** Direção de um manípulo, com intensidade 0 a 1. Tem prioridade sobre `moveTo`. */
+  heading: Vec2 | null;
   attack: boolean;
   dodge: boolean;
+  /** Para onde esquivar; sem isto, esquiva para a mira. */
+  dodgeDir: Vec2 | null;
+  rewind: boolean;
   aim: Vec2;
+}
+
+/** Onde Lucius estava, e como, num instante passado. */
+export interface Echo {
+  pos: Vec2;
+  facing: number;
+  health: number;
 }
 
 const ARRIVE = 0.02;
@@ -40,6 +52,10 @@ export class Player {
   dodgeCooldown = 0;
   invulnerableLeft = 0;
   sinceHurt = Infinity;
+
+  rewindCooldown = 0;
+  /** O instante a que o Rewind volta agora. `null` enquanto não há passado suficiente. */
+  echo: Echo | null = null;
 
   #dodgeDir = vec(0, 1);
   #dodgeBuffer = 0;

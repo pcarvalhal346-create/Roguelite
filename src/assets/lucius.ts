@@ -1,190 +1,323 @@
 import {
-  BoxGeometry, ConeGeometry, CylinderGeometry, type Group, IcosahedronGeometry, MeshLambertMaterial, TorusGeometry,
+  BoxGeometry, type Bone, type BufferGeometry, CylinderGeometry, IcosahedronGeometry, type SkinnedMesh, SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
-import { damp } from '../core/math.ts';
-import { mesh, part } from './parts.ts';
-import { type CharacterPose, joint, ProceduralRig, reach } from './rig.ts';
+import { clamp, damp } from '../core/math.ts';
+import { Cape } from './cape.ts';
+import { CharacterBlueprint, CharacterModel } from './character-model.ts';
+import { ellipse, faceDecal, lathe, part, type PartOptions, taperedTube, type Triple } from './geometry.ts';
+import { type CharacterPose, type CharacterRig, HitFlash, reach } from './rig.ts';
 
-const COAT = 0x4f6fe0;
-const COAT_DARK = 0x3d56bd;
-const MANTLE = 0x8b68f0;
-const TRIM = 0xe9b955;
-const SKIN = 0xeebf9d;
-const HAIR = 0xe6ecfa;
-const BOOT = 0x6b5078;
-const TROUSERS = 0x7075ad;
+const SCALE = 1.12;
 
-/** Lucius provisório: casaco azul, cabelo prateado e um mostrador partido a flutuar nas costas. */
-export class LuciusRig extends ProceduralRig {
-  readonly #body: Group;
-  readonly #torso: Group;
-  readonly #head: Group;
-  readonly #skirt: Group;
-  readonly #scarf: Group;
-  readonly #dial: Group;
-  readonly #arms: [Group, Group];
-  readonly #legs: [Group, Group];
+const SKIN = 0xffd9bd;
+const HAIR = 0xf7c948;
+const HAIR_LIGHT = 0xffdd77;
+/** A madeixa que a Fratura lhe deixou branca. */
+const HAIR_MARKED = 0xf4f2ff;
+const COAT = 0x35419c;
+const COAT_DARK = 0x272f78;
+const SHIRT = 0xf6f1ff;
+const TROUSERS = 0xe6def2;
+const BOOT = 0x3a2f66;
+const TRIM = 0xf3bf55;
+const FUR = 0xfbf7ff;
+
+const HEAD: { centre: Triple; radii: Triple } = { centre: [0, 0.2, 0.005], radii: [0.166, 0.2, 0.178] };
+
+/**
+ * Lucius: mago do tempo, loiro e sereno, manto real com gola de pelo e um mostrador partido
+ * a pairar atrás da cabeça como uma auréola. Um olho azul, outro dourado.
+ */
+const blueprint = new CharacterBlueprint()
+  .bone('hips', null, 0, 0.92, 0)
+  .bone('spine', 'hips', 0, 0.06, 0)
+  .bone('chest', 'spine', 0, 0.2, 0)
+  .bone('head', 'chest', 0, 0.31, 0.01)
+  .bone('dial', 'chest', 0, 0.42, -0.3)
+  .bone('skirt', 'hips', 0, 0.05, 0)
+  .bone('armL', 'chest', 0.2, 0.2, 0)
+  .bone('foreL', 'armL', 0, -0.26, 0)
+  .bone('armR', 'chest', -0.2, 0.2, 0)
+  .bone('foreR', 'armR', 0, -0.26, 0)
+  .bone('legL', 'hips', 0.095, -0.02, 0)
+  .bone('shinL', 'legL', 0, -0.42, 0)
+  .bone('legR', 'hips', -0.095, -0.02, 0)
+  .bone('shinR', 'legR', 0, -0.42, 0);
+
+// Tronco: colete justo com botões, camisa branca no peito e cinto.
+blueprint.add('spine', [
+  part(lathe([[0.15, -0.12], [0.142, -0.04], [0.124, 0.06], [0.13, 0.16], [0.158, 0.28], [0.165, 0.36], [0.14, 0.43], [0.062, 0.47], [0.052, 0.53]], 20), COAT, { scale: [1, 1, 0.78] }),
+  part(lathe([[0.146, -0.02], [0.15, 0.0], [0.146, 0.05], [0.138, 0.06]], 20), TRIM, { scale: [1.02, 1, 0.82], metal: 0.7 }),
+  part(new BoxGeometry(0.075, 0.07, 0.03), TRIM, { at: [0, 0.022, 0.122], metal: 1 }),
+  part(new SphereGeometry(0.1, 12, 10), SHIRT, { at: [0, 0.35, 0.055], scale: [0.72, 1.25, 0.72] }),
+  part(taperedTube([[-0.1, 0.42, 0.06], [-0.06, 0.28, 0.128], [0, 0.1, 0.112]], () => 0.011, { sides: 5 }), TRIM, { metal: 0.6 }),
+  part(taperedTube([[0.1, 0.42, 0.06], [0.06, 0.28, 0.128], [0, 0.1, 0.112]], () => 0.011, { sides: 5 }), TRIM, { metal: 0.6 }),
+  ...[0.09, 0.15, 0.21].map((y) => part(new SphereGeometry(0.013, 8, 6), TRIM, { at: [0.035, y, 0.112], metal: 1 })),
+]);
+
+// Casaca aberta à frente, até ao joelho.
+blueprint.add('skirt', [
+  part(lathe([[0.27, -0.56], [0.262, -0.5], [0.222, -0.26], [0.15, 0.02]], 22, 0.62, Math.PI * 2 - 1.24), COAT_DARK, { scale: [1, 1, 0.92] }),
+  part(lathe([[0.276, -0.575], [0.278, -0.55], [0.268, -0.505]], 22, 0.62, Math.PI * 2 - 1.24), TRIM, { scale: [1, 1, 0.92], metal: 0.4 }),
+]);
+
+// Gola de pelo: muitas bolas pequenas em duas camadas, com fecho e joia.
+const fluff: ReturnType<typeof part>[] = [];
+for (let i = 0; i < 46; i++) {
+  const upper = i % 2 === 0;
+  const angle = (i / 46) * Math.PI * 2;
+  const front = Math.max(0, Math.cos(angle));
+  const wobble = Math.sin(i * 12.9898) * 0.5 + 0.5;
+  const reachOut = (upper ? 0.145 : 0.2) + wobble * 0.02;
+  fluff.push(
+    part(new IcosahedronGeometry(0.052 + wobble * 0.016, 1), FUR, {
+      at: [Math.sin(angle) * reachOut * 1.12, (upper ? 0.245 : 0.19) - front * 0.05 + wobble * 0.012, Math.cos(angle) * reachOut * 0.86],
+      scale: [1, 0.85, 1],
+    }),
+  );
+}
+blueprint.add('chest', [
+  ...fluff,
+  part(new CylinderGeometry(0.045, 0.045, 0.03, 12), TRIM, { at: [0, 0.135, 0.212], rotate: [Math.PI / 2 - 0.15, 0, 0], metal: 1 }),
+  part(new IcosahedronGeometry(0.027, 1), 0x8fd4ff, { at: [0, 0.135, 0.232], glow: 0.8 }),
+  part(taperedTube([[-0.14, 0.17, 0.18], [-0.08, 0.13, 0.208], [0, 0.135, 0.22]], () => 0.009, { sides: 5 }), TRIM, { metal: 1 }),
+  part(taperedTube([[0.14, 0.17, 0.18], [0.08, 0.13, 0.208], [0, 0.135, 0.22]], () => 0.009, { sides: 5 }), TRIM, { metal: 1 }),
+]);
+
+// Cabeça e rosto. Os traços são formas coladas ao crânio, nítidas a qualquer distância.
+const feature = (geometry: BufferGeometry, color: number, options: PartOptions = {}) => part(geometry, color, { face: true, ...options });
+const eye = (side: 1 | -1, iris: number, irisDark: number) => {
+  const x = 0.069 * side;
+  const y = -0.022;
+  return [
+    feature(faceDecal(ellipse(x, y, 0.036, 0.04), HEAD, 0.003), 0xffffff),
+    feature(faceDecal(ellipse(x - 0.003 * side, y - 0.002, 0.024, 0.036), HEAD, 0.005), irisDark),
+    feature(faceDecal(ellipse(x - 0.003 * side, y - 0.011, 0.019, 0.022), HEAD, 0.007), iris, { glow: 0.35 }),
+    feature(faceDecal(ellipse(x - 0.003 * side, y - 0.002, 0.009, 0.015), HEAD, 0.009), 0x1b1533),
+    feature(faceDecal(ellipse(x + 0.007, y + 0.015, 0.0075, 0.009, 10), HEAD, 0.011), 0xffffff, { glow: 0.3 }),
+    // Pestana e sobrancelha dão a expressão: calma, um pouco divertida.
+    feature(faceDecal([[x - 0.044 * side, y + 0.026], [x - 0.012 * side, y + 0.047], [x + 0.036 * side, y + 0.036], [x + 0.052 * side, y + 0.014], [x + 0.036 * side, y + 0.027], [x - 0.012 * side, y + 0.036]], HEAD, 0.01), 0x4a2e2c),
+    feature(faceDecal([[x - 0.04 * side, y + 0.076], [x + 0.012 * side, y + 0.094], [x + 0.052 * side, y + 0.074], [x + 0.012 * side, y + 0.083]], HEAD, 0.008), 0xc08a2e),
+  ];
+};
+blueprint.add('head', [
+  part(new CylinderGeometry(0.052, 0.058, 0.13, 12), SKIN, { at: [0, 0.0, -0.005] }),
+  part(new SphereGeometry(1, 26, 20), SKIN, { face: true, at: HEAD.centre, scale: HEAD.radii }),
+  part(new SphereGeometry(0.09, 14, 10), SKIN, { face: true, at: [0, 0.075, 0.062], scale: [1, 0.8, 1] }),
+  part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
+  part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [-0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
+  part(new SphereGeometry(0.014, 8, 6), 0xf6c0a4, { face: true, at: [0, 0.142, 0.186], scale: [0.8, 1, 0.9] }),
+  feature(faceDecal([[-0.03, -0.106], [0, -0.115], [0.034, -0.1], [0, -0.121]], HEAD, 0.006), 0xa8574c),
+  part(new SphereGeometry(0.014, 8, 6), TRIM, { at: [0.176, 0.12, -0.005], metal: 1, glow: 0.3 }),
+  ...eye(1, 0x67b8ff, 0x2a4fb0),
+  ...eye(-1, 0xffc857, 0xa8661c),
+]);
+
+// Cabelo: calota e madeixas penteadas para trás, com uma franja caída para o lado.
+const lock = (points: Triple[], width: number, color: number) =>
+  part(taperedTube(points, (t) => width * (0.55 + 0.75 * Math.sin(Math.min(1, t * 1.5 + 0.18) * Math.PI * 0.62)) * (1 - t ** 2.6), { segments: 10, sides: 8, squash: 0.62 }), color);
+const hair: ReturnType<typeof part>[] = [
+  part(new SphereGeometry(1, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), HAIR, { at: [0, 0.225, -0.02], scale: [0.18, 0.2, 0.19], rotate: [-0.38, 0, 0] }),
+];
+for (let i = 0; i < 9; i++) {
+  const s = (i - 4) / 4;
+  const lift = 1 - s * s * 0.5;
+  hair.push(
+    lock(
+      [
+        [s * 0.12, 0.33 + 0.03 * lift, 0.125 - Math.abs(s) * 0.05],
+        [s * 0.158, 0.4 + 0.036 * lift, 0.05],
+        [s * 0.18, 0.375 + 0.05 * lift, -0.1],
+        [s * 0.19, 0.26 + 0.04 * lift, -0.195],
+        [s * 0.235, 0.2 + (i % 2) * 0.05, -0.25],
+      ],
+      0.056,
+      i % 3 === 1 ? HAIR_LIGHT : HAIR,
+    ),
+  );
+}
+for (const side of [1, -1] as const) {
+  hair.push(
+    lock([[0.15 * side, 0.3, 0.06], [0.198 * side, 0.2, 0.0], [0.2 * side, 0.1, -0.06], [0.235 * side, 0.0, -0.13]], 0.05, HAIR),
+    lock([[0.14 * side, 0.25, -0.08], [0.19 * side, 0.13, -0.13], [0.15 * side, 0.0, -0.19], [0.2 * side, -0.09, -0.27]], 0.058, HAIR_LIGHT),
+    lock([[0.06 * side, 0.22, -0.15], [0.09 * side, 0.08, -0.2], [0.05 * side, -0.04, -0.22], [0.1 * side, -0.13, -0.3]], 0.06, HAIR),
+    lock([[0.128 * side, 0.34, 0.12], [0.172 * side, 0.27, 0.135], [0.176 * side, 0.17, 0.118], [0.158 * side, 0.09, 0.125]], 0.032, HAIR_LIGHT),
+  );
+}
+hair.push(
+  lock([[0.03, 0.385, 0.09], [-0.045, 0.385, 0.16], [-0.11, 0.31, 0.175], [-0.135, 0.23, 0.15]], 0.04, HAIR_MARKED),
+  lock([[0.05, 0.39, 0.09], [0.02, 0.385, 0.17], [-0.025, 0.325, 0.2], [-0.05, 0.275, 0.195]], 0.03, HAIR),
+  lock([[0.06, 0.385, 0.08], [0.1, 0.385, 0.145], [0.13, 0.31, 0.16], [0.15, 0.235, 0.135]], 0.036, HAIR_LIGHT),
+);
+blueprint.add('head', hair);
+
+for (const side of ['L', 'R'] as const) {
+  const elbow = { bone: `fore${side}`, weight: (_x: number, y: number) => clamp((-y - 0.2) / 0.12, 0, 1) };
+  blueprint.add(`arm${side}`, [part(taperedTube([[0, 0.03, 0], [0, -0.13, 0], [0, -0.26, 0], [0, -0.4, 0], [0, -0.45, 0]], (t) => 0.068 - 0.018 * t, { segments: 12, sides: 10 }), COAT)], elbow);
+  blueprint.add(`fore${side}`, [
+    part(lathe([[0.052, -0.21], [0.075, -0.2], [0.078, -0.13], [0.058, -0.1]], 14), SHIRT),
+    part(lathe([[0.066, -0.13], [0.07, -0.115], [0.062, -0.09]], 14), TRIM, { metal: 0.8 }),
+    part(new SphereGeometry(0.047, 12, 10), SKIN, { at: [0, -0.255, 0.004], scale: [0.72, 1.15, 1] }),
+    part(taperedTube([[0, -0.27, 0.03], [0, -0.31, 0.035], [0, -0.335, 0.025]], (t) => 0.018 * (1 - t * 0.5), { segments: 4, sides: 6 }), SKIN),
+  ]);
+  const knee = { bone: `shin${side}`, weight: (_x: number, y: number) => clamp((-y - 0.36) / 0.12, 0, 1) };
+  blueprint.add(`leg${side}`, [part(taperedTube([[0, 0.05, 0], [0, -0.2, 0.008], [0, -0.42, 0.004], [0, -0.56, 0]], (t) => 0.094 - 0.034 * t, { segments: 12, sides: 11 }), TROUSERS)], knee);
+  blueprint.add(`shin${side}`, [
+    part(lathe([[0.052, -0.44], [0.058, -0.34], [0.074, -0.18], [0.082, -0.03], [0.09, 0.01]], 14), BOOT),
+    part(lathe([[0.084, -0.045], [0.097, -0.015], [0.095, 0.022], [0.082, 0.026]], 14), TRIM, { metal: 0.8 }),
+    part(new SphereGeometry(0.06, 12, 9), BOOT, { at: [0, -0.445, 0.045], scale: [0.92, 0.62, 1.75] }),
+    part(new BoxGeometry(0.075, 0.03, 0.18), 0x241c45, { at: [0, -0.475, 0.04] }),
+  ]);
+}
+
+// Mostrador partido: aro incompleto, marcas das horas e dois ponteiros parados.
+const dialParts = [
+  part(new TorusGeometry(0.4, 0.013, 6, 44, Math.PI * 1.6), TRIM, { rotate: [0, 0, 0.35], glow: 0.62 }),
+  part(new TorusGeometry(0.33, 0.007, 5, 36, Math.PI * 1.45), TRIM, { rotate: [0, 0, 0.75], glow: 0.55 }),
+];
+for (let i = 0; i < 12; i++) {
+  if (i === 10 || i === 11) continue;
+  const a = 0.36 + (i / 12) * Math.PI * 2;
+  const long = i % 3 === 0;
+  dialParts.push(
+    part(new BoxGeometry(0.018, long ? 0.12 : 0.055, 0.014), TRIM, { at: [Math.cos(a) * 0.365, Math.sin(a) * 0.365, 0], rotate: [0, 0, a - Math.PI / 2], glow: long ? 0.8 : 0.5 }),
+  );
+}
+blueprint.add('dial', dialParts);
+
+export class LuciusRig implements CharacterRig {
+  readonly root;
+  readonly body: SkinnedMesh;
+  readonly #model = new CharacterModel(blueprint, { outline: 0.011, silhouette: 0x8fb8ff });
+  readonly #flash = new HitFlash(this.#model.material);
+  readonly #cape: Cape;
+  readonly #b: Record<string, Bone>;
   #stride = 0;
   #time = 0;
   #castLeft = 0;
-  #castArm: 0 | 1 = 0;
+  #castArm: 'L' | 'R' = 'R';
   #dialSpin = 0;
 
   constructor() {
-    super();
-    const m = this.material;
-    this.#body = joint(this.root, 0, 0, 0);
-
-    const leg = (x: number): Group => {
-      const pivot = joint(this.#body, x, 0.74, 0);
-      pivot.add(
-        mesh(m, [
-          part(new CylinderGeometry(0.12, 0.1, 0.42, 6), TROUSERS, { at: [0, -0.2, 0] }),
-          part(new CylinderGeometry(0.14, 0.12, 0.34, 6), BOOT, { at: [0, -0.54, 0] }),
-          part(new CylinderGeometry(0.155, 0.155, 0.05, 6), TRIM, { at: [0, -0.38, 0] }),
-          part(new BoxGeometry(0.2, 0.1, 0.32), BOOT, { at: [0, -0.69, 0.06] }),
-        ]),
-      );
-      return pivot;
-    };
-    this.#legs = [leg(-0.15), leg(0.15)];
-
-    this.#torso = joint(this.#body, 0, 0.74, 0);
-    this.#torso.add(
-      mesh(m, [
-        part(new CylinderGeometry(0.27, 0.21, 0.52, 7), COAT, { at: [0, 0.27, 0] }),
-        part(new CylinderGeometry(0.225, 0.225, 0.07, 7), TRIM, { at: [0, 0.03, 0] }),
-        part(new BoxGeometry(0.07, 0.44, 0.03), TRIM, { at: [0, 0.27, 0.235], rotate: [0.1, 0, 0] }),
-        part(new CylinderGeometry(0.17, 0.42, 0.24, 7), MANTLE, { at: [0, 0.49, -0.01] }),
-        part(new CylinderGeometry(0.43, 0.44, 0.04, 7), TRIM, { at: [0, 0.36, -0.01] }),
-        part(new CylinderGeometry(0.2, 0.2, 0.13, 7), MANTLE, { at: [0, 0.63, 0] }),
-      ]),
-    );
-
-    this.#skirt = joint(this.#torso, 0, 0.02, 0);
-    this.#skirt.add(
-      mesh(m, [
-        // Aba aberta à frente, para as pernas se lerem em corrida.
-        part(new CylinderGeometry(0.23, 0.4, 0.5, 7, 1, false, 0.55, Math.PI * 2 - 1.1), COAT_DARK, { at: [0, -0.24, 0] }),
-        part(new CylinderGeometry(0.4, 0.41, 0.045, 7, 1, false, 0.55, Math.PI * 2 - 1.1), TRIM, { at: [0, -0.48, 0] }),
-      ]),
-    );
-
-    this.#scarf = joint(this.#torso, 0, 0.6, -0.17);
-    this.#scarf.add(
-      mesh(m, [
-        part(new BoxGeometry(0.15, 0.62, 0.04), MANTLE, { at: [-0.1, -0.31, -0.02], rotate: [0, 0, -0.12] }),
-        part(new BoxGeometry(0.13, 0.48, 0.04), MANTLE, { at: [0.1, -0.24, -0.03], rotate: [0, 0, 0.16] }),
-      ]),
-    );
-
-    this.#head = joint(this.#torso, 0, 0.72, 0);
-    const spikes: [number, number, number, number, number][] = [
-      [0, 0.38, -0.06, -0.35, 0], [-0.16, 0.34, -0.02, -0.2, 0.5], [0.17, 0.33, -0.04, -0.3, -0.55],
-      [0, 0.24, -0.25, -1.5, 0], [-0.19, 0.16, -0.18, -1.7, 0.6], [0.2, 0.17, -0.17, -1.6, -0.6],
-      [0.08, 0.35, 0.16, 0.9, -0.3], [-0.12, 0.33, 0.17, 1.0, 0.35],
-    ];
-    this.#head.add(
-      mesh(m, [
-        part(new IcosahedronGeometry(0.245, 1), SKIN, { at: [0, 0.18, 0.02], scale: [0.95, 1, 0.95] }),
-        part(new IcosahedronGeometry(0.275, 1), HAIR, { at: [0, 0.27, -0.07], scale: [1, 0.86, 0.95] }),
-        ...spikes.map(([x, y, z, rx, rz]) =>
-          part(new ConeGeometry(0.095, 0.26, 5), HAIR, { at: [x, y, z], rotate: [rx, 0, rz] }),
-        ),
-        part(new BoxGeometry(0.045, 0.07, 0.02), 0x2b2f55, { at: [-0.09, 0.17, 0.245] }),
-        part(new BoxGeometry(0.045, 0.07, 0.02), 0xe0a030, { at: [0.09, 0.17, 0.245] }),
-      ]),
-    );
-
-    const arm = (x: number): Group => {
-      const pivot = joint(this.#torso, x, 0.44, 0);
-      pivot.add(
-        mesh(m, [
-          part(new CylinderGeometry(0.085, 0.1, 0.4, 6), COAT, { at: [0, -0.2, 0] }),
-          part(new CylinderGeometry(0.115, 0.115, 0.06, 6), TRIM, { at: [0, -0.39, 0] }),
-          part(new IcosahedronGeometry(0.075, 0), SKIN, { at: [0, -0.47, 0] }),
-        ]),
-      );
-      return pivot;
-    };
-    this.#arms = [arm(-0.32), arm(0.32)];
-
-    this.#dial = joint(this.#torso, 0, 0.42, -0.42);
-    this.#dial.rotation.x = -0.12;
-    const gold = new MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xc07a18, emissiveIntensity: 0.75 });
-    const ticks = Array.from({ length: 10 }, (_, i) => {
-      const a = 0.35 + (i / 12) * Math.PI * 2;
-      const long = i % 3 === 0;
-      return part(new BoxGeometry(0.035, long ? 0.16 : 0.09, 0.035), TRIM, {
-        at: [Math.cos(a) * (long ? 0.4 : 0.43), Math.sin(a) * (long ? 0.4 : 0.43), 0],
-        rotate: [0, 0, a - Math.PI / 2],
-      });
+    this.root = this.#model.root;
+    this.body = this.#model.mesh;
+    this.root.scale.setScalar(SCALE);
+    this.#b = Object.fromEntries(blueprint.boneNames.map((n) => [n, this.#model.bone(n)]));
+    this.#cape = new Cape({
+      anchor: this.#b.chest!,
+      offset: new Vector3(0, 0.2, -0.015),
+      radius: { x: 0.2, z: 0.15 },
+      arc: 3.9,
+      length: 1.16,
+      flare: 1.05,
+      colors: { outer: 0x5a3fd0, lining: 0xa8c4ff, hem: 0xf3bf55 },
     });
-    this.#dial.add(
-      mesh(gold, [
-        part(new TorusGeometry(0.5, 0.028, 4, 26, Math.PI * 1.62), TRIM, { rotate: [0, 0, 0.35] }),
-        ...ticks,
-        part(new BoxGeometry(0.035, 0.34, 0.03), 0xfff0c0, { at: [0, 0.13, 0] }),
-        part(new BoxGeometry(0.035, 0.22, 0.03), 0xfff0c0, { at: [0.09, 0.03, 0], rotate: [0, 0, -1.2] }),
-      ]),
-    );
+  }
 
-    this.root.scale.setScalar(1.12);
-    this.addSilhouette(0x8fb8ff);
+  get loose(): Cape['root'] {
+    return this.#cape.root;
   }
 
   cast(): void {
     this.#castLeft = 1;
-    this.#castArm = this.#castArm === 0 ? 1 : 0;
+    this.#castArm = this.#castArm === 'L' ? 'R' : 'L';
     this.#dialSpin += 7;
   }
 
+  flash(color: number): void {
+    this.#flash.start(color);
+  }
+
+  dispose(): void {
+    this.#model.dispose();
+    this.#cape.dispose();
+  }
+
   update(pose: CharacterPose, dt: number): void {
-    this.updateFlash(dt);
     this.#time += dt;
-    this.#castLeft = Math.max(0, this.#castLeft - dt * 3.4);
+    this.#flash.update(dt);
+    this.#castLeft = Math.max(0, this.#castLeft - dt * 3.2);
     this.#dialSpin *= 1 - damp(3, dt);
-    this.#dial.rotation.z += (0.25 + this.#dialSpin) * dt;
+    const { hips, spine, chest, head, dial, skirt } = this.#b as Record<'hips' | 'spine' | 'chest' | 'head' | 'dial' | 'skirt', Bone>;
+    dial.rotation.z += (0.22 + this.#dialSpin) * dt;
+    dial.position.y = 0.42 + Math.sin(this.#time * 1.3) * 0.018;
 
-    const breathe = Math.sin(this.#time * 2.2);
-    if (pose.action === 'dead') {
-      reach(this.#body, -1.45, 0, 0.2, 6, dt);
-      this.#body.position.y += (0.18 - this.#body.position.y) * damp(6, dt);
-      for (const limb of [...this.#arms, ...this.#legs]) reach(limb, 0.3, 0, 0, 5, dt);
-      return;
+    if (pose.action === 'dead') this.#animateDeath(dt);
+    else if (pose.action === 'dodge') this.#animateDodge(dt);
+    else this.#animateMove(pose, dt);
+
+    const breathe = Math.sin(this.#time * 1.9);
+    if (pose.action === 'move') {
+      reach(spine, 0.02 * breathe + 0.04 * pose.speed, spine.rotation.y, 0, 14, dt);
+      // Queixo erguido: a câmara vê-o de cima e a cara tem de aparecer.
+      head.rotation.x = 0.03 * breathe - 0.16 - 0.14 * pose.speed;
+      head.rotation.y = -chest.rotation.y * 0.7 + Math.sin(this.#time * 0.6) * 0.08 * (1 - pose.speed);
     }
+    skirt.rotation.x = 0.06 + 0.3 * pose.speed * pose.forward + 0.05 * Math.sin(this.#stride * 2) * pose.speed;
+    hips.updateMatrixWorld();
+    this.#cape.update(dt, SCALE);
+    const { emissive, emissiveIntensity } = this.#model.material;
+    this.#cape.flash(emissive, emissiveIntensity);
+  }
 
-    if (pose.action === 'dodge') {
-      reach(this.#body, 0.75, 0, 0, 40, dt);
-      this.#body.position.y = -0.12;
-      reach(this.#torso, 0.2, 0, 0, 40, dt);
-      this.#arms.forEach((arm, i) => reach(arm, 1.3, 0, i ? 0.4 : -0.4, 40, dt));
-      reach(this.#legs[0], 0.9, 0, 0, 40, dt);
-      reach(this.#legs[1], -0.7, 0, 0, 40, dt);
-      reach(this.#scarf, 1.5, 0, 0, 40, dt);
-      reach(this.#skirt, 0.5, 0, 0, 40, dt);
-      return;
-    }
-
-    const { speed, forward } = pose;
-    this.#stride += dt * 13.5 * speed * (forward < -0.2 ? -1 : 1);
-    const swing = Math.sin(this.#stride) * speed;
-    reach(this.#body, 0.14 * speed * forward, 0, 0, 18, dt);
-    this.#body.position.y = Math.abs(Math.cos(this.#stride)) * 0.075 * speed + breathe * 0.008;
-    this.#legs[0].rotation.set(swing * 0.95, 0, 0);
-    this.#legs[1].rotation.set(-swing * 0.95, 0, 0);
-
-    const cast = this.#castLeft ** 1.5;
-    const twist = (this.#castArm ? 0.5 : -0.5) * cast;
-    reach(this.#torso, 0.03 * breathe, twist + swing * 0.12, 0, 30, dt);
-    this.#arms.forEach((arm, i) => {
-      const casting = i === this.#castArm && this.#castLeft > 0.08;
-      const side = i ? 1 : -1;
-      if (casting) reach(arm, -1.65, 0, side * 0.1, 60, dt);
-      else reach(arm, (i ? 1 : -1) * swing * 0.8 - 0.1, 0, side * (0.2 + breathe * 0.02), 22, dt);
+  #limbs(rate: number, dt: number, arm: [Triple, number][], leg: [Triple, number][]): void {
+    (['L', 'R'] as const).forEach((side, i) => {
+      reach(this.#b[`arm${side}`]!, ...arm[i]![0], rate, dt);
+      reach(this.#b[`fore${side}`]!, arm[i]![1], 0, 0, rate, dt);
+      reach(this.#b[`leg${side}`]!, ...leg[i]![0], rate, dt);
+      reach(this.#b[`shin${side}`]!, leg[i]![1], 0, 0, rate, dt);
     });
-    this.#head.rotation.x = -0.1 * speed + breathe * 0.02;
-    this.#scarf.rotation.x = 0.25 + speed * 0.85 + Math.sin(this.#time * 9) * 0.1 * speed + breathe * 0.04;
-    this.#skirt.rotation.x = 0.05 + speed * 0.28 + Math.sin(this.#stride * 2) * 0.05 * speed;
+  }
+
+  #animateMove({ speed, forward }: CharacterPose, dt: number): void {
+    const { hips, chest } = this.#b as Record<'hips' | 'chest', Bone>;
+    this.#stride += dt * 12.5 * speed * (forward < -0.2 ? -1 : 1);
+    const breathe = Math.sin(this.#time * 1.9);
+    const idle = 1 - speed;
+    const wave = [Math.sin(this.#stride), Math.sin(this.#stride + Math.PI)] as const;
+    const lift = [Math.cos(this.#stride), Math.cos(this.#stride + Math.PI)] as const;
+
+    reach(hips, 0.2 * speed * forward, wave[0] * 0.12 * speed, 0.02 * idle, 18, dt);
+    hips.position.y = 0.92 + Math.abs(lift[0]) * 0.07 * speed - 0.035 * speed + breathe * 0.006 * idle;
+
+    const cast = this.#castLeft ** 1.4;
+    const casting = this.#castArm === 'L' ? 0 : 1;
+    const arm = ([0, 1] as const).map((i): [Triple, number] => {
+      const side = i === 0 ? 1 : -1;
+      if (this.#castLeft > 0.05 && i === casting) return [[-1.62 * Math.min(1, cast * 2.2), 0, side * 0.06], -0.06];
+      if (this.#castLeft > 0.05) return [[0.5 * cast - 0.1, 0, side * 0.35], -0.9 * cast - 0.2];
+      const swing = wave[i ? 0 : 1] * speed;
+      return [[swing * 0.85 + 0.06 * idle, 0, side * (0.13 + 0.05 * speed + 0.015 * breathe)], -0.18 - 1.15 * speed - swing * 0.35];
+    });
+    const leg = ([0, 1] as const).map((i): [Triple, number] => {
+      const side = i === 0 ? 1 : -1;
+      return [
+        [-wave[i] * 0.88 * speed + (i ? 0.04 : -0.06) * idle, side * 0.14 * idle, side * 0.045],
+        (0.2 + Math.max(0, lift[i]) * 1.35) * speed + (i ? 0.06 : 0.1) * idle,
+      ];
+    });
+    this.#limbs(this.#castLeft > 0.05 ? 42 : 30, dt, arm, leg);
+    reach(chest, 0, (casting ? 0.5 : -0.5) * cast - wave[0] * 0.2 * speed, 0, 30, dt);
+  }
+
+  /** Um passo rasante, inclinado para a frente, com os braços para trás. */
+  #animateDodge(dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    reach(hips, 0.62, 0, 0, 45, dt);
+    hips.position.y += (0.72 - hips.position.y) * damp(45, dt);
+    reach(spine, 0.22, 0, 0, 45, dt);
+    reach(chest, 0, 0.25, 0, 45, dt);
+    reach(head, -0.55, 0, 0, 45, dt);
+    this.#limbs(45, dt, [[[1.15, 0, 0.35], -0.25], [[1.25, 0, -0.35], -0.35]], [[[-1.25, 0, 0.05], 1.15], [[0.45, 0, -0.05], 0.55]]);
+  }
+
+  #animateDeath(dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    hips.position.y += (0.5 - hips.position.y) * damp(5, dt);
+    reach(hips, 0.28, 0, 0.06, 5, dt);
+    reach(spine, 0.4, 0, 0, 5, dt);
+    reach(chest, 0.25, 0, 0, 5, dt);
+    reach(head, 0.5, 0.15, 0, 5, dt);
+    this.#limbs(5, dt, [[[-0.5, 0, 0.2], -0.35], [[-0.35, 0, -0.25], -0.5]], [[[-0.42, 0.1, 0.1], 1.7], [[-0.3, 0, -0.1], 1.75]]);
   }
 }

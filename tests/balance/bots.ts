@@ -50,7 +50,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
   return (world, dt) => {
     time += dt;
     const me = world.player.pos;
-    const intent: PlayerIntent = { moveTo: null, steering: true, attack: false, dodge: false, aim: add(me, vec(0, -1)) };
+    const intent: PlayerIntent = { moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, aim: add(me, vec(0, -1)) };
 
     const awake = world.enemies.filter((e) => e.alive && (e.engaged || distance(e.pos, me) < 11));
     const target = awake.sort((a, b) => distance(a.pos, me) - distance(b.pos, me))[0];

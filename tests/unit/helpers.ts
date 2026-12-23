@@ -7,6 +7,9 @@ import { World } from '../../src/world/world.ts';
 export const intent = (partial: Partial<PlayerIntent> = {}): PlayerIntent => ({
   moveTo: null,
   steering: false,
+  heading: null,
+  dodgeDir: null,
+  rewind: false,
   attack: false,
   dodge: false,
   aim: vec(0, -10),

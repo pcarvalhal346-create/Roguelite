@@ -6,14 +6,15 @@ import {
 import {
   bushGeometry, clockFaceGeometry, clockHandGeometry, lampGeometry, OBSTACLE_MODELS, RUIN_MODELS, treeGeometry,
 } from '../assets/props.ts';
-import { merge, part } from '../assets/parts.ts';
+import { merge, part } from '../assets/geometry.ts';
+import { NOISE_GLSL, toonMaterial, windUniforms } from '../assets/materials.ts';
 import type { Capsule, ZoneConfig } from '../config/index.ts';
 import { distance, lerpVec, smoothstep, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import { closestOnSegment, distanceToUnion } from '../world/collision.ts';
 import { glowSprite, glowTexture } from './glow.ts';
-import { createMist, fadeIntoMist, NOISE_GLSL } from './mist.ts';
-import { PALETTE } from './palette.ts';
+import { createMist, fadeIntoMist } from './mist.ts';
+import { PALETTE } from '../assets/palette.ts';
 
 const GRID = 0.85;
 /** O chão visível passa um pouco da linha pisável, para Lucius não ficar com os pés no ar. */
@@ -26,7 +27,7 @@ export class ZoneView {
   readonly #land: Capsule[];
   readonly #random: () => number;
   readonly #mist = createMist();
-  readonly #solid = fadeIntoMist(new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  readonly #solid = fadeIntoMist(toonMaterial());
   readonly #hands: [Mesh, Mesh];
   readonly #rift: { mesh: Mesh; material: ShaderMaterial; light: PointLight };
   #open = 0;
@@ -48,6 +49,7 @@ export class ZoneView {
   }
 
   update(time: number, dt: number, focus: Vec2, exitOpen: boolean): void {
+    windUniforms.uWindTime.value = time;
     this.#mist.update(time, focus.x, focus.z);
     this.#open += ((exitOpen ? 1 : 0) - this.#open) * Math.min(1, dt * 1.8);
     // O relógio está parado. Quando o caminho abre, anda para trás.
@@ -117,6 +119,7 @@ export class ZoneView {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
     geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+    geometry.setAttribute('aFx', new BufferAttribute(new Float32Array((positions.length / 3) * 2), 2));
     geometry.computeVertexNormals();
     const ground = new Mesh(geometry, this.#solid);
     ground.receiveShadow = true;
@@ -127,12 +130,12 @@ export class ZoneView {
     const centre = vec((corners[0]!.x + corners[1]!.x + corners[2]!.x) / 3, (corners[0]!.z + corners[1]!.z + corners[2]!.z) / 3);
     const roll = this.#random();
     const choose = (list: readonly number[]) => new Color(list[Math.floor(roll * list.length)]!);
-    if (edge > 0) return choose(PALETTE.rock);
+    if (edge > 0) return choose([PALETTE.rock, PALETTE.rockLight]);
     const road = this.#distanceToRoad(centre);
-    const color = road < 1.5 + roll * 0.9 ? choose(PALETTE.dirt) : choose(PALETTE.grass);
+    const color = road < 1.5 + roll * 0.9 ? choose([PALETTE.dirt, PALETTE.dirtLight]) : choose([PALETTE.grassMid, PALETTE.grassDeep, PALETTE.grassMid]);
     // Perto da Fratura a terra perde a cor e fica violeta.
     const corruption = 1 - smoothstep((distance(centre, this.#zone.exit) - 2) / 8);
-    return color.lerp(new Color(PALETTE.rock[0]), corruption * 0.85);
+    return color.lerp(new Color(PALETTE.rock), corruption * 0.85);
   }
 
   #distanceToRoad(p: Vec2): number {
@@ -220,7 +223,7 @@ export class ZoneView {
       part(new ConeGeometry(0.045, 0.34, 3), 0xffffff, { at: [x, 0.15, 0], rotate: [0, 0, lean] });
     const tuft = merge([blade(-0.08, 0.3), blade(0, 0), blade(0.08, -0.32)]);
     const flower = merge([
-      part(new ConeGeometry(0.02, 0.3, 3), PALETTE.grass[3], { at: [0, 0.15, 0] }),
+      part(new ConeGeometry(0.02, 0.3, 3), PALETTE.grassMid, { at: [0, 0.15, 0] }),
       part(new ConeGeometry(0.075, 0.12, 5), PALETTE.time, { at: [0, 0.34, 0], rotate: [Math.PI, 0, 0] }),
     ]);
     const scatter = (count: number, minRoad: number): Matrix4[] => {
@@ -240,7 +243,7 @@ export class ZoneView {
     const grass = new InstancedMesh(tuft, this.#solid, tufts.length);
     tufts.forEach((m, i) => {
       grass.setMatrixAt(i, m);
-      grass.setColorAt(i, new Color(PALETTE.grass[i % 4]!).multiplyScalar(1.25));
+      grass.setColorAt(i, new Color(i % 3 ? PALETTE.grassMid : PALETTE.grassLight).multiplyScalar(1.25));
     });
     const blooms = scatter(70, 2.2);
     const flowers = new InstancedMesh(flower, new MeshBasicMaterial({ vertexColors: true }), blooms.length);

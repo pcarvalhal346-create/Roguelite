@@ -104,6 +104,8 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
       return;
     }
 
+    if (cfg.kind === 'shot') return beginRecovery(enemy, world);
+
     const travel = Math.min(cfg.speed * dt, cfg.reach - attack.travelled);
     const progress = world.terrain.move(enemy.pos, scale(attack.dir, travel), enemy.config.radius);
     attack.travelled += travel;

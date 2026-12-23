@@ -2,7 +2,7 @@ import { BoxGeometry, type Group, Mesh, MeshBasicMaterial, OctahedronGeometry, G
 import { angleOf, lerpVec } from '../core/math.ts';
 import type { Projectile } from '../entities/projectile.ts';
 import { glowSprite } from './glow.ts';
-import { PALETTE } from './palette.ts';
+import { PALETTE } from '../assets/palette.ts';
 
 export const BOLT_HEIGHT = 1.05;
 

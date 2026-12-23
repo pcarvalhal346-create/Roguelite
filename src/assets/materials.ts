@@ -1,0 +1,190 @@
+import {
+  BackSide, Color, DataTexture, GreaterDepth, type IUniform, KeepStencilOp, LinearFilter, type Material, MeshBasicMaterial,
+  MeshToonMaterial, NotEqualStencilFunc, RedFormat, ReplaceStencilOp, type Side,
+} from 'three';
+import { smoothstep } from '../core/math.ts';
+import { PALETTE } from './palette.ts';
+
+export const NOISE_GLSL = /* glsl */ `
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
+  float fbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.0; a *= 0.5; }
+    return v;
+  }`;
+
+/** Vento comum a relva, árvores e flores. O tempo é atualizado uma vez por frame. */
+export const windUniforms = { uWindTime: { value: 0 } };
+
+let ramp: DataTexture | undefined;
+
+/** Três tons com passagens curtas: sombra, meio-tom e luz. É isto que dá o ar de animação. */
+function toonRamp(): DataTexture {
+  if (ramp) return ramp;
+  const size = 128;
+  const data = new Uint8Array(size);
+  for (let i = 0; i < size; i++) {
+    const t = i / (size - 1);
+    const level = 0.2 + 0.42 * smoothstep((t - 0.44) / 0.07) + 0.38 * smoothstep((t - 0.66) / 0.08);
+    data[i] = Math.round(level * 255);
+  }
+  ramp = new DataTexture(data, size, 1, RedFormat);
+  ramp.minFilter = ramp.magFilter = LinearFilter;
+  ramp.needsUpdate = true;
+  return ramp;
+}
+
+export interface ToonOptions {
+  side?: Side;
+  /** Cor da luz de recorte na silhueta; 0 desliga. */
+  rim?: number;
+  rimStrength?: number;
+  /** Quanto o vento move os vértices, por metro de altura. */
+  sway?: number;
+}
+
+export interface ToonUniforms {
+  /** Multiplica as partes com luz própria. */
+  uHeat: IUniform<number>;
+  /** 0 = inteiro, 1 = desfeito. */
+  uDissolve: IUniform<number>;
+}
+
+type Shader = Parameters<Material['onBeforeCompile']>[0];
+
+/**
+ * Acrescenta uma alteração ao shader sem perder as anteriores. `key` tem de ser única por alteração:
+ * é por ela que o Three.js sabe que dois materiais podem partilhar o mesmo programa.
+ */
+export function patchShader<M extends Material>(material: M, key: string, patch: (shader: Shader) => void): M {
+  const previous = material.onBeforeCompile.bind(material);
+  const previousKey = material.customProgramCacheKey.bind(material);
+  const chained = Object.hasOwn(material, 'customProgramCacheKey') ? previousKey() : '';
+  material.onBeforeCompile = (shader, renderer) => {
+    previous(shader, renderer);
+    patch(shader);
+  };
+  material.customProgramCacheKey = () => `${chained}|${key}`;
+  return material;
+}
+
+export type ToonMaterial = MeshToonMaterial & { toon: ToonUniforms };
+
+/** Material base de tudo o que é sólido: tons lisos, recorte luminoso, metal e luz própria por vértice. */
+export function toonMaterial({ side, rim = 0x9fb4ff, rimStrength = 0.55, sway = 0 }: ToonOptions = {}): ToonMaterial {
+  const material = new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }) as ToonMaterial;
+  if (side !== undefined) material.side = side;
+  material.toon = { uHeat: { value: 1 }, uDissolve: { value: 0 } };
+  const uniforms = {
+    ...material.toon,
+    ...windUniforms,
+    uRim: { value: new Color(rim).multiplyScalar(rimStrength) },
+    uSway: { value: sway },
+  };
+  return patchShader(material, 'toon', (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec2 aFx;
+        varying vec2 vFx;
+        varying vec3 vRest;
+        uniform float uSway, uWindTime;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vFx = aFx;
+        vRest = position;
+        if (uSway > 0.0) {
+          vec3 origin = modelMatrix[3].xyz;
+          #ifdef USE_INSTANCING
+            origin = instanceMatrix[3].xyz;
+          #endif
+          float gust = sin(uWindTime * 1.3 + origin.x * 0.35 + origin.z * 0.2) + 0.5 * sin(uWindTime * 2.9 + position.y * 1.7 + origin.x);
+          transformed.xz += vec2(0.8, 0.45) * gust * uSway * max(position.y - 0.4, 0.0);
+        }`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec2 vFx;
+        varying vec3 vRest;
+        uniform float uHeat, uDissolve;
+        uniform vec3 uRim;
+        ${NOISE_GLSL}`,
+      )
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        float dissolveEdge = 0.0;
+        if (uDissolve > 0.0) {
+          float grain = noise(vRest.xy * 7.0 + vRest.z * 5.0) * 0.6 + noise(vRest.zy * 15.0) * 0.25;
+          // Desfaz-se de baixo para cima, como areia ao contrário.
+          float gone = uDissolve * 1.75 - vRest.y * 0.28;
+          if (grain < gone) discard;
+          dissolveEdge = 1.0 - smoothstep(0.0, 0.13, grain - gone);
+        }`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+        // Câmara ortográfica: o olhar é sempre o eixo Z da vista.
+        float facing = 1.0 - abs(normal.z);
+        float lit = smoothstep(-0.3, 0.7, normal.y + normal.x * -0.4);
+        outgoingLight += uRim * smoothstep(0.52, 0.78, facing) * lit * (0.4 + diffuseColor.rgb);
+        #if NUM_DIR_LIGHTS > 0
+          float shine = dot(normal, normalize(directionalLights[0].direction + vec3(0.0, 0.0, 1.0)));
+          outgoingLight += max(vFx.y, 0.0) * (0.75 * smoothstep(0.93, 0.965, shine) + 0.2 * smoothstep(0.7, 0.76, shine)) * (diffuseColor.rgb + 0.15);
+        #endif
+        // Rosto: quase sem sombra, para os traços se lerem de longe.
+        if (vFx.y < 0.0) outgoingLight = mix(outgoingLight, diffuseColor.rgb * (0.9 + 0.12 * normal.y) + totalEmissiveRadiance, 0.8);
+        outgoingLight = mix(outgoingLight, diffuseColor.rgb * 2.4 * uHeat, vFx.x);
+        outgoingLight = mix(outgoingLight, vec3(1.5, 1.0, 3.6), dissolveEdge);
+        #include <opaque_fragment>`,
+      );
+  });
+}
+
+/** Contorno: a mesma malha, virada do avesso e um pouco mais gorda. */
+export function outlineMaterial(width: number, color: number = PALETTE.outline, dissolve?: IUniform<number>): Material {
+  const material = new MeshBasicMaterial({ color, side: BackSide });
+  return patchShader(material, 'outline', (shader) => {
+    shader.uniforms.uWidth = { value: width };
+    shader.uniforms.uDissolve = dissolve ?? { value: 0 };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;\nuniform float uWidth, uDissolve;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aSmooth * uWidth * (1.0 - step(0.001, uDissolve));');
+  });
+}
+
+const CHARACTER_STENCIL = 1;
+
+export function markInStencil(material: Material): void {
+  material.stencilWrite = true;
+  material.stencilRef = CHARACTER_STENCIL;
+  material.stencilZPass = ReplaceStencilOp;
+}
+
+/** Vê-se só onde algo tapa a personagem, e nunca por cima dela própria. */
+export function silhouetteMaterial(color: number): Material {
+  return new MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.5,
+    depthFunc: GreaterDepth,
+    depthWrite: false,
+    stencilWrite: true,
+    stencilRef: CHARACTER_STENCIL,
+    stencilFunc: NotEqualStencilFunc,
+    stencilZPass: ReplaceStencilOp,
+    stencilFail: KeepStencilOp,
+  });
+}

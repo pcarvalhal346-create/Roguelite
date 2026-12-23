@@ -2,7 +2,7 @@ import { Color, type Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import type { AttackConfig } from '../config/index.ts';
 import type { ActiveAttack, Enemy } from '../entities/enemy.ts';
 import { angleOf, type Vec2 } from '../core/math.ts';
-import { PALETTE } from './palette.ts';
+import { PALETTE } from '../assets/palette.ts';
 
 const LEVEL = 0.12;
 /** Folga à volta da forma para o contorno não ser cortado. */

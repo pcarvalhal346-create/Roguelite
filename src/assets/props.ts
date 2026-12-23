@@ -3,8 +3,8 @@ import {
   TorusGeometry,
 } from 'three';
 import type { ObstacleConfig } from '../config/index.ts';
-import { PALETTE } from '../rendering/palette.ts';
-import { merge, part } from './parts.ts';
+import { PALETTE } from './palette.ts';
+import { merge, part } from './geometry.ts';
 
 type Random = () => number;
 const pick = <T>(list: readonly T[], random: Random): T => list[Math.floor(random() * list.length)]!;
@@ -68,7 +68,7 @@ export const RUIN_MODELS: Record<string, () => BufferGeometry> = {
       part(new BoxGeometry(2.3, 0.16, 2.9), PALETTE.roof, { at: [-0.95, 2.95, -0.2], rotate: [0, 0, 0.68] }),
       part(new BoxGeometry(1.2, 0.16, 1.5), PALETTE.roof, { at: [0.55, 3.25, -0.85], rotate: [0, 0, -0.68] }),
       part(new BoxGeometry(0.6, 0.75, 0.06), PALETTE.gold, { at: [0.3, 1.5, -1.16] }),
-      part(new DodecahedronGeometry(1.4), PALETTE.rock[1], { at: [-0.2, -0.9, -0.2], scale: [1.1, 0.8, 0.9] }),
+      part(new DodecahedronGeometry(1.4), PALETTE.rock, { at: [-0.2, -0.9, -0.2], scale: [1.1, 0.8, 0.9] }),
       part(new BoxGeometry(0.4, 0.4, 0.3), PALETTE.plaster, { at: [2.3, 1.9, -0.4], rotate: [0.4, 0.3, 0.7] }),
       part(new BoxGeometry(0.5, 0.1, 0.6), PALETTE.roof, { at: [2, 3.1, 0.5], rotate: [0.3, 0.8, 0.4] }),
       part(new BoxGeometry(0.3, 0.3, 0.3), PALETTE.stone[0], { at: [1.6, 1.1, 1.3], rotate: [0.7, 0.2, 0.3] }),
@@ -89,7 +89,7 @@ export const RUIN_MODELS: Record<string, () => BufferGeometry> = {
       part(new CylinderGeometry(0.34, 0.42, 1.7, 7), PALETTE.stone[1], { at: [1.3, 0.85, 0] }),
       part(new TorusGeometry(1.3, 0.3, 5, 9, Math.PI * 0.62), PALETTE.stone[2], { at: [0, 2.6, 0], rotate: [0, 0, Math.PI * 0.38] }),
       part(new BoxGeometry(3.8, 0.5, 1.6), PALETTE.stoneDark, { at: [0, -0.2, 0] }),
-      part(new DodecahedronGeometry(1.1), PALETTE.rock[0], { at: [0.2, -0.9, 0], scale: [1.4, 0.7, 0.8] }),
+      part(new DodecahedronGeometry(1.1), PALETTE.rock, { at: [0.2, -0.9, 0], scale: [1.4, 0.7, 0.8] }),
     ]),
 
   steps: () =>
@@ -98,7 +98,7 @@ export const RUIN_MODELS: Record<string, () => BufferGeometry> = {
         part(new BoxGeometry(2, 0.34, 0.62), PALETTE.stone[i % 3]!, { at: [0, 0.17 + i * 0.32, -i * 0.58] }),
       ),
       part(new BoxGeometry(2.1, 0.5, 2.6), PALETTE.stoneDark, { at: [0, -0.2, -0.9] }),
-      part(new DodecahedronGeometry(1), PALETTE.rock[2], { at: [0, -0.8, -0.9], scale: [1.1, 0.7, 1.2] }),
+      part(new DodecahedronGeometry(1), PALETTE.rock, { at: [0, -0.8, -0.9], scale: [1.1, 0.7, 1.2] }),
     ]),
 };
 

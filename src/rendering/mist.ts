@@ -1,26 +1,13 @@
 import { Color, type Material, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
-import { PALETTE } from './palette.ts';
+import { NOISE_GLSL, patchShader } from '../assets/materials.ts';
+import { PALETTE } from '../assets/palette.ts';
 
 const MIST_LEVEL = -13;
 /** Altura a que as falésias já desapareceram por completo na névoa. */
 const HIDDEN_AT = -6;
 
-export const NOISE_GLSL = /* glsl */ `
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-  }
-  float fbm(vec2 p) {
-    float v = 0.0, a = 0.5;
-    for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.0; a *= 0.5; }
-    return v;
-  }`;
-
 const MIST_GLSL = /* glsl */ `
   uniform float uMistTime; uniform vec3 uMistDeep; uniform vec3 uMistLight;
-  ${NOISE_GLSL}
   vec3 mistColor(vec2 world) {
     vec2 p = world * 0.07;
     vec2 drift = vec2(uMistTime * 0.012, -uMistTime * 0.02);
@@ -48,6 +35,7 @@ export function createMist(): { mesh: Mesh; update(time: number, x: number, z: n
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vPos;
+      ${NOISE_GLSL}
       ${MIST_GLSL}
       void main() {
         gl_FragColor = vec4(mistColor(vPos), 1.0);
@@ -69,11 +57,11 @@ export function createMist(): { mesh: Mesh; update(time: number, x: number, z: n
 }
 
 /**
- * Faz o material desvanecer-se na névoa à medida que desce. Usa a cor exata da névoa que
+ * Faz um `toonMaterial` desvanecer-se na névoa à medida que desce. Usa a cor exata da névoa que
  * está por trás de cada píxel, por isso o fundo das falésias não deixa recorte.
  */
 export function fadeIntoMist<M extends Material>(material: M): M {
-  material.onBeforeCompile = (shader) => {
+  return patchShader(material, 'mist', (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMistPos;')
@@ -87,7 +75,7 @@ export function fadeIntoMist<M extends Material>(material: M): M {
         vMistPos = (modelMatrix * mistPos).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vMistPos;\n${MIST_GLSL}`)
+      .replace('void main() {', `varying vec3 vMistPos;\n${MIST_GLSL}\nvoid main() {`)
       .replace(
         '#include <opaque_fragment>',
         /* glsl */ `
@@ -100,6 +88,5 @@ export function fadeIntoMist<M extends Material>(material: M): M {
         }
         #include <opaque_fragment>`,
       );
-  };
-  return material;
+  });
 }

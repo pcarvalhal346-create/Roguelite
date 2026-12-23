@@ -6,7 +6,7 @@ import type { EnemyConfig, GameConfig } from './types.ts';
 
 export type * from './types.ts';
 
-const ATTACK_KINDS = ['cone', 'charge'];
+const ATTACK_KINDS = ['cone', 'charge', 'shot'];
 
 /** O TypeScript não garante uniões literais vindas de JSON; isto falha cedo e com uma mensagem útil. */
 export function validate(config: GameConfig): GameConfig {

@@ -13,6 +13,8 @@
     "invulnerability": 0.28,
     "cooldown": 0.8,
     "manaCost": 22,
-    "inputBuffer": 0.15
-  }
+    "inputBuffer": 0.15,
+    "perfect": { "window": 0.24, "slowDuration": 0.5, "slowScale": 0.2, "manaRefund": 22 }
+  },
+  "rewind": { "seconds": 3, "manaCost": 35, "cooldown": 12, "invulnerability": 0.35 }
 }

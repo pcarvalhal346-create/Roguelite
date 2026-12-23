@@ -10,9 +10,12 @@ export class Projectile {
   readonly prevPos: Vec2;
   remaining: number;
   alive = true;
+  /** De um inimigo: acerta em Lucius e não nos guardas. */
+  readonly hostile: boolean;
 
-  constructor(id: number, config: ProjectileConfig, manaOnHit: number, origin: Vec2, dir: Vec2) {
+  constructor(id: number, config: ProjectileConfig, manaOnHit: number, origin: Vec2, dir: Vec2, hostile = false) {
     this.id = id;
+    this.hostile = hostile;
     this.config = config;
     this.manaOnHit = manaOnHit;
     this.dir = copy(vec(), dir);
