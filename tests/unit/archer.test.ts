@@ -181,3 +181,17 @@ test('perseguido, encurralado ou sem vista, nunca fica parado sem fazer nada', (
     }
   }
 });
+
+test('a zona apresenta um inimigo de cada vez', () => {
+  const groups = new Map<number, string[]>();
+  for (const { group, type } of gameConfig.zone.enemies) groups.set(group, [...(groups.get(group) ?? []), type]);
+  const [first, second, ...rest] = [...groups.keys()].sort((a, b) => a - b).map((g) => groups.get(g)!.sort());
+  assert.deepEqual(first, ['warrior'], 'o primeiro grupo é o tutorial');
+  assert.deepEqual(second, ['archer', 'warrior']);
+  assert.ok(rest.at(-1)!.includes('archer') && rest.at(-1)!.includes('warrior'));
+  const world = new World(gameConfig);
+  assert.ok(world.enemyTotal >= 7 && world.enemyTotal <= 9);
+  for (const { pos, config, patrol } of world.enemies) {
+    for (const at of [pos, ...patrol]) assert.ok(world.terrain.isFree(at, config.radius), JSON.stringify(at));
+  }
+});
