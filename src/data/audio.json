@@ -1,0 +1,54 @@
+{
+  "maxVoices": 26,
+  "buses": { "music": 1, "world": 1, "player": 1, "ui": 1 },
+  "space": { "seconds": 2.2, "world": 0.2, "player": 0.16 },
+  "limiter": { "threshold": -14, "knee": 10, "ratio": 12, "attack": 0.003, "release": 0.18, "output": 0.6 },
+  "slow": { "cutoff": 320, "cents": -900, "fall": 0.07, "rise": 0.35 },
+  "stereo": { "width": 0.65, "reach": 10, "far": 16 },
+  "effects": {
+    "bolt": { "bus": "player", "volume": 1, "vary": 35, "gap": 0.05, "priority": 2 },
+    "hit": { "bus": "world", "volume": 1, "vary": 120, "gap": 0.03, "priority": 3 },
+    "stone": { "bus": "world", "volume": 1, "vary": 160, "gap": 0.03, "priority": 1 },
+    "fizzle": { "bus": "world", "volume": 1, "vary": 100, "gap": 0.05, "priority": 0 },
+    "dodge": { "bus": "player", "volume": 1, "vary": 90, "gap": 0.05, "priority": 5 },
+    "perfect": { "bus": "player", "volume": 1, "vary": 0, "gap": 0.2, "priority": 8 },
+    "rewind": { "bus": "player", "volume": 1, "vary": 0, "gap": 0.2, "priority": 8 },
+    "denied": { "bus": "player", "volume": 1, "vary": 20, "gap": 0.15, "priority": 5 },
+    "alert": { "bus": "world", "volume": 1, "vary": 90, "gap": 0.25, "priority": 4 },
+    "slashWindup": { "bus": "world", "volume": 1, "vary": 70, "gap": 0.03, "priority": 6 },
+    "lungeWindup": { "bus": "world", "volume": 1, "vary": 60, "gap": 0.03, "priority": 7 },
+    "bowDraw": { "bus": "world", "volume": 1, "vary": 60, "gap": 0.03, "priority": 6 },
+    "slash": { "bus": "world", "volume": 1, "vary": 110, "gap": 0.03, "priority": 5 },
+    "lunge": { "bus": "world", "volume": 1, "vary": 80, "gap": 0.03, "priority": 5 },
+    "shot": { "bus": "world", "volume": 1, "vary": 80, "gap": 0.03, "priority": 5 },
+    "crash": { "bus": "world", "volume": 1, "vary": 80, "gap": 0.05, "priority": 6 },
+    "death": { "bus": "world", "volume": 1, "vary": 0, "gap": 0.05, "priority": 5 },
+    "hurt": { "bus": "player", "volume": 1, "vary": 50, "gap": 0.05, "priority": 8 },
+    "fallen": { "bus": "player", "volume": 1, "vary": 0, "gap": 1, "priority": 8 },
+    "fracture": { "bus": "player", "volume": 1, "vary": 0, "gap": 1, "priority": 8 },
+    "crossed": { "bus": "player", "volume": 1, "vary": 0, "gap": 1, "priority": 8 },
+    "click": { "bus": "ui", "volume": 1, "vary": 30, "gap": 0.03, "priority": 8 }
+  },
+  "music": {
+    "calm": { "volume": 1, "underCombat": 0.6 },
+    "wind": 0.5,
+    "clock": 0.3,
+    "chordSeconds": [13, 18],
+    "chords": [
+      ["D2", "A2", "F3", "C4", "E4"],
+      ["D2", "Bb2", "F3", "A3", "E4"],
+      ["D2", "A2", "D3", "F3", "A3"],
+      ["G2", "D3", "F3", "Bb3", "A4"],
+      ["D2", "Bb2", "D3", "G3", "C4"],
+      ["A2", "E3", "G3", "Bb3", "D4"]
+    ],
+    "combat": {
+      "volume": 1,
+      "bpm": 104,
+      "fadeIn": 0.7,
+      "fadeOut": 1.6,
+      "bass": [["D2", "D2", "D2"], ["D2", "D2", "F2"], ["D2", "D2", "C2"], ["D2", "Eb2", "C2"]],
+      "strings": [["A3", "Bb3"], ["D3", "F3"], ["D4", "E4"], ["A3", "G3"]]
+    }
+  }
+}
