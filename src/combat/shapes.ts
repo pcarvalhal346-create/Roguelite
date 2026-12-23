@@ -31,6 +31,7 @@ export function isThreatened(
   if (attack.kind === 'cone') {
     return circleInCone(origin, facing, attack.reach, attack.angle, target, targetRadius);
   }
+  if (attack.kind === 'blink' || attack.kind === 'chimes') return false;
   const end = add(origin, scale(facing, attack.reach));
   return distance(target, closestOnSegment(target, origin, end)) <= attack.width / 2 + targetRadius;
 }

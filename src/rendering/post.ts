@@ -63,8 +63,8 @@ const FINAL = /* glsl */ `
     }
     vec3 color = texture2D(uSource, at).rgb;
     if (bent > 0.0005) {
-      color.r = texture2D(uSource, at + (at - vUv) * 0.35).r;
-      color.b = texture2D(uSource, at - (at - vUv) * 0.35).b;
+      color.r = texture2D(uSource, at + (at - vUv) * 0.16).r;
+      color.b = texture2D(uSource, at - (at - vUv) * 0.16).b;
     }
     if (uSlow > 0.001) {
       // O tempo a esticar: as cores separam-se um pouco para as bordas.

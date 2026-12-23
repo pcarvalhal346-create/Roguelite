@@ -186,6 +186,7 @@ export class Game {
     events.on('enemyDied', freeze(view.hitStop.kill));
     events.on('playerHurt', freeze(view.hitStop.hurt));
     events.on('enemyStunned', freeze(view.hitStop.stun));
+    events.on('collapseBurst', freeze(view.hitStop.collapse));
     events.on('playerDied', () => this.#end(DEFEAT_DELAY));
     events.on('zoneCleared', () => this.#tell('fratura', () => this.#hud.announce('A Fratura abriu-se', 'Atravessa-a.')));
     events.on('zoneCompleted', () =>
@@ -252,7 +253,7 @@ export class Game {
   }
 
   #noIntent(): PlayerIntent {
-    return { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, aim: this.world.player.pos };
+    return { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: this.world.player.pos };
   }
 
   #setMode(mode: Mode): void {

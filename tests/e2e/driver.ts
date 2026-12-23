@@ -16,7 +16,7 @@ export function drive(game: Game, name: string, seed: number): Promise<void> {
     const think = () => {
       const { world } = game;
       if (world.phase !== 'playing') {
-        act({ moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, aim: world.player.pos });
+        act({ moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: world.player.pos });
         return resolve();
       }
       const intent = bot(world, world.stats.time - last);

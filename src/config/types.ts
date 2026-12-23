@@ -43,8 +43,45 @@ export interface ProjectileAbility {
   projectile: ProjectileConfig;
 }
 
+/** Habilidades que Lucius vai recordando pela campanha. */
+export type SkillId = 'shift' | 'stasis' | 'collapse';
+
+interface SkillBase {
+  name: string;
+  manaCost: number;
+  cooldown: number;
+  /** Até onde chega, a partir de Lucius. */
+  range: number;
+  radius: number;
+}
+
+/** Salta no espaço por cima de tudo, e magoa quem estiver à chegada. */
+export interface ShiftSkill extends SkillBase {
+  invulnerability: number;
+  damage: number;
+  knockback: number;
+}
+
+/** Área onde o tempo dos inimigos não passa. */
+export interface StasisSkill extends SkillBase {
+  duration: number;
+}
+
+/** Puxa quem apanha para o centro e rebenta. */
+export interface CollapseSkill extends SkillBase {
+  windup: number;
+  /** Velocidade a que puxa, em metros por segundo. */
+  pull: number;
+  damage: number;
+  knockback: number;
+  stun: number;
+}
+
 export interface AbilitiesConfig {
   temporalBolt: ProjectileAbility;
+  shift: ShiftSkill;
+  stasis: StasisSkill;
+  collapse: CollapseSkill;
 }
 
 interface AttackBase {
@@ -58,6 +95,8 @@ interface AttackBase {
   recover: number;
   cooldown: number;
   damage: number;
+  /** Só a partir desta fase do combate com um guardião. */
+  phase?: number;
 }
 
 export interface ConeAttack extends AttackBase {
@@ -82,7 +121,38 @@ export interface ShotAttack extends AttackBase {
   speed: number;
 }
 
-export type AttackConfig = ConeAttack | ChargeAttack | ShotAttack;
+/** Desaparece e cai onde Lucius estava. O círculo no chão mostra onde e quando. */
+export interface BlinkAttack extends AttackBase {
+  kind: 'blink';
+  radius: number;
+  /** Segundos entre o círculo aparecer e o golpe. */
+  fuse: number;
+}
+
+/** Badaladas: círculos que rebentam no chão, uns atrás dos outros. */
+export interface ChimesAttack extends AttackBase {
+  kind: 'chimes';
+  /** `chase`: um a um onde Lucius está. `ring`: as horas de um mostrador, à volta de quem ataca. */
+  pattern: 'chase' | 'ring';
+  count: number;
+  every: number;
+  fuse: number;
+  radius: number;
+  /** Raio do mostrador, no padrão `ring`. */
+  ring?: number;
+}
+
+export type AttackConfig = ConeAttack | ChargeAttack | ShotAttack | BlinkAttack | ChimesAttack;
+
+/** O que distingue um guardião: não é empurrado nem puxado, e a meia vida o combate muda. */
+export interface BossConfig {
+  title: string;
+  /** Fração do tempo que passa para ele dentro de Stasis. */
+  pace: number;
+  /** Parte da vida em que muda de fase. */
+  turnsAt: number;
+  turnTime: number;
+}
 
 export interface EnemyConfig {
   name: string;
@@ -100,6 +170,7 @@ export interface EnemyConfig {
   dyingTime: number;
   /** Quem luta à distância recua quando Lucius está mais perto do que isto. */
   keepAway?: number;
+  boss?: BossConfig;
   attacks: AttackConfig[];
 }
 
@@ -125,6 +196,16 @@ export interface SpawnConfig {
   patrol: Vec2[];
 }
 
+/** Uma memória de Lucius perdida no caminho. Encontrá-la devolve-lhe uma habilidade. */
+export interface MemoryConfig {
+  at: Vec2;
+  skill: SkillId;
+  /** Até que grupo já passou quem aqui chega. É também um ponto de regresso. */
+  after: number;
+  /** Cutscene que a conta. */
+  story: string;
+}
+
 /** Só visual: nada disto conta para as colisões, por isso fica fora do chão pisável. */
 export interface SceneryConfig {
   groves: (Vec2 & { radius: number })[];
@@ -137,7 +218,19 @@ export interface SceneryConfig {
 }
 
 export interface ZoneConfig {
+  id: string;
+  chapter: string;
   name: string;
+  objective: string;
+  /** Que cenário usar; ver `src/rendering/looks.ts`. */
+  look: string;
+  /** O que Lucius já recorda ao chegar. */
+  skills: SkillId[];
+  memories: MemoryConfig[];
+  /** O que acontece quando o guardião muda de fase: recorda uma habilidade e os caídos voltam. */
+  turn?: { skill: SkillId; summons: { type: string; at: Vec2 }[] };
+  /** Cutscenes: à chegada, quando a saída abre, a meio do combate e no fim. */
+  story: { start?: string; open?: string; turn?: string; end?: string };
   seed: number;
   /** Quantos inimigos podem atacar ao mesmo tempo. */
   maxAttackers: number;

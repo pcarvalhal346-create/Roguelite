@@ -1,3 +1,4 @@
+import type { SkillId } from '../config/index.ts';
 import type { Settings } from '../settings.ts';
 import type { RunStats } from '../world/world.ts';
 import { el } from './dom.ts';
@@ -17,8 +18,16 @@ const TIPS = [
   'Fora de combate, a vida volta sozinha.',
 ];
 
+/** Estas só fazem sentido depois de recordar a habilidade. */
+const SKILL_TIPS: Record<SkillId, string> = {
+  shift: 'O Time Shift atravessa golpes, inimigos e abismos. Usado no último instante, conta como esquiva perfeita.',
+  stasis: 'O que atirares para dentro da Stasis fica à espera. Quando o tempo volta, acerta tudo ao mesmo tempo.',
+  collapse: 'O Time Collapse puxa os inimigos para o mesmo sítio. Prende-os primeiro com a Stasis.',
+};
+
 interface Command {
   name: string;
+  skill?: SkillId;
   text: string;
   /** Teclas ou ícones, no computador e no telemóvel. */
   keys: (string | IconName)[];
@@ -32,6 +41,9 @@ const COMMANDS: Command[] = [
   { name: 'Atacar', text: 'Lança estilhaços para o cursor.', keys: ['mouseLeft'], touch: 'attack' },
   { name: 'Esquivar', text: 'No último instante, abranda o mundo.', keys: ['Espaço'], touch: 'dodge' },
   { name: 'Rewind', text: 'Volta três segundos atrás.', keys: ['E'], touch: 'rewind' },
+  { name: 'Time Shift', text: 'Atravessa o espaço até ao cursor.', keys: ['Q'], touch: 'shift', skill: 'shift' },
+  { name: 'Stasis', text: 'Para o tempo onde apontares.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
+  { name: 'Time Collapse', text: 'Puxa tudo para um ponto, e rebenta.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
   { name: 'Pausa', text: 'O tempo para, literalmente.', keys: ['Esc'] },
   { name: 'Som', text: 'Liga e desliga em qualquer altura.', keys: ['M'] },
 ];
@@ -39,6 +51,9 @@ const TOUCH_TEXT: Record<string, string> = {
   Mover: 'Pousa o polegar à esquerda e arrasta.',
   Atacar: 'Mantém premido, ou arrasta para mirar.',
   Esquivar: 'No último instante, abranda o mundo.',
+  'Time Shift': 'Toca, ou arrasta para escolher onde.',
+  Stasis: 'Toca, ou arrasta para escolher onde.',
+  'Time Collapse': 'Toca, ou arrasta para escolher onde.',
 };
 
 interface Page {
@@ -66,6 +81,8 @@ export interface PauseInfo {
 export class Screens {
   readonly root = el('div', 'screens');
   onSound: (name: 'select' | 'click') => void = () => {};
+  /** Habilidades que Lucius já recordou: só essas aparecem nos comandos e nas dicas. */
+  known: ReadonlySet<SkillId> = new Set();
   readonly #settings: Settings;
   readonly #wheel: Wheel;
   readonly #page = el('div', 'page');
@@ -194,7 +211,7 @@ export class Screens {
 
   #commands(back: () => void): void {
     const touch = this.#touch;
-    const rows = COMMANDS.filter((command) => !touch || command.touch).map(({ name, text, keys, touch: glyph }) => {
+    const rows = COMMANDS.filter((command) => (!touch || command.touch) && (!command.skill || this.known.has(command.skill))).map(({ name, text, keys, touch: glyph }) => {
       const marks = touch ? [icon(glyph!)] : keys.map((key) => (ICON_KEYS.has(key) ? icon(key as IconName) : el('kbd', '', key)));
       return { node: el('div', 'command', el('span', 'keys', ...marks), el('span', 'name', name), el('span', 'text', (touch && TOUCH_TEXT[name]) || text)) };
     });
@@ -202,7 +219,7 @@ export class Screens {
       kind: 'commands',
       label: 'Comandos',
       stops: [...rows, option('Voltar', back)],
-      wheel: { pitch: 62, at: 0.55 },
+      wheel: { pitch: rows.length > 7 ? 52 : 62, at: 0.55 },
       around: [heading('Comandos'), el('p', 'help turn-hint', icon('turn'), 'Deitado vês mais do campo de batalha.')],
       hints: [[['Esc'], 'Voltar']],
       back,
@@ -235,7 +252,9 @@ export class Screens {
   }
 
   #nextTip(): string {
-    return TIPS[this.#tip++ % TIPS.length]!;
+    // As das habilidades mais recentes primeiro: são as que ainda ninguém sabe usar.
+    const tips = [...[...this.known].reverse().map((id) => SKILL_TIPS[id]), ...TIPS];
+    return tips[this.#tip++ % tips.length]!;
   }
 
   #show(page: Page): void {

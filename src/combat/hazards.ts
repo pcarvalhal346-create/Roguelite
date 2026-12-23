@@ -1,0 +1,48 @@
+import type { BlinkAttack, ChimesAttack } from '../config/index.ts';
+import { copy, distance, type Vec2, vec } from '../core/math.ts';
+import type { Enemy } from '../entities/enemy.ts';
+import type { World } from '../world/world.ts';
+
+/** Círculo no chão que rebenta quando o pavio acaba. */
+export interface Hazard {
+  owner: Enemy;
+  at: Vec2;
+  radius: number;
+  damage: number;
+  /** Tempo que falta, e o que tinha ao aparecer. */
+  left: number;
+  fuse: number;
+  /** Quem o fez cai aqui com ele. */
+  leap: boolean;
+  /** Já rendeu uma esquiva perfeita? */
+  outplayed: boolean;
+  done: boolean;
+}
+
+export function placeHazard(world: World, owner: Enemy, { kind, radius, damage, fuse }: BlinkAttack | ChimesAttack, at: Vec2, delay = 0): Hazard {
+  const hazard: Hazard = {
+    owner, at: copy(vec(), at), radius, damage, left: fuse + delay, fuse: fuse + delay, leap: kind === 'blink', outplayed: false, done: false,
+  };
+  world.hazards.push(hazard);
+  world.events.emit('hazardPlaced', { hazard });
+  return hazard;
+}
+
+/** Lucius está dentro do círculo? */
+export const hazardReaches = ({ at, radius }: Hazard, { player }: World): boolean =>
+  distance(at, player.pos) < radius + player.config.radius * 0.5;
+
+export function stepHazards(world: World, dt: number): void {
+  for (const hazard of world.hazards) {
+    const { owner } = hazard;
+    if (!owner.alive) hazard.done = true;
+    if (hazard.done) continue;
+    hazard.left -= dt * Math.min(world.paceAt(hazard.at), hazard.leap ? owner.pace : 1);
+    if (hazard.left > 0) continue;
+    hazard.done = true;
+    const landed = hazardReaches(hazard, world) && world.hurtPlayer(hazard.damage);
+    if (!landed) world.stats.evaded++;
+    world.events.emit('hazardStruck', { hazard });
+  }
+  world.hazards = world.hazards.filter((h) => !h.done);
+}

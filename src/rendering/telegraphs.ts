@@ -1,5 +1,6 @@
 import { Color, type Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
-import type { AttackConfig } from '../config/index.ts';
+import type { Hazard } from '../combat/hazards.ts';
+import type { ChargeAttack, ConeAttack, ShotAttack } from '../config/index.ts';
 import type { ActiveAttack, Enemy } from '../entities/enemy.ts';
 import { angleOf, type Vec2 } from '../core/math.ts';
 import { PALETTE } from '../assets/palette.ts';
@@ -7,6 +8,9 @@ import { PALETTE } from '../assets/palette.ts';
 const LEVEL = 0.12;
 /** Folga à volta da forma para o contorno não ser cortado. */
 const MARGIN = 0.3;
+
+type Shape = ConeAttack | ChargeAttack | ShotAttack;
+const drawn = (config: ActiveAttack['config']): config is Shape => config.kind === 'cone' || config.kind === 'charge' || config.kind === 'shot';
 
 /**
  * Área de perigo no chão. O contorno mostra onde o golpe acerta; o enchimento mostra quando.
@@ -16,7 +20,7 @@ class Telegraph {
   readonly mesh: Mesh;
   readonly #material: ShaderMaterial;
 
-  constructor(attack: AttackConfig) {
+  constructor(attack: Shape) {
     const cone = attack.kind === 'cone';
     this.#material = new ShaderMaterial({
       uniforms: {
@@ -84,25 +88,87 @@ class Telegraph {
   }
 }
 
+const disc = new PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+
+/**
+ * Círculo que vai rebentar: um mostrador de perigo. O ponteiro dá a volta enquanto o pavio arde,
+ * e quando chega às doze o golpe cai.
+ */
+class Countdown {
+  readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
+
+  constructor({ at, radius }: Hazard) {
+    this.mesh = new Mesh(disc, new ShaderMaterial({
+      uniforms: {
+        uProgress: { value: 0 }, uFade: { value: 0 }, uRadius: { value: radius },
+        uColor: { value: new Color(PALETTE.danger) }, uHot: { value: new Color(PALETTE.dangerBright) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vP;
+        void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform float uProgress, uFade, uRadius; uniform vec3 uColor, uHot; varying vec2 vP;
+        void main() {
+          float r = length(vP);
+          if (r > 1.0) discard;
+          float unit = 1.0 / uRadius;
+          float around = fract(atan(vP.x, -vP.y) / 6.28318 + 1.0);
+          float line = smoothstep(0.1, 0.03, (1.0 - r) / unit);
+          float inner = smoothstep(0.05, 0.015, abs(r - 0.8) / unit);
+          float hour = abs(fract(around * 12.0 + 0.5) - 0.5) / 12.0 * 6.28318 * r / unit;
+          float ticks = smoothstep(0.07, 0.03, hour) * step(0.8, r) * step(r, 0.97);
+          // O que o ponteiro já varreu fica cheio.
+          float swept = step(around, uProgress);
+          float hand = smoothstep(0.12, 0.02, abs(around - uProgress) * 6.28318 * r / unit) * step(r, 0.8);
+          float close = smoothstep(0.72, 1.0, uProgress);
+          float alpha = 0.13 + 0.3 * swept + 0.8 * line + 0.35 * inner + 0.6 * ticks + 0.7 * hand + 0.25 * close;
+          vec3 color = mix(uColor, uHot, clamp(line * 0.35 + hand * 0.8 + ticks * swept * 0.6 + close * 0.35, 0.0, 1.0));
+          gl_FragColor = vec4(color, min(alpha, 0.96) * uFade);
+          #include <colorspace_fragment>
+        }`,
+      transparent: true,
+      depthWrite: false,
+    }));
+    this.mesh.position.set(at.x, LEVEL + 0.005, at.z);
+    this.mesh.scale.setScalar(radius);
+    // As doze ficam para cima do ecrã, como num relógio de parede.
+    this.mesh.rotation.y = Math.PI / 4;
+    this.mesh.renderOrder = 2;
+  }
+
+  update({ left, fuse }: Hazard): void {
+    const u = this.mesh.material.uniforms;
+    u.uProgress!.value = 1 - Math.max(0, left) / fuse;
+    u.uFade!.value = Math.min(1, (fuse - left) / 0.12);
+  }
+
+  dispose(): void {
+    this.mesh.material.dispose();
+    this.mesh.removeFromParent();
+  }
+}
+
 /** Mostra as telegrafias de todos os inimigos. */
 export class TelegraphLayer {
   readonly #parent: Group;
   readonly #active = new Map<ActiveAttack, Telegraph>();
+  readonly #countdowns = new Map<Hazard, Countdown>();
 
   constructor(parent: Group) {
     this.#parent = parent;
   }
 
-  update(enemies: readonly Enemy[], positionOf: (enemy: Enemy) => Vec2): void {
+  update(enemies: readonly Enemy[], hazards: readonly Hazard[], positionOf: (enemy: Enemy) => Vec2): void {
+    this.#updateHazards(hazards);
     const live = new Set<ActiveAttack>();
     for (const enemy of enemies) {
       const { attack } = enemy;
-      const visible = attack && (attack.phase === 'windup' || (attack.phase === 'strike' && attack.config.kind === 'charge'));
+      const visible = attack && drawn(attack.config) && (attack.phase === 'windup' || (attack.phase === 'strike' && attack.config.kind === 'charge'));
       if (!visible) continue;
       live.add(attack);
       let telegraph = this.#active.get(attack);
       if (!telegraph) {
-        this.#active.set(attack, (telegraph = new Telegraph(attack.config)));
+        this.#active.set(attack, (telegraph = new Telegraph(attack.config as Shape)));
         this.#parent.add(telegraph.mesh);
       }
       telegraph.update(attack, attack.phase === 'windup' ? positionOf(enemy) : attack.origin);
@@ -114,7 +180,23 @@ export class TelegraphLayer {
     }
   }
 
+  #updateHazards(hazards: readonly Hazard[]): void {
+    for (const hazard of hazards) {
+      let countdown = this.#countdowns.get(hazard);
+      if (!countdown) {
+        this.#countdowns.set(hazard, (countdown = new Countdown(hazard)));
+        this.#parent.add(countdown.mesh);
+      }
+      countdown.update(hazard);
+    }
+    for (const [hazard, countdown] of this.#countdowns) {
+      if (hazards.includes(hazard)) continue;
+      countdown.dispose();
+      this.#countdowns.delete(hazard);
+    }
+  }
+
   clear(): void {
-    this.update([], () => ({ x: 0, z: 0 }));
+    this.update([], [], () => ({ x: 0, z: 0 }));
   }
 }

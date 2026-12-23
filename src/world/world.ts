@@ -1,6 +1,8 @@
 import { thinkEnemy } from '../ai/enemy-brain.ts';
+import { type Hazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
-import type { AttackConfig, GameConfig, ZoneConfig } from '../config/index.ts';
+import { type Field, stepFields } from '../combat/skills.ts';
+import type { AttackConfig, GameConfig, MemoryConfig, SkillId, ZoneConfig } from '../config/index.ts';
 import { EventBus } from '../core/events.ts';
 import { add, copy, distance, length, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { Enemy } from '../entities/enemy.ts';
@@ -20,6 +22,10 @@ export interface GameEvents {
   /** Esquivou no último instante: o mundo abranda. */
   perfectDodge: { from: Vec2 };
   playerRewound: { from: Vec2; to: Vec2; healed: number };
+  /** `at`: onde pousou, ou o centro da área. */
+  skillUsed: { id: SkillId; from: Vec2; at: Vec2 };
+  collapseBurst: { at: Vec2 };
+  memoryFound: { memory: MemoryConfig };
   /** `hostile`: a flecha era de um inimigo. */
   projectileEnded: { pos: Vec2; dir: Vec2; reason: 'enemy' | 'player' | 'obstacle' | 'range'; hostile: boolean };
   enemyAlerted: { enemy: Enemy };
@@ -28,6 +34,12 @@ export interface GameEvents {
   enemyStunned: { enemy: Enemy };
   enemyHurt: { enemy: Enemy; amount: number; dir: Vec2 };
   enemyDied: { enemy: Enemy };
+  /** Caiu do ar onde estava o círculo. */
+  enemyLanded: { enemy: Enemy };
+  hazardPlaced: { hazard: Hazard };
+  hazardStruck: { hazard: Hazard };
+  /** O guardião chegou a meia vida: o combate para e muda. */
+  bossTurned: { enemy: Enemy };
   /** Último inimigo derrotado: a saída abre. */
   zoneCleared: void;
   zoneCompleted: void;
@@ -44,6 +56,9 @@ export interface RunStats {
   evaded: number;
 }
 
+/** A que distância Lucius toca numa memória, em metros. */
+const MEMORY_REACH = 1.8;
+
 /** Estado completo de uma tentativa. Não sabe o que é um ecrã. */
 export class World {
   readonly events = new EventBus<GameEvents>();
@@ -52,10 +67,15 @@ export class World {
   /** Caminhos até Lucius, partilhados por todos os inimigos. */
   readonly paths: FlowField;
   readonly player: Player;
-  readonly enemyTotal: number;
+  /** Memórias ainda por encontrar. */
+  readonly memories: MemoryConfig[];
+  readonly boss: Enemy | null;
+  enemyTotal: number;
   readonly stats: RunStats = { time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0 };
   enemies: Enemy[];
   projectiles: Projectile[] = [];
+  hazards: Hazard[] = [];
+  fields: Field[] = [];
   phase: WorldPhase = 'playing';
   /** Quantos inimigos estão a preparar ou a executar um golpe. */
   attackers = 0;
@@ -63,31 +83,42 @@ export class World {
   slowLeft = 0;
 
   #nextProjectileId = 1;
+  readonly #config: GameConfig;
 
-  constructor(config: GameConfig) {
+  /** `recalled`: quantas memórias da zona já foram encontradas. Recomeça-se na última. */
+  constructor(config: GameConfig, recalled = 0) {
+    this.#config = config;
     this.zone = config.zone;
     this.terrain = new Terrain(
       config.zone.ground,
       config.zone.obstacles.map((o) => ({ a: o.a, b: o.b ?? o.a, radius: o.radius })),
     );
+    const found = config.zone.memories.slice(0, recalled);
+    const last = found.at(-1);
+    this.memories = config.zone.memories.slice(recalled);
     const grid = new NavGrid(this.terrain);
     this.paths = new FlowField(grid);
     this.player = new Player(
       config.player,
-      config.abilities.temporalBolt,
-      config.zone.playerStart,
+      config.abilities,
+      [...config.zone.skills, ...found.map((m) => m.skill)],
+      last?.at ?? config.zone.playerStart,
       new FlowField(grid),
     );
-    this.enemies = config.zone.enemies.map((spawn, i) => new Enemy(i, config.enemies[spawn.type]!, spawn));
+    this.enemies = config.zone.enemies
+      .filter((spawn) => !last || spawn.group > last.after)
+      .map((spawn, i) => new Enemy(i, config.enemies[spawn.type]!, spawn));
     this.enemyTotal = this.enemies.length;
+    this.boss = this.enemies.find((e) => e.config.boss) ?? null;
   }
 
   get enemiesLeft(): number {
     return this.enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
   }
 
+  /** A saída está aberta? */
   get cleared(): boolean {
-    return this.enemiesLeft === 0;
+    return this.enemiesLeft === 0 && this.memories.length === 0;
   }
 
   /** Velocidade a que corre tudo o que não é de Lucius. */
@@ -105,14 +136,22 @@ export class World {
     return dt - slowed * (1 - this.player.config.dodge.perfect.slowScale);
   }
 
+  /** Que parte do tempo passa neste ponto para quem não é Lucius. */
+  paceAt(pos: Vec2): number {
+    return this.fields.some((f) => f.kind === 'stasis' && distance(f.at, pos) < f.radius) ? 0 : 1;
+  }
+
   step(dt: number, intent: PlayerIntent): void {
     if (this.phase === 'playing') this.stats.time += dt;
     this.player.step(dt, intent, this);
+    stepFields(this, dt);
     const enemyDt = this.enemyTime(dt);
     this.slowLeft = Math.max(0, this.slowLeft - dt);
     this.#stepEnemies(enemyDt);
     for (const enemy of this.enemies) copy(enemy.velocity, scale(sub(enemy.pos, enemy.prevPos), 1 / dt));
     this.#stepProjectiles(dt, enemyDt);
+    stepHazards(this, enemyDt);
+    this.#findMemory();
     this.#checkExit();
   }
 
@@ -157,21 +196,56 @@ export class World {
   }
 
   hurtEnemy(enemy: Enemy, amount: number, dir: Vec2, knockback: number): void {
+    if (!enemy.solid || enemy.state === 'turning') return;
+    const { boss, maxHealth } = enemy.config;
     enemy.health -= amount;
-    copy(enemy.push, add(enemy.push, scale(dir, knockback)));
+    const turns = boss !== undefined && enemy.phase === 1 && enemy.health <= maxHealth * boss.turnsAt;
+    // Por muito forte que seja o golpe, a segunda fase nunca se salta.
+    if (turns) enemy.health = Math.max(enemy.health, maxHealth * boss.turnsAt);
+    if (!boss) copy(enemy.push, add(enemy.push, scale(dir, knockback)));
     this.alertGroup(enemy.group);
     this.events.emit('enemyHurt', { enemy, amount, dir });
+    if (turns) this.#turn(enemy);
     if (enemy.health > 0) return;
+    this.#kill(enemy);
+    // Quem o guardião trouxe de volta só existe enquanto ele existir.
+    if (boss) for (const other of this.enemies) if (other.alive) this.#kill(other);
+    if (this.enemiesLeft > 0) return;
+    // Com o último guarda vão-se as flechas dele: ninguém morre depois de ganhar.
+    this.shatterArrows();
+    if (this.cleared) this.events.emit('zoneCleared', undefined);
+  }
+
+  #kill(enemy: Enemy): void {
+    enemy.health = Math.min(enemy.health, 0);
     enemy.enter('dead');
     this.events.emit('enemyDied', { enemy });
-    if (!this.cleared) return;
-    // Com o último guarda vão-se as flechas dele: ninguém morre depois de ganhar.
+  }
+
+  /** Desfaz as flechas em voo. */
+  shatterArrows(where: (arrow: Projectile) => boolean = () => true): void {
     for (const p of this.projectiles) {
-      if (!p.hostile || !p.alive) continue;
+      if (!p.hostile || !p.alive || !where(p)) continue;
       p.alive = false;
       this.events.emit('projectileEnded', { pos: copy(vec(), p.pos), dir: p.dir, reason: 'range', hostile: true });
     }
-    this.events.emit('zoneCleared', undefined);
+  }
+
+  /** O guardião volta o relógio atrás: os caídos regressam, e Lucius recorda-se. */
+  #turn(enemy: Enemy): void {
+    enemy.phase = 2;
+    enemy.enter('turning');
+    enemy.cooldowns.clear();
+    for (const hazard of this.hazards) hazard.done = true;
+    this.shatterArrows();
+    const { turn } = this.zone;
+    if (turn) this.player.skills.add(turn.skill);
+    for (const { type, at } of turn?.summons ?? []) {
+      const guard = new Enemy(this.enemyTotal++, this.#config.enemies[type]!, { type, at, group: enemy.group, patrol: [] });
+      guard.enter('chase');
+      this.enemies.push(guard);
+    }
+    this.events.emit('bossTurned', { enemy });
   }
 
   stunEnemy(enemy: Enemy, duration: number): void {
@@ -195,7 +269,11 @@ export class World {
     for (const enemy of this.enemies) {
       this.attackers = this.enemies.filter((e) => e.attack && e.attack.phase !== 'recover').length;
       copy(enemy.prevPos, enemy.pos);
-      thinkEnemy(enemy, this, dt);
+      const stopped = enemy.alive && this.paceAt(enemy.pos) === 0;
+      enemy.pace = stopped ? (enemy.config.boss?.pace ?? 0) : 1;
+      // Parado no tempo: os empurrões acumulam-se e só se sentem quando ele volta a andar.
+      if (enemy.pace === 0) continue;
+      thinkEnemy(enemy, this, dt * enemy.pace);
       if (length(enemy.push) > 0) {
         this.terrain.move(enemy.pos, enemy.push, enemy.config.radius);
         copy(enemy.push, vec());
@@ -208,13 +286,13 @@ export class World {
   /** Ninguém ocupa o mesmo lugar. Durante a esquiva, Lucius atravessa os inimigos. */
   #separateBodies(): void {
     const { player } = this;
-    const living = this.enemies.filter((e) => e.alive);
+    const living = this.enemies.filter((e) => e.solid);
     living.forEach((enemy, i) => {
       for (const other of living.slice(i + 1)) {
-        pushApart(enemy.pos, enemy.config.radius, other.pos, other.config.radius, 0.5);
+        pushApart(enemy.pos, enemy.config.radius, other.pos, other.config.radius, yields(enemy, other));
       }
       if (player.alive && !player.dodging && enemy.attack?.phase !== 'strike') {
-        pushApart(player.pos, player.config.radius, enemy.pos, enemy.config.radius, 0.5);
+        pushApart(player.pos, player.config.radius, enemy.pos, enemy.config.radius, enemy.config.boss ? 1 : 0.5);
       }
     });
     for (const enemy of living) this.terrain.resolve(enemy.pos, enemy.config.radius);
@@ -224,6 +302,9 @@ export class World {
   #stepProjectiles(dt: number, enemyDt: number): void {
     for (const p of this.projectiles) {
       if (!p.alive) continue;
+      const pace = p.hostile ? this.paceAt(p.pos) : 1;
+      // Suspensa em Stasis, uma flecha não anda nem magoa.
+      if (pace === 0) continue;
       p.advance(p.hostile ? enemyDt : dt);
       const target = p.hostile ? undefined : this.#firstEnemyTouching(p);
       if (this.#strikesPlayer(p)) {
@@ -256,7 +337,7 @@ export class World {
     let best: Enemy | undefined;
     let bestDistance = Infinity;
     for (const enemy of this.enemies) {
-      if (!enemy.alive) continue;
+      if (!enemy.solid) continue;
       const d = distance(p.pos, enemy.pos);
       if (p.touches(enemy.pos, enemy.config.radius) && d < bestDistance) [best, bestDistance] = [enemy, d];
     }
@@ -269,6 +350,16 @@ export class World {
     this.events.emit('projectileEnded', { pos: copy(vec(), p.pos), dir: p.dir, reason, hostile: p.hostile });
   }
 
+  /** Uma memória só se apanha com calma, depois do combate. */
+  #findMemory(): void {
+    const memory = this.memories[0];
+    if (!memory || this.phase !== 'playing' || this.inCombat || distance(this.player.pos, memory.at) > MEMORY_REACH) return;
+    this.memories.shift();
+    this.player.skills.add(memory.skill);
+    this.events.emit('memoryFound', { memory });
+    if (this.cleared) this.events.emit('zoneCleared', undefined);
+  }
+
   #checkExit(): void {
     if (this.phase !== 'playing' || !this.cleared) return;
     if (distance(this.player.pos, this.zone.exit) > this.zone.exit.radius) return;
@@ -276,6 +367,9 @@ export class World {
     this.events.emit('zoneCompleted', undefined);
   }
 }
+
+/** Um guardião não sai do sítio por ninguém. */
+const yields = (a: Enemy, b: Enemy): number => (a.config.boss ? 0 : b.config.boss ? 1 : 0.5);
 
 /** Afasta dois círculos sobrepostos. `share` é a parte que cabe ao primeiro. */
 function pushApart(a: Vec2, ra: number, b: Vec2, rb: number, share: number): void {

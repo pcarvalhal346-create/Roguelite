@@ -35,9 +35,13 @@ export abstract class HumanoidRig implements CharacterRig {
     this.model.dispose();
   }
 
-  update(pose: CharacterPose, dt: number): void {
+  chill(amount: number): void {
+    this.model.material.toon.uChill.value = amount;
+  }
+
+  update(pose: CharacterPose, dt: number, glowDt = dt): void {
     this.time += dt;
-    this.#flash.update(dt);
+    this.#flash.update(glowDt);
     if (pose.action === 'dead') {
       // Não cai: desfaz-se de baixo para cima, como se nunca tivesse existido.
       this.model.dissolve(Math.max(0.001, pose.progress));

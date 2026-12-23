@@ -1,7 +1,8 @@
+import type { Hazard } from '../combat/hazards.ts';
 import type { AttackConfig, EnemyConfig, SpawnConfig } from '../config/index.ts';
 import { copy, type Vec2, vec } from '../core/math.ts';
 
-export type EnemyState = 'idle' | 'patrol' | 'chase' | 'attack' | 'stunned' | 'dead';
+export type EnemyState = 'idle' | 'patrol' | 'chase' | 'attack' | 'stunned' | 'turning' | 'dead';
 
 /** Ataque em curso: prepara (telegrafia) → executa → recupera (exposto). */
 export interface ActiveAttack {
@@ -18,6 +19,9 @@ export interface ActiveAttack {
   landed: boolean;
   /** Já rendeu uma esquiva perfeita? Cada golpe só abranda o mundo uma vez. */
   outplayed: boolean;
+  /** Círculos que este golpe já pôs no chão, e o último deles. */
+  placed: number;
+  hazard: Hazard | null;
 }
 
 export function startAttack(config: AttackConfig, origin: Vec2, dir: Vec2): ActiveAttack {
@@ -31,6 +35,8 @@ export function startAttack(config: AttackConfig, origin: Vec2, dir: Vec2): Acti
     touched: false,
     landed: false,
     outplayed: false,
+    placed: 0,
+    hazard: null,
   };
 }
 
@@ -59,6 +65,11 @@ export class Enemy {
   post: Vec2 | null = null;
   postLeft = 0;
 
+  /** Parte do tempo que lhe chega: 0 dentro de Stasis. */
+  pace = 1;
+  /** Fase do combate, para os guardiões. */
+  phase = 1;
+
   constructor(id: number, config: EnemyConfig, spawn: SpawnConfig) {
     this.id = id;
     this.config = config;
@@ -76,7 +87,17 @@ export class Enemy {
   }
 
   get engaged(): boolean {
-    return this.state === 'chase' || this.state === 'attack' || this.state === 'stunned';
+    return this.state === 'chase' || this.state === 'attack' || this.state === 'stunned' || this.state === 'turning';
+  }
+
+  /** Entre desaparecer e cair, não há corpo onde acertar. */
+  get vanished(): boolean {
+    return this.attack?.config.kind === 'blink' && this.attack.phase === 'strike';
+  }
+
+  /** Pode ser atingido, puxado e empurrado? */
+  get solid(): boolean {
+    return this.alive && !this.vanished;
   }
 
   enter(state: EnemyState): void {

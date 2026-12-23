@@ -24,6 +24,10 @@
 .pad .attack .icon { translate: var(--nudge, 0 0); }
 .pad .dodge { --size: 76px; right: calc(var(--right) + 120px); bottom: calc(var(--bottom) - 2px); }
 .pad .rewind { --size: 72px; right: calc(var(--right) + 10px); bottom: calc(var(--bottom) + 122px); }
+/* As habilidades ficam num segundo arco, por fora do primeiro. */
+.pad .shift { --size: 64px; right: calc(var(--right) + 98px); bottom: calc(var(--bottom) + 84px); }
+.pad .stasis { --size: 64px; right: calc(var(--right) + 94px); bottom: calc(var(--bottom) + 160px); }
+.pad .collapse { --size: 64px; right: calc(var(--right) + 176px); bottom: calc(var(--bottom) + 84px); }
 
 .pause-button { top: calc(var(--top) - 6px); right: calc(var(--right) - 6px); width: 56px; height: 56px; color: var(--brass-light); }
 .pause-button::before {
@@ -73,5 +77,8 @@
   .touch .pad .attack { --size: 122px; right: calc(var(--right) + 18px); bottom: calc(var(--bottom) + 9vh); }
   .touch .pad .dodge { --size: 90px; right: calc(var(--right) + 156px); bottom: calc(var(--bottom) + 8vh); }
   .touch .pad .rewind { --size: 84px; right: calc(var(--right) + 26px); bottom: calc(var(--bottom) + 9vh + 140px); }
+  .touch .pad .shift { --size: 76px; right: calc(var(--right) + 128px); bottom: calc(var(--bottom) + 9vh + 100px); }
+  .touch .pad .stasis { --size: 76px; right: calc(var(--right) + 122px); bottom: calc(var(--bottom) + 9vh + 190px); }
+  .touch .pad .collapse { --size: 76px; right: calc(var(--right) + 220px); bottom: calc(var(--bottom) + 9vh + 100px); }
   .touch .stick { translate: calc(var(--left) + 110px) calc(100dvh - var(--bottom) - 9vh - 60px); }
 }

@@ -87,7 +87,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
     const { player } = world;
     const me = player.pos;
     const intent: PlayerIntent = {
-      moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, aim: add(me, vec(0, -1)),
+      moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: add(me, vec(0, -1)),
     };
     /** Com o manípulo não há destinos, só direções. */
     const walk = (to: Vec2) => {

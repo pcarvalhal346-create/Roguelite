@@ -1,4 +1,5 @@
 import { distance, type Vec2, vec } from '../core/math.ts';
+import type { SkillId } from '../config/index.ts';
 import type { PlayerIntent } from '../entities/player.ts';
 import type { World } from '../world/world.ts';
 import type { GroundPicker } from './stick.ts';
@@ -12,6 +13,8 @@ const AIM_HEIGHT = 1.05;
 const AIM_ASSIST = 0.45;
 /** Um clique dado pouco antes de o ataque estar pronto ainda conta. */
 const ATTACK_BUFFER = 0.18;
+/** Pelo lugar da tecla, e não pela letra: num teclado AZERTY ficam no mesmo sítio. */
+const SKILL_KEYS: Record<string, SkillId> = { KeyQ: 'shift', KeyW: 'stasis', KeyR: 'collapse' };
 
 /** Traduz rato, teclado e toque em intenções. É o único sítio que sabe que botão faz o quê. */
 export class Controls {
@@ -29,6 +32,7 @@ export class Controls {
   #attackBuffer = 0;
   #dodge = false;
   #rewind = false;
+  #skill: SkillId | null = null;
 
   constructor(surface: HTMLElement, pad: EventTarget = new EventTarget()) {
     this.touch = new TouchControls(pad);
@@ -62,7 +66,10 @@ export class Controls {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && !e.repeat) this.onPause();
       if (!this.#enabled) return;
+      // Ctrl+R e Ctrl+W continuam a ser do browser.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyE' && !e.repeat) this.#rewind = true;
+      if (!e.repeat) this.#skill = SKILL_KEYS[e.code] ?? this.#skill;
       if (e.code !== 'Space') return;
       e.preventDefault();
       if (!e.repeat) this.#dodge = true;
@@ -93,6 +100,7 @@ export class Controls {
     this.touch.release();
     this.#moveHeld = this.#attackHeld = this.#dodge = this.#rewind = false;
     this.#moveClick = null;
+    this.#skill = null;
     this.#attackBuffer = 0;
   }
 
@@ -108,7 +116,7 @@ export class Controls {
     let bestDistance = Infinity;
     for (const enemy of world.enemies) {
       const d = distance(point, enemy.pos) - enemy.config.radius;
-      if (enemy.alive && d < AIM_ASSIST && d < bestDistance) [best, bestDistance] = [enemy.pos, d];
+      if (enemy.solid && d < AIM_ASSIST && d < bestDistance) [best, bestDistance] = [enemy.pos, d];
     }
     return best;
   }
@@ -125,11 +133,13 @@ export class Controls {
       dodge: this.#dodge || touch?.dodge === true,
       dodgeDir: touch?.dodgeDir ?? null,
       rewind: this.#rewind || touch?.rewind === true,
+      skill: touch?.skill ?? (this.#skill && { id: this.#skill, at: picker.screenToGround(this.#cursor.x, this.#cursor.z) }),
       aim: this.aim(picker, world),
     };
     this.#attackBuffer = Math.max(0, this.#attackBuffer - dt);
     this.#moveClick = null;
     this.#dodge = this.#rewind = false;
+    this.#skill = null;
     return intent;
   }
 

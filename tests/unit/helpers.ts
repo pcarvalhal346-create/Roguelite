@@ -11,15 +11,16 @@ export const intent = (partial: Partial<PlayerIntent> = {}): PlayerIntent => ({
   heading: null,
   dodgeDir: null,
   rewind: false,
+  skill: null,
   attack: false,
   dodge: false,
   aim: vec(0, -10),
   ...partial,
 });
 
-/** Avança `seconds`; os toques (esquiva, Rewind, clique de movimento) só contam no primeiro passo. */
+/** Avança `seconds`; os toques (esquiva, Rewind, habilidade, clique de movimento) só contam no primeiro passo. */
 export function run(world: World, seconds: number, first: PlayerIntent = intent()): void {
-  const held = { ...first, moveTo: null, dodge: false, rewind: false };
+  const held = { ...first, moveTo: null, dodge: false, rewind: false, skill: null };
   const steps = Math.round(seconds / STEP);
   for (let i = 0; i < steps; i++) world.step(STEP, i === 0 ? first : held);
 }

@@ -1,3 +1,4 @@
+import type { SkillId } from '../config/index.ts';
 import type { World } from '../world/world.ts';
 import { el, replay } from './dom.ts';
 import { medallion } from './engraving.ts';
@@ -13,7 +14,7 @@ export class Dial {
   #shown = '';
   #ready = true;
 
-  constructor(name: 'attack' | 'dodge' | 'rewind', ...extra: Node[]) {
+  constructor(name: 'attack' | 'dodge' | 'rewind' | SkillId, ...extra: Node[]) {
     this.root = el('div', `dial ${name}`, medallion(), icon(name as IconName), this.#count, ...extra);
   }
 
@@ -44,4 +45,15 @@ export function showRewind(dial: Dial, { player }: World): void {
   const { cooldown, manaCost } = player.config.rewind;
   // Sem eco ainda não há passado para onde voltar.
   dial.set(1 - player.rewindCooldown / cooldown, player.mana >= manaCost && (player.echo !== null || player.rewindCooldown > 0), player.rewindCooldown);
+}
+
+/** Uma habilidade só aparece depois de Lucius a recordar. */
+export function showSkill(dial: Dial, { player }: World, id: SkillId): void {
+  const known = player.skills.has(id);
+  if (known && dial.root.hidden) replay(dial.root, 'learnt');
+  dial.root.hidden = !known;
+  if (!known) return;
+  const { cooldown, manaCost } = player.abilities[id];
+  const left = player.skillCooldowns[id];
+  dial.set(1 - left / cooldown, player.mana >= manaCost, left);
 }

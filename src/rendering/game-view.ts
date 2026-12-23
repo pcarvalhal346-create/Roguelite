@@ -175,11 +175,12 @@ export class GameView {
         continue;
       }
       character.place(enemy.prevPos, enemy.pos, alpha, enemy.facing, 20, worldDt);
-      character.visible = !staged && distance(enemy.pos, this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
-      if (character.visible) character.rig.update(enemyPose(enemy), worldDt);
+      character.visible = !staged && !enemy.vanished && distance(enemy.pos, this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
+      character.rig.chill?.(enemy.pace === 0 ? 1 : (1 - enemy.pace) * 0.5);
+      if (character.visible) character.rig.update(enemyPose(enemy), worldDt * enemy.pace, dt);
     }
     this.#projectiles.update(this.#world.projectiles, alpha, this.#time);
-    this.#telegraphs.update(this.#world.enemies, (e) => this.#enemies.get(e)!.position);
+    this.#telegraphs.update(this.#world.enemies, this.#world.hazards, (e) => this.#enemies.get(e)!.position);
     this.#effects.update(dt);
 
     this.camera.update(this.#player.position, aim, dt);
@@ -264,6 +265,19 @@ export class GameView {
       this.camera.shake(shake.stun);
     });
     events.on('playerRewound', ({ from, to }) => magic.rewind(from, to, this.#echo.unwind(9)));
+    events.on('skillUsed', ({ id, from, at }) => {
+      const { radius } = player.abilities[id];
+      this.#player.rig.cast?.(id !== 'shift');
+      if (id === 'shift') {
+        magic.shift(from, at, radius);
+        this.camera.shake(shake.skill);
+      } else if (id === 'stasis') magic.stasis(at, radius, player.abilities.stasis.duration);
+      else magic.collapse(at, radius, player.abilities.collapse.windup);
+    });
+    events.on('collapseBurst', ({ at }) => {
+      magic.collapseBurst(at, player.abilities.collapse.radius);
+      this.camera.shake(shake.collapse);
+    });
     events.on('projectileEnded', ({ pos, dir, reason, hostile }) => {
       if (!hostile) {
         if (reason === 'range') magic.boltFade(pos, dir);
@@ -277,6 +291,7 @@ export class GameView {
       const { dir } = enemy.attack!;
       this.camera.shake(shake.strike);
       if (attack.kind === 'cone') fx.slash(enemy.pos, dir, attack.reach, attack.angle);
+      else if (attack.kind === 'blink' || attack.kind === 'chimes') return;
       else fx.burst({ at: enemy.pos, height: 0.3, color: PALETTE.stone[1], count: 12, speed: 6, dir: scale(dir, -1) });
     });
     events.on('enemyStunned', ({ enemy }) => {

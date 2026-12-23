@@ -230,6 +230,118 @@ export const effects: Record<EffectName, Recipe> = {
     }
   },
 
+  /** Um rasgão que puxa o ar para dentro e o larga do outro lado, uma quinta acima. */
+  shift(v) {
+    v.noise({ from: 900, to: 7200, glide: 0.09, q: 1.6, attack: 0.09, decay: 0.02, gain: 0.7, swell: true })
+      .tone({ from: 140, to: 760, glide: 0.09, attack: 0.085, decay: 0.03, gain: 0.35, swell: true })
+      .strike({ freq: D5, body: CRYSTAL, attack: 0.085, decay: 0.02, gain: 0.22, swell: true })
+      .tone({ at: 0.1, from: 230, to: 52, glide: 0.14, decay: 0.3, gain: 0.95 })
+      .noise({ at: 0.1, from: 4200, to: 420, glide: 0.2, q: 0.9, attack: 0.002, decay: 0.26, gain: 0.75 })
+      .strike({ at: 0.1, freq: A5, body: CRYSTAL, attack: 0.002, decay: 0.6, gain: 0.26 })
+      .strike({ at: 0.115, freq: D6, body: CRYSTAL, attack: 0.002, decay: 0.5, gain: 0.14 });
+    tick(v, 0.1, 0.45, true);
+  },
+
+  /** O relógio engasga-se e para. O que fica é um copo a cantar, até o tempo voltar com um estalo. */
+  stasis(v, { duration = 2.6 }) {
+    for (const [i, at] of [0, 0.07, 0.17].entries()) tick(v, at, 0.55 - i * 0.12, i % 2 === 1);
+    v.noise({ from: 5200, to: 260, glide: 0.3, q: 1.2, attack: 0.004, decay: 0.34, gain: 0.6 })
+      .tone({ from: 310, to: 46, glide: 0.34, attack: 0.004, decay: 0.5, gain: 0.7 })
+      .strike({ at: 0.16, freq: D5, body: BELL, attack: 0.003, decay: 1.4, gain: 0.24 });
+    for (const [note, gain] of [[D5, 0.12], [A5, 0.09], [E6, 0.05]] as const) {
+      v.tone({ at: 0.18, from: note, attack: 0.35, hold: duration - 0.95, decay: 0.4, gain, tremble: [3.5, 5] });
+    }
+    v.strike({ at: duration, freq: D6, body: CRYSTAL, attack: 0.001, decay: 0.5, gain: 0.26 })
+      .strike({ at: duration + 0.02, freq: A5 * 1.03, body: CRYSTAL, attack: 0.001, decay: 0.4, gain: 0.2 })
+      .noise({ at: duration, filter: 'highpass', from: 3600, attack: 0.001, decay: 0.16, gain: 0.35 });
+    pebbles(v, 7, duration + 0.02, duration + 0.3, 0.16);
+    tick(v, duration + 0.08, 0.5);
+  },
+
+  /** A puxada: tudo a escorregar para dentro, cada vez mais depressa. */
+  collapse(v, { duration = 0.75 }) {
+    v.noise({ from: 240, to: 4200, glide: duration, q: 1.1, attack: duration, decay: 0.02, gain: 0.7, swell: true })
+      .tone({ from: 220, to: 38, glide: duration, attack: 0.05, hold: duration - 0.08, decay: 0.03, gain: 0.7, tremble: [7, 34] })
+      .tone({ wave: 'sawtooth', from: D3, to: D2 * 0.94, glide: duration, attack: duration * 0.6, decay: duration * 0.4, gain: 0.3, lowpass: [900, 220] });
+    let at = 0;
+    for (let i = 0; at < duration; i++) {
+      tick(v, at, 0.3 + i * 0.03, i % 2 === 1);
+      at += Math.max(0.035, 0.15 - i * 0.016);
+    }
+  },
+
+  /** O sino grande da torre, partido, e o chão a responder. */
+  collapseBurst(v) {
+    v.tone({ from: 150, to: 26, glide: 0.5, attack: 0.001, decay: 1.5, gain: 1 })
+      .noise({ filter: 'lowpass', from: 8000, to: 130, glide: 0.7, attack: 0.001, decay: 1.1, gain: 1 })
+      .noise({ filter: 'highpass', from: 2800, attack: 0.0008, decay: 0.09, gain: 0.5 })
+      .strike({ freq: D4, body: BELL, attack: 0.001, decay: 2.6, gain: 0.42 })
+      .strike({ at: 0.012, freq: A4 * 1.004, body: BELL, attack: 0.001, decay: 1.9, gain: 0.2 })
+      .strike({ at: 0.03, freq: D6, body: CRYSTAL, attack: 0.001, decay: 1, gain: 0.18 });
+    pebbles(v, 9, 0.12, 0.8, 0.2);
+  },
+
+  /** Uma memória: três notas que ele já conhecia. */
+  memory(v) {
+    v.noise({ from: 700, to: 5200, glide: 0.9, q: 1.4, attack: 0.9, decay: 0.05, gain: 0.25, swell: true });
+    for (const [i, note] of [A4, D5, F5, A5].entries()) {
+      v.strike({ at: 0.15 + i * 0.24, freq: note, body: BELL, attack: 0.004, decay: 2.4 - i * 0.2, gain: 0.26 })
+        .strike({ at: 0.15 + i * 0.24, freq: note * 2, body: CRYSTAL, attack: 0.004, decay: 1, gain: 0.08 });
+    }
+    for (const note of [D3, A3, D4]) v.tone({ wave: 'triangle', from: note, attack: 0.6, hold: 0.6, decay: 1.8, gain: 0.16 });
+  },
+
+  /** Alguém a deixar de estar ali. Sobe e some-se, com madeira a ranger. */
+  blinkOut(v, { duration = 0.45 }) {
+    v.noise({ from: 380, to: 3400, glide: duration, q: 4, attack: duration, decay: 0.05, gain: 0.8, swell: true })
+      .tone({ wave: 'sawtooth', from: 92, to: 210, glide: duration, attack: duration * 0.9, decay: 0.06, gain: 0.5, lowpass: [420, 1700], tremble: [16, 40] })
+      .strike({ at: duration, freq: 520, body: STONE, attack: 0.001, decay: 0.08, gain: 0.35 });
+  },
+
+  /** Garras no chão. */
+  blinkIn(v) {
+    v.tone({ from: 175, to: 44, glide: 0.12, decay: 0.32, gain: 1 })
+      .noise({ from: 2600, to: 340, glide: 0.12, q: 0.8, attack: 0.001, decay: 0.2, gain: 0.95 })
+      .tone({ wave: 'sawtooth', from: 240, to: 96, glide: 0.18, attack: 0.004, decay: 0.24, gain: 0.32, lowpass: [2300, 380] });
+    for (const at of [0.02, 0.05, 0.09]) v.noise({ at, from: 3600, q: 3, attack: 0.0008, decay: 0.05, gain: 0.35 });
+  },
+
+  /** O guardião levanta o martelo: corrente, ferro e um sino a balançar. */
+  chimeCall(v, { duration = 0.8 }) {
+    v.tone({ wave: 'sawtooth', from: 58, to: 87, attack: duration * 0.8, decay: duration * 0.3, gain: 0.8, lowpass: [260, 900] })
+      .strike({ freq: D3, body: BELL, attack: duration * 0.9, decay: 0.05, gain: 0.4, swell: true });
+    for (let i = 0; i < 5; i++) v.strike({ at: i * duration * 0.17, freq: 700 + v.random() * 500, body: IRON, attack: 0.001, decay: 0.09, gain: 0.14 });
+  },
+
+  /** Uma badalada: ferro contra pedra, com o sino por cima. */
+  chime(v, { take = 0 }) {
+    const note = [D3, F4 / 2, A3, D4][take % 4]!;
+    v.strike({ freq: note, body: BELL, attack: 0.001, decay: 1.5, gain: 0.5 })
+      .tone({ from: 140, to: 36, glide: 0.16, decay: 0.4, gain: 0.95 })
+      .noise({ filter: 'lowpass', from: 4200, to: 220, glide: 0.2, attack: 0.001, decay: 0.28, gain: 0.8 });
+    pebbles(v, 3, 0.05, 0.24, 0.14);
+  },
+
+  /** O martelo do guardião. */
+  hammer(v) {
+    v.noise({ from: 380, to: 1500, glide: 0.07, q: 1, attack: 0.06, decay: 0.05, gain: 0.8 })
+      .tone({ at: 0.06, from: 120, to: 28, glide: 0.24, attack: 0.001, decay: 0.7, gain: 1 })
+      .noise({ at: 0.06, filter: 'lowpass', from: 5200, to: 150, glide: 0.32, attack: 0.001, decay: 0.5, gain: 1 })
+      .strike({ at: 0.06, freq: 196, body: IRON, attack: 0.001, decay: 0.9, gain: 0.35 });
+    pebbles(v, 6, 0.1, 0.5, 0.2);
+  },
+
+  /** O guardião volta o relógio atrás: o Rewind de Lucius, mas em ferro. */
+  turnBack(v) {
+    const length = 1.5;
+    v.noise({ from: 160, to: 3800, glide: length, q: 1.3, attack: length, decay: 0.05, gain: 0.75, swell: true })
+      .tone({ wave: 'sawtooth', from: D2, to: D3, glide: length, attack: length, decay: 0.05, gain: 0.4, lowpass: [200, 1600], swell: true });
+    [D4, D4 * 1.06, A3, F4 / 2, D3].forEach((note, i) => v.strike({ at: i * 0.2, freq: note, body: BELL, attack: 0.3 + i * 0.1, decay: 0.04, gain: 0.26, swell: true }));
+    for (let i = 0, at = 0; at < length; i++, at += Math.max(0.05, 0.22 - i * 0.018)) tick(v, at, 0.5, i % 2 === 1);
+    v.strike({ at: length, freq: D3, body: BELL, attack: 0.001, decay: 3, gain: 0.55 })
+      .tone({ at: length, from: 130, to: 27, glide: 0.6, attack: 0.001, decay: 1.6, gain: 1 });
+  },
+
   /** Um tique do relógio grande da torre, com a rua por baixo. */
   tock(v, { take = 0 }) {
     tick(v, 0, 0.8, take % 2 === 1);

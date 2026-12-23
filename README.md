@@ -49,7 +49,7 @@ Os números estão em `src/data/` e não obrigam a mexer em código:
 | `player.json` | Vida, mana, velocidade, esquiva, recuperação |
 | `abilities.json` | Temporal Bolt: dano, cadência, alcance, abrandamento |
 | `enemies.json` | Atributos e ataques dos inimigos |
-| `zone-fracture.json` | Chão, obstáculos, inimigos e cenário da zona |
+| `zones/*.json` | Chão, obstáculos, inimigos e cenário da zona |
 | `cutscenes/*.json` | Guiões das cutscenes: planos de câmara, legendas, luz, sons e o que Lucius faz |
 | `audio.json` | Mistura dos sons e acordes da música |
 | `view.json` | Câmara, imagem do título, níveis de qualidade, tremor e paragens de impacto |

@@ -20,6 +20,6 @@
     "medium": { "pixelRatio": 1.4, "shadowMap": 1536, "grass": 0.6, "effects": 0.75, "bloom": true },
     "low": { "pixelRatio": 1, "shadowMap": 1024, "grass": 0.3, "effects": 0.45, "bloom": false }
   },
-  "hitStop": { "kill": 0.06, "hurt": 0.09, "stun": 0.05 },
-  "shake": { "kill": 0.16, "hurt": 0.42, "stun": 0.3, "strike": 0.1 }
+  "hitStop": { "kill": 0.06, "hurt": 0.09, "stun": 0.05, "collapse": 0.08 },
+  "shake": { "kill": 0.16, "hurt": 0.42, "stun": 0.3, "strike": 0.1, "skill": 0.16, "collapse": 0.5 }
 }

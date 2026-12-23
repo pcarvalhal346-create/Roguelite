@@ -1,5 +1,6 @@
-import type { AttackConfig } from '../config/index.ts';
+import type { AttackConfig, ChimesAttack } from '../config/index.ts';
 import { CRASH_PROGRESS } from '../combat/imminence.ts';
+import { placeHazard } from '../combat/hazards.ts';
 import { circleInCone } from '../combat/shapes.ts';
 import {
   add, angleOf, copy, cross, distance, fromAngle, normalize, scale, sub, turnTowards, type Vec2, vec,
@@ -83,6 +84,11 @@ const behaviours: Record<EnemyState, Behaviour> = {
     if (enemy.stunLeft <= 0) enemy.enter('chase');
   },
 
+  /** A meio da vida: não ataca nem pode ser ferido. */
+  turning(enemy) {
+    if (enemy.stateTime >= enemy.config.boss!.turnTime) enemy.enter('chase');
+  },
+
   dead() {},
 };
 
@@ -118,6 +124,22 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
       return beginRecovery(enemy, world);
     }
 
+    if (cfg.kind === 'blink') {
+      if (!attack.hazard) {
+        const at = copy(vec(), player.pos);
+        world.terrain.resolve(at, enemy.config.radius);
+        attack.hazard = placeHazard(world, enemy, cfg, at);
+        return;
+      }
+      if (!attack.hazard.done) return;
+      copy(enemy.pos, attack.hazard.at);
+      copy(enemy.prevPos, enemy.pos);
+      world.events.emit('enemyLanded', { enemy });
+      return beginRecovery(enemy, world);
+    }
+
+    if (cfg.kind === 'chimes') return ringChimes(enemy, world, cfg);
+
     const travel = Math.min(cfg.speed * dt, cfg.reach - attack.travelled);
     const progress = world.terrain.move(enemy.pos, scale(attack.dir, travel), enemy.config.radius);
     attack.travelled += travel;
@@ -142,6 +164,22 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
   },
 };
 
+/** Uma badalada a cada `every` segundos. No fim, fica exposto. */
+function ringChimes(enemy: Enemy, world: World, cfg: ChimesAttack): void {
+  const attack = enemy.attack!;
+  while (attack.placed < cfg.count && (cfg.pattern === 'ring' || attack.time >= attack.placed * cfg.every)) {
+    const hour = attack.placed++;
+    if (cfg.pattern === 'chase') {
+      placeHazard(world, enemy, cfg, world.player.pos);
+      continue;
+    }
+    // O mostrador inteiro aparece de uma vez, e as horas batem por ordem.
+    const angle = enemy.facing - (hour / cfg.count) * Math.PI * 2;
+    placeHazard(world, enemy, cfg, add(enemy.pos, scale(fromAngle(angle), cfg.ring ?? 0)), hour * cfg.every);
+  }
+  if (attack.time >= cfg.count * cfg.every) beginRecovery(enemy, world);
+}
+
 function noticePlayer(enemy: Enemy, world: World): boolean {
   if (!world.player.alive || distance(enemy.pos, world.player.pos) > enemy.config.aggroRange) return false;
   world.alertGroup(enemy.group);
@@ -150,7 +188,7 @@ function noticePlayer(enemy: Enemy, world: World): boolean {
 
 function chooseAttack(enemy: Enemy, world: World, gap: number): AttackConfig | undefined {
   return enemy.config.attacks.find((attack) => {
-    if ((enemy.cooldowns.get(attack.id) ?? 0) > 0) return false;
+    if ((enemy.cooldowns.get(attack.id) ?? 0) > 0 || enemy.phase < (attack.phase ?? 1)) return false;
     if (gap < attack.minRange || gap > attack.maxRange) return false;
     // Só ataca de longe com caminho livre. Pôr um pilar no meio durante a preparação é mérito do jogador.
     if (attack.kind === 'charge') {
@@ -215,8 +253,9 @@ function beginAttack(enemy: Enemy, world: World, config: AttackConfig, dir: Vec2
 
 function beginRecovery(enemy: Enemy, world: World): void {
   const attack = enemy.attack!;
-  // O disparo só se decide quando a flecha acabar.
-  if (!attack.landed && attack.config.kind !== 'shot') world.stats.evaded++;
+  // Os outros só se decidem quando a flecha ou o círculo acabarem.
+  const { kind } = attack.config;
+  if (!attack.landed && (kind === 'cone' || kind === 'charge')) world.stats.evaded++;
   attack.phase = 'recover';
   attack.time = 0;
   enemy.cooldowns.set(attack.config.id, attack.config.cooldown + attack.config.recover);

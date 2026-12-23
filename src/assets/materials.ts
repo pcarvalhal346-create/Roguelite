@@ -67,6 +67,8 @@ export interface ToonUniforms {
   uHeat: IUniform<number>;
   /** 0 = inteiro, 1 = desfeito. */
   uDissolve: IUniform<number>;
+  /** Parado em Stasis: perde a cor e fica vidrado. */
+  uChill: IUniform<number>;
 }
 
 type Shader = Parameters<Material['onBeforeCompile']>[0];
@@ -94,7 +96,7 @@ export function toonMaterial({ side, leafy = false, rim = 0x9fb4ff, rimStrength 
   const material = new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }) as ToonMaterial;
   if (side !== undefined) material.side = side;
   if (leafy) material.side = DoubleSide;
-  material.toon = { uHeat: { value: 1 }, uDissolve: { value: 0 } };
+  material.toon = { uHeat: { value: 1 }, uDissolve: { value: 0 }, uChill: { value: 0 } };
   const uniforms = {
     ...material.toon,
     ...windUniforms,
@@ -128,7 +130,7 @@ export function toonMaterial({ side, leafy = false, rim = 0x9fb4ff, rimStrength 
         `#include <common>
         varying vec2 vFx;
         varying vec3 vRest;
-        uniform float uHeat, uDissolve;
+        uniform float uHeat, uDissolve, uChill;
         uniform vec3 uRim;
         ${NOISE_GLSL}`,
       )
@@ -159,6 +161,11 @@ export function toonMaterial({ side, leafy = false, rim = 0x9fb4ff, rimStrength 
         if (vFx.y < 0.0) outgoingLight = mix(outgoingLight, diffuseColor.rgb * (0.9 + 0.12 * normal.y) + totalEmissiveRadiance, 0.8);
         outgoingLight = mix(outgoingLight, diffuseColor.rgb * 2.4 * uHeat, vFx.x);
         outgoingLight = mix(outgoingLight, vec3(1.5, 1.0, 3.6), dissolveEdge);
+        if (uChill > 0.0) {
+          float grey = dot(outgoingLight, vec3(0.3, 0.55, 0.15));
+          vec3 glass = vec3(0.16, 0.34, 0.62) + grey * vec3(0.62, 0.95, 1.3) + vec3(0.35, 0.8, 1.5) * pow(facing, 2.0);
+          outgoingLight = mix(outgoingLight, glass, uChill * 0.85);
+        }
         #include <opaque_fragment>`,
       );
   });

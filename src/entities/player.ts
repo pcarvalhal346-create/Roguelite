@@ -1,4 +1,5 @@
-import type { PlayerConfig, ProjectileAbility } from '../config/index.ts';
+import { useSkill } from '../combat/skills.ts';
+import type { AbilitiesConfig, PlayerConfig, ProjectileAbility, SkillId } from '../config/index.ts';
 import {
   add, angleOf, clamp, copy, damp, distance, fromAngle, length, lerp, normalize, scale, sub, type Vec2, vec,
 } from '../core/math.ts';
@@ -18,6 +19,8 @@ export interface PlayerIntent {
   /** Para onde esquivar; sem isto, esquiva para a mira. */
   dodgeDir: Vec2 | null;
   rewind: boolean;
+  /** Habilidade pedida neste passo, e onde. */
+  skill: { id: SkillId; at: Vec2 } | null;
   aim: Vec2;
 }
 
@@ -40,7 +43,7 @@ const STUCK_TIME = 0.25;
 
 export class Player {
   readonly config: PlayerConfig;
-  readonly bolt: ProjectileAbility;
+  readonly abilities: AbilitiesConfig;
   readonly pos: Vec2;
   readonly prevPos: Vec2;
   readonly velocity = vec();
@@ -63,6 +66,12 @@ export class Player {
   /** O instante a que o Rewind volta agora. `null` enquanto não há passado suficiente. */
   echo: Echo | null = null;
 
+  /** O que já recorda. */
+  readonly skills: Set<SkillId>;
+  readonly skillCooldowns: Record<SkillId, number> = { shift: 0, stasis: 0, collapse: 0 };
+
+  #skillWish: PlayerIntent['skill'] = null;
+  #skillBuffer = 0;
   #dodgeDir = vec(0, 1);
   #dodgeBuffer = 0;
   /** Direção pedida com o toque que ainda está à espera. */
@@ -73,14 +82,19 @@ export class Player {
   #past: Moment[] = [];
   readonly #path: FlowField;
 
-  constructor(config: PlayerConfig, bolt: ProjectileAbility, start: Vec2, path: FlowField) {
+  constructor(config: PlayerConfig, abilities: AbilitiesConfig, skills: Iterable<SkillId>, start: Vec2, path: FlowField) {
     this.#path = path;
     this.config = config;
-    this.bolt = bolt;
+    this.abilities = abilities;
+    this.skills = new Set(skills);
     this.pos = copy(vec(), start);
     this.prevPos = copy(vec(), start);
     this.health = config.maxHealth;
     this.mana = config.maxMana;
+  }
+
+  get bolt(): ProjectileAbility {
+    return this.abilities.temporalBolt;
   }
 
   get alive(): boolean {
@@ -107,6 +121,7 @@ export class Player {
     if (intent.rewind && this.#rewind(world)) return;
     this.#updateDodge(dt, intent, world);
     if (!this.dodging) {
+      if (this.#updateSkill(dt, intent, world)) return;
       this.#updateAttack(dt, intent, world);
       this.#updateMovement(dt, intent, world);
     }
@@ -133,6 +148,7 @@ export class Player {
     this.invulnerableLeft = Math.max(0, this.invulnerableLeft - world.enemyTime(dt));
     this.slowLeft = Math.max(0, this.slowLeft - dt);
     this.rewindCooldown = Math.max(0, this.rewindCooldown - dt);
+    for (const id of this.skills) this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - dt);
     this.sinceHurt += dt;
     this.gainMana(this.config.manaRegen * dt);
 
@@ -210,6 +226,39 @@ export class Player {
     world.terrain.move(this.pos, scale(this.#dodgeDir, speed * slice), this.config.radius);
     // Sai da esquiva já em corrida, sem travagem brusca.
     copy(this.velocity, scale(this.#dodgeDir, this.config.moveSpeed));
+  }
+
+  /** Devolve se Lucius saiu do sítio: nesse passo já não faz mais nada. */
+  #updateSkill(dt: number, intent: PlayerIntent, world: World): boolean {
+    this.#skillBuffer = Math.max(0, this.#skillBuffer - dt);
+    if (intent.skill && this.skills.has(intent.skill.id)) {
+      this.#skillWish = { id: intent.skill.id, at: copy(vec(), intent.skill.at) };
+      this.#skillBuffer = this.config.dodge.inputBuffer;
+    }
+    const wish = this.#skillWish;
+    if (!wish || this.#skillBuffer <= 0 || this.skillCooldowns[wish.id] > 0) return false;
+    this.#skillWish = null;
+    const { manaCost, cooldown } = this.abilities[wish.id];
+    if (this.mana < manaCost) {
+      world.events.emit('manaDenied', undefined);
+      return false;
+    }
+    this.mana -= manaCost;
+    this.skillCooldowns[wish.id] = cooldown;
+    this.windupLeft = null;
+    const from = copy(vec(), this.pos);
+    this.facing = angleOf(normalize(sub(wish.at, from), fromAngle(this.facing)));
+    const leaves = wish.id === 'shift';
+    if (leaves) {
+      // Fugir com o Time Shift no último instante também conta como esquiva perfeita.
+      world.judgeDodge();
+      this.invulnerableLeft = Math.max(this.invulnerableLeft, this.abilities.shift.invulnerability);
+      this.moveTarget = null;
+      this.slowLeft = 0;
+    } else this.slowLeft = this.bolt.slow.duration;
+    const at = useSkill(world, wish.id, wish.at);
+    world.events.emit('skillUsed', { id: wish.id, from, at });
+    return leaves;
   }
 
   #updateAttack(dt: number, intent: PlayerIntent, world: World): void {

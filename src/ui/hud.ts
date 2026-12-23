@@ -1,5 +1,5 @@
 import type { World } from '../world/world.ts';
-import { Dial, showDodge, showRewind } from './dial.ts';
+import { Dial, showDodge, showRewind, showSkill } from './dial.ts';
 import { el, replay } from './dom.ts';
 import { engrave, gauge, rule } from './engraving.ts';
 import type { Projector } from './world-labels.ts';
@@ -50,6 +50,8 @@ function indices(count: number): SVGSVGElement {
   );
 }
 
+const SKILLS = ['shift', 'stasis', 'collapse'] as const;
+
 /** Folga entre a borda do ecrã e o ponteiro que indica a saída. */
 const EDGE = 74;
 
@@ -61,6 +63,7 @@ export class Hud {
   readonly #mana = new Gauge('mana', 'Mana');
   readonly #dodge = new Dial('dodge', el('kbd', '', 'Espaço'));
   readonly #rewind = new Dial('rewind', el('kbd', '', 'E'));
+  readonly #skills = { shift: new Dial('shift', el('kbd', '', 'Q')), stasis: new Dial('stasis', el('kbd', '', 'W')), collapse: new Dial('collapse', el('kbd', '', 'R')) };
   readonly #guards = el('div', 'guards');
   readonly #banner = el('div', 'banner');
   readonly #vignette = el('div', 'vignette');
@@ -76,7 +79,7 @@ export class Hud {
       this.#guards,
       this.#banner,
       this.#compass,
-      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#dodge.root, this.#rewind.root), this.#mana.root),
+      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills.shift.root, this.#skills.stasis.root, this.#rewind.root, this.#skills.collapse.root, this.#dodge.root), this.#mana.root),
     );
   }
 
@@ -107,6 +110,7 @@ export class Hud {
 
     showDodge(this.#dodge, world);
     showRewind(this.#rewind, world);
+    for (const id of SKILLS) showSkill(this.#skills[id], world, id);
     this.#showGuards(world);
     this.#showWay(world);
   }

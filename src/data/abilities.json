@@ -12,5 +12,35 @@
       "damage": 12,
       "knockback": 0.16
     }
+  },
+  "shift": {
+    "name": "Time Shift",
+    "manaCost": 26,
+    "cooldown": 7,
+    "range": 7,
+    "radius": 2.1,
+    "invulnerability": 0.3,
+    "damage": 18,
+    "knockback": 0.5
+  },
+  "stasis": {
+    "name": "Stasis",
+    "manaCost": 34,
+    "cooldown": 14,
+    "range": 9,
+    "radius": 3.1,
+    "duration": 2.6
+  },
+  "collapse": {
+    "name": "Time Collapse",
+    "manaCost": 50,
+    "cooldown": 24,
+    "range": 9,
+    "radius": 4.6,
+    "windup": 0.75,
+    "pull": 5,
+    "damage": 70,
+    "knockback": 0.9,
+    "stun": 1
   }
 }

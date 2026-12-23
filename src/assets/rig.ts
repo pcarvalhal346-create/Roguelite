@@ -26,9 +26,12 @@ export interface CharacterRig {
   readonly body: SkinnedMesh;
   /** Partes que vivem em coordenadas do mundo e não seguem `root`, como a capa. */
   readonly loose?: Object3D;
-  update(pose: CharacterPose, dt: number): void;
+  /** `glowDt` é o tempo de quem vê: um golpe em quem está parado no tempo também tem de se notar. */
+  update(pose: CharacterPose, dt: number, glowDt?: number): void;
+  /** Parado no tempo, de 0 a 1. */
+  chill?(amount: number): void;
   /** Gesto instantâneo de disparo. */
-  cast?(): void;
+  cast?(both?: boolean): void;
   /** Clarão ao receber dano. */
   flash(color: number): void;
   /** Tira o modelo da cena e liberta a memória da placa gráfica. */

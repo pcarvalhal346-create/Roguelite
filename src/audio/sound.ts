@@ -17,8 +17,9 @@ const yaw = (view.camera.yaw * Math.PI) / 180;
 /** Direita do ecrã no plano do chão, com a câmara rodada `yaw`. */
 const SCREEN_RIGHT = vec(Math.cos(yaw), -Math.sin(yaw));
 
-const WINDUPS: Record<AttackConfig['kind'], EffectName> = { cone: 'slashWindup', charge: 'lungeWindup', shot: 'bowDraw' };
-const STRIKES: Record<AttackConfig['kind'], EffectName> = { cone: 'slash', charge: 'lunge', shot: 'shot' };
+const WINDUPS: Record<AttackConfig['kind'], EffectName> = { cone: 'slashWindup', charge: 'lungeWindup', shot: 'bowDraw', blink: 'blinkOut', chimes: 'chimeCall' };
+/** Os que põem círculos no chão só soam quando o círculo rebenta. */
+const STRIKES: Partial<Record<AttackConfig['kind'], EffectName>> = { cone: 'slash', charge: 'lunge', shot: 'shot' };
 
 /**
  * Liga os eventos do jogo aos sons e trata do que os browsers exigem ao áudio.
@@ -90,6 +91,14 @@ export class Sound {
         this.#play('perfect', { duration: perfect.slowDuration });
       }),
       events.on('playerRewound', () => this.#play('rewind')),
+      events.on('skillUsed', ({ id }) => {
+        const { stasis, collapse } = world.player.abilities;
+        this.#play(id, id === 'shift' ? undefined : { duration: id === 'stasis' ? stasis.duration : collapse.windup });
+      }),
+      events.on('collapseBurst', ({ at }) => this.#play('collapseBurst', { ...this.#at(at), volume: 1 })),
+      events.on('hazardStruck', ({ hazard }) => this.#play(hazard.leap ? 'blinkIn' : 'chime', this.#at(hazard.at))),
+      events.on('memoryFound', () => this.#play('memory')),
+      events.on('bossTurned', () => this.#play('turnBack')),
       events.on('manaDenied', () => this.#play('denied')),
       events.on('playerHurt', ({ amount }) => this.#play('hurt', { volume: clamp(0.75 + amount / 80, 0.75, 1.1) })),
       events.on('playerDied', () => this.#play('fallen')),
@@ -104,7 +113,8 @@ export class Sound {
       }),
       events.on('enemyStrike', ({ enemy, attack }) => {
         const duration = attack.kind === 'charge' ? attack.reach / attack.speed : undefined;
-        this.#gesture(enemy, STRIKES[attack.kind], { duration });
+        const strike = enemy.config.boss && attack.kind === 'cone' ? 'hammer' : STRIKES[attack.kind];
+        if (strike) this.#gesture(enemy, strike, { duration });
       }),
       events.on('enemyStunned', ({ enemy }) => this.#gesture(enemy, 'crash')),
       events.on('enemyHurt', ({ enemy }) => this.#play('hit', this.#at(enemy.pos))),

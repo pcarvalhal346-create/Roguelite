@@ -1,11 +1,14 @@
+import type { SkillId } from '../config/index.ts';
 import { add, fromAngle, normalize, scale, type Vec2 } from '../core/math.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { World } from '../world/world.ts';
 import { groundDirection, type GroundPicker, type Point, stickHeading, trailBase } from './stick.ts';
-import { assistTarget, chooseTarget, escapeDirection, leadShot } from './targeting.ts';
+import { assistTarget, chooseTarget, escapeDirection, leadShot, skillPoint } from './targeting.ts';
 
 /** O que cada parte do ecrã faz. A interface marca os elementos com `data-touch`. */
-export type TouchRole = 'stick' | 'attack' | 'dodge' | 'rewind' | 'pause';
+export type TouchRole = 'stick' | 'attack' | 'dodge' | 'rewind' | 'pause' | SkillId;
+
+const SKILL_ROLES: readonly TouchRole[] = ['shift', 'stasis', 'collapse'];
 
 interface Finger {
   role: TouchRole;
@@ -31,6 +34,7 @@ export class TouchControls {
   readonly #fingers = new Map<number, Finger>();
   #dodge = false;
   #rewind = false;
+  #skill: SkillId | null = null;
 
   constructor(pad: EventTarget) {
     pad.addEventListener('pointerdown', (e) => this.#press(e as PointerEvent));
@@ -51,7 +55,7 @@ export class TouchControls {
   release(): void {
     this.#fingers.clear();
     this.#dodge = this.#rewind = this.aiming = false;
-    this.target = this.aimPoint = null;
+    this.target = this.aimPoint = this.#skill = null;
   }
 
   heading(picker: GroundPicker): Vec2 | null {
@@ -64,7 +68,9 @@ export class TouchControls {
     const heading = this.heading(picker);
     const forward = heading && normalize(heading);
     const taps = { dodge: this.#dodge, rewind: this.#rewind };
+    const skill = this.#skill && { id: this.#skill, at: skillPoint(world, this.#skill, forward) };
     this.#dodge = this.#rewind = false;
+    this.#skill = null;
 
     const byHand = this.#aimDirection(picker);
     this.target = byHand ? assistTarget(world, byHand) : chooseTarget(world, forward, this.target);
@@ -72,7 +78,7 @@ export class TouchControls {
     this.aimPoint = this.target
       ? leadShot(world, this.target)
       : add(pos, scale(byHand ?? forward ?? fromAngle(facing), bolt.projectile.range));
-    return { ...taps, heading, dodgeDir: forward ?? escapeDirection(world) };
+    return { ...taps, skill, heading, dodgeDir: forward ?? escapeDirection(world) };
   }
 
   #aimDirection(picker: GroundPicker): Vec2 | null {
@@ -91,6 +97,7 @@ export class TouchControls {
     this.#fingers.set(e.pointerId, { role, base: { x: e.clientX, y: e.clientY }, at: { x: e.clientX, y: e.clientY } });
     if (role === 'dodge') this.#dodge = true;
     if (role === 'rewind') this.#rewind = true;
+    if (SKILL_ROLES.includes(role)) this.#skill = role as SkillId;
     if (role === 'attack') this.onAttack();
     if (role === 'pause') this.onPause();
   }

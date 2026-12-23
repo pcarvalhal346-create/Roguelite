@@ -1,12 +1,13 @@
 import abilities from '../data/abilities.json' with { type: 'json' };
 import enemies from '../data/enemies.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
-import zone from '../data/zone-fracture.json' with { type: 'json' };
-import type { EnemyConfig, GameConfig } from './types.ts';
+import fratura from '../data/zones/fratura.json' with { type: 'json' };
+import type { EnemyConfig, GameConfig, ZoneConfig } from './types.ts';
 
 export type * from './types.ts';
 
-const ATTACK_KINDS = ['cone', 'charge', 'shot'];
+const ATTACK_KINDS = ['cone', 'charge', 'shot', 'blink', 'chimes'];
+const SKILLS = ['shift', 'stasis', 'collapse'];
 
 /** O TypeScript não garante uniões literais vindas de JSON; isto falha cedo e com uma mensagem útil. */
 export function validate(config: GameConfig): GameConfig {
@@ -17,17 +18,21 @@ export function validate(config: GameConfig): GameConfig {
       }
     }
   }
-  for (const spawn of config.zone.enemies) {
-    if (!config.enemies[spawn.type]) {
-      throw new Error(`zona "${config.zone.name}": inimigo desconhecido "${spawn.type}"`);
-    }
+  const { zone } = config;
+  for (const { type } of [...zone.enemies, ...(zone.turn?.summons ?? [])]) {
+    if (!config.enemies[type]) throw new Error(`zona "${zone.name}": inimigo desconhecido "${type}"`);
+  }
+  for (const skill of [...zone.skills, ...zone.memories.map((m) => m.skill), ...(zone.turn ? [zone.turn.skill] : [])]) {
+    if (!SKILLS.includes(skill)) throw new Error(`zona "${zone.name}": habilidade desconhecida "${skill}"`);
   }
   return config;
 }
 
-export const gameConfig: GameConfig = validate({
-  player,
-  abilities,
-  enemies: enemies as Record<string, EnemyConfig>,
-  zone,
-});
+/** As zonas da campanha, pela ordem em que se atravessam. */
+export const campaign: readonly ZoneConfig[] = [fratura as ZoneConfig];
+
+/** Tudo o que uma partida precisa de saber para se jogar numa zona. */
+export const configFor = (zone: ZoneConfig): GameConfig =>
+  validate({ player, abilities, enemies: enemies as Record<string, EnemyConfig>, zone });
+
+export const gameConfig: GameConfig = configFor(campaign[0]!);

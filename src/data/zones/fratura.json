@@ -1,5 +1,12 @@
 {
+  "id": "fratura",
+  "chapter": "Prólogo",
   "name": "Rua dos Relojoeiros",
+  "objective": "Derrota os guardas e chega à Fratura.",
+  "look": "street",
+  "skills": [],
+  "memories": [],
+  "story": { "start": "prologo", "open": "fratura", "end": "travessia" },
   "seed": 11,
   "maxAttackers": 2,
   "playerStart": { "x": 1, "z": 4 },

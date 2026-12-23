@@ -7,7 +7,10 @@ import { echoMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { angleOf, clamp, distance, fromAngle, lerpVec, smoothstep, sub, type Vec2 } from '../core/math.ts';
 import { Comet, type CometLook } from './vfx/comet.ts';
+import { Dome } from './vfx/dome.ts';
+import { Orb } from './vfx/orb.ts';
 import { Particles } from './vfx/particles.ts';
+import { Pillar } from './vfx/pillar.ts';
 import { Sigil, type SigilLook } from './vfx/sigil.ts';
 import { Wave } from './vfx/wave.ts';
 
@@ -79,6 +82,8 @@ const MAX_DEBRIS = 160;
 const MAX_GHOSTS = 16;
 /** Sempre as mesmas luzes: mudar o número delas obrigava a refazer todos os materiais. */
 const LIGHTS = 2;
+/** Quanto demora uma cúpula a estalar. */
+const DOME_BREAK = 0.45;
 
 /** Efeitos de curta duração. Nada aqui influencia o jogo. */
 export class Effects {
@@ -279,6 +284,48 @@ export class Effects {
         material.dispose();
         this.#ghosts--;
       },
+    });
+  }
+
+  /** Cúpula que se ergue, fica, e estala no fim. */
+  dome(at: Vec2, radius: number, life: number): void {
+    const dome = new Dome();
+    dome.mesh.position.set(at.x, 0.05, at.z);
+    // Achatada: de cima, uma meia esfera inteira tapava o que está lá dentro.
+    dome.mesh.scale.set(radius, radius * 0.72, radius);
+    this.#parent.add(dome.mesh);
+    const total = life + DOME_BREAK;
+    this.#run({
+      life: total,
+      update: (t) => {
+        const age = t * total;
+        dome.show(this.#time, 1 - (1 - clamp(age / 0.3, 0, 1)) ** 3, clamp((age - life) / DOME_BREAK, 0, 1));
+      },
+      end: () => dome.dispose(),
+    });
+  }
+
+  /** Buraco no tempo, que cresce até ao instante em que rebenta. */
+  orb(at: Vec2, height: number, size: number, life: number): void {
+    const orb = new Orb();
+    orb.mesh.position.set(at.x, height, at.z);
+    this.#parent.add(orb.mesh);
+    this.#run({
+      life,
+      // No último instante encolhe: é a puxada antes do rebentamento.
+      update: (t) => orb.show(this.#time, size * smoothstep(t * 1.7) * (1 - smoothstep((t - 0.86) / 0.14) * 0.8), 0.7 + t * 0.9),
+      end: () => orb.dispose(),
+    });
+  }
+
+  pillar(at: Vec2, radius: number, height: number, core: number, edge: number, life: number, force = 1): void {
+    const pillar = new Pillar(core, edge, force);
+    pillar.mesh.position.set(at.x, 0, at.z);
+    this.#parent.add(pillar.mesh);
+    this.#run({
+      life,
+      update: (t) => pillar.show(this.#time, radius * (0.35 + 0.65 * (1 - (1 - t) ** 4)), height * (0.4 + 0.6 * Math.min(1, t * 5)), (1 - t) ** 1.6),
+      end: () => pillar.dispose(),
     });
   }
 

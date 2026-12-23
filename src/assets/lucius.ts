@@ -224,6 +224,7 @@ export class LuciusRig implements CharacterRig {
   #time = 0;
   #castLeft = 0;
   #castArm: 'L' | 'R' = 'R';
+  #castBoth = false;
   #dialSpin = 0;
   #mood = 0;
 
@@ -247,8 +248,10 @@ export class LuciusRig implements CharacterRig {
     return this.#cape.root;
   }
 
-  cast(): void {
-    this.#castLeft = 1;
+  /** `both`: magia maior, com os dois braços e mais demorada. */
+  cast(both = false): void {
+    this.#castLeft = both ? 1.7 : 1;
+    this.#castBoth = both;
     this.#castArm = this.#castArm === 'L' ? 'R' : 'L';
     this.#dialSpin += 7;
   }
@@ -337,6 +340,7 @@ export class LuciusRig implements CharacterRig {
     const casting = this.#castArm === 'L' ? 0 : 1;
     const arm = ([0, 1] as const).map((i): [Triple, number] => {
       const side = i === 0 ? 1 : -1;
+      if (this.#castLeft > 0.05 && this.#castBoth) return [[-1.75 * Math.min(1, cast * 2.2), side * -0.12, side * 0.42], -0.12];
       if (this.#castLeft > 0.05 && i === casting) return [[-1.62 * Math.min(1, cast * 2.2), 0, side * 0.06], -0.06];
       if (this.#castLeft > 0.05) return [[0.5 * cast - 0.1, 0, side * 0.35], -0.9 * cast - 0.2];
       const swing = wave[i ? 0 : 1] * speed;
@@ -350,7 +354,7 @@ export class LuciusRig implements CharacterRig {
       ];
     });
     this.#limbs(this.#castLeft > 0.05 ? 42 : 30, dt, arm, leg);
-    reach(chest, 0, (casting ? 0.5 : -0.5) * cast - wave[0] * 0.2 * speed, 0, 30, dt);
+    reach(chest, 0, (this.#castBoth ? 0 : casting ? 0.5 : -0.5) * cast - wave[0] * 0.2 * speed, 0, 30, dt);
   }
 
   /** Um passo rasante, inclinado para a frente, com os braços para trás. */

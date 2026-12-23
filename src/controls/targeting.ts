@@ -1,6 +1,7 @@
 import {
   add, cross, distance, dot, fromAngle, angleOf, length, lerpVec, normalize, scale, sub, type Vec2,
 } from '../core/math.ts';
+import type { SkillId } from '../config/index.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { World } from '../world/world.ts';
 
@@ -21,7 +22,7 @@ export function clearShot({ terrain, player }: World, from: Vec2, to: Vec2): boo
 }
 
 function reachable({ enemies, player }: World): Enemy[] {
-  return enemies.filter((e) => e.alive && distance(e.pos, player.pos) <= player.bolt.projectile.range);
+  return enemies.filter((e) => e.solid && distance(e.pos, player.pos) <= player.bolt.projectile.range);
 }
 
 /** Alvo da mira automática: perto, à frente do movimento, com tiro livre e sem trocar por pouco. */
@@ -76,4 +77,22 @@ export function escapeDirection(world: World): Vec2 {
   const options = turns.map((degrees) => fromAngle(away + (degrees * Math.PI) / 180));
   const landing = (dir: Vec2) => add(player.pos, scale(dir, player.config.dodge.distance));
   return options.find((dir) => terrain.isPathFree(player.pos, landing(dir), player.config.radius)) ?? options[0]!;
+}
+
+/** Sem cursor, a habilidade escolhe o sítio: onde apanha mais inimigos ou, se for para fugir, para onde se anda. */
+export function skillPoint(world: World, id: SkillId, forward: Vec2 | null): Vec2 {
+  const { player, enemies } = world;
+  const { range, radius } = player.abilities[id];
+  const ahead = add(player.pos, scale(forward ?? fromAngle(player.facing), id === 'shift' ? range : range * 0.55));
+  if (id === 'shift') return ahead;
+  const near = enemies.filter((e) => e.solid && distance(e.pos, player.pos) <= range + radius * 0.4);
+  const caught = (at: Vec2) => near.filter((e) => distance(e.pos, at) < radius).length;
+  let best = ahead;
+  let bestScore = 0;
+  for (const enemy of near) {
+    // Entre dois sítios iguais, o mais perto de Lucius.
+    const score = caught(enemy.pos) - distance(enemy.pos, player.pos) / 100;
+    if (score > bestScore) [best, bestScore] = [enemy.pos, score];
+  }
+  return best;
 }
