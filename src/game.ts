@@ -3,9 +3,12 @@ import { type GameConfig } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import view from './data/view.json' with { type: 'json' };
+import { recall, remember } from './core/storage.ts';
 import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
+import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
 import { el } from './ui/dom.ts';
+import { materials } from './ui/engraving.ts';
 import { Hud } from './ui/hud.ts';
 import { Screens } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
@@ -17,6 +20,8 @@ type Mode = 'title' | 'playing' | 'paused' | 'ended';
 /** Tempo entre morrer e o ecrã aparecer: deixa ver o que aconteceu. */
 const DEFEAT_DELAY = 1.1;
 const VICTORY_DELAY = 0.35;
+/** Onde fica guardado o melhor tempo. */
+const RECORD = 'recorde';
 
 /** Junta simulação, desenho, controlos e interface, e decide em que modo o jogo está. */
 export class Game {
@@ -25,10 +30,11 @@ export class Game {
   readonly #config: GameConfig;
   readonly #host: HTMLElement;
   readonly #controls: Controls;
-  readonly #hud = new Hud();
+  readonly #hud: Hud;
   readonly #labels: WorldLabels;
   readonly #pad: TouchPad;
-  readonly #screens = new Screens();
+  readonly #screens: Screens;
+  readonly #settings: Settings;
   readonly #loop: FixedLoop;
   readonly #sound = new Sound();
   #mode: Mode = 'title';
@@ -37,10 +43,12 @@ export class Game {
   #endDelay = 0;
   #resized = true;
 
-  constructor(host: HTMLElement, config: GameConfig) {
+  constructor(host: HTMLElement, config: GameConfig, overrides: Partial<SettingsData> = {}) {
     this.#host = host;
     this.#config = config;
-    this.world = new World(config);
+    this.#settings = new Settings(overrides);
+    this.#screens = new Screens(this.#settings);
+    this.world = this.#titleWorld();
 
     const canvas = el('canvas');
     host.append(canvas);
@@ -49,12 +57,13 @@ export class Game {
       worldToScreen: (pos, height) => this.view.camera.worldToScreen(pos, height),
       positionOf: (enemy) => this.view.positionOf(enemy),
     };
+    this.#hud = new Hud(projector);
     this.#labels = new WorldLabels(projector);
     this.#pad = new TouchPad(projector);
-    host.append(this.#labels.root, this.#hud.root, this.#pad.root, this.#screens.root);
+    host.append(materials(), this.#labels.root, this.#hud.root, this.#pad.root, this.#screens.root);
 
     this.#controls = new Controls(canvas, this.#pad.root);
-    this.#controls.onPause = () => this.#togglePause();
+    this.#controls.onPause = () => this.#screens.back() || this.#togglePause();
     this.#controls.onFocusLost = () => this.#mode === 'playing' && this.#pause();
     this.#controls.onDeviceChange = (touch) => host.classList.toggle('touch', touch);
     this.#controls.useTouch(matchMedia('(pointer: coarse)').matches);
@@ -70,10 +79,17 @@ export class Game {
       update: (dt) => this.#update(dt),
       render: (alpha, dt) => this.#render(alpha, dt),
     });
-    this.#screens.offerSound(this.#sound);
-    this.#attach();
-    this.#setMode('title');
-    this.#screens.title(() => this.restart());
+    this.#screens.onSound = (name) => this.#sound.menu(name);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.#toggleSound();
+    });
+    this.#settings.onChange(({ sound, music, effects, quality, shake, damageNumbers }) => {
+      this.#sound.configure(!sound, music / VOLUME_STEPS, effects / VOLUME_STEPS);
+      this.view.qualityChoice = quality;
+      this.view.camera.shakeScale = SHAKE_AMOUNT[shake];
+      this.#labels.showDamage = damageNumbers;
+    });
+    this.#enterTitle();
   }
 
   get mode(): Mode {
@@ -89,7 +105,39 @@ export class Game {
     this.view.attach(this.world);
     this.#attach();
     this.#freeze = 0;
+    this.#veil();
     this.#resume();
+    this.#hud.announce(this.world.zone.name, 'Derrota os guardas e chega à Fratura.');
+  }
+
+  /** A imagem do título é a própria zona: Lucius à espera diante do relógio partido. */
+  #titleWorld(): World {
+    const { x, z, facing } = view.title.player;
+    const world = new World({ ...this.#config, zone: { ...this.#config.zone, playerStart: { x, z }, enemies: [] } });
+    world.player.facing = facing;
+    return world;
+  }
+
+  #enterTitle(): void {
+    this.world = this.#titleWorld();
+    this.view.attach(this.world);
+    this.view.camera.pose();
+    this.#attach();
+    this.#veil();
+    this.#setMode('title');
+    this.#screens.title(() => this.restart(), recall<number>(RECORD));
+  }
+
+  /** O corte entre cenas passa por um instante de tinta. */
+  #veil(): void {
+    const veil = el('div', 'veil');
+    veil.addEventListener('animationend', () => veil.remove());
+    this.#host.append(veil);
+  }
+
+  #toggleSound(): void {
+    this.#settings.set('sound', !this.#settings.data.sound);
+    if (this.#settings.data.sound) this.#sound.menu('click');
   }
 
   #attach(): void {
@@ -121,8 +169,16 @@ export class Game {
     if (this.#screens.open) return;
     this.#endDelay -= dt;
     if (this.#endDelay > 0) return;
-    if (this.world.phase === 'won') this.#screens.victory(this.world.stats, () => this.restart());
-    else this.#screens.defeat(() => this.restart());
+    const actions = { restart: () => this.restart(), leave: () => this.#enterTitle() };
+    if (this.world.phase === 'lost') {
+      this.#screens.defeat(actions);
+      return;
+    }
+    const { stats } = this.world;
+    const best = recall<number>(RECORD);
+    const record = best === null || stats.time < best;
+    if (record) remember(RECORD, stats.time);
+    this.#screens.victory(stats, record, actions);
   }
 
   #render(alpha: number, frameDt: number): void {
@@ -133,7 +189,7 @@ export class Game {
     }
     const playing = this.#mode === 'playing';
     const dt = this.#mode === 'paused' ? 0 : frameDt;
-    this.view.render(alpha, dt, playing ? this.#controls.aim(this.view.camera, this.world) : null);
+    this.view.render(alpha, dt, frameDt, playing ? this.#controls.aim(this.view.camera, this.world) : null, this.#mode === 'paused');
     this.#hud.update(this.world);
     if (playing) this.#pad.update(this.world, this.#controls.touch);
     this.#labels.update(this.world, dt);
@@ -159,7 +215,11 @@ export class Game {
 
   #pause(): void {
     this.#setMode('paused');
-    this.#screens.pause(() => this.#resume(), () => this.restart());
+    const { zone, enemyTotal: total, enemiesLeft, stats } = this.world;
+    this.#screens.pause(
+      { zone: zone.name, fallen: total - enemiesLeft, total, time: stats.time },
+      { resume: () => this.#resume(), restart: () => this.restart(), leave: () => this.#enterTitle() },
+    );
   }
 
   #resume(): void {

@@ -1,0 +1,142 @@
+.hud, .labels { transition: opacity 0.35s; }
+#game:not(.playing) :is(.hud, .labels) { opacity: 0; }
+
+/* Vida e mana ------------------------------------------------------------ */
+.vitals {
+  position: absolute; left: 50%; bottom: calc(var(--bottom) + 12px); translate: -50% 0;
+  display: flex; align-items: center; transform-origin: bottom;
+}
+.vital { position: relative; width: 312px; filter: drop-shadow(0 2px 5px rgb(11 9 25 / 0.55)); }
+.gauge { display: block; width: 100%; overflow: visible; }
+/* A vida aponta para a esquerda e a mana para a direita, como dois ponteiros no mesmo eixo. */
+.vital.life .gauge { scale: -1 1; }
+.vital b {
+  position: absolute; bottom: calc(100% + 1px); font: 700 21px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums;
+  text-shadow: var(--shade);
+}
+.vital.life b { right: 12px; }
+.vital.mana b { left: 12px; }
+.gauge rect { transform-box: fill-box; transform-origin: left; }
+.gauge .fill { transform: scaleX(var(--share)); transition: transform 0.12s ease-out; }
+.gauge .lag { fill: #fff3d6; opacity: 0.8; transform: scaleX(var(--share)); transition: transform 0.55s 0.2s cubic-bezier(0.5, 0, 0.2, 1); }
+/* A vida que o Rewind devolve. */
+.gauge .past, .gauge .mark { opacity: 0; transition: opacity 0.25s; }
+.gauge .past { fill: var(--time); transform: scaleX(var(--past)); }
+.gauge .mark { fill: #d5efff; stroke: var(--ink); stroke-width: 1.4; paint-order: stroke; transform: translateX(calc(var(--past) * 226px)); }
+.echoed .gauge .past { opacity: 0.5; }
+.echoed .gauge .mark { opacity: 1; }
+.vital.low .gauge { animation: throb 0.9s ease-in-out infinite; }
+.vital.low b { color: #ffb0ae; }
+@keyframes throb { 50% { filter: brightness(1.5); } }
+.vital.denied { animation: denied 0.35s; }
+@keyframes denied {
+  25% { transform: translateX(7px); }
+  50% { transform: translateX(-5px); filter: brightness(1.7); }
+  75% { transform: translateX(3px); }
+}
+
+/* Habilidades ------------------------------------------------------------ */
+.dials { display: flex; gap: 4px; position: relative; z-index: 1; margin-inline: -7px; }
+.dial { --ready: 1; --tint: #b79bff; --size: 76px; position: relative; width: var(--size); height: var(--size); color: var(--tint); }
+.dial.rewind { --tint: #8fd2ff; }
+.dial.attack { --tint: #ffd990; }
+.medallion { position: absolute; inset: 0; width: 100%; height: 100%; }
+.medallion .groove { fill: none; stroke: #2c2750; stroke-width: 4; }
+.medallion .charge {
+  fill: none; stroke: var(--tint); stroke-width: 4;
+  stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--ready));
+}
+/* O Rewind recarrega ao contrário, como o tempo que devolve. */
+.dial.rewind .charge { scale: 1 -1; }
+.medallion .glow { fill: var(--tint); opacity: 0; transition: opacity 0.2s; }
+.dial.ready .glow { opacity: 0.13; }
+.dial > .icon { position: absolute; inset: 24%; width: 52%; height: 52%; transition: opacity 0.2s, color 0.2s; }
+.dial:not(.ready) > .icon { opacity: 0.38; }
+.dial.ready > .icon { color: color-mix(in srgb, var(--tint) 45%, #fff); filter: drop-shadow(0 0 5px var(--tint)); }
+.dial.counting > .icon { opacity: 0.16; }
+.dial .count {
+  position: absolute; inset: 0; display: grid; place-items: center; color: var(--ivory);
+  font: 700 calc(var(--size) * 0.4)/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; text-shadow: var(--shade);
+}
+.dial.spent .medallion { filter: saturate(0.25) brightness(0.8); }
+.dial.back::before {
+  content: ''; position: absolute; inset: 6%; border-radius: 50%; border: 2px solid var(--tint); opacity: 0; animation: back 0.55s ease-out;
+}
+@keyframes back { from { opacity: 1; transform: scale(0.85); } to { opacity: 0; transform: scale(1.5); } }
+.dial kbd { position: absolute; left: 50%; bottom: -12px; translate: -50%; height: 22px; font-size: 14px; white-space: nowrap; }
+
+/* Guardas que faltam ------------------------------------------------------ */
+.guards { position: absolute; top: calc(var(--top) + 4px); inset-inline: 0; }
+.indices { display: block; margin-inline: auto; width: 262px; overflow: visible; filter: drop-shadow(0 1px 4px rgb(11 9 25 / 0.7)); }
+.indices .plate { fill: none; stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 26; }
+.indices .band { fill: none; stroke: var(--brass); stroke-width: 1.4; opacity: 0.9; }
+.batons path { fill: var(--brass-light); transition: opacity 0.5s, fill 0.5s; }
+.batons path.out { fill: #7b6fb0; opacity: 0.42; }
+.guards.done .band { stroke: var(--time); }
+
+.banner { position: absolute; top: 21%; inset-inline: 0; display: grid; justify-items: center; gap: 8px; text-align: center; opacity: 0; text-shadow: var(--shade); }
+.banner h2 { font: 700 clamp(30px, 4.6vw, 54px)/1 var(--carved); }
+.banner p { font-size: clamp(17px, 1.7vw, 21px); color: #e6dff2; }
+.banner.on { animation: announce 4.2s ease-in-out; }
+.banner.on .rule { animation: draw 0.9s var(--glide) both; }
+@keyframes announce { 0% { opacity: 0; transform: translateY(8px); } 12%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes draw { from { scale: 0 1; } }
+
+.compass { position: absolute; left: 0; top: 0; visibility: hidden; }
+.compass.on { visibility: visible; }
+.compass svg { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; animation: beckon 1.1s ease-in-out infinite; }
+@keyframes beckon { 50% { translate: 7px 0; } }
+
+.vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 54%, rgb(214 40 40 / 0.62)); }
+.vignette.low { opacity: 0.5; }
+.vignette.hit { animation: hit 0.45s ease-out; }
+@keyframes hit { from { opacity: 1; } }
+
+/* Texto preso ao mundo --------------------------------------------------- */
+.enemy-bar, .label { position: absolute; left: 0; top: 0; will-change: transform; }
+.enemy-bar { --share: 1; visibility: hidden; }
+.enemy-bar.on { visibility: visible; }
+.enemy-bar::before {
+  content: ''; position: absolute; left: -34px; top: -5px; width: 68px; height: 10px; background: rgb(11 9 25 / 0.88);
+  clip-path: polygon(0 50%, 6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%);
+}
+.enemy-bar i {
+  position: absolute; left: -30px; top: -2.5px; width: 60px; height: 5px;
+  clip-path: polygon(0 50%, 3px 0, calc(100% - 3px) 0, 100% 50%, calc(100% - 3px) 100%, 3px 100%);
+  transform: scaleX(var(--share)); transform-origin: left; transition: transform 0.1s;
+}
+.enemy-bar .fill { background: linear-gradient(#ffb48a, #f0683c 55%, #b23a22); }
+.enemy-bar .lag { background: #fff3d6; transition: transform 0.4s 0.16s ease-out; }
+.enemy-bar.stunned .fill { background: linear-gradient(#fff1c9, var(--brass) 55%, #8a5c2b); }
+
+.label span {
+  position: absolute; translate: -50% -100%; white-space: nowrap; font: 700 22px/1 var(--carved); font-variant-numeric: lining-nums;
+  -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; animation: rise var(--life) ease-out forwards;
+}
+.label.damage span { font-size: 27px; }
+.label.hurt span { font-size: 32px; color: #ff9c86; }
+.label.good span { color: var(--brass-light); }
+.label.perfect span { font-size: 30px; color: #cfeaff; }
+.label.mana span { color: #a5dcff; }
+.label.alert span { font-size: 46px; color: #ff8a4f; animation-name: pop; }
+@keyframes rise {
+  0% { transform: translateY(8px) scale(0.6); opacity: 0; }
+  14% { transform: translateY(0) scale(1.22); opacity: 1; }
+  30% { transform: translateY(-6px) scale(1); }
+  70% { opacity: 1; }
+  100% { transform: translateY(-34px); opacity: 0; }
+}
+@keyframes pop {
+  0% { transform: scale(0.2); }
+  25% { transform: scale(1.35); }
+  40%, 80% { transform: scale(1); opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (max-height: 620px) {
+  .vitals { scale: 0.8; bottom: calc(var(--bottom) + 8px); }
+  .indices { width: 210px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vignette.hit, .vital, .vital .gauge, .compass svg, .banner .rule { animation: none !important; }
+}

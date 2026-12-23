@@ -27,6 +27,7 @@
     "fallen": { "bus": "player", "volume": 0.433, "vary": 0, "gap": 1, "priority": 8 },
     "fracture": { "bus": "player", "volume": 0.288, "vary": 0, "gap": 1, "priority": 8 },
     "crossed": { "bus": "player", "volume": 0.309, "vary": 0, "gap": 1, "priority": 8 },
+    "select": { "bus": "ui", "volume": 1.2, "vary": 20, "gap": 0.04, "priority": 7 },
     "click": { "bus": "ui", "volume": 1.89, "vary": 30, "gap": 0.03, "priority": 8 }
   },
   "music": {

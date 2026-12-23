@@ -22,7 +22,9 @@ const MAX_LABELS = 24;
 export class WorldLabels {
   readonly root = el('div', 'labels');
   readonly #projector: Projector;
-  readonly #bars = new Map<Enemy, { node: HTMLElement; fill: HTMLElement }>();
+  /** O jogador pode preferir não ver números. */
+  showDamage = true;
+  readonly #bars = new Map<Enemy, HTMLElement>();
   #labels: Label[] = [];
 
   constructor(projector: Projector) {
@@ -34,29 +36,31 @@ export class WorldLabels {
     this.#bars.clear();
     this.#labels = [];
     for (const enemy of world.enemies) {
-      const fill = el('i');
-      const node = el('div', 'enemy-bar', fill);
-      this.#bars.set(enemy, { node, fill });
+      const node = el('div', `enemy-bar ${enemy.config.model}`, el('i', 'lag'), el('i', 'fill'));
+      this.#bars.set(enemy, node);
       this.root.append(node);
     }
 
     const { events, player } = world;
     events.on('enemyHurt', ({ enemy, amount }) => {
-      this.#bars.get(enemy)!.fill.style.transform = `scaleX(${Math.max(0, enemy.health / enemy.config.maxHealth)})`;
+      this.#bars.get(enemy)!.style.setProperty('--share', Math.max(0, enemy.health / enemy.config.maxHealth).toFixed(3));
+      if (!this.showDamage) return;
       const jitter = (Math.random() - 0.5) * 0.7;
       this.#say(String(amount), 'damage', { x: enemy.pos.x + jitter, z: enemy.pos.z - jitter }, enemy.config.height, 0.65);
     });
     events.on('enemyAlerted', ({ enemy }) => this.#say('!', 'alert', enemy.pos, enemy.config.height + 0.5, 0.7));
     events.on('enemyStunned', ({ enemy }) => this.#say('Atordoado', 'good', enemy.pos, enemy.config.height + 0.4, 1.1));
     events.on('playerHurt', ({ amount }) => this.#say(`-${amount}`, 'hurt', player.pos, 2, 0.8));
-    events.on('playerEvaded', () => this.#say('Evitado', 'good', player.pos, 2.1, 0.8));
+    events.on('perfectDodge', () => this.#say('Esquiva perfeita', 'perfect', player.pos, 2.3, 1.1));
+    events.on('playerEvaded', () => world.slowLeft > 0 || this.#say('Evitado', 'good', player.pos, 2.1, 0.8));
     events.on('manaDenied', () => this.#say('Sem mana', 'mana', player.pos, 2.1, 0.8));
   }
 
   update(world: World, dt: number): void {
-    for (const [enemy, { node }] of this.#bars) {
+    for (const [enemy, node] of this.#bars) {
       const visible = enemy.alive && (enemy.engaged || enemy.health < enemy.config.maxHealth);
       node.classList.toggle('on', visible);
+      node.classList.toggle('stunned', enemy.state === 'stunned');
       if (visible) this.#place(node, this.#projector.positionOf(enemy), enemy.config.height + 0.25);
     }
     for (const label of this.#labels) {

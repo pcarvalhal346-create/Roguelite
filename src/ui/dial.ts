@@ -1,23 +1,36 @@
 import type { World } from '../world/world.ts';
-import { el } from './dom.ts';
+import { el, replay } from './dom.ts';
+import { medallion } from './engraving.ts';
+import { icon, type IconName } from './icons.ts';
 
-/** Mostrador de uma ação: o ponteiro dá a volta enquanto ela recarrega e apaga-se se faltar mana. */
+/** Abaixo disto não vale a pena contar os segundos: o anel chega. */
+const WORTH_COUNTING = 1;
+
+/** Medalhão de uma ação: o anel enche enquanto ela recarrega, e o esmalte apaga-se se faltar mana. */
 export class Dial {
   readonly root: HTMLElement;
+  readonly #count = el('b', 'count');
   #shown = '';
+  #ready = true;
 
-  constructor(className: string, ...children: Node[]) {
-    this.root = el('div', `dial ${className}`, ...children);
+  constructor(name: 'attack' | 'dodge' | 'rewind', ...extra: Node[]) {
+    this.root = el('div', `dial ${name}`, medallion(), icon(name as IconName), this.#count, ...extra);
   }
 
-  /** `ready` vai de 0 a 1. */
-  set(ready: number, affordable: boolean): void {
-    const shown = `${ready.toFixed(3)} ${affordable}`;
+  /** `ready` vai de 0 a 1; `left` são os segundos que faltam. */
+  set(ready: number, affordable: boolean, left = 0): void {
+    const count = left > WORTH_COUNTING ? String(Math.ceil(left)) : '';
+    const shown = `${ready.toFixed(3)} ${affordable} ${count}`;
     if (shown === this.#shown) return;
     this.#shown = shown;
     this.root.style.setProperty('--ready', ready.toFixed(3));
-    this.root.classList.toggle('ready', ready >= 1 && affordable);
+    this.#count.textContent = count;
+    const usable = ready >= 1 && affordable;
+    this.root.classList.toggle('ready', usable);
     this.root.classList.toggle('spent', !affordable);
+    this.root.classList.toggle('counting', count !== '');
+    if (usable && !this.#ready) replay(this.root, 'back');
+    this.#ready = usable;
   }
 }
 
@@ -30,5 +43,5 @@ export function showDodge(dial: Dial, { player }: World): void {
 export function showRewind(dial: Dial, { player }: World): void {
   const { cooldown, manaCost } = player.config.rewind;
   // Sem eco ainda não há passado para onde voltar.
-  dial.set(1 - player.rewindCooldown / cooldown, player.mana >= manaCost && player.echo !== null);
+  dial.set(1 - player.rewindCooldown / cooldown, player.mana >= manaCost && (player.echo !== null || player.rewindCooldown > 0), player.rewindCooldown);
 }

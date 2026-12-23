@@ -16,6 +16,9 @@ export class CameraRig {
   readonly #plane = new Plane(UP.clone(), 0);
   #lookAhead = vec();
   #shake = 0;
+  #posing = false;
+  /** Quanto treme, de 0 a 1: é uma escolha do jogador. */
+  shakeScale = 1;
   #time = 0;
   #width = 1;
   #height = 1;
@@ -36,6 +39,7 @@ export class CameraRig {
   resize(width: number, height: number): void {
     this.#width = width;
     this.#height = height;
+    if (this.#posing) return;
     const aspect = width / height;
     const { halfHeight: tall, minHalfWidth: wide, minScale } = view.camera;
     // Num telemóvel mostra menos mundo, para as personagens não ficarem minúsculas.
@@ -49,16 +53,31 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Larga o jogo e fica a filmar a imagem do título. */
+  pose(): void {
+    this.#posing = true;
+  }
+
   snapTo(target: Vec2): void {
+    if (this.#posing) {
+      this.#posing = false;
+      this.camera.position.copy(this.#offset);
+      this.camera.lookAt(0, 0, 0);
+      this.resize(this.#width, this.#height);
+    }
     this.#focus.set(target.x, 0, target.z);
     this.#lookAhead = vec();
   }
 
   shake(amount: number): void {
-    this.#shake = Math.min(0.6, Math.max(this.#shake, amount));
+    this.#shake = Math.min(0.6, Math.max(this.#shake, amount * this.shakeScale));
   }
 
   update(target: Vec2, aim: Vec2 | null, dt: number): void {
+    if (this.#posing) {
+      this.#film(dt);
+      return;
+    }
     const { follow, aimLookAhead, maxLookAhead } = view.camera;
     let wanted = vec();
     if (aim) {
@@ -87,6 +106,26 @@ export class CameraRig {
       .addScaledVector(this.#up, sy);
     this.camera.position.x += this.#lookAhead.x;
     this.camera.position.z += this.#lookAhead.z;
+    this.camera.updateMatrixWorld();
+  }
+
+  /** Plano do título: ângulo baixo sobre o relógio partido, com um balanço quase impercetível. */
+  #film(dt: number): void {
+    const { yaw, pitch, sway, breath, wide, tall } = view.title;
+    this.#time += dt;
+    const aspect = this.#width / this.#height;
+    const shot = aspect > 1 ? wide : tall;
+    const halfHeight = ('halfHeight' in shot ? shot.halfHeight : shot.halfWidth / aspect) + Math.sin(this.#time * 0.21) * breath;
+    // `right` e `up` descentram a cena, para o menu e o logótipo terem o seu lugar.
+    this.camera.top = halfHeight + shot.up;
+    this.camera.bottom = -halfHeight + shot.up;
+    this.camera.right = halfHeight * aspect + shot.right;
+    this.camera.left = -halfHeight * aspect + shot.right;
+    this.camera.updateProjectionMatrix();
+    this.camera.position
+      .setFromSphericalCoords(CAMERA_DISTANCE, MathUtils.degToRad(90 - pitch), MathUtils.degToRad(yaw + Math.sin(this.#time * 0.13) * sway))
+      .add({ x: shot.x, y: shot.y, z: shot.z });
+    this.camera.lookAt(shot.x, shot.y, shot.z);
     this.camera.updateMatrixWorld();
   }
 

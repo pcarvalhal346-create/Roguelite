@@ -8,7 +8,6 @@ import { type EffectName, Mixer, type PlayOptions } from './mixer.ts';
 import { Music } from './music.ts';
 import type { Voice } from './voice.ts';
 
-const STORAGE_KEY = 'lucius.som';
 /** Em pausa, espera que o último clique acabe antes de adormecer o áudio. */
 const SLEEP = 400;
 /** Gestos que destrancam o áudio. No iPhone, só o levantar do dedo conta. */
@@ -26,15 +25,14 @@ const STRIKES: Record<AttackConfig['kind'], EffectName> = { cone: 'slash', charg
  * Se alguma coisa falhar, cala-se de vez: o jogo nunca para por causa do som.
  */
 export class Sound {
-  /** Avisa quem mostra o estado do som. */
-  onMuted: () => void = () => {};
   #ctx: AudioContext | null = null;
   #mixer: Mixer | null = null;
   #music: Music | null = null;
   #world: World | null = null;
   #broken = false;
   #paused = false;
-  #muted = recall();
+  #muted = false;
+  #volumes = { music: 1, effects: 1 };
   #sleep: ReturnType<typeof setTimeout> | undefined;
   #unsubscribe: (() => void)[] = [];
   /** O que cada inimigo está a fazer: se for interrompido, o som para com ele. */
@@ -42,25 +40,17 @@ export class Sound {
 
   constructor() {
     for (const gesture of GESTURES) window.addEventListener(gesture, () => this.unlock(), true);
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggle();
-    });
-    window.addEventListener('click', (e) => (e.target as Element).closest?.('.screens button') && this.#click(), true);
     document.addEventListener('visibilitychange', () => this.#settle());
   }
 
-  get muted(): boolean {
-    return this.#muted;
-  }
-
-  toggle(): void {
-    this.#muted = !this.#muted;
-    remember(this.#muted);
-    this.onMuted();
+  /** Volumes de 0 a 1. */
+  configure(muted: boolean, music: number, effects: number): void {
+    const opened = this.#muted && !muted;
+    this.#muted = muted;
+    this.#volumes = { music, effects };
+    this.#safely(() => this.#mixer?.setVolumes(music, effects));
     this.#settle();
-    if (this.#muted) return;
-    this.unlock();
-    this.#click();
+    if (opened) this.unlock();
   }
 
   /** Em pausa só se ouvem os menus. */
@@ -76,6 +66,7 @@ export class Sound {
       if (!this.#ctx) {
         this.#ctx = new AudioContext();
         this.#mixer = new Mixer(this.#ctx);
+        this.#mixer.setVolumes(this.#volumes.music, this.#volumes.effects);
         this.#music = new Music(this.#mixer);
       }
       if (this.#ctx.state !== 'running') this.#settle();
@@ -153,11 +144,12 @@ export class Sound {
     };
   }
 
-  #click(): void {
+  /** Sons dos menus. Ouvem-se também em pausa, com o resto calado. */
+  menu(name: 'click' | 'select'): void {
     this.#safely(() => {
       if (this.#muted || !this.#ctx) return;
       this.#wake();
-      this.#mixer!.play('click');
+      this.#mixer!.play(name);
       this.#settle();
     });
   }
@@ -190,22 +182,5 @@ export class Sound {
       this.#ctx = null;
       return undefined;
     }
-  }
-}
-
-/** Dentro de um iframe, só tocar em `localStorage` já pode lançar um erro. */
-function recall(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === 'não';
-  } catch {
-    return false;
-  }
-}
-
-function remember(muted: boolean): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, muted ? 'não' : 'sim');
-  } catch {
-    // Sem memória, a escolha vale só para esta visita.
   }
 }

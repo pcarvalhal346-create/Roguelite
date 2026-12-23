@@ -1,28 +1,26 @@
-@font-face {
-  font-family: Marcellus;
-  src: url('./fonts/marcellus-latin-400-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Alegreya Sans';
-  src: url('./fonts/alegreya-sans-latin-400-normal.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Alegreya Sans';
-  font-weight: 700;
-  src: url('./fonts/alegreya-sans-latin-700-normal.woff2') format('woff2');
-}
+@font-face { font-family: Grenze; font-weight: 500; src: url('./fonts/grenze-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: Grenze; font-weight: 700; src: url('./fonts/grenze-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Grenze Gotisch'; font-weight: 600; src: url('./fonts/grenze-gotisch-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 400; src: url('./fonts/alegreya-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700; src: url('./fonts/alegreya-sans-latin-700-normal.woff2') format('woff2'); }
 
+/* Tinta, marfim e latão. Violeta e azul são o tempo; o laranja é só perigo. */
 :root {
   color-scheme: dark;
-  --night: #17152f;
-  --ink: #f4f0ff;
-  --soft: #c9c2e6;
-  --gold: #ffcf6b;
+  --ink: #0b0919;
+  --ivory: #f6eedd;
+  --ash: #b9b1cc;
+  --brass: #e2ae58;
+  --brass-light: #ffe9b0;
   --violet: #9a78ff;
   --time: #6fc3ff;
-  --life: #f2647c;
   --danger: #ff5a2e;
-  --shade: 0 1px 2px rgb(10 8 28 / 0.9), 0 0 10px rgb(10 8 28 / 0.55);
+  --carved: Grenze, 'Palatino Linotype', Georgia, serif;
+  --plain: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  --shade: 0 1px 1px rgb(11 9 25 / 0.95), 0 0 6px rgb(11 9 25 / 0.75), 0 2px 14px rgb(11 9 25 / 0.55);
+  --glide: cubic-bezier(0.2, 0.9, 0.25, 1);
+  /* Ponteiro de relógio em vez de seta. */
+  --pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M3 3 12.5 27 15.5 16.5 26.5 13Z' fill='%23f6eedd' stroke='%230b0919' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M3 3 15.5 16.5 26.5 13Z' fill='%23e2ae58'/%3E%3C/svg%3E") 3 3, default;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -30,15 +28,16 @@
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; touch-action: none; }
 body {
   position: fixed; inset: 0;
-  background: var(--night);
-  color: var(--ink);
-  font: 18px/1.45 'Alegreya Sans', 'Segoe UI', sans-serif;
+  background: var(--ink);
+  color: var(--ivory);
+  font: 18px/1.4 var(--plain);
+  cursor: var(--pointer);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-text-size-adjust: 100%;
 }
-[hidden] { display: none !important; }
+h1, h2, p, dl, dd { margin: 0; }
 
 #game {
   position: fixed; inset: 0; height: 100dvh;
@@ -48,295 +47,23 @@ body {
 }
 #game canvas { display: block; width: 100%; height: 100%; }
 #game.playing canvas {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none'%3E%3Cg stroke='%2317152f' stroke-width='4.5'%3E%3Ccircle cx='16' cy='16' r='8.5'/%3E%3Cpath d='M16 3v6M16 23v6M3 16h6M23 16h6'/%3E%3C/g%3E%3Cg stroke='%23fff2cf' stroke-width='2'%3E%3Ccircle cx='16' cy='16' r='8.5'/%3E%3Cpath d='M16 3v6M16 23v6M3 16h6M23 16h6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='1.8' fill='%23ffcf6b'/%3E%3C/svg%3E") 16 16, crosshair;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' fill='none'%3E%3Cg stroke='%230b0919' stroke-width='4.5' stroke-linecap='round'%3E%3Ccircle cx='18' cy='18' r='10'/%3E%3Cpath d='M18 3v6M18 27v6M3 18h6M27 18h6'/%3E%3C/g%3E%3Ccircle cx='18' cy='18' r='10' stroke='%23f6eedd' stroke-width='1.7'/%3E%3Cpath d='M18 3v6M18 27v6M3 18h6M27 18h6' stroke='%23e2ae58' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M18 15.5 20.5 18 18 20.5 15.5 18Z' fill='%23ffe9b0'/%3E%3C/svg%3E") 18 18, crosshair;
 }
 .hud, .labels, .pad, .screens { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.materials { position: absolute; width: 0; height: 0; }
 
-/* HUD ------------------------------------------------------------------ */
-.hud { transition: opacity 0.3s; }
-#game:not(.playing) .hud, #game:not(.playing) .labels { opacity: 0; }
+/* Linhas gravadas: finas em qualquer tamanho. */
+.fine { fill: none; stroke: var(--brass); stroke-width: 0.35; opacity: 0.75; }
+.turned { fill: none; stroke: #8f82d8; stroke-width: 0.28; opacity: 0.5; }
+.icon { display: block; fill: currentColor; }
+.rule { display: block; width: 240px; height: 8px; }
 
-.objective { position: absolute; top: 20px; inset-inline: 0; text-align: center; text-shadow: var(--shade); }
-.objective p { margin: 0 0 8px; font-size: 20px; }
-.pips { display: flex; justify-content: center; gap: 9px; }
-.pips i {
-  width: 5px; height: 16px; background: var(--gold); box-shadow: 0 0 0 1.5px rgb(23 21 47 / 0.7);
-  transition: transform 0.4s, background 0.4s, opacity 0.4s;
-}
-.pips i.out { background: var(--soft); opacity: 0.45; transform: scaleY(0.35); }
-
-.vitals {
-  position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: min(680px, 94vw);
-}
-.dials { display: flex; gap: 8px; position: relative; z-index: 1; }
-.bar {
-  position: relative; height: 18px; background: rgb(23 21 47 / 0.78);
-  box-shadow: 0 0 0 1.5px rgb(255 207 107 / 0.55);
-}
-.bar i { position: absolute; inset: 2px; transition: transform 0.12s ease-out; }
-.bar .lag { background: #fff; opacity: 0.55; transition: transform 0.5s 0.18s ease-out; }
-.bar b {
-  position: absolute; top: 50%; translate: 0 -50%; font-size: 16px; line-height: 1;
-  font-variant-numeric: tabular-nums; text-shadow: var(--shade);
-}
-/* As barras esvaziam-se em direção ao mostrador, como os ponteiros a fechar. */
-.bar.health { clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%); }
-.bar.health i { transform-origin: right; }
-.bar.health .fill { background: linear-gradient(#ff8b98, var(--life) 60%, #cf4666); }
-.bar.health b { right: 26px; }
-.bar.mana { clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 100%, 0 100%); }
-.bar.mana i { transform-origin: left; }
-.bar.mana .fill { background: linear-gradient(#a5dcff, var(--time) 60%, #4a8fe0); }
-.bar.mana .lag { display: none; }
-.bar.mana b { left: 26px; }
-.bar.denied { animation: denied 0.35s; }
-@keyframes denied {
-  25% { transform: translateX(-6px); }
-  50% { transform: translateX(5px); filter: brightness(1.7); }
-  75% { transform: translateX(-3px); }
+kbd {
+  display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 8px 1px;
+  font: 700 16px/1 var(--carved); color: var(--ivory);
+  background: linear-gradient(#2c2750, #171331); border: 1px solid #8a6a3c; border-bottom-width: 3px; border-radius: 4px;
 }
 
-/* Um mostrador por ação. A cor diz qual é: violeta foge, azul volta atrás, dourado está pronto. */
-.dial {
-  --ready: 1; --tint: var(--violet); --size: 72px;
-  --core: radial-gradient(circle, rgb(23 21 47 / 0.95) 54%, transparent 55%);
-  position: relative; width: var(--size); height: var(--size); border-radius: 50%;
-  background: var(--core), conic-gradient(var(--tint) calc(var(--ready) * 1turn), rgb(23 21 47 / 0.85) 0);
-  box-shadow: 0 0 0 2px var(--gold), 0 0 0 5px rgb(23 21 47 / 0.75);
-}
-.dial.rewind { --tint: var(--time); }
-/* O Rewind recarrega ao contrário, como o tempo que devolve. */
-.dial.rewind:not(.ready) {
-  background: var(--core), conic-gradient(rgb(23 21 47 / 0.85) calc((1 - var(--ready)) * 1turn), var(--tint) 0);
-}
-.dial::before {
-  content: ''; position: absolute; inset: 3px; border-radius: 50%;
-  background: repeating-conic-gradient(var(--gold) 0 3deg, transparent 0 30deg);
-  mask: radial-gradient(circle, transparent 60%, #000 61%);
-  rotate: -1.5deg; opacity: 0.85;
-}
-.dial.ready { background: var(--core), var(--gold); }
-.dial.spent { box-shadow: 0 0 0 2px rgb(201 194 230 / 0.35), 0 0 0 5px rgb(23 21 47 / 0.75); filter: saturate(0.35); }
-.dial.spent > * { opacity: 0.4; }
-.dial .hand {
-  position: absolute; left: calc(50% - 1.5px); bottom: 50%; width: 3px; height: 33%;
-  background: var(--soft); transform-origin: bottom; rotate: calc(var(--ready) * 1turn);
-}
-.dial.rewind .hand { rotate: calc(var(--ready) * -1turn); }
-.dial.ready .hand { background: var(--gold); }
-.dial .key {
-  position: absolute; left: 50%; bottom: 14px; translate: -50%; font-size: 14px; line-height: 1;
-  text-shadow: var(--shade);
-}
-
-.vignette {
-  position: absolute; inset: 0; opacity: 0;
-  background: radial-gradient(ellipse at center, transparent 52%, rgb(255 70 40 / 0.6));
-}
-.vignette.low { opacity: 0.45; }
-.vignette.hit { animation: hit 0.45s ease-out; }
-@keyframes hit { from { opacity: 1; } }
-
-/* Texto preso ao mundo --------------------------------------------------- */
-.enemy-bar, .label { position: absolute; left: 0; top: 0; will-change: transform; }
-.enemy-bar { visibility: hidden; }
-.enemy-bar.on { visibility: visible; }
-.enemy-bar::before {
-  content: ''; position: absolute; left: -29px; top: -4px; width: 58px; height: 9px;
-  background: rgb(23 21 47 / 0.85);
-}
-.enemy-bar i {
-  position: absolute; left: -27px; top: -2px; width: 54px; height: 5px; background: #ff8a5c;
-  transform-origin: left; transition: transform 0.12s;
-}
-.label span {
-  position: absolute; translate: -50% -100%; white-space: nowrap; font-weight: 700; font-size: 20px;
-  text-shadow: var(--shade); animation: rise var(--life) ease-out forwards;
-}
-.label.damage span { font-size: 23px; color: #fff; }
-.label.hurt span { font-size: 28px; color: #ffa083; }
-.label.good span { color: var(--gold); }
-.label.mana span { color: #a5dcff; }
-.label.alert span { font: 38px/1 Marcellus, serif; color: #ffb27a; animation-name: pop; }
-@keyframes rise {
-  0% { transform: translateY(8px) scale(0.7); opacity: 0; }
-  14% { transform: translateY(0) scale(1.18); opacity: 1; }
-  30% { transform: translateY(-6px) scale(1); }
-  70% { opacity: 1; }
-  100% { transform: translateY(-34px); opacity: 0; }
-}
-@keyframes pop {
-  0% { transform: scale(0.2); }
-  25% { transform: scale(1.35); }
-  40%, 80% { transform: scale(1); opacity: 1; }
-  100% { opacity: 0; }
-}
-
-/* Toque ------------------------------------------------------------------ */
-#game:not(.touch) .pad, #game:not(.playing) .pad { display: none; }
-.icon { display: block; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
-.pad { pointer-events: auto; touch-action: none; }
-.stick-zone { position: absolute; inset: 0 50% 0 0; }
-
-.stick {
-  position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0.55;
-  translate: calc(var(--left) + 76px) calc(100dvh - var(--bottom) - 82px);
-}
-.stick::before {
-  content: ''; position: absolute; inset: calc(var(--radius) * -1); border-radius: 50%;
-  background: radial-gradient(circle, rgb(23 21 47 / 0.32) 60%, rgb(23 21 47 / 0.6));
-  box-shadow: 0 0 0 1.5px rgb(255 207 107 / 0.5);
-}
-.stick::after {
-  content: ''; position: absolute; inset: calc(var(--radius) * -1 + 3px); border-radius: 50%;
-  background: repeating-conic-gradient(var(--gold) 0 2.4deg, transparent 0 30deg);
-  mask: radial-gradient(circle, transparent 62%, #000 63%); rotate: -1.2deg; opacity: 0.55;
-}
-.stick i {
-  position: absolute; z-index: 1; inset: -23px; border-radius: 50%;
-  background: radial-gradient(circle at 50% 38%, #b9a1ff, var(--violet) 55%, #6a4bd0);
-  box-shadow: 0 0 0 2px rgb(23 21 47 / 0.75);
-}
-.stick.held { opacity: 1; }
-
-/* Os botões ficam num arco à volta do ataque, ao alcance do polegar sem o levantar da base. */
-.pad .dial, .pause-button { position: absolute; display: grid; place-items: center; touch-action: none; }
-.pad .dial {
-  --tint: var(--gold); --core: radial-gradient(circle, rgb(23 21 47 / 0.88) 60%, transparent 61%);
-  color: var(--soft); opacity: 0.94;
-}
-.pad .dial.dodge { --tint: #a98cff; }
-.pad .dial.rewind { --tint: var(--time); }
-.pad .dial .icon { width: 54%; height: 54%; }
-.pad .dial.ready { color: color-mix(in srgb, var(--tint) 72%, #fff); background: var(--core), var(--tint); }
-/* Área de toque maior do que o desenho: no meio de um combate ninguém olha para o polegar. */
-.pad .dial::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
-.pad .dial.held { scale: 0.93; filter: brightness(1.35); }
-.pad .attack { --size: 96px; right: calc(var(--right) + 8px); bottom: calc(var(--bottom) + 8px); }
-.pad .attack .icon { translate: var(--nudge, 0 0); }
-.pad .attack.aiming { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px rgb(23 21 47 / 0.75); }
-.pad .dodge { --size: 70px; right: calc(var(--right) + 122px); bottom: calc(var(--bottom) + 2px); }
-.pad .rewind { --size: 64px; right: calc(var(--right) + 14px); bottom: calc(var(--bottom) + 124px); }
-
-.pause-button {
-  top: calc(var(--top) - 6px); right: calc(var(--right) - 6px); width: 56px; height: 56px; color: var(--ink);
-}
-.pause-button::before {
-  content: ''; position: absolute; inset: 7px; border-radius: 50%; background: rgb(23 21 47 / 0.6);
-  box-shadow: 0 0 0 1.5px rgb(255 207 107 / 0.55);
-}
-.pause-button .icon { position: relative; width: 30px; height: 30px; }
-
-.aim-line, .target-mark { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
-.aim-line.on, .target-mark.on { visibility: visible; }
-.aim-line { transform-origin: 0 0; }
-.aim-line::before {
-  content: ''; position: absolute; inset: -2px 6px -2px 22px;
-  background: linear-gradient(90deg, transparent, var(--gold));
-}
-.aim-line::after {
-  content: ''; position: absolute; right: 0; top: -8px; border: solid transparent; border-width: 8px 0 8px 14px;
-  border-left-color: var(--gold);
-}
-.target-mark::before {
-  content: ''; position: absolute; left: -8px; top: -20px; border: solid transparent; border-width: 10px 8px 0;
-  border-top-color: var(--gold); filter: drop-shadow(0 1px 1px rgb(10 8 28 / 0.9));
-}
-
-/* Em baixo estão os polegares: vida e mana sobem, e o mostrador passa a ser o próprio botão. */
-.touch .vitals {
-  scale: none; inset: calc(var(--top) + 1px) auto auto var(--left); transform: none;
-  grid-template-columns: 1fr; gap: 6px; width: min(236px, 34vw);
-}
-.touch .dials { display: none; }
-.touch .bar { height: 17px; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 100%, 0 100%); }
-.touch .bar.mana { width: 86%; }
-.touch .bar.health i { transform-origin: left; }
-.touch .bar b, .touch .bar.health b { left: 10px; right: auto; font-size: 15px; }
-.touch .objective { top: calc(var(--top) + 1px); inset-inline: auto calc(var(--right) + 58px); text-align: right; }
-.touch .objective p { margin-bottom: 6px; font-size: 16px; line-height: 1.2; }
-.touch .pips { justify-content: flex-end; }
-.touch .pips i { height: 13px; }
-
-@media (orientation: portrait) {
-  .touch .vitals { width: min(300px, 62vw); }
-  .touch .objective { top: calc(var(--top) + 52px); inset-inline: var(--left) auto; text-align: left; }
-  .touch .pips { justify-content: flex-start; }
-  .touch .pad .dial, .touch .stick { margin-bottom: 14px; }
-  .touch .stick { margin-top: -14px; }
-}
-/* Num tablet as mãos seguram os lados, mais acima, e há espaço para botões maiores. */
-@media (min-width: 700px) and (min-height: 600px) {
-  .touch .pad .attack { --size: 116px; right: calc(var(--right) + 18px); bottom: calc(var(--bottom) + 9vh); }
-  .touch .pad .dodge { --size: 84px; right: calc(var(--right) + 156px); bottom: calc(var(--bottom) + 8vh); }
-  .touch .pad .rewind { --size: 78px; right: calc(var(--right) + 26px); bottom: calc(var(--bottom) + 9vh + 140px); }
-  .touch .stick { translate: calc(var(--left) + 110px) calc(100dvh - var(--bottom) - 9vh - 60px); }
-}
-
-/* Ecrãs ------------------------------------------------------------------ */
-.screen {
-  position: absolute; inset: 0; pointer-events: auto; display: flex;
-  padding: max(20px, env(safe-area-inset-top)) clamp(20px, 6vw, 88px) max(20px, env(safe-area-inset-bottom));
-  padding-left: max(clamp(20px, 6vw, 88px), env(safe-area-inset-left));
-  padding-right: max(clamp(20px, 6vw, 88px), env(safe-area-inset-right));
-  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
-  background: linear-gradient(90deg, rgb(23 21 47 / 0.93) 0, rgb(23 21 47 / 0.72) 38%, transparent 72%);
-  animation: appear 0.35s ease-out;
-}
-/* Margens automáticas centram sem cortar o topo quando o conteúdo não cabe. */
-.sheet { margin-block: auto; }
-@keyframes appear { from { opacity: 0; } }
-.screen h1 { margin: 0; font: 400 clamp(38px, 6vw, 68px)/1.05 Marcellus, Georgia, serif; }
-.screen p { margin: 10px 0 0; max-width: 26em; font-size: 21px; color: var(--soft); text-wrap: pretty; }
-.screen.title h1 { font-size: clamp(64px, 12vw, 148px); }
-.screen.title h1 + p { margin: 0 0 14px; font: 400 clamp(22px, 3vw, 34px)/1.2 Marcellus, Georgia, serif; color: var(--gold); }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0; }
-button {
-  font: 700 20px/1 'Alegreya Sans', 'Segoe UI', sans-serif; padding: 15px 30px 16px; border: 0; cursor: pointer;
-  color: var(--ink); background: rgb(154 120 255 / 0.28); box-shadow: inset 0 0 0 1.5px var(--violet);
-}
-button:first-child { color: #241c3d; background: var(--gold); box-shadow: none; }
-button:hover { filter: brightness(1.12); }
-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
-dl { margin: 0; display: grid; gap: 7px; }
-dl div { display: grid; grid-template-columns: 8.4em 1fr; }
-dt { color: var(--gold); }
-dd { margin: 0; }
-.stats dd { font-weight: 700; font-variant-numeric: tabular-nums; }
-.screen .tip { padding-top: 18px; font-size: 19px; }
-#game:not(.touch) .for-touch, .touch .for-mouse, .turn-hint { display: none; }
-.for-touch .icon { width: 30px; height: 30px; }
-.for-touch div { grid-template-columns: 46px 1fr; align-items: center; }
-
-@media (max-height: 620px) {
-  .vitals { scale: 0.74; transform-origin: bottom; bottom: 14px; }
-  .objective { top: 10px; }
-  .objective p { margin-bottom: 4px; font-size: 17px; }
-  .actions { margin: 18px 0; }
-  .screen.title h1 { font-size: 72px; }
-}
-/* Telemóvel deitado: pouca altura e largura de sobra. */
-@media (max-height: 480px) and (min-width: 560px) {
-  .screen { background: linear-gradient(90deg, rgb(23 21 47 / 0.94) 0, rgb(23 21 47 / 0.8)); }
-  .sheet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 32px; align-items: center; width: 100%; }
-  .screen h1 { font-size: 38px; }
-  .screen.title h1 { font-size: 64px; }
-  .screen p { font-size: 18px; }
-  .screen .tip { padding-top: 10px; font-size: 17px; }
-  .sheet dl { font-size: 17px; line-height: 1.25; }
-}
-/* Telemóvel em pé. */
-@media (max-width: 559px) {
-  .screen { background: rgb(23 21 47 / 0.82); }
-  .sheet { width: 100%; }
-  .actions { flex-direction: column; }
-  .actions button { width: 100%; min-height: 58px; }
-}
-@media (orientation: portrait) and (max-width: 700px) {
-  .touch .turn-hint { display: flex; align-items: center; gap: 12px; margin-top: 20px; font-size: 18px; }
-  .turn-hint .icon { flex: none; width: 34px; height: 34px; color: var(--gold); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .screen, .vignette.hit, .bar.denied { animation: none; }
-}
+/* Corte entre cenas. */
+.veil { position: absolute; inset: 0; background: var(--ink); pointer-events: none; animation: unveil 0.9s ease-out forwards; }
+@keyframes unveil { 20% { opacity: 1; } to { opacity: 0; } }

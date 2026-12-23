@@ -3,6 +3,7 @@ import { STICK_RADIUS } from '../controls/stick.ts';
 import type { World } from '../world/world.ts';
 import { Dial, showDodge, showRewind } from './dial.ts';
 import { el } from './dom.ts';
+import { stickBase } from './engraving.ts';
 import { icon } from './icons.ts';
 import type { Projector } from './world-labels.ts';
 
@@ -19,10 +20,10 @@ export class TouchPad {
   readonly #projector: Projector;
   readonly #zone = control(el('div', 'stick-zone'), 'stick', 'Mover');
   readonly #knob = el('i');
-  readonly #stick = el('div', 'stick', this.#knob);
-  readonly #attack = new Dial('attack', icon('attack'));
-  readonly #dodge = new Dial('dodge', icon('dodge'));
-  readonly #rewind = new Dial('rewind', icon('rewind'));
+  readonly #stick = el('div', 'stick', stickBase(), this.#knob);
+  readonly #attack = new Dial('attack');
+  readonly #dodge = new Dial('dodge');
+  readonly #rewind = new Dial('rewind');
   readonly #line = el('div', 'aim-line');
   readonly #mark = el('div', 'target-mark');
 

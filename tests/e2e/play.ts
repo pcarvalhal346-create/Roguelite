@@ -20,6 +20,16 @@ async function menus(): Promise<void> {
   await page.waitForTimeout(300);
   assert.equal((await state(page)).stats.time, paused.stats.time, 'em pausa o tempo não anda');
   await page.screenshot({ path: `${SHOTS}/pausa.png` });
+  // Só com o teclado: definições, tremor desligado, voltar, continuar.
+  for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(key);
+  const shake = page.getByRole('spinbutton', { name: 'Tremor da câmara' });
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await shake.getAttribute('aria-valuetext'), 'Desligado');
+  assert.equal(await page.evaluate(() => (window as any).lucius.view.camera.shakeScale), 0, 'a definição chega à câmara');
+  await page.screenshot({ path: `${SHOTS}/definicoes.png` });
+  await page.keyboard.press('Escape');
+  assert.equal((await state(page)).mode, 'paused', 'Esc nas definições volta à pausa, e não ao jogo');
   await page.getByRole('button', { name: 'Continuar' }).click();
   assert.equal((await state(page)).mode, 'playing');
 
@@ -76,18 +86,21 @@ async function phone(width: number, height: number): Promise<void> {
   const start = await state(page);
   await touch('touchStart', [1, width * 0.2, height * 0.72]);
   await touch('touchMove', stick);
-  await page.waitForTimeout(700);
-  const walked = await state(page);
-  assert.ok(Math.hypot(walked.pos.x - start.pos.x, walked.pos.z - start.pos.z) > 1, 'o manípulo move Lucius');
+  await page.waitForFunction(
+    (from: any) => {
+      const { pos } = (window as any).lucius.world.player;
+      return Math.hypot(pos.x - from.x, pos.z - from.z) > 1;
+    },
+    start.pos,
+    { timeout: 10000 },
+  );
 
   await touch('touchStart', stick, [2, ...(await centre('attack'))]);
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => (window as any).lucius.world.stats.shots > 0, null, { timeout: 10000 });
   await page.screenshot({ path: `${SHOTS}/telemovel-${width}x${height}.png` });
-  assert.ok((await state(page)).stats.shots > 0, 'ataca enquanto anda');
   await touch('touchEnd', stick);
   await touch('touchStart', stick, [3, ...(await centre('rewind'))]);
-  await page.waitForTimeout(200);
-  assert.ok((await state(page)).rewindCooldown > 0, 'o botão usa o Rewind');
+  await page.waitForFunction(() => (window as any).lucius.world.player.rewindCooldown > 0, null, { timeout: 10000 });
   await touch('touchEnd');
   await touch('touchStart', [4, ...(await centre('pause'))]);
   await touch('touchEnd');
@@ -99,6 +112,14 @@ async function phone(width: number, height: number): Promise<void> {
     const box = await button.boundingBox();
     if (box) assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
   }
+  await page.getByRole('button', { name: 'Definições' }).tap();
+  await page.waitForTimeout(500);
+  for (const control of await page.locator('.stop button, .stop input, .stop [role=spinbutton]').all()) {
+    const box = await control.boundingBox();
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, 'as definições cabem no ecrã');
+    assert.ok(box.height >= 40, 'as definições usam-se com o dedo');
+  }
+  await page.getByRole('button', { name: 'Voltar' }).tap();
   await page.getByRole('button', { name: 'Continuar' }).tap();
   assert.equal((await state(page)).mode, 'playing');
   await page.close();
@@ -119,8 +140,10 @@ async function soundSwitch(): Promise<void> {
   await page.keyboard.press('m');
   await audio('suspended');
   await page.reload();
-  assert.equal(await page.getByRole('button', { name: 'Som desligado' }).count(), 1, 'lembra-se de que o som estava desligado');
-  await page.getByRole('button', { name: 'Som desligado' }).click();
+  await page.getByRole('button', { name: 'Definições' }).click();
+  const sound = page.getByRole('spinbutton', { name: 'Som' });
+  assert.equal(await sound.getAttribute('aria-valuetext'), 'Desligado', 'lembra-se de que o som estava desligado');
+  await sound.click();
   await audio('running');
   await page.close();
   assert.deepEqual(problems, []);

@@ -1,28 +1,15 @@
+import type { Settings } from '../settings.ts';
 import type { RunStats } from '../world/world.ts';
 import { el } from './dom.ts';
-import { icon } from './icons.ts';
-
-type Row = [string | Node, string];
-
-const MOUSE_CONTROLS: Row[] = [
-  ['Botão direito', 'mover (clica ou mantém)'],
-  ['Botão esquerdo', 'atacar'],
-  ['Espaço', 'esquivar para o cursor; gasta mana'],
-  ['E', 'Rewind: voltar três segundos atrás; gasta mana'],
-  ['Esc', 'pausa'],
-  ['M', 'ligar e desligar o som'],
-];
-
-const touchControls = (): Row[] => [
-  [icon('move'), 'andar: pousa o polegar à esquerda e arrasta'],
-  [icon('attack'), 'atacar: mantém premido, ou arrasta para mirar'],
-  [icon('dodge'), 'esquivar para onde andas; gasta mana'],
-  [icon('rewind'), 'Rewind: voltar três segundos atrás; gasta mana'],
-];
+import { crown, logo, rule } from './engraving.ts';
+import { icon, type IconName } from './icons.ts';
+import { settingRows } from './settings-rows.ts';
+import { type Stop, Wheel, type WheelOptions } from './wheel.ts';
 
 const TIPS = [
   'Esquivar no último instante abranda o mundo.',
   'O Rewind devolve-te o lugar e a vida de há três segundos. A mana não volta.',
+  'A marca azul na barra de vida mostra a vida que o Rewind te devolve.',
   'Quando o contorno do ataque fica claro, a direção já não muda. É a altura de sair.',
   'Se um guarda investir contra um pilar, fica atordoado.',
   'Disparar abranda-te. Alterna entre atacar e andar.',
@@ -30,133 +17,263 @@ const TIPS = [
   'Fora de combate, a vida volta sozinha.',
 ];
 
-interface ScreenOptions {
+interface Command {
+  name: string;
+  text: string;
+  /** Teclas ou ícones, no computador e no telemóvel. */
+  keys: (string | IconName)[];
+  touch?: IconName;
+}
+
+const ICON_KEYS = new Set<string>(['mouseLeft', 'mouseRight']);
+
+const COMMANDS: Command[] = [
+  { name: 'Mover', text: 'Clica no chão, ou mantém premido.', keys: ['mouseRight'], touch: 'move' },
+  { name: 'Atacar', text: 'Lança estilhaços para o cursor.', keys: ['mouseLeft'], touch: 'attack' },
+  { name: 'Esquivar', text: 'No último instante, abranda o mundo.', keys: ['Espaço'], touch: 'dodge' },
+  { name: 'Rewind', text: 'Volta três segundos atrás.', keys: ['E'], touch: 'rewind' },
+  { name: 'Pausa', text: 'O tempo para, literalmente.', keys: ['Esc'] },
+  { name: 'Som', text: 'Liga e desliga em qualquer altura.', keys: ['M'] },
+];
+const TOUCH_TEXT: Record<string, string> = {
+  Mover: 'Pousa o polegar à esquerda e arrasta.',
+  Atacar: 'Mantém premido, ou arrasta para mirar.',
+  Esquivar: 'No último instante, abranda o mundo.',
+};
+
+interface Page {
   kind: string;
-  title: string;
-  lines?: string[];
-  extra?: Node[];
-  actions: { label: string; run: () => void }[];
+  /** Nome para quem ouve o ecrã em vez de o ver. */
+  label: string;
+  stops: Stop[];
+  wheel: WheelOptions;
+  /** O que fica fora do mostrador. */
+  around?: Node[];
+  hints?: [keys: string[], text: string][];
+  back?: () => void;
+  sideways?: (direction: number) => void;
+  onSelect?: (index: number) => void;
 }
 
-/** O que o botão do som precisa de saber. */
-interface SoundSwitch {
-  readonly muted: boolean;
-  onMuted: () => void;
-  toggle(): void;
+export interface PauseInfo {
+  zone: string;
+  fallen: number;
+  total: number;
+  time: number;
 }
 
-/** Ecrãs que param o jogo: título, pausa e fim. Só existe um de cada vez. */
+/** Tudo o que cobre o jogo: título, pausa, comandos, definições e fim. Só há uma página de cada vez. */
 export class Screens {
   readonly root = el('div', 'screens');
-  readonly #sound = el('button', 'sound');
+  onSound: (name: 'select' | 'click') => void = () => {};
+  readonly #settings: Settings;
+  readonly #wheel: Wheel;
+  readonly #page = el('div', 'page');
+  #current: Page | null = null;
   #tip = 0;
 
-  get open(): boolean {
-    return this.root.childElementCount > 0;
+  constructor(settings: Settings) {
+    this.#settings = settings;
+    this.#wheel = new Wheel(this.root);
+    this.#wheel.onSelect = (index) => {
+      this.onSound('select');
+      this.#current?.onSelect?.(index);
+    };
+    this.root.append(el('div', 'shade'), this.#wheel.root, this.#page);
+    this.root.setAttribute('role', 'dialog');
+    this.root.addEventListener('click', (e) => (e.target as Element).closest('button') && this.onSound('click'));
+    window.addEventListener('keydown', (e) => this.#key(e));
   }
 
-  /** O botão é um só, e passa de ecrã em ecrã. */
-  offerSound(sound: SoundSwitch): void {
-    const label = () => (this.#sound.textContent = sound.muted ? 'Som desligado' : 'Som ligado');
-    this.#sound.type = 'button';
-    this.#sound.addEventListener('click', () => sound.toggle());
-    sound.onMuted = label;
-    label();
+  get open(): boolean {
+    return this.#current !== null;
   }
 
   close(): void {
-    this.root.replaceChildren();
+    this.#current = null;
+    this.root.classList.remove('open');
+    // Fica até desaparecer, mas já não se pode usar.
+    this.root.inert = true;
+    (document.activeElement as HTMLElement | null)?.blur?.();
   }
 
-  title(start: () => void): void {
+  /** Volta uma página atrás. Devolve `false` se já está na primeira. */
+  back(): boolean {
+    if (!this.#current?.back) return false;
+    this.onSound('click');
+    this.#current.back();
+    return true;
+  }
+
+  title(start: () => void, record: number | null, selected = 0): void {
+    const again = (index: number) => () => this.title(start, record, index);
     this.#show({
       kind: 'title',
-      title: 'Lucius',
-      lines: ['Echoes of Time', 'Ontem havia aqui uma cidade. Hoje só eu me lembro dela.'],
-      extra: [controlsList(), turnHint()],
-      actions: [{ label: 'Começar', run: start }],
+      label: 'Lucius — Echoes of Time',
+      stops: [
+        option('Começar', start),
+        option('Comandos', () => this.#commands(again(1))),
+        option('Definições', () => this.#options(again(2))),
+      ],
+      wheel: { pitch: 62, at: 0.66, selected },
+      around: [
+        el('header', 'brand', logo(), el('p', 'subtitle', 'Echoes of Time')),
+        el('p', 'epigraph', record ? `Melhor tempo: ${clock(record)}` : 'Ontem havia aqui uma cidade. Hoje só eu me lembro dela.'),
+      ],
+      hints: [[['↑', '↓'], 'Escolher'], [['Enter'], 'Confirmar']],
     });
   }
 
-  pause(resume: () => void, restart: () => void): void {
+  pause(info: PauseInfo, actions: { resume(): void; restart(): void; leave(): void }, selected = 0): void {
+    const again = (index: number) => () => this.pause(info, actions, index);
     this.#show({
       kind: 'pause',
-      title: 'Pausa',
-      extra: [controlsList(), turnHint(), this.#nextTip()],
-      actions: [{ label: 'Continuar', run: resume }, { label: 'Recomeçar', run: restart }],
-    });
-  }
-
-  defeat(restart: () => void): void {
-    this.#show({
-      kind: 'end',
-      title: 'O tempo recua',
-      lines: ['Ninguém se vai lembrar desta tentativa, exceto tu.'],
-      extra: [this.#nextTip()],
-      actions: [{ label: 'Tentar de novo', run: restart }],
-    });
-  }
-
-  victory(stats: RunStats, restart: () => void): void {
-    const minutes = Math.floor(stats.time / 60);
-    const seconds = Math.floor(stats.time % 60);
-    const accuracy = stats.shots ? Math.round((stats.hits / stats.shots) * 100) : 0;
-    this.#show({
-      kind: 'end',
-      title: 'Atravessas a Fratura',
-      lines: ['Do outro lado, a cidade ainda tem nome.'],
-      extra: [
-        pairs('stats', [
-          ['Tempo', `${minutes}:${String(seconds).padStart(2, '0')}`],
-          ['Dano sofrido', String(stats.damageTaken)],
-          ['Golpes evitados', String(stats.evaded)],
-          ['Pontaria', `${accuracy}%`],
-        ]),
+      label: 'Pausa',
+      stops: [
+        option('Continuar', actions.resume),
+        option('Comandos', () => this.#commands(again(1))),
+        option('Definições', () => this.#options(again(2))),
+        option('Recomeçar', actions.restart),
+        option('Sair para o título', actions.leave),
       ],
-      actions: [{ label: 'Jogar outra vez', run: restart }],
+      wheel: { pitch: 58, at: 0.54, selected },
+      around: [
+        heading('Pausa'),
+        el(
+          'aside',
+          'journal',
+          el('h2', '', info.zone),
+          rule(),
+          el('p', 'figures', el('span', '', `${info.fallen} de ${info.total} guardas derrotados`), el('span', '', clock(info.time))),
+          el('p', 'tip', this.#nextTip()),
+        ),
+      ],
+      hints: [[['↑', '↓'], 'Escolher'], [['Enter'], 'Confirmar'], [['Esc'], 'Continuar']],
     });
   }
 
-  #nextTip(): HTMLElement {
-    const tip = el('p', 'tip', TIPS[this.#tip % TIPS.length]!);
-    this.#tip++;
-    return tip;
+  defeat(actions: { restart(): void; leave(): void }): void {
+    this.#end('defeat', 'O tempo recua', 'Ninguém se vai lembrar desta tentativa, exceto tu.', [el('p', 'tip', this.#nextTip())], [
+      option('Tentar de novo', actions.restart),
+      option('Sair para o título', actions.leave),
+    ]);
   }
 
-  #show({ kind, title, lines = [], extra = [], actions }: ScreenOptions): void {
-    const buttons = actions.map(({ label, run }) => {
-      const button = el('button', '', label);
-      button.type = 'button';
-      button.addEventListener('click', run);
-      return button;
-    });
-    buttons.push(this.#sound);
-    const panel = el(
-      'section',
-      `screen ${kind}`,
-      // Num ecrã baixo as duas partes ficam lado a lado; num alto, uma por baixo da outra.
-      el(
-        'div',
-        'sheet',
-        el('div', '', el('h1', '', title), ...lines.map((line) => el('p', '', line)), el('div', 'actions', ...buttons)),
-        el('div', '', ...extra),
-      ),
+  victory(stats: RunStats, record: boolean, actions: { restart(): void; leave(): void }): void {
+    const accuracy = stats.shots ? Math.round((stats.hits / stats.shots) * 100) : 0;
+    const figure = (name: string, value: string, note = '') => el('div', '', el('dt', '', name), el('dd', '', value), note && el('small', '', note));
+    const results = el(
+      'dl',
+      'results',
+      figure('Tempo', clock(stats.time), record ? 'Novo recorde' : ''),
+      figure('Dano sofrido', String(stats.damageTaken)),
+      figure('Golpes evitados', String(stats.evaded)),
+      figure('Pontaria', `${accuracy}%`),
     );
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', title);
-    this.root.replaceChildren(panel);
-    // Com os dedos não há foco para mostrar, e o contorno só confundia.
-    if (!panel.closest('.touch')) buttons[0]?.focus({ preventScroll: true });
+    this.#end('victory', 'Atravessas a Fratura', 'Do outro lado, a cidade ainda tem nome.', [results], [
+      option('Jogar outra vez', actions.restart),
+      option('Sair para o título', actions.leave),
+    ]);
+  }
+
+  #end(kind: string, title: string, line: string, extra: Node[], stops: Stop[]): void {
+    const list = el('div', 'choices', ...stops.map(({ node }) => node));
+    this.#show({
+      kind: `end ${kind}`,
+      label: title,
+      // Sem mostrador ao lado: aqui o mostrador é a moldura.
+      stops: [],
+      wheel: { pitch: 0, at: 0.5 },
+      around: [el('section', 'finale', el('div', 'medal', crown(), el('h1', '', title)), el('p', 'line', line), ...extra, list)],
+      hints: [[['←', '→'], 'Escolher'], [['Enter'], 'Confirmar']],
+    });
+    stops.forEach(({ focus }) => focus!.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && document.activeElement !== focus && focus!.focus()));
+    stops.forEach(({ focus }) => focus!.addEventListener('focus', () => this.onSound('select')));
+    if (!this.#touch) (stops[0]!.focus as HTMLElement).focus({ preventScroll: true });
+  }
+
+  #commands(back: () => void): void {
+    const touch = this.#touch;
+    const rows = COMMANDS.filter((command) => !touch || command.touch).map(({ name, text, keys, touch: glyph }) => {
+      const marks = touch ? [icon(glyph!)] : keys.map((key) => (ICON_KEYS.has(key) ? icon(key as IconName) : el('kbd', '', key)));
+      return { node: el('div', 'command', el('span', 'keys', ...marks), el('span', 'name', name), el('span', 'text', (touch && TOUCH_TEXT[name]) || text)) };
+    });
+    this.#show({
+      kind: 'commands',
+      label: 'Comandos',
+      stops: [...rows, option('Voltar', back)],
+      wheel: { pitch: 62, at: 0.55 },
+      around: [heading('Comandos'), el('p', 'help turn-hint', icon('turn'), 'Deitado vês mais do campo de batalha.')],
+      hints: [[['Esc'], 'Voltar']],
+      back,
+    });
+  }
+
+  #options(back: () => void): void {
+    const rows = settingRows(this.#settings, this.#touch);
+    const help = el('p', 'help');
+    const explain = (index: number) => (help.textContent = rows[index]?.help ?? '');
+    this.#show({
+      kind: 'options',
+      label: 'Definições',
+      stops: [...rows, option('Voltar', back)],
+      wheel: { pitch: 58, at: 0.55 },
+      around: [heading('Definições'), help],
+      hints: [[['↑', '↓'], 'Escolher'], [['←', '→'], 'Alterar'], [['Esc'], 'Voltar']],
+      back,
+      onSelect: explain,
+      sideways: (direction) => {
+        rows[this.#wheel.selected]?.step(direction);
+        this.onSound('select');
+      },
+    });
+    explain(0);
+  }
+
+  get #touch(): boolean {
+    return this.root.closest('.touch') !== null;
+  }
+
+  #nextTip(): string {
+    return TIPS[this.#tip++ % TIPS.length]!;
+  }
+
+  #show(page: Page): void {
+    this.#current = page;
+    this.root.inert = false;
+    this.root.className = `screens open ${page.kind}`;
+    this.root.setAttribute('aria-label', page.label);
+    const hints = el('footer', 'hints', ...(page.hints ?? []).map(([keys, text]) => el('span', '', ...keys.map((key) => el('kbd', '', key)), text)));
+    this.#page.replaceChildren(...(page.around ?? []), hints);
+    this.#wheel.show(page.stops, page.wheel);
+  }
+
+  #key(e: KeyboardEvent): void {
+    if (!this.#current || e.ctrlKey || e.metaKey || e.altKey) return;
+    const sideways = { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyD: 1 }[e.code];
+    if (this.#current.stops.length === 0) {
+      // Nos ecrãs de fim as opções estão lado a lado.
+      const buttons = [...this.#page.querySelectorAll('button')];
+      const step = sideways ?? { ArrowUp: -1, ArrowDown: 1 }[e.code];
+      if (!step) return;
+      const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      buttons[(at + step + buttons.length) % buttons.length]!.focus();
+    } else if (sideways && this.#current.sideways) this.#current.sideways(sideways);
+    else if (!this.#wheel.key(e.code)) return;
+    e.preventDefault();
   }
 }
 
-/** Vão as duas listas: o CSS mostra a do aparelho em uso, que pode mudar com o ecrã aberto. */
-const controlsList = (): HTMLElement =>
-  el('div', '', pairs('controls for-mouse', MOUSE_CONTROLS), pairs('controls for-touch', touchControls()));
+function option(label: string, run: () => void): Stop {
+  const button = el('button', 'option', el('span', '', label));
+  button.type = 'button';
+  button.addEventListener('click', run);
+  return { node: button, focus: button };
+}
 
-/** Só aparece num telemóvel em pé. É um conselho: em pé também se joga. */
-const turnHint = (): HTMLElement => el('p', 'turn-hint', icon('turn'), 'Deitado vês mais do campo de batalha.');
+const heading = (text: string): HTMLElement => el('h1', 'heading', text);
 
-function pairs(className: string, rows: Row[]): HTMLElement {
-  return el('dl', className, ...rows.map(([name, value]) => el('div', '', el('dt', '', name), el('dd', '', value))));
+export function clock(time: number): string {
+  const seconds = Math.floor(time);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }

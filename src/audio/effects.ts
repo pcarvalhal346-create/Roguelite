@@ -230,6 +230,11 @@ export const effects: Record<EffectName, Recipe> = {
     }
   },
 
+  /** O ponteiro do menu a passar por uma opção. */
+  select(v) {
+    tick(v, 0, 0.5, true);
+  },
+
   click(v) {
     tick(v, 0, 0.7);
     v.tone({ at: 0.004, from: A5, decay: 0.07, gain: 0.16 });

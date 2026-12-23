@@ -1,0 +1,77 @@
+#game:not(.touch) .pad, #game:not(.playing) .pad { display: none; }
+.pad { pointer-events: auto; touch-action: none; }
+.stick-zone { position: absolute; inset: 0 50% 0 0; }
+
+.stick {
+  position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0.6;
+  translate: calc(var(--left) + 76px) calc(100dvh - var(--bottom) - 82px);
+}
+.stick-base { position: absolute; width: calc(var(--radius) * 2); left: calc(var(--radius) * -1); top: calc(var(--radius) * -1); }
+.stick-base .fine { stroke-width: 0.8; }
+.stick i {
+  position: absolute; z-index: 1; inset: -24px; border-radius: 50%;
+  background: radial-gradient(circle at 42% 30%, #6d5fc4, #2c2560 55%, #15112e);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px #c08f47, 0 0 0 5.5px var(--ink), 0 4px 10px rgb(11 9 25 / 0.6);
+}
+.stick.held { opacity: 1; }
+
+/* Os botões ficam num arco à volta do ataque, ao alcance do polegar sem o levantar da base. */
+.pad .dial, .pause-button { position: absolute; display: grid; place-items: center; touch-action: none; }
+/* Área de toque maior do que o desenho: no meio de um combate ninguém olha para o polegar. */
+.pad .dial::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
+.pad .dial.held { scale: 0.93; filter: brightness(1.35); }
+.pad .attack { --size: 104px; right: calc(var(--right) + 4px); bottom: calc(var(--bottom) + 4px); }
+.pad .attack .icon { translate: var(--nudge, 0 0); }
+.pad .dodge { --size: 76px; right: calc(var(--right) + 120px); bottom: calc(var(--bottom) - 2px); }
+.pad .rewind { --size: 72px; right: calc(var(--right) + 10px); bottom: calc(var(--bottom) + 122px); }
+
+.pause-button { top: calc(var(--top) - 6px); right: calc(var(--right) - 6px); width: 56px; height: 56px; color: var(--brass-light); }
+.pause-button::before {
+  content: ''; position: absolute; inset: 7px; border-radius: 50%; background: rgb(11 9 25 / 0.66); border: 1.5px solid #c08f47;
+}
+.pause-button .icon { position: relative; width: 24px; height: 24px; }
+
+.aim-line, .target-mark { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+.aim-line.on, .target-mark.on { visibility: visible; }
+.aim-line { transform-origin: 0 0; }
+.aim-line::before {
+  content: ''; position: absolute; inset: -3px 6px -3px 22px; background: linear-gradient(90deg, transparent, var(--brass-light));
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+.aim-line::after {
+  content: ''; position: absolute; right: -4px; top: -7px; width: 14px; height: 14px; background: var(--brass-light);
+  clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%);
+}
+.target-mark::before {
+  content: ''; position: absolute; left: -9px; top: -24px; width: 18px; height: 13px; background: var(--brass-light);
+  clip-path: polygon(0 0, 50% 30%, 100% 0, 50% 100%); filter: drop-shadow(0 1px 1px var(--ink));
+}
+
+/* Em baixo estão os polegares: vida e mana sobem, e o medalhão passa a ser o próprio botão. */
+.touch .vitals {
+  scale: none; translate: none; inset: calc(var(--top) + 2px) auto auto var(--left);
+  flex-direction: column; align-items: flex-start; gap: 5px;
+}
+.touch .dials { display: none; }
+.touch .vital { width: min(246px, 34vw); }
+.touch .vital.mana { width: min(212px, 29vw); }
+.touch .vital.life .gauge { scale: none; }
+.touch .vital b { inset: 50% auto auto 9px; translate: 0 -50%; font-size: 17px; -webkit-text-stroke: 3px rgb(11 9 25 / 0.85); paint-order: stroke fill; text-shadow: none; }
+.touch .guards { top: calc(var(--top) + 1px); }
+.touch .indices { width: min(190px, 27vw); }
+
+@media (orientation: portrait) {
+  .touch .vital { width: min(270px, 58vw); }
+  .touch .vital.mana { width: min(232px, 50vw); }
+  .touch .guards { inset: calc(var(--top) + 60px) auto auto var(--left); }
+  .touch .indices { width: 170px; }
+  .touch .pad .dial, .touch .stick { margin-bottom: 14px; }
+  .touch .stick { margin-top: -14px; }
+}
+/* Num tablet as mãos seguram os lados, mais acima, e há espaço para botões maiores. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .touch .pad .attack { --size: 122px; right: calc(var(--right) + 18px); bottom: calc(var(--bottom) + 9vh); }
+  .touch .pad .dodge { --size: 90px; right: calc(var(--right) + 156px); bottom: calc(var(--bottom) + 8vh); }
+  .touch .pad .rewind { --size: 84px; right: calc(var(--right) + 26px); bottom: calc(var(--bottom) + 9vh + 140px); }
+  .touch .stick { translate: calc(var(--left) + 110px) calc(100dvh - var(--bottom) - 9vh - 60px); }
+}

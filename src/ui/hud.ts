@@ -1,73 +1,134 @@
 import type { World } from '../world/world.ts';
 import { Dial, showDodge, showRewind } from './dial.ts';
 import { el, replay } from './dom.ts';
+import { engrave, gauge, rule } from './engraving.ts';
+import type { Projector } from './world-labels.ts';
 
-class Bar {
+/** Vida ou mana, num ponteiro que se esvazia. */
+class Gauge {
   readonly root: HTMLElement;
-  readonly #fill = el('i', 'fill');
-  readonly #lag = el('i', 'lag');
   readonly #value = el('b');
-  #shown = -1;
+  #shown = '';
 
-  constructor(kind: string, label: string) {
-    this.root = el('div', `bar ${kind}`, this.#lag, this.#fill, this.#value);
+  constructor(kind: 'life' | 'mana', label: string) {
+    this.root = el('div', `vital ${kind}`, gauge(kind), this.#value);
     this.root.setAttribute('role', 'meter');
     this.root.setAttribute('aria-label', label);
   }
 
-  set(value: number, max: number): void {
-    const shown = Math.ceil(value);
+  /** `past` é o valor que o Rewind devolve, quando devolve alguma coisa. */
+  set(value: number, max: number, past = 0): void {
+    const shown = `${Math.ceil(value)} ${Math.ceil(past)} ${max}`;
     if (shown === this.#shown) return;
     this.#shown = shown;
-    const scale = `scaleX(${value / max})`;
-    this.#fill.style.transform = scale;
-    this.#lag.style.transform = scale;
-    this.#value.textContent = String(shown);
-    this.root.setAttribute('aria-valuenow', String(shown));
+    this.root.style.setProperty('--share', (Math.ceil(value) / max).toFixed(3));
+    this.root.style.setProperty('--past', (past / max).toFixed(3));
+    this.root.classList.toggle('echoed', past > value + 1);
+    this.#value.textContent = String(Math.ceil(value));
+    this.root.setAttribute('aria-valuenow', String(Math.ceil(value)));
     this.root.setAttribute('aria-valuemax', String(max));
   }
 }
 
-/** Vida, mana, esquiva, Rewind e objetivo. */
+/** Índices num arco de mostrador, um por guarda. */
+const ARC = { radius: 520, step: 1.9 };
+
+function indices(count: number): SVGSVGElement {
+  const half = ((count - 1) * ARC.step) / 2;
+  const batons = Array.from({ length: count }, (_, i) => `<path transform="rotate(${i * ARC.step - half})" d="M-2.6 -${ARC.radius}h5.2l-1.4 17-1.2 3-1.2-3Z"/>`).join('');
+  const edge = half + ARC.step * 0.9;
+  const arc = (r: number) => {
+    const x = Math.sin((edge * Math.PI) / 180) * r;
+    const y = -Math.cos((edge * Math.PI) / 180) * r;
+    return `M${-x} ${y}A${r} ${r} 0 0 1 ${x} ${y}`;
+  };
+  const width = Math.sin((edge * Math.PI) / 180) * ARC.radius * 2 + 40;
+  return engrave(
+    `${-width / 2} -${ARC.radius + 12} ${width} 44`,
+    'indices',
+    `<path d="${arc(ARC.radius + 7)}" class="band"/><path d="${arc(ARC.radius - 9)}" class="plate"/><g class="batons">${batons}</g>`,
+  );
+}
+
+/** Folga entre a borda do ecrã e o ponteiro que indica a saída. */
+const EDGE = 74;
+
+/** O que o jogador precisa de ver a jogar: vida, mana, habilidades, guardas que faltam e para onde ir. */
 export class Hud {
   readonly root: HTMLElement;
-  readonly #health = new Bar('health', 'Vida');
-  readonly #mana = new Bar('mana', 'Mana');
-  readonly #dodge = new Dial('dodge', el('span', 'hand'), el('span', 'key', 'Espaço'));
-  readonly #rewind = new Dial('rewind', el('span', 'hand'), el('span', 'key', 'E'));
-  readonly #goal = el('p');
-  readonly #pips = el('div', 'pips');
+  readonly #projector: Projector;
+  readonly #life = new Gauge('life', 'Vida');
+  readonly #mana = new Gauge('mana', 'Mana');
+  readonly #dodge = new Dial('dodge', el('kbd', '', 'Espaço'));
+  readonly #rewind = new Dial('rewind', el('kbd', '', 'E'));
+  readonly #guards = el('div', 'guards');
+  readonly #banner = el('div', 'banner');
   readonly #vignette = el('div', 'vignette');
+  readonly #compass = el('div', 'compass', engrave('-20 -20 40 40', '', '<path d="M17 0-7 -10-2 0-7 10Z" fill="url(#brass)" stroke="#0b0919" stroke-width="2.4" paint-order="stroke"/>'));
+  #fallen = -1;
 
-  constructor() {
+  constructor(projector: Projector) {
+    this.#projector = projector;
     this.root = el(
       'div',
       'hud',
       this.#vignette,
-      el('div', 'objective', this.#goal, this.#pips),
-      el('div', 'vitals', this.#health.root, el('div', 'dials', this.#dodge.root, this.#rewind.root), this.#mana.root),
+      this.#guards,
+      this.#banner,
+      this.#compass,
+      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#dodge.root, this.#rewind.root), this.#mana.root),
     );
   }
 
   attach(world: World): void {
-    this.#pips.replaceChildren(...Array.from({ length: world.enemyTotal }, () => el('i')));
+    this.#fallen = -1;
+    this.#guards.replaceChildren(...(world.enemyTotal ? [indices(world.enemyTotal)] : []));
+    this.#banner.replaceChildren();
     this.#vignette.classList.remove('hit');
     world.events.on('playerHurt', () => replay(this.#vignette, 'hit'));
     world.events.on('manaDenied', () => replay(this.#mana.root, 'denied'));
+    world.events.on('zoneCleared', () => this.announce('A Fratura abriu-se', 'Atravessa-a.'));
+  }
+
+  /** Título grande que aparece e desaparece sozinho. */
+  announce(title: string, line: string): void {
+    this.#banner.replaceChildren(el('h2', '', title), rule(), el('p', '', line));
+    replay(this.#banner, 'on');
   }
 
   update(world: World): void {
     const { player } = world;
-    this.#health.set(player.health, player.config.maxHealth);
+    const { rewind, maxHealth } = player.config;
+    const canRewind = player.alive && player.rewindCooldown <= 0 && player.mana >= rewind.manaCost;
+    this.#life.set(player.health, maxHealth, canRewind ? player.echo?.health : 0);
     this.#mana.set(player.mana, player.config.maxMana);
+    const low = player.alive && player.health <= maxHealth * 0.3;
+    this.#life.root.classList.toggle('low', low);
+    this.#vignette.classList.toggle('low', low);
 
     showDodge(this.#dodge, world);
     showRewind(this.#rewind, world);
-    this.#vignette.classList.toggle('low', player.alive && player.health <= player.config.maxHealth * 0.3);
+    this.#showGuards(world);
+    this.#showWay(world);
+  }
 
+  #showGuards(world: World): void {
     const fallen = world.enemyTotal - world.enemiesLeft;
-    [...this.#pips.children].forEach((pip, i) => pip.classList.toggle('out', i < fallen));
-    const goal = world.cleared ? 'A Fratura abriu-se. Atravessa-a.' : 'Derrota os guardas e chega à Fratura';
-    if (this.#goal.textContent !== goal) this.#goal.textContent = goal;
+    if (fallen === this.#fallen) return;
+    this.#fallen = fallen;
+    this.#guards.querySelectorAll('.batons path').forEach((baton, i) => baton.classList.toggle('out', i < fallen));
+    this.#guards.classList.toggle('done', world.cleared);
+  }
+
+  /** Com a saída aberta e fora do ecrã, um ponteiro na borda diz para que lado fica. */
+  #showWay(world: World): void {
+    const { clientWidth: width, clientHeight: height } = this.root;
+    const { x, y } = this.#projector.worldToScreen(world.zone.exit, 1);
+    const hidden = world.cleared && world.phase === 'playing' && (x < EDGE || y < EDGE || x > width - EDGE || y > height - EDGE);
+    this.#compass.classList.toggle('on', hidden);
+    if (!hidden) return;
+    const [dx, dy] = [x - width / 2, y - height / 2];
+    const share = Math.min((width / 2 - EDGE) / Math.abs(dx), (height / 2 - EDGE) / Math.abs(dy));
+    this.#compass.style.transform = `translate(${(width / 2 + dx * share).toFixed(1)}px, ${(height / 2 + dy * share).toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
   }
 }

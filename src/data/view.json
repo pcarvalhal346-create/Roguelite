@@ -9,6 +9,12 @@
     "aimLookAhead": 0.13,
     "maxLookAhead": 1.8
   },
+  "title": {
+    "player": { "x": -25.7, "z": -26.6, "facing": 0.62 },
+    "yaw": 45, "pitch": 20, "sway": 1.6, "breath": 0.12,
+    "wide": { "x": -29, "y": 3.1, "z": -31, "halfHeight": 5.7, "right": -3.4, "up": 0 },
+    "tall": { "x": -29, "y": 3.1, "z": -31, "halfWidth": 5.3, "right": 0.3, "up": -3.4 }
+  },
   "quality": {
     "high": { "pixelRatio": 2, "shadowMap": 2048, "grass": 1, "bloom": true },
     "medium": { "pixelRatio": 1.4, "shadowMap": 1536, "grass": 0.6, "bloom": true },

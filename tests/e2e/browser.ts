@@ -42,7 +42,7 @@ export async function open(width: number, height: number, touch = false): Promis
     if (['error', 'warning'].includes(m.type()) && !m.text().includes('GPU stall')) problems.push(m.text());
   });
   await page.addInitScript(watchAudio);
-  await page.goto(`http://localhost:${PORT}/?debug`);
+  await page.goto(`http://localhost:${PORT}/?debug&quality=low`);
   await page.getByRole('button', { name: 'Começar' })[touch ? 'tap' : 'click']();
   return { page, problems };
 }

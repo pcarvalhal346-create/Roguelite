@@ -23,7 +23,7 @@ const SUN_OFFSET = { x: -5, y: 24, z: 19 };
 const OFFSCREEN = 3;
 const GHOST_INTERVAL = 0.05;
 /** Velocidade com que a cor do mundo muda quando ele abranda ou acaba. */
-const MOOD_SPEED = { slow: 14, back: 5, grey: 1.6 };
+const MOOD_SPEED = { slow: 14, back: 5, grey: 1.6, stop: 9 };
 
 /** Desenha um `World`. Lê o estado e ouve os eventos; nunca altera nada na simulação. */
 export class GameView {
@@ -97,6 +97,7 @@ export class GameView {
   }
 
   set qualityChoice(choice: QualityChoice) {
+    if (choice === this.quality.choice) return;
     this.quality.choice = choice;
     this.#applyQuality();
   }
@@ -116,8 +117,11 @@ export class GameView {
     shadow.map = null;
   }
 
-  /** `dt` é 0 em pausa: a cena continua visível mas nada se mexe. */
-  render(alpha: number, dt: number, aim: Vec2 | null): void {
+  /**
+   * `dt` é 0 em pausa: a cena continua visível mas nada se mexe. `frameDt` é o tempo real,
+   * para a cor poder mudar mesmo com o mundo parado.
+   */
+  render(alpha: number, dt: number, frameDt: number, aim: Vec2 | null, stopped = false): void {
     this.#time += dt;
     const { player } = this.#world;
     this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
@@ -149,15 +153,17 @@ export class GameView {
     this.camera.update(this.#player.position, aim, dt);
     this.#zone.update(this.#time, dt, this.#player.position, this.#world.cleared);
     this.#followWithSun(this.#player.position);
-    this.#setMood(dt);
+    this.#setMood(frameDt, stopped);
     this.#post.render(this.#scene, this.camera.camera);
   }
 
-  #setMood(dt: number): void {
+  #setMood(dt: number, stopped: boolean): void {
     const post = this.#post;
     const slowed = this.#world.slowLeft > 0;
     post.slow += ((slowed ? 1 : 0) - post.slow) * damp(slowed ? MOOD_SPEED.slow : MOOD_SPEED.back, dt);
-    post.grey += ((this.#world.player.alive ? 0 : 0.85) - post.grey) * damp(MOOD_SPEED.grey, dt);
+    // O tempo parado não tem cor.
+    const grey = stopped ? 0.8 : this.#world.player.alive ? 0 : 0.85;
+    post.grey += (grey - post.grey) * damp(stopped || this.#world.player.alive ? MOOD_SPEED.stop : MOOD_SPEED.grey, dt);
   }
 
   positionOf(enemy: Enemy): Vec2 {

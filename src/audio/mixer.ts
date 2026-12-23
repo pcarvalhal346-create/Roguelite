@@ -192,6 +192,15 @@ export class Mixer {
     this.#master.gain.setTargetAtTime(master ? 1 : 0, this.ctx.currentTime, FADE);
   }
 
+  /** Volumes escolhidos pelo jogador, por cima da mistura. */
+  setVolumes(music: number, effects: number): void {
+    // Ao quadrado: a meio da escala deve soar a metade.
+    const share: Record<Bus, number> = { music: music ** 2, world: effects ** 2, player: effects ** 2, ui: effects ** 2 };
+    for (const bus of Object.keys(share) as Bus[]) {
+      this.buses[bus].gain.setTargetAtTime(data.buses[bus] * share[bus], this.ctx.currentTime, FADE);
+    }
+  }
+
   #dismiss(voice: Voice, fade?: number): void {
     voice.stop(this.ctx.currentTime, fade);
     this.#leaving.push(voice);
