@@ -66,16 +66,18 @@ export class Wheel {
 
   select(index: number, quiet = false): void {
     if (quiet) this.#index = -1;
-    this.#stops[index]?.focus?.focus({ preventScroll: true });
+    // Dentro de outra página, o navegador recusa o foco enquanto ninguém lhe tocar.
+    if (document.hasFocus()) this.#stops[index]?.focus?.focus({ preventScroll: true });
     this.#mark(index, quiet);
   }
 
-  /** Setas, início e fim. Devolve `true` se a tecla era para aqui. */
+  /** Setas, início, fim, e Enter quando o foco se perdeu com um clique no fundo. Devolve `true` se a tecla era para aqui. */
   key(code: string): boolean {
     const step = { ArrowUp: -1, ArrowDown: 1, KeyW: -1, KeyS: 1 }[code];
     const usable = this.#stops.flatMap(({ focus }, i) => (focus ? [i] : []));
     if (code === 'Home') this.select(usable[0]!);
     else if (code === 'End') this.select(usable.at(-1)!);
+    else if (code === 'Enter' && document.activeElement === document.body) this.#stops[this.#index]?.focus?.click();
     else if (step) this.select(usable[(usable.indexOf(this.#index) + step + usable.length) % usable.length]!);
     else return false;
     return true;

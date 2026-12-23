@@ -35,7 +35,11 @@ async function menus(): Promise<void> {
 
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   assert.equal((await state(page)).mode, 'paused', 'perder o foco pausa o jogo');
-  await page.keyboard.press('Escape');
+  // Um clique no fundo tira o foco ao menu; o Enter continua a valer.
+  await page.mouse.click(600, 60);
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+  await page.keyboard.press('Enter');
+  assert.equal((await state(page)).mode, 'playing', 'Enter escolhe o que o ponteiro marca');
 
   // Um clique direito leva Lucius ao ponto do chão que está debaixo do cursor.
   const goal = { x: 3, z: 0.5 };
