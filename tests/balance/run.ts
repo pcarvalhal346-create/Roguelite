@@ -18,6 +18,8 @@ function summarize(runs: RunResult[]): Record<string, string> {
     'dano sofrido': mean((r) => r.damageTaken).toFixed(0),
     pontaria: `${Math.round(mean((r) => (r.shots ? r.hits / r.shots : 0)) * 100)}%`,
     esquivas: mean((r) => r.dodges).toFixed(1),
+    perfeitas: mean((r) => r.perfect).toFixed(1),
+    rewinds: mean((r) => r.rewinds).toFixed(1),
     evitados: mean((r) => r.evaded).toFixed(1),
     'sem mana': mean((r) => r.denied).toFixed(1),
     'contra pilar': mean((r) => r.stuns).toFixed(1),

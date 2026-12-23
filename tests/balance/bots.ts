@@ -1,6 +1,7 @@
-import { isThreatened } from '../../src/combat/shapes.ts';
+import { flightTime, timeToHit } from '../../src/combat/imminence.ts';
+import { chooseTarget, escapeDirection, leadShot } from '../../src/controls/targeting.ts';
 import { add, distance, fromAngle, length, normalize, scale, sub, type Vec2, vec } from '../../src/core/math.ts';
-import type { Enemy } from '../../src/entities/enemy.ts';
+import type { ActiveAttack, Enemy } from '../../src/entities/enemy.ts';
 import type { PlayerIntent } from '../../src/entities/player.ts';
 import type { World } from '../../src/world/world.ts';
 
@@ -8,6 +9,8 @@ export type Bot = (world: World, dt: number) => PlayerIntent;
 
 /** Percurso até à saída, para os bots não ficarem presos nas curvas da rua. */
 const ROUTE: Vec2[] = [vec(0, -4), vec(0, -14), vec(-1, -22), vec(-10, -23.5), vec(-20, -24)];
+/** Até quando, em segundos, um jogador antecipa que um golpe lhe vai acertar. */
+const FORESIGHT = 1.4;
 
 export interface Skill {
   /** Segundos entre a telegrafia aparecer e o jogador reagir. */
@@ -16,86 +19,142 @@ export interface Skill {
   lapse: number;
   /** Erro de pontaria, em metros. */
   aimError: number;
-  dodges: boolean;
+  /** Esquiva quando faltam entre `min` e `max` segundos para o golpe chegar. Sem isto, nunca esquiva. */
+  dodgeAt?: [min: number, max: number];
   /** Afasta-se dos inimigos enquanto dispara? */
-  kites: boolean;
+  kites?: boolean;
   /** Sai das áreas de perigo a andar? */
-  sidesteps: boolean;
+  sidesteps?: boolean;
   /** Dispara? */
   attacks: boolean;
+  /** Vida perdida nos últimos três segundos que o leva a usar o Rewind. */
+  rewindAt?: number;
+  /** Joga com o manípulo e a mira automática do telemóvel. */
+  touch?: boolean;
 }
 
 export const SKILLS: Record<string, Skill> = {
-  'só corre': { reaction: 0.3, lapse: 0, aimError: 0, dodges: false, kites: false, sidesteps: false, attacks: false },
-  'parado a disparar': { reaction: 0.3, lapse: 0, aimError: 0.3, dodges: false, kites: false, sidesteps: false, attacks: true },
-  'recua a disparar': { reaction: 0.3, lapse: 0, aimError: 0.4, dodges: false, kites: true, sidesteps: false, attacks: true },
-  'principiante': { reaction: 0.45, lapse: 0.4, aimError: 0.6, dodges: true, kites: true, sidesteps: false, attacks: true },
-  'competente': { reaction: 0.3, lapse: 0.2, aimError: 0.35, dodges: true, kites: true, sidesteps: true, attacks: true },
-  'experiente': { reaction: 0.2, lapse: 0.06, aimError: 0.15, dodges: true, kites: true, sidesteps: true, attacks: true },
+  'só corre': { reaction: 0.3, lapse: 0, aimError: 0, attacks: false },
+  'parado a disparar': { reaction: 0.3, lapse: 0, aimError: 0.3, attacks: true },
+  'recua a disparar': { reaction: 0.3, lapse: 0, aimError: 0.4, kites: true, attacks: true },
+  'principiante': { reaction: 0.45, lapse: 0.4, aimError: 0.6, dodgeAt: [0.1, 0.5], kites: true, attacks: true },
+  'telemóvel': { reaction: 0.4, lapse: 0.3, aimError: 0, dodgeAt: [0.1, 0.4], kites: true, attacks: true, rewindAt: 45, touch: true },
+  'competente': { reaction: 0.3, lapse: 0.2, aimError: 0.35, dodgeAt: [0.08, 0.32], kites: true, sidesteps: true, attacks: true, rewindAt: 35 },
+  'experiente': { reaction: 0.2, lapse: 0.06, aimError: 0.15, dodgeAt: [0.06, 0.2], kites: true, sidesteps: true, attacks: true, rewindAt: 25 },
 };
+
+interface Threat {
+  from: Vec2;
+  blow: ActiveAttack;
+  /** Segundos até acertar. */
+  left: number;
+}
 
 export function createBot(skill: Skill, random: () => number): Bot {
   let waypoint = 0;
-  /** Quando é que cada golpe foi visto pela primeira vez. */
-  const seen = new WeakMap<object, number>();
   let time = 0;
+  let target: Enemy | null = null;
+  /** Quando é que cada golpe foi visto, e com quanta folga o jogador lhe vai fugir. */
+  const seen = new WeakMap<ActiveAttack, { at: number; dodgeAt: number }>();
 
-  const threats = (world: World): Enemy[] =>
-    world.enemies.filter((e) => {
-      if (!e.attack || e.attack.phase === 'recover') return false;
-      if (!seen.has(e.attack)) seen.set(e.attack, random() < skill.lapse ? Infinity : time);
-      return time - seen.get(e.attack)! >= skill.reaction;
-    });
+  const notice = (blow: ActiveAttack) => {
+    let memory = seen.get(blow);
+    if (!memory) {
+      const [min, max] = skill.dodgeAt ?? [0, 0];
+      memory = { at: random() < skill.lapse ? Infinity : time + skill.reaction, dodgeAt: min + random() * (max - min) };
+      seen.set(blow, memory);
+    }
+    return memory;
+  };
+
+  /** Golpes de que o jogador já se apercebeu e que o vão atingir, do mais próximo para o mais distante. */
+  const threats = (world: World): Threat[] => {
+    const all: Threat[] = [];
+    for (const enemy of world.enemies) {
+      if (!enemy.attack || enemy.attack.phase === 'recover') continue;
+      if (time < notice(enemy.attack).at) continue;
+      all.push({ from: enemy.pos, blow: enemy.attack, left: timeToHit(world, enemy, FORESIGHT) });
+    }
+    for (const arrow of world.projectiles) {
+      if (!arrow.blow || arrow.blow.touched || time < notice(arrow.blow).at) continue;
+      all.push({ from: arrow.pos, blow: arrow.blow, left: flightTime(world, arrow, FORESIGHT) });
+    }
+    return all.filter((t) => t.left < FORESIGHT).sort((a, b) => a.left - b.left);
+  };
 
   return (world, dt) => {
     time += dt;
-    const me = world.player.pos;
-    const intent: PlayerIntent = { moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, aim: add(me, vec(0, -1)) };
+    const { player } = world;
+    const me = player.pos;
+    const intent: PlayerIntent = {
+      moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, aim: add(me, vec(0, -1)),
+    };
+    /** Com o manípulo não há destinos, só direções. */
+    const walk = (to: Vec2) => {
+      if (skill.touch) intent.heading = distance(me, to) < 0.3 ? null : normalize(sub(to, me));
+      else intent.moveTo = to;
+    };
 
     const awake = world.enemies.filter((e) => e.alive && (e.engaged || distance(e.pos, me) < 11));
-    const target = awake.sort((a, b) => distance(a.pos, me) - distance(b.pos, me))[0];
+    const nearest = awake.sort((a, b) => distance(a.pos, me) - distance(b.pos, me))[0];
 
-    if (!target || !skill.attacks) {
+    if (!nearest || !skill.attacks) {
       const goal = ROUTE[waypoint] ?? world.zone.exit;
       if (distance(me, goal) < 1.2 && waypoint < ROUTE.length) waypoint++;
-      intent.moveTo = goal;
+      walk(goal);
       return intent;
     }
 
-    const away = normalize(sub(me, target.pos));
-    const gap = distance(me, target.pos);
+    const { rewind, dodge } = player.config;
+    if (skill.rewindAt && player.rewindCooldown <= 0 && player.mana >= rewind.manaCost && player.echo) {
+      const lost = player.echo.health - player.health;
+      if (lost >= skill.rewindAt || (lost > 10 && player.health < 30)) {
+        intent.rewind = true;
+        return intent;
+      }
+    }
 
-    for (const enemy of threats(world)) {
-      const { config, dir, phase, time: spent } = enemy.attack!;
-      if (!isThreatened(config, enemy.pos, dir, me, world.player.config.radius)) continue;
-      const left = config.windup - spent;
-      const toMe = sub(me, enemy.pos);
+    const [threat] = threats(world);
+    if (threat) {
+      const { config, dir } = threat.blow;
+      const toMe = sub(me, threat.from);
       const side = dir.x * toMe.z - dir.z * toMe.x >= 0 ? 1 : -1;
       const lateral = vec(-dir.z * side, dir.x * side);
-      // De uma investida sai-se para o lado; de um golpe de espada, para trás.
-      const escape = config.kind === 'charge' ? lateral : normalize(add(normalize(toMe), scale(lateral, 0.4)));
-      if (skill.dodges && (phase === 'strike' || left < 0.2 + random() * 0.1)) {
+      // De uma investida ou de uma flecha sai-se para o lado; de um golpe de espada, para trás.
+      const escape = config.kind === 'cone' ? normalize(add(normalize(toMe), scale(lateral, 0.4))) : lateral;
+      const able = player.mana >= dodge.manaCost && player.dodgeCooldown <= 0;
+      if (skill.dodgeAt && able && threat.left <= notice(threat.blow).dodgeAt) {
         intent.aim = add(me, scale(escape, 5));
+        // No telemóvel, metade das vezes o polegar está parado e quem escolhe é o jogo.
+        if (skill.touch) intent.dodgeDir = random() < 0.5 ? escape : escapeDirection(world);
         intent.dodge = true;
         return intent;
       }
       if (skill.sidesteps) {
-        intent.moveTo = add(me, scale(escape, 3));
+        walk(add(me, scale(escape, 3)));
         return intent;
       }
     }
 
-    const error = fromAngle(random() * Math.PI * 2);
-    intent.aim = add(target.pos, scale(error, skill.aimError * random()));
-    intent.attack = gap < 11;
-    if (gap > 9.5) intent.moveTo = target.pos;
+    if (skill.touch) {
+      target = chooseTarget(world, null, target);
+      if (target) intent.aim = leadShot(world, target);
+      intent.attack = target !== null;
+    } else {
+      intent.aim = add(nearest.pos, scale(fromAngle(random() * Math.PI * 2), skill.aimError * random()));
+      intent.attack = distance(me, nearest.pos) < 11;
+    }
+
+    const gap = distance(me, nearest.pos);
+    if (gap > 9.5) walk(nearest.pos);
     else if (skill.kites && gap < 6) {
       // Recua a contornar o centro da sala, para não acabar encostado à borda.
+      const away = normalize(sub(me, nearest.pos));
       const centre = ROUTE.reduce((a, b) => (distance(a, me) < distance(b, me) ? a : b));
       const inward = sub(centre, me);
       const pull = Math.min(1, length(inward) / 6);
-      intent.moveTo = add(me, scale(normalize(add(away, scale(normalize(inward), pull * 1.3))), 3));
-    } else intent.moveTo = me;
+      walk(add(me, scale(normalize(add(away, scale(normalize(inward), pull * 1.3))), 3)));
+    } else walk(me);
     return intent;
   };
 }

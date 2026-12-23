@@ -49,7 +49,8 @@ test('um golpe que ia falhar não rende', () => {
 });
 
 test('a investida rende quando está a chegar, não quando ainda vem longe', () => {
-  // A 21 m/s, dos 8 m aos 1,2 m de contacto são cerca de 0,32 s.
+  /** A 21 m/s, dos 8 m aos 1,2 m de contacto. */
+  const flight = 0.32;
   const far = arena({ enemies: [{ at: vec(0, -8) }] });
   const seenFar = count(far, 'perfectDodge');
   windup(far, far.enemies[0]!, 'lunge', 0.01);
@@ -59,7 +60,7 @@ test('a investida rende quando está a chegar, não quando ainda vem longe', () 
   const near = arena({ enemies: [{ at: vec(0, -8) }] });
   const seenNear = count(near, 'perfectDodge', 'playerEvaded');
   windup(near, near.enemies[0]!, 'lunge', 0.01);
-  run(near, 0.15);
+  run(near, flight - perfect.window * 0.7);
   assert.equal(near.enemies[0]!.attack!.phase, 'strike');
   near.step(STEP, dodgeEast);
   assert.equal(seenNear.perfectDodge, 1);
@@ -76,7 +77,7 @@ test('com um pilar pelo meio a investida não ia chegar, por isso não rende', (
 });
 
 test('cada golpe só rende uma vez, e não se renova o abrandamento enquanto dura', () => {
-  const { world, seen } = duel(0.2);
+  const { world, seen } = duel(perfect.window * 0.9);
   world.step(STEP, dodgeEast);
   assert.equal(seen.perfectDodge, 1);
 

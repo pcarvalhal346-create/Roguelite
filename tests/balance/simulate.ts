@@ -8,6 +8,8 @@ export interface RunResult extends RunStats {
   phase: WorldPhase;
   kills: number;
   dodges: number;
+  perfect: number;
+  rewinds: number;
   denied: number;
   stuns: number;
 }
@@ -15,8 +17,10 @@ export interface RunResult extends RunStats {
 export function simulateRun(config: GameConfig, skill: Skill, seed: number, timeLimit = 240): RunResult {
   const world = new World(config);
   const bot = createBot(skill, createRandom(seed));
-  const count = { dodges: 0, denied: 0, stuns: 0 };
+  const count = { dodges: 0, perfect: 0, rewinds: 0, denied: 0, stuns: 0 };
   world.events.on('playerDodged', () => count.dodges++);
+  world.events.on('perfectDodge', () => count.perfect++);
+  world.events.on('playerRewound', () => count.rewinds++);
   world.events.on('manaDenied', () => count.denied++);
   world.events.on('enemyStunned', () => count.stuns++);
   for (let t = 0; t < timeLimit && world.phase === 'playing'; t += STEP) world.step(STEP, bot(world, STEP));

@@ -2,7 +2,7 @@
   "warrior": {
     "name": "Guarda Esquecido",
     "model": "warrior",
-    "maxHealth": 84,
+    "maxHealth": 96,
     "radius": 0.6,
     "height": 2.3,
     "patrolSpeed": 1.5,
@@ -46,7 +46,7 @@
   "archer": {
     "name": "Vigia Esquecido",
     "model": "archer",
-    "maxHealth": 48,
+    "maxHealth": 60,
     "radius": 0.5,
     "height": 2.1,
     "patrolSpeed": 1.4,
