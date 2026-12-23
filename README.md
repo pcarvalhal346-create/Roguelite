@@ -2,7 +2,7 @@
 
 RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, TypeScript e Vite.
 
-![Lucius entre as investidas de dois Guardas Esquecidos](docs/prototipo.jpg)
+![Lucius a sair do caminho de uma investida, com quatro Guardas Esquecidos à frente da Fratura](docs/prototipo.jpg)
 
 - **Visão do jogo:** [`GAME_DESIGN.md`](GAME_DESIGN.md)
 - **Arquitetura, decisões e fases:** [`docs/PLANO_TECNICO.md`](docs/PLANO_TECNICO.md)
