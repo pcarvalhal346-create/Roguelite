@@ -1,11 +1,14 @@
 import {
-  type Camera, Color, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, type Scene, ShaderMaterial, Vector2, WebGLRenderTarget,
+  type Camera, Color, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, type Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget,
   type WebGLRenderer,
 } from 'three';
 import { PALETTE } from '../assets/palette.ts';
 
 /** Cada nível tem metade do tamanho do anterior: o brilho espalha-se sem custar quase nada. */
 const LEVELS = 5;
+
+/** Quantas ondas dobram a imagem ao mesmo tempo. */
+export const RIPPLES = 3;
 
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -40,18 +43,39 @@ const UP = /* glsl */ `
   }`;
 
 const FINAL = /* glsl */ `
-  uniform sampler2D uSource, uGlow; uniform float uBloom, uSlow, uGrey, uDark, uWhite, uAspect; uniform vec3 uTint, uShade; varying vec2 vUv;
+  uniform sampler2D uSource, uGlow; uniform float uBloom, uSlow, uGrey, uDark, uWhite, uAspect; uniform vec3 uTint, uShade; uniform vec4 uRings[${RIPPLES}]; varying vec2 vUv;
   float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
   void main() {
     vec2 centre = vUv - 0.5;
-    vec3 color = texture2D(uSource, vUv).rgb;
+    // Ondas no ar: a imagem dobra-se na frente de cada uma. São círculos deitados, vistos da câmara.
+    vec2 at = vUv;
+    float bent = 0.0;
+    for (int i = 0; i < ${RIPPLES}; i++) {
+      vec4 ring = uRings[i];
+      if (ring.w <= 0.0) continue;
+      vec2 away = (vUv - ring.xy) * vec2(uAspect, 1.45);
+      float far = length(away);
+      float width = 0.03 + ring.z * 0.16;
+      float crest = (far - ring.z) / width;
+      float push = exp(-crest * crest) * ring.w;
+      at -= away / max(far, 1e-3) * push * vec2(1.0 / uAspect, 1.0);
+      bent = max(bent, push);
+    }
+    vec3 color = texture2D(uSource, at).rgb;
+    if (bent > 0.0005) {
+      color.r = texture2D(uSource, at + (at - vUv) * 0.35).r;
+      color.b = texture2D(uSource, at - (at - vUv) * 0.35).b;
+    }
     if (uSlow > 0.001) {
       // O tempo a esticar: as cores separam-se um pouco para as bordas.
       vec2 pull = centre * dot(centre, centre) * 0.034 * uSlow;
-      color.r = texture2D(uSource, vUv - pull).r;
-      color.b = texture2D(uSource, vUv + pull).b;
+      color.r = texture2D(uSource, at - pull).r;
+      color.b = texture2D(uSource, at + pull).b;
     }
     color += texture2D(uGlow, vUv).rgb * uBloom;
+
+    // Um ponto fora da escala não pode estragar a conta.
+    color = min(max(color, 0.0), vec3(40.0));
 
     // Sombras frias e luzes quentes, como na pintura.
     float l = luma(color);
@@ -111,7 +135,13 @@ export class PostProcess {
     uAspect: { value: 1 },
     uTint: { value: new Color(PALETTE.time) },
     uShade: { value: new Color(0x5a4f9c) },
+    uRings: { value: Array.from({ length: RIPPLES }, () => new Vector4()) },
   });
+
+  /** Centro e raio em frações da altura do ecrã; `strength` é quanto dobra. */
+  setRipple(index: number, x: number, y: number, radius: number, strength: number): void {
+    (this.#finalPass.uniforms.uRings!.value as Vector4[])[index]!.set(x, y, radius, strength);
+  }
 
   constructor(renderer: WebGLRenderer) {
     this.#renderer = renderer;

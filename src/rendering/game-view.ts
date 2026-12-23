@@ -1,5 +1,5 @@
 import {
-  Color, DirectionalLight, Group, HemisphereLight, PCFShadowMap, Scene, WebGLRenderer,
+  Color, DirectionalLight, Group, HemisphereLight, PCFShadowMap, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { createCharacter } from '../assets/index.ts';
 import { add, damp, distance, scale, type Vec2 } from '../core/math.ts';
@@ -13,9 +13,10 @@ import { CharacterView, enemyPose, playerPose } from './character-view.ts';
 import { EchoTrail } from './echo.ts';
 import { Effects } from './effects.ts';
 import { PALETTE } from '../assets/palette.ts';
+import { CHEST, LuciusFx } from './lucius-fx.ts';
 import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
 import { TelegraphLayer } from './telegraphs.ts';
-import { PostProcess } from './post.ts';
+import { PostProcess, RIPPLES } from './post.ts';
 import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { ZoneView } from './zone-view.ts';
 
@@ -23,7 +24,6 @@ import { ZoneView } from './zone-view.ts';
 const SUN_OFFSET = { x: -5, y: 24, z: 19 };
 /** Folga para lá do ecrã, em metros: dá tempo à capa de assentar antes de se ver. */
 const OFFSCREEN = 3;
-const GHOST_INTERVAL = 0.05;
 /** Velocidade com que a cor do mundo muda quando ele abranda ou acaba. */
 const MOOD_SPEED = { slow: 14, back: 5, grey: 1.6, stop: 9 };
 
@@ -37,6 +37,7 @@ export class GameView {
   readonly #actors = new Group();
   readonly #zone: ZoneView;
   readonly #effects: Effects;
+  readonly #magic: LuciusFx;
   readonly #telegraphs: TelegraphLayer;
   readonly #projectiles: ProjectileLayer;
   readonly #sun = new DirectionalLight(0xffe0b0, 2.9);
@@ -49,7 +50,6 @@ export class GameView {
   #echo!: EchoTrail;
   #world!: World;
   #time = 0;
-  #ghostTimer = 0;
   #size = { width: 1, height: 1, pixelRatio: 1 };
 
   constructor(canvas: HTMLCanvasElement, world: World) {
@@ -66,8 +66,9 @@ export class GameView {
     this.#sun.shadow.normalBias = 0.03;
     this.#scene.add(this.#sun, this.#sun.target);
     this.#effects = new Effects(this.#actors);
+    this.#magic = new LuciusFx(this.#effects, () => this.#player.rig.body, () => this.#player.position);
     this.#telegraphs = new TelegraphLayer(this.#actors);
-    this.#projectiles = new ProjectileLayer(this.#actors);
+    this.#projectiles = new ProjectileLayer(this.#actors, (at, dir) => this.#magic.boltTrail(at, dir));
     this.attach(world);
   }
 
@@ -103,7 +104,7 @@ export class GameView {
     this.#player?.rig.dispose();
     this.#echo?.dispose();
     this.#player = this.#spawn('lucius', world.player.facing);
-    this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, world.player.config.rewind.seconds, this.#effects.dialShape);
+    this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, world.player.config.rewind.seconds);
     for (const enemy of world.enemies) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing));
     this.#zone.reset();
     this.#post.slow = this.#post.grey = 0;
@@ -138,6 +139,7 @@ export class GameView {
     this.#post.resize(this.#renderer.domElement.width, this.#renderer.domElement.height);
     this.#post.bloom = level.bloom;
     this.#zone.density = level.grass;
+    this.#effects.richness = level.effects;
     const { shadow } = this.#sun;
     if (shadow.mapSize.x === level.shadowMap) return;
     shadow.mapSize.setScalar(level.shadowMap);
@@ -158,10 +160,8 @@ export class GameView {
     const staged = scene?.script.lucius !== undefined;
     this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
     this.#player.rig.update(scene?.pose(playerPose(player)) ?? playerPose(player), dt);
-    if (player.dodging && (this.#ghostTimer -= dt) <= 0) {
-      this.#ghostTimer = GHOST_INTERVAL;
-      this.#effects.ghost(this.#player.rig.body, PALETTE.time);
-    }
+    if (player.dodging) this.#magic.dodging(dt);
+    if (player.alive && this.#player.visible) this.#magic.idle(dt, player.mana / player.config.maxMana);
     const { rewind } = player.config;
     const canRewind = player.alive && player.rewindCooldown <= 0 && player.mana >= rewind.manaCost;
     this.#echo.update(!scene && canRewind && player.echo ? player.echo.pos : null, this.#player.position, dt);
@@ -188,6 +188,7 @@ export class GameView {
     this.#zone.update(this.#time, dt, focus, scene?.opened ?? this.#world.cleared);
     this.#followWithSun(focus);
     this.#setMood(frameDt, stopped);
+    this.#bend();
     this.#post.render(this.#scene, this.camera.active);
   }
 
@@ -198,6 +199,25 @@ export class GameView {
     // O tempo parado não tem cor.
     const grey = stopped ? 0.8 : this.#world.player.alive ? 0 : 0.85;
     post.grey += (grey - post.grey) * damp(stopped || this.#world.player.alive ? MOOD_SPEED.stop : MOOD_SPEED.grey, dt);
+  }
+
+  /** Passa as ondas do mundo para o ecrã, com a câmara que está a filmar. */
+  #bend(): void {
+    const camera = this.camera.active;
+    const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const aspect = this.#size.width / this.#size.height;
+    const waves = [...this.#effects.ripples].slice(-RIPPLES);
+    for (let i = 0; i < RIPPLES; i++) {
+      const wave = waves[i];
+      if (!wave) {
+        this.#post.setRipple(i, 0, 0, 0, 0);
+        continue;
+      }
+      const centre = new Vector3(wave.at.x, wave.height, wave.at.z);
+      const edge = centre.clone().addScaledVector(right, wave.radius).project(camera);
+      centre.project(camera);
+      this.#post.setRipple(i, centre.x * 0.5 + 0.5, centre.y * 0.5 + 0.5, Math.abs(edge.x - centre.x) * 0.5 * aspect, wave.strength);
+    }
   }
 
   positionOf(enemy: Enemy): Vec2 {
@@ -223,52 +243,34 @@ export class GameView {
   }
 
   #listen({ events, player }: World): void {
-    const fx = this.#effects;
+    const [fx, magic] = [this.#effects, this.#magic];
     const { shake } = view;
 
-    events.on('playerCast', () => this.#player.rig.cast?.());
-    events.on('playerDodged', ({ from }) => {
-      this.#ghostTimer = 0;
-      fx.dial(from, 0.14, PALETTE.violet, 1.3, 0.45);
+    events.on('playerCast', ({ dir }) => {
+      this.#player.rig.cast?.();
+      magic.cast(dir);
     });
-    events.on('playerEvaded', () => {
-      fx.dial(player.pos, 1, PALETTE.gold, 2, 0.5);
-      fx.burst({ at: player.pos, height: 1, color: PALETTE.gold, count: 14, speed: 6, gravity: 0 });
-    });
+    events.on('playerDodged', ({ from, dir }) => magic.dodge(from, dir));
+    events.on('playerEvaded', () => magic.evade());
     events.on('playerHurt', () => {
       this.#player.rig.flash(PALETTE.danger);
       this.camera.shake(shake.hurt);
-      fx.burst({ at: player.pos, height: 1.1, color: PALETTE.danger, count: 14, speed: 7 });
+      const at = { x: player.pos.x, y: CHEST, z: player.pos.z };
+      fx.particles.emit({ at, shape: 'spark', count: 16, color: PALETTE.dangerBright, fade: PALETTE.danger, force: 1.4, size: [0.09, 0.16], life: [0.2, 0.45], speed: [5, 11], drag: 4 });
+      fx.particles.emit({ at, shape: 'star', count: 1, color: PALETTE.danger, force: 2, size: [2, 2], life: [0.18, 0.18] });
     });
     events.on('perfectDodge', ({ from }) => {
-      // O instante parte-se: vários mostradores abrem-se do sítio onde o golpe ia acertar.
-      [1.4, 2.9, 5].forEach((radius, i) => fx.dial(from, 0.16 + i * 0.02, i === 1 ? PALETTE.gold : PALETTE.time, radius, 0.45 + i * 0.2));
-      fx.flash(from, 1.1, PALETTE.timeBright, 5, 0.25);
-      fx.burst({ at: from, height: 1.1, color: PALETTE.gold, count: 26, speed: 9, gravity: 0, life: 0.9 });
-      fx.ghost(this.#player.rig.body, PALETTE.gold, { life: 0.8, opacity: 1 });
+      magic.perfectDodge(from);
       this.camera.shake(shake.stun);
     });
-    events.on('playerRewound', ({ from, to }) => {
-      const { body } = this.#player.rig;
-      this.#echo.unwind(9).forEach((pose, i) => fx.ghost(body, i % 2 ? PALETTE.violet : PALETTE.time, { pose, delay: i * 0.028, life: 0.45, opacity: 0.8 }));
-      fx.dial(from, 0.14, PALETTE.violet, 1.6, 0.4);
-      fx.dial(to, 0.15, PALETTE.gold, 2.6, 0.75);
-      fx.flash(to, 1.1, PALETTE.gold, 4.5, 0.3);
-      fx.burst({ at: to, height: 0.9, color: PALETTE.gold, count: 22, speed: 5, gravity: -4, life: 0.9 });
-    });
+    events.on('playerRewound', ({ from, to }) => magic.rewind(from, to, this.#echo.unwind(9)));
     events.on('projectileEnded', ({ pos, dir, reason, hostile }) => {
-      if (hostile) {
-        fx.burst({ at: pos, height: BOLT_HEIGHT, color: reason === 'player' ? PALETTE.danger : PALETTE.stone[1], count: 7, speed: 6, dir: scale(dir, -1), life: 0.35 });
+      if (!hostile) {
+        if (reason === 'range') magic.boltFade(pos, dir);
+        else magic.boltHit(pos, dir, reason === 'enemy');
         return;
       }
-      if (reason === 'range') {
-        fx.burst({ at: pos, height: BOLT_HEIGHT, color: PALETTE.time, count: 4, speed: 2, size: 0.6, gravity: 0 });
-        return;
-      }
-      const back = scale(dir, -1);
-      fx.flash(pos, BOLT_HEIGHT, PALETTE.time, reason === 'enemy' ? 2.4 : 1.4);
-      fx.burst({ at: pos, height: BOLT_HEIGHT, color: PALETTE.time, count: 9, speed: 7, dir: back, life: 0.35 });
-      fx.dial(pos, BOLT_HEIGHT, PALETTE.time, reason === 'enemy' ? 0.85 : 0.5, 0.26);
+      fx.burst({ at: pos, height: BOLT_HEIGHT, color: reason === 'player' ? PALETTE.danger : PALETTE.stone[1], count: 7, speed: 6, dir: scale(dir, -1), life: 0.35 });
     });
     events.on('enemyHurt', ({ enemy }) => this.#enemies.get(enemy)?.rig.flash(0xffffff));
     events.on('enemyStrike', ({ enemy, attack }) => {
@@ -285,9 +287,8 @@ export class GameView {
     });
     events.on('enemyDied', ({ enemy }) => {
       this.camera.shake(shake.kill);
-      fx.dial(enemy.pos, 0.15, PALETTE.violet, 2.2, 0.8);
-      fx.burst({ at: enemy.pos, height: 1.1, color: PALETTE.violet, count: 26, speed: 5, gravity: -5, life: 1.1 });
+      magic.kill(enemy.pos);
     });
-    events.on('zoneCleared', () => fx.dial(this.#world.zone.exit, 0.15, PALETTE.gold, 4, 1.4));
+    events.on('zoneCleared', () => fx.sigil(this.#world.zone.exit, { radius: 4, life: 1.8, rim: PALETTE.gold, core: PALETTE.violet, draw: 0.4, spin: 2 }));
   }
 }

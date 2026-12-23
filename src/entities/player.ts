@@ -217,7 +217,7 @@ export class Player {
       this.windupLeft = this.bolt.windup;
       this.attackCooldown = this.bolt.cooldown;
       this.slowLeft = this.bolt.slow.duration;
-      world.events.emit('playerCast', undefined);
+      world.events.emit('playerCast', { dir: normalize(sub(intent.aim, this.pos), fromAngle(this.facing)) });
     }
     if (this.windupLeft === null) return;
 

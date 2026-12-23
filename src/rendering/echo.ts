@@ -1,8 +1,9 @@
-import { type Group, Mesh, MeshBasicMaterial, AdditiveBlending, DoubleSide, type BufferGeometry, type SkinnedMesh } from 'three';
+import type { Group, SkinnedMesh } from 'three';
 import { capturePose, PoseGhost, type PoseSnapshot } from '../assets/character-model.ts';
 import { echoMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { clamp, damp, distance, type Vec2 } from '../core/math.ts';
+import { Sigil } from './vfx/sigil.ts';
 
 const SAMPLE_INTERVAL = 1 / 30;
 /** Mais perto do que isto, o eco só tapava Lucius. */
@@ -20,23 +21,19 @@ export class EchoTrail {
   readonly #seconds: number;
   readonly #material = echoMaterial(PALETTE.time, 0);
   readonly #ghost: PoseGhost;
-  readonly #mark: Mesh<BufferGeometry, MeshBasicMaterial>;
+  /** Anda para trás, como tudo o que Lucius faz ao tempo. */
+  readonly #mark = new Sigil().dress({ rim: PALETTE.gold, core: PALETTE.time, force: 0.62, spin: -0.9, pool: 0.45 });
   #samples: Sample[] = [];
   #time = 0;
   #shown = 0;
 
-  constructor(parent: Group, body: SkinnedMesh, seconds: number, dial: BufferGeometry) {
+  constructor(parent: Group, body: SkinnedMesh, seconds: number) {
     this.#body = body;
     this.#seconds = seconds;
     this.#ghost = new PoseGhost(body, this.#material);
     this.#ghost.mesh.renderOrder = 3;
-    this.#mark = new Mesh(
-      dial,
-      new MeshBasicMaterial({ color: PALETTE.gold, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }),
-    );
-    this.#mark.scale.setScalar(0.72);
-    this.#mark.renderOrder = 3;
-    parent.add(this.#ghost.mesh, this.#mark);
+    this.#mark.mesh.scale.setScalar(0.95);
+    parent.add(this.#ghost.mesh, this.#mark.mesh);
   }
 
   /** `at` é a posição do eco na simulação, ou `null` se o Rewind não está disponível. */
@@ -47,14 +44,12 @@ export class EchoTrail {
     const wanted = at && past ? clamp((gap - NEAR) / (FAR - NEAR), 0, 1) : 0;
     this.#shown += (wanted - this.#shown) * damp(8, dt);
     const visible = this.#shown > 0.01 && past !== undefined;
-    this.#ghost.mesh.visible = this.#mark.visible = visible;
+    this.#ghost.mesh.visible = this.#mark.mesh.visible = visible;
     if (!visible) return;
     this.#ghost.show(past.pose);
     this.#material.opacity = 0.5 * this.#shown;
-    this.#mark.material.opacity = 0.55 * this.#shown;
-    if (at) this.#mark.position.set(at.x, 0.13, at.z);
-    // Anda para trás, como tudo o que Lucius faz ao tempo.
-    this.#mark.rotation.y = this.#time * 0.9;
+    this.#mark.show(1, 1 - this.#shown, dt);
+    if (at) this.#mark.mesh.position.set(at.x, 0.13, at.z);
   }
 
   /** Poses do caminho desfeito, da mais recente para a mais antiga. Recomeça o registo. */
@@ -71,8 +66,7 @@ export class EchoTrail {
   dispose(): void {
     this.#ghost.dispose();
     this.#material.dispose();
-    this.#mark.removeFromParent();
-    this.#mark.material.dispose();
+    this.#mark.dispose();
   }
 
   #record(dt: number): void {

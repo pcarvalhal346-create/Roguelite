@@ -16,9 +16,9 @@
     "tall": { "x": -29, "y": 3.1, "z": -31, "halfWidth": 5.3, "right": 0.3, "up": -3.4 }
   },
   "quality": {
-    "high": { "pixelRatio": 2, "shadowMap": 2048, "grass": 1, "bloom": true },
-    "medium": { "pixelRatio": 1.4, "shadowMap": 1536, "grass": 0.6, "bloom": true },
-    "low": { "pixelRatio": 1, "shadowMap": 1024, "grass": 0.3, "bloom": false }
+    "high": { "pixelRatio": 2, "shadowMap": 2048, "grass": 1, "effects": 1, "bloom": true },
+    "medium": { "pixelRatio": 1.4, "shadowMap": 1536, "grass": 0.6, "effects": 0.75, "bloom": true },
+    "low": { "pixelRatio": 1, "shadowMap": 1024, "grass": 0.3, "effects": 0.45, "bloom": false }
   },
   "hitStop": { "kill": 0.06, "hurt": 0.09, "stun": 0.05 },
   "shake": { "kill": 0.16, "hurt": 0.42, "stun": 0.3, "strike": 0.1 }

@@ -10,7 +10,7 @@ import { Terrain } from './collision.ts';
 import { FlowField, NavGrid } from './navigation.ts';
 
 export interface GameEvents {
-  playerCast: void;
+  playerCast: { dir: Vec2 };
   playerDodged: { from: Vec2; dir: Vec2 };
   playerHurt: { amount: number };
   /** Um golpe acertou em Lucius durante a esquiva. */

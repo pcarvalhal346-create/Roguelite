@@ -159,7 +159,8 @@ export class Cutscene {
     if (action === 'flash') fx.flash(at, 1.2, PALETTE.timeBright, 7 * amount, 0.5);
     if (action === 'shield') {
       [1.5, 2.3].forEach((radius, i) => fx.dial(at, 0.2 + i * 0.05, i ? PALETTE.gold : PALETTE.time, radius * amount, 1.7));
-      fx.burst({ at, height: 0.3, color: PALETTE.gold, count: 10, speed: 2.5, gravity: -3, life: 1.4 });
+      fx.wave(at, 3.2 * amount, PALETTE.goldBright, PALETTE.gold, 0.8, { force: 0.7 });
+      fx.particles.emit({ at: { x: at.x, y: 0.2, z: at.z }, shape: 'glow', count: 14, color: PALETTE.gold, fade: PALETTE.time, force: 1.3, size: [0.05, 0.13], grow: 0.3, life: [0.9, 1.6], radius: 1.4, speed: [0.2, 0.8], gravity: -1.6, swirl: 2 });
     }
     if (action === 'depart') this.#scatter(1);
     if (action === 'arrive') this.#scatter(-1);
@@ -185,7 +186,11 @@ export class Cutscene {
     }
     [1.3, 2.6, 4.4].forEach((radius, i) => fx.dial(at, 0.16 + i * 0.03, i === 1 ? PALETTE.time : PALETTE.gold, radius, 0.9 + i * 0.35));
     fx.flash(at, 1.1, PALETTE.goldBright, 9, 0.55);
-    fx.burst({ at, height: 0.9, color: PALETTE.gold, count: 40, speed: 7, gravity: -5, life: 1.3 });
-    fx.burst({ at, height: 0.4, color: PALETTE.time, count: 26, speed: 9, gravity: 0, life: 0.8 });
+    const core = { x: at.x, y: 1, z: at.z };
+    fx.particles.emit({ at: core, shape: 'shard', count: 34, color: PALETTE.goldBright, fade: PALETTE.gold, force: 1.5, size: [0.06, 0.15], grow: 0.3, life: [0.8, 1.6], speed: [2, 7], drag: 2.4, gravity: -1.6, swirl: 2.5 });
+    fx.particles.emit({ at: core, shape: 'spark', count: 30, color: PALETTE.timeBright, fade: PALETTE.time, force: 1.6, size: [0.08, 0.15], life: [0.35, 0.8], speed: [5, 14], drag: 4, flat: 0.6 });
+    fx.wave(at, 6, PALETTE.timeBright, PALETTE.gold, 0.8);
+    fx.light(at, 2.2, PALETTE.gold, 10, 11, 0.9);
+    fx.ripple(at, 0.8, 6, 0.02, 0.7);
   }
 }

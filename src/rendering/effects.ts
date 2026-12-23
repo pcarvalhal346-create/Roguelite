@@ -1,15 +1,17 @@
 import {
-  AdditiveBlending, BoxGeometry, type BufferGeometry, Color, DoubleSide, DynamicDrawUsage, type Group, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, Quaternion, RingGeometry, type SkinnedMesh, TetrahedronGeometry, Vector3,
+  AdditiveBlending, Color, DoubleSide, DynamicDrawUsage, type Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PointLight, Quaternion,
+  RingGeometry, type SkinnedMesh, TetrahedronGeometry, Vector3,
 } from 'three';
 import { capturePose, PoseGhost, type PoseSnapshot } from '../assets/character-model.ts';
-import { merge, part } from '../assets/geometry.ts';
 import { echoMaterial } from '../assets/materials.ts';
-import { angleOf, clamp, fromAngle, smoothstep, type Vec2 } from '../core/math.ts';
 import { PALETTE } from '../assets/palette.ts';
-import { glowSprite } from './glow.ts';
+import { angleOf, clamp, distance, fromAngle, lerpVec, smoothstep, sub, type Vec2 } from '../core/math.ts';
+import { Comet, type CometLook } from './vfx/comet.ts';
+import { Particles } from './vfx/particles.ts';
+import { Sigil, type SigilLook } from './vfx/sigil.ts';
+import { Wave } from './vfx/wave.ts';
 
-interface Particle {
+interface Debris {
   life: number;
   maxLife: number;
   size: number;
@@ -19,6 +21,7 @@ interface Particle {
   readonly spin: Vector3;
 }
 
+/** Bocados sólidos: pedra, metal e madeira. A luz é das partículas. */
 export interface Burst {
   at: Vec2;
   height: number;
@@ -33,6 +36,22 @@ export interface Burst {
   gravity?: number;
 }
 
+export interface SigilOptions extends SigilLook {
+  radius: number;
+  life: number;
+  height?: number;
+  /** Parte da vida em que se desenha, e parte em que se desfaz. */
+  draw?: number;
+  fade?: number;
+  /** Tamanho com que começa e com que acaba, em relação a `radius`. */
+  from?: number;
+  to?: number;
+  /** De pé, virado para esta direção. */
+  facing?: Vec2;
+  /** Vai atrás de quem o fez. */
+  follow?: () => Vec2;
+}
+
 interface GhostOptions {
   life?: number;
   /** Espera antes de aparecer, para encadear vários. */
@@ -41,51 +60,74 @@ interface GhostOptions {
   pose?: PoseSnapshot;
 }
 
+/** Onda que dobra a imagem, em coordenadas do mundo. O pós-processamento desenha-a. */
+export interface Ripple {
+  at: Vec2;
+  height: number;
+  radius: number;
+  strength: number;
+}
+
 interface Timed {
   age: number;
   life: number;
-  update(t: number): void;
+  update(t: number, dt: number): void;
   end(): void;
 }
 
-const MAX_PARTICLES = 320;
-const MAX_GHOSTS = 14;
+const MAX_DEBRIS = 160;
+const MAX_GHOSTS = 16;
+/** Sempre as mesmas luzes: mudar o número delas obrigava a refazer todos os materiais. */
+const LIGHTS = 2;
 
 /** Efeitos de curta duração. Nada aqui influencia o jogo. */
 export class Effects {
+  readonly particles = new Particles();
+  readonly ripples = new Set<Ripple>();
   readonly #parent: Group;
-  readonly #particles: Particle[] = [];
+  readonly #debris: Debris[] = [];
   readonly #cloud: InstancedMesh;
   readonly #timed = new Set<Timed>();
-  /** Mostrador deitado, partilhado com o eco do Rewind. */
-  readonly dialShape = dialGeometry();
+  readonly #lights: { lamp: PointLight; left: number; life: number; strength: number }[] = [];
   readonly #matrix = new Matrix4();
   readonly #quaternion = new Quaternion();
   readonly #scale = new Vector3();
   #next = 0;
   #ghosts = 0;
+  #time = 0;
 
   constructor(parent: Group) {
     this.#parent = parent;
-    this.#cloud = new InstancedMesh(new TetrahedronGeometry(0.13), new MeshBasicMaterial(), MAX_PARTICLES);
+    this.#cloud = new InstancedMesh(new TetrahedronGeometry(0.13), new MeshBasicMaterial(), MAX_DEBRIS);
     this.#cloud.instanceMatrix.setUsage(DynamicDrawUsage);
     this.#cloud.frustumCulled = false;
-    for (let i = 0; i < MAX_PARTICLES; i++) {
-      this.#particles.push({
+    for (let i = 0; i < MAX_DEBRIS; i++) {
+      this.#debris.push({
         life: 0, maxLife: 1, size: 1, gravity: 0, pos: new Vector3(), velocity: new Vector3(), spin: new Vector3(),
       });
       this.#cloud.setMatrixAt(i, this.#matrix.makeScale(0, 0, 0));
       this.#cloud.setColorAt(i, new Color());
     }
-    parent.add(this.#cloud);
+    for (let i = 0; i < LIGHTS; i++) {
+      const lamp = new PointLight(PALETTE.time, 0, 8, 1.5);
+      this.#lights.push({ lamp, left: 0, life: 1, strength: 0 });
+      parent.add(lamp);
+    }
+    parent.add(this.#cloud, this.particles.mesh);
+  }
+
+  /** Em aparelhos fracos há menos partículas e nenhuma luz própria. */
+  set richness(value: number) {
+    this.particles.density = value;
+    for (const { lamp } of this.#lights) lamp.visible = value > 0.5;
   }
 
   burst({ at, height, color, count, speed, size = 1, life = 0.45, dir, gravity = 9 }: Burst): void {
     const base = new Color(color);
     for (let i = 0; i < count; i++) {
       const index = this.#next;
-      const p = this.#particles[index]!;
-      this.#next = (this.#next + 1) % MAX_PARTICLES;
+      const p = this.#debris[index]!;
+      this.#next = (this.#next + 1) % MAX_DEBRIS;
       const angle = dir ? angleOf(dir) + (Math.random() - 0.5) * 1.8 : Math.random() * Math.PI * 2;
       const out = fromAngle(angle);
       const force = speed * (0.35 + Math.random() * 0.65);
@@ -100,20 +142,87 @@ export class Effects {
     if (this.#cloud.instanceColor) this.#cloud.instanceColor.needsUpdate = true;
   }
 
-  /** Mostrador que se abre no chão: a assinatura visual da magia do tempo. */
-  dial(at: Vec2, height: number, color: number, radius: number, life = 0.35): void {
-    const material = new MeshBasicMaterial({
-      color: new Color(color).multiplyScalar(1.5), transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
-    });
-    const mesh = new Mesh(this.dialShape, material);
+  /** Mostrador que se desenha no chão ou no ar: a assinatura visual da magia do tempo. */
+  sigil(at: Vec2, { radius, life, height = 0.13, draw = 0.25, fade = 0.45, from = 0.75, to = 1, facing, follow, ...look }: SigilOptions): void {
+    const sigil = new Sigil().dress(look);
+    const { mesh } = sigil;
+    if (facing) {
+      mesh.rotation.order = 'YXZ';
+      mesh.rotation.set(Math.PI / 2, angleOf(facing), 0);
+    }
     mesh.position.set(at.x, height, at.z);
-    const spin = Math.random() * 6;
-    this.#run(mesh, life, (t) => {
-      const grow = 1 - (1 - t) ** 3;
-      mesh.scale.setScalar(radius * (0.25 + 0.75 * grow));
-      mesh.rotation.y = spin - grow * 1.3;
-      material.opacity = 0.9 * (1 - t);
+    this.#parent.add(mesh);
+    this.#run({
+      life,
+      update: (t, dt) => {
+        if (follow) {
+          const { x, z } = follow();
+          mesh.position.set(x, height, z);
+        }
+        const open = 1 - (1 - clamp(t / Math.max(draw, 0.01), 0, 1)) ** 3;
+        mesh.scale.setScalar(radius * (from + (to - from) * (1 - (1 - t) ** 3)));
+        sigil.show(open, clamp((t - 1 + fade) / fade, 0, 1), dt);
+      },
+      end: () => sigil.dispose(),
     });
+  }
+
+  /** Atalho para um mostrador breve numa só cor. */
+  dial(at: Vec2, height: number, color: number, radius: number, life = 0.35): void {
+    const core = color === PALETTE.gold ? PALETTE.violet : PALETTE.time;
+    this.sigil(at, { radius, life, height, rim: color, core, draw: 0.35, fade: 0.6, spin: 2.4 });
+  }
+
+  /** Anel de choque rente ao chão. Com `inward`, fecha-se em vez de abrir. */
+  wave(at: Vec2, radius: number, front: number, trail: number, life: number, { inward = false, height = 0.16, force = 1 } = {}): void {
+    const wave = new Wave().dress(front, trail, inward, force);
+    wave.mesh.position.set(at.x, height, at.z);
+    wave.mesh.scale.setScalar(radius);
+    this.#parent.add(wave.mesh);
+    this.#run({ life, update: (t) => wave.show(t), end: () => wave.dispose() });
+  }
+
+  /** Dobra a imagem à volta de um ponto, como calor. */
+  ripple(at: Vec2, height: number, radius: number, strength: number, life: number): void {
+    const ripple: Ripple = { at, height, radius: 0, strength: 0 };
+    this.ripples.add(ripple);
+    this.#run({
+      life,
+      update: (t) => {
+        ripple.radius = radius * (1 - (1 - t) ** 2.4);
+        ripple.strength = strength * (1 - t) ** 1.5;
+      },
+      end: () => this.ripples.delete(ripple),
+    });
+  }
+
+  /** Risco de energia entre dois pontos, que se recolhe atrás de quem passou. */
+  streak(from: Vec2, to: Vec2 | (() => Vec2), height: number, look: Omit<CometLook, 'length'>, life: number): void {
+    const comet = new Comet({ ...look, length: 0.1 });
+    this.#parent.add(comet.mesh);
+    const head = typeof to === 'function' ? to : () => to;
+    this.#run({
+      life,
+      update: (t) => {
+        const end = head();
+        const tail = lerpVec(from, end, smoothstep((t - 0.35) / 0.65) * 0.9);
+        comet.mesh.position.set(end.x, height, end.z);
+        comet.mesh.rotation.y = angleOf(sub(end, tail));
+        comet.length = Math.max(0.1, distance(end, tail));
+        comet.update(this.#time, (1 - t) ** 1.2);
+      },
+      end: () => comet.dispose(),
+    });
+  }
+
+  /** Luz verdadeira, que pinta o chão e quem estiver perto. */
+  light(at: Vec2, height: number, color: number, strength: number, reach: number, life: number): void {
+    const spare = this.#lights.reduce((a, b) => (b.left * b.strength < a.left * a.strength ? b : a));
+    spare.lamp.position.set(at.x, height, at.z);
+    spare.lamp.color.setHex(color);
+    spare.lamp.distance = reach;
+    spare.left = spare.life = life;
+    spare.strength = strength;
   }
 
   /** Rasto da espada, com a forma exata da área atingida. */
@@ -124,33 +233,29 @@ export class Effects {
       color: PALETTE.dangerBright, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
     });
     const mesh = new Mesh(geometry, material);
+    mesh.renderOrder = 3;
     mesh.position.set(at.x, 0.9, at.z);
     mesh.rotation.y = angleOf(dir);
-    this.#run(mesh, 0.2, (t) => {
-      material.opacity = 0.75 * (1 - t) ** 1.5;
-      mesh.scale.setScalar(0.92 + 0.1 * t);
-    }, () => geometry.dispose());
-  }
-
-  /** Clarão redondo e breve no ponto de um impacto. */
-  flash(at: Vec2, height: number, color: number, size: number, life = 0.16): void {
-    const sprite = glowSprite(color, size, 1);
-    sprite.material.color.multiplyScalar(1.8);
-    sprite.position.set(at.x, height, at.z);
-    sprite.renderOrder = 4;
-    this.#parent.add(sprite);
-    this.#timed.add({
-      age: 0,
-      life,
+    this.#parent.add(mesh);
+    this.#run({
+      life: 0.2,
       update: (t) => {
-        sprite.material.opacity = (1 - t) ** 1.5;
-        sprite.scale.setScalar(size * (0.6 + 0.6 * t));
+        material.opacity = 0.75 * (1 - t) ** 1.5;
+        mesh.scale.setScalar(0.92 + 0.1 * t);
       },
       end: () => {
-        sprite.removeFromParent();
-        sprite.material.dispose();
+        mesh.removeFromParent();
+        material.dispose();
+        geometry.dispose();
       },
     });
+  }
+
+  /** Clarão com pontas no sítio de um impacto. */
+  flash(at: Vec2, height: number, color: number, size: number, life = 0.16): void {
+    const point = { x: at.x, y: height, z: at.z };
+    this.particles.emit({ at: point, shape: 'star', count: 1, color, force: 2.2, size: [size, size], grow: 1.25, life: [life, life] });
+    this.particles.emit({ at: point, shape: 'glow', count: 1, color, force: 0.6, size: [size * 0.7, size * 0.7], grow: 1.5, life: [life * 1.4, life * 1.4] });
   }
 
   /** Eco: uma cópia imóvel de uma pose que se apaga. Sem `pose`, usa a atual. */
@@ -163,8 +268,7 @@ export class Effects {
     ghost.mesh.renderOrder = 3;
     this.#parent.add(ghost.mesh);
     const total = life + delay;
-    this.#timed.add({
-      age: 0,
+    this.#run({
       life: total,
       update: (t) => {
         const age = t * total - delay;
@@ -178,17 +282,45 @@ export class Effects {
     });
   }
 
+  /** Corre uma função em cada imagem durante `life` segundos. */
+  during(life: number, update: (t: number, dt: number) => void, end: () => void = () => {}): void {
+    this.#run({ life, update, end });
+  }
+
   update(dt: number): void {
+    this.#time += dt;
+    this.particles.update(dt);
     for (const effect of this.#timed) {
       effect.age += dt;
-      effect.update(clamp(effect.age / effect.life, 0, 1));
+      effect.update(clamp(effect.age / effect.life, 0, 1), dt);
       if (effect.age < effect.life) continue;
       effect.end();
       this.#timed.delete(effect);
     }
+    for (const light of this.#lights) {
+      light.left = Math.max(0, light.left - dt);
+      light.lamp.intensity = light.strength * (light.left / light.life) ** 2;
+    }
+    this.#moveDebris(dt);
+  }
 
-    this.#particles.forEach((p, i) => {
+  clear(): void {
+    for (const effect of this.#timed) effect.end();
+    this.#timed.clear();
+    this.particles.clear();
+    for (const light of this.#lights) light.left = light.lamp.intensity = 0;
+    this.#debris.forEach((p, i) => {
+      p.life = 0;
+      this.#cloud.setMatrixAt(i, this.#matrix.makeScale(0, 0, 0));
+    });
+    this.#cloud.instanceMatrix.needsUpdate = true;
+  }
+
+  #moveDebris(dt: number): void {
+    let moved = false;
+    this.#debris.forEach((p, i) => {
       if (p.life <= 0) return;
+      moved = true;
       p.life -= dt;
       p.velocity.y -= p.gravity * dt;
       p.velocity.multiplyScalar(1 - Math.min(1, dt * 2.2));
@@ -201,44 +333,11 @@ export class Effects {
       this.#quaternion.setFromAxisAngle(this.#scale.copy(p.spin).normalize(), p.life * p.spin.length());
       this.#cloud.setMatrixAt(i, this.#matrix.compose(p.pos, this.#quaternion, this.#scale.setScalar(p.size * left)));
     });
-    this.#cloud.instanceMatrix.needsUpdate = true;
+    if (moved) this.#cloud.instanceMatrix.needsUpdate = true;
   }
 
-  clear(): void {
-    for (const effect of this.#timed) effect.end();
-    this.#timed.clear();
-    this.#particles.forEach((p, i) => {
-      p.life = 0;
-      this.#cloud.setMatrixAt(i, this.#matrix.makeScale(0, 0, 0));
-    });
+  #run(effect: Omit<Timed, 'age'>): void {
+    effect.update(0, 0);
+    this.#timed.add({ ...effect, age: 0 });
   }
-
-  #run(mesh: Mesh, life: number, update: (t: number) => void, end?: () => void): void {
-    mesh.renderOrder = 3;
-    this.#parent.add(mesh);
-    update(0);
-    this.#timed.add({
-      age: 0,
-      life,
-      update,
-      end: () => {
-        mesh.removeFromParent();
-        (mesh.material as MeshBasicMaterial).dispose();
-        end?.();
-      },
-    });
-  }
-}
-
-function dialGeometry(): BufferGeometry {
-  const ring = part(new RingGeometry(0.94, 1, 40).rotateX(-Math.PI / 2), 0xffffff);
-  const ticks = Array.from({ length: 12 }, (_, i) => {
-    const a = (i / 12) * Math.PI * 2;
-    const long = i % 3 === 0 ? 0.2 : 0.1;
-    return part(new BoxGeometry(0.035, 0.01, long), 0xffffff, {
-      at: [Math.sin(a) * (0.9 - long / 2), 0, Math.cos(a) * (0.9 - long / 2)],
-      rotate: [0, a, 0],
-    });
-  });
-  return merge([ring, ...ticks]);
 }
