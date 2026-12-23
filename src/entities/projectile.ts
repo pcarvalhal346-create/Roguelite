@@ -40,7 +40,7 @@ export class Projectile {
 
   advance(dt: number): void {
     copy(this.prevPos, this.pos);
-    const travel = this.config.speed * dt;
+    const travel = Math.min(this.config.speed * dt, this.remaining);
     copy(this.pos, add(this.pos, scale(this.dir, travel)));
     this.remaining -= travel;
   }

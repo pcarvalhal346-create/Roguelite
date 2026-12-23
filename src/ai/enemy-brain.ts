@@ -13,6 +13,8 @@ const IDLE_TIME = 1.6;
 const POST_TIME = 0.8;
 const POST_DIRECTIONS = 12;
 const POST_STRIDES = [3.5, 1.5];
+/** Dois arqueiros no mesmo sítio são um só alvo e atrapalham-se. */
+const CROWDED = 1.8;
 /** Folga à volta da linha de vista, para a flecha não raspar nos pilares. */
 const SIGHT = 0.35;
 
@@ -195,6 +197,7 @@ function choosePost(enemy: Enemy, world: World): Vec2 {
       let score = -Math.abs(distance(spot, player.pos) - holdDistance);
       if (!seesPlayer(spot, world)) score -= 3;
       if (distance(player.pos, closestOnSegment(player.pos, enemy.pos, spot)) < player.config.radius + radius + 0.4) score -= 4;
+      if (world.enemies.some((e) => e !== enemy && e.alive && distance(e.pos, spot) < CROWDED)) score -= 2;
       // Mantém o sentido em que já circula, para não andar aos ziguezagues.
       if (cross(sub(enemy.pos, player.pos), dir) * enemy.orbit > 0) score += 0.6;
       if (score > bestScore) [best, bestScore] = [spot, score];
