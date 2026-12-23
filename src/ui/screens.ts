@@ -1,14 +1,27 @@
 import type { RunStats } from '../world/world.ts';
 import { el } from './dom.ts';
+import { icon } from './icons.ts';
 
-const CONTROLS: [string, string][] = [
+type Row = [string | Node, string];
+
+const MOUSE_CONTROLS: Row[] = [
   ['Botão direito', 'mover (clica ou mantém)'],
   ['Botão esquerdo', 'atacar'],
   ['Espaço', 'esquivar para o cursor; gasta mana'],
+  ['E', 'Rewind: voltar três segundos atrás; gasta mana'],
   ['Esc', 'pausa'],
 ];
 
+const touchControls = (): Row[] => [
+  [icon('move'), 'andar: pousa o polegar à esquerda e arrasta'],
+  [icon('attack'), 'atacar: mantém premido, ou arrasta para mirar'],
+  [icon('dodge'), 'esquivar para onde andas; gasta mana'],
+  [icon('rewind'), 'Rewind: voltar três segundos atrás; gasta mana'],
+];
+
 const TIPS = [
+  'Esquivar no último instante abranda o mundo.',
+  'O Rewind devolve-te o lugar e a vida de há três segundos. A mana não volta.',
   'Quando o contorno do ataque fica claro, a direção já não muda. É a altura de sair.',
   'Se um guarda investir contra um pilar, fica atordoado.',
   'Disparar abranda-te. Alterna entre atacar e andar.',
@@ -38,15 +51,11 @@ export class Screens {
   }
 
   title(start: () => void): void {
-    const extra: Node[] = [controlsList()];
-    if (matchMedia('(any-pointer: fine)').matches === false) {
-      extra.push(el('p', 'notice', 'Este protótipo joga-se com rato e teclado. Abre-o num computador.'));
-    }
     this.#show({
       kind: 'title',
       title: 'Lucius',
       lines: ['Echoes of Time', 'Ontem havia aqui uma cidade. Hoje só eu me lembro dela.'],
-      extra,
+      extra: [controlsList(), turnHint()],
       actions: [{ label: 'Começar', run: start }],
     });
   }
@@ -55,7 +64,7 @@ export class Screens {
     this.#show({
       kind: 'pause',
       title: 'Pausa',
-      extra: [controlsList(), this.#nextTip()],
+      extra: [controlsList(), turnHint(), this.#nextTip()],
       actions: [{ label: 'Continuar', run: resume }, { label: 'Recomeçar', run: restart }],
     });
   }
@@ -106,20 +115,29 @@ export class Screens {
     const panel = el(
       'section',
       `screen ${kind}`,
-      el('h1', '', title),
-      ...lines.map((line) => el('p', '', line)),
-      el('div', 'actions', ...buttons),
-      ...extra,
+      // Num ecrã baixo as duas partes ficam lado a lado; num alto, uma por baixo da outra.
+      el(
+        'div',
+        'sheet',
+        el('div', '', el('h1', '', title), ...lines.map((line) => el('p', '', line)), el('div', 'actions', ...buttons)),
+        el('div', '', ...extra),
+      ),
     );
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-label', title);
     this.root.replaceChildren(panel);
-    buttons[0]?.focus({ preventScroll: true });
+    // Com os dedos não há foco para mostrar, e o contorno só confundia.
+    if (!panel.closest('.touch')) buttons[0]?.focus({ preventScroll: true });
   }
 }
 
-const controlsList = (): HTMLElement => pairs('controls', CONTROLS);
+/** Vão as duas listas: o CSS mostra a do aparelho em uso, que pode mudar com o ecrã aberto. */
+const controlsList = (): HTMLElement =>
+  el('div', '', pairs('controls for-mouse', MOUSE_CONTROLS), pairs('controls for-touch', touchControls()));
 
-function pairs(className: string, rows: [string, string][]): HTMLElement {
+/** Só aparece num telemóvel em pé. É um conselho: em pé também se joga. */
+const turnHint = (): HTMLElement => el('p', 'turn-hint', icon('turn'), 'Deitado vês mais do campo de batalha.');
+
+function pairs(className: string, rows: Row[]): HTMLElement {
   return el('dl', className, ...rows.map(([name, value]) => el('div', '', el('dt', '', name), el('dd', '', value))));
 }

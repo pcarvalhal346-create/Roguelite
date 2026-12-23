@@ -37,8 +37,11 @@ export class CameraRig {
     this.#width = width;
     this.#height = height;
     const aspect = width / height;
+    const { halfHeight: tall, minHalfWidth: wide, minScale } = view.camera;
+    // Num telemóvel mostra menos mundo, para as personagens não ficarem minúsculas.
+    const fit = (pixels: number, wanted: number) => clamp(pixels / 2 / minScale, wanted * 0.75, wanted);
     // Em janelas estreitas afasta-se, para nunca esconder o que está ao alcance.
-    const halfHeight = Math.max(view.camera.halfHeight, view.camera.minHalfWidth / aspect);
+    const halfHeight = Math.max(fit(height, tall), fit(width, wide) / aspect);
     this.camera.top = halfHeight;
     this.camera.bottom = -halfHeight;
     this.camera.right = halfHeight * aspect;

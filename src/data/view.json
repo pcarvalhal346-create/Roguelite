@@ -4,6 +4,7 @@
     "pitch": 44,
     "halfHeight": 7.8,
     "minHalfWidth": 9.5,
+    "minScale": 27,
     "follow": 9,
     "aimLookAhead": 0.13,
     "maxLookAhead": 1.8

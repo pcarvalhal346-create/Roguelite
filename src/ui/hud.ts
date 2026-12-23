@@ -1,4 +1,5 @@
 import type { World } from '../world/world.ts';
+import { Dial, showDodge, showRewind } from './dial.ts';
 import { el, replay } from './dom.ts';
 
 class Bar {
@@ -27,12 +28,13 @@ class Bar {
   }
 }
 
-/** Vida, mana, esquiva e objetivo. */
+/** Vida, mana, esquiva, Rewind e objetivo. */
 export class Hud {
   readonly root: HTMLElement;
   readonly #health = new Bar('health', 'Vida');
   readonly #mana = new Bar('mana', 'Mana');
-  readonly #dial = el('div', 'dial', el('span', 'hand'), el('span', 'key', 'Espaço'));
+  readonly #dodge = new Dial('dodge', el('span', 'hand'), el('span', 'key', 'Espaço'));
+  readonly #rewind = new Dial('rewind', el('span', 'hand'), el('span', 'key', 'E'));
   readonly #goal = el('p');
   readonly #pips = el('div', 'pips');
   readonly #vignette = el('div', 'vignette');
@@ -43,7 +45,7 @@ export class Hud {
       'hud',
       this.#vignette,
       el('div', 'objective', this.#goal, this.#pips),
-      el('div', 'vitals', this.#health.root, this.#dial, this.#mana.root),
+      el('div', 'vitals', this.#health.root, el('div', 'dials', this.#dodge.root, this.#rewind.root), this.#mana.root),
     );
   }
 
@@ -59,9 +61,8 @@ export class Hud {
     this.#health.set(player.health, player.config.maxHealth);
     this.#mana.set(player.mana, player.config.maxMana);
 
-    const ready = 1 - player.dodgeCooldown / player.config.dodge.cooldown;
-    this.#dial.style.setProperty('--ready', ready.toFixed(3));
-    this.#dial.classList.toggle('ready', ready >= 1 && player.mana >= player.config.dodge.manaCost);
+    showDodge(this.#dodge, world);
+    showRewind(this.#rewind, world);
     this.#vignette.classList.toggle('low', player.alive && player.health <= player.config.maxHealth * 0.3);
 
     const fallen = world.enemyTotal - world.enemiesLeft;

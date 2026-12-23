@@ -7,7 +7,8 @@ import { GameView } from './rendering/game-view.ts';
 import { el } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
 import { Screens } from './ui/screens.ts';
-import { WorldLabels } from './ui/world-labels.ts';
+import { TouchPad } from './ui/touch-pad.ts';
+import { type Projector, WorldLabels } from './ui/world-labels.ts';
 import { World } from './world/world.ts';
 
 type Mode = 'title' | 'playing' | 'paused' | 'ended';
@@ -25,12 +26,14 @@ export class Game {
   readonly #controls: Controls;
   readonly #hud = new Hud();
   readonly #labels: WorldLabels;
+  readonly #pad: TouchPad;
   readonly #screens = new Screens();
   readonly #loop: FixedLoop;
   #mode: Mode = 'title';
   /** Paragem curta nos impactos fortes. */
   #freeze = 0;
   #endDelay = 0;
+  #resized = true;
 
   constructor(host: HTMLElement, config: GameConfig) {
     this.#host = host;
@@ -40,19 +43,26 @@ export class Game {
     const canvas = el('canvas');
     host.append(canvas);
     this.view = new GameView(canvas, this.world);
-    this.#labels = new WorldLabels({
+    const projector: Projector = {
       worldToScreen: (pos, height) => this.view.camera.worldToScreen(pos, height),
       positionOf: (enemy) => this.view.positionOf(enemy),
-    });
-    host.append(this.#labels.root, this.#hud.root, this.#screens.root);
+    };
+    this.#labels = new WorldLabels(projector);
+    this.#pad = new TouchPad(projector);
+    host.append(this.#labels.root, this.#hud.root, this.#pad.root, this.#screens.root);
 
-    this.#controls = new Controls(canvas);
+    this.#controls = new Controls(canvas, this.#pad.root);
     this.#controls.onPause = () => this.#togglePause();
     this.#controls.onFocusLost = () => this.#mode === 'playing' && this.#pause();
+    this.#controls.onDeviceChange = (touch) => host.classList.toggle('touch', touch);
+    this.#controls.useTouch(matchMedia('(pointer: coarse)').matches);
+    // Rodar o ecrã tira os dedos de cima dos botões, e nem sempre o sistema o diz.
+    matchMedia('(orientation: portrait)').addEventListener('change', () => this.#controls.release());
 
-    const resize = () => this.view.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio);
-    window.addEventListener('resize', resize);
-    resize();
+    // Ao rodar um telemóvel a janela avisa antes de ter o tamanho novo; o elemento só avisa quando já o tem.
+    const resized = () => (this.#resized = true);
+    window.addEventListener('resize', resized);
+    new ResizeObserver(resized).observe(host);
 
     this.#loop = new FixedLoop({
       update: (dt) => this.#update(dt),
@@ -112,10 +122,15 @@ export class Game {
   }
 
   #render(alpha: number, frameDt: number): void {
+    if (this.#resized) {
+      this.view.resize(this.#host.clientWidth, this.#host.clientHeight, window.devicePixelRatio);
+      this.#resized = false;
+    }
     const playing = this.#mode === 'playing';
     const dt = this.#mode === 'paused' ? 0 : frameDt;
     this.view.render(alpha, dt, playing ? this.#controls.aim(this.view.camera, this.world) : null);
     this.#hud.update(this.world);
+    if (playing) this.#pad.update(this.world, this.#controls.touch);
     this.#labels.update(this.world, dt);
   }
 

@@ -1,11 +1,8 @@
 import { distance, type Vec2, vec } from '../core/math.ts';
 import type { PlayerIntent } from '../entities/player.ts';
 import type { World } from '../world/world.ts';
-
-/** O que os controlos precisam da câmara: saber onde o cursor aponta no mundo. */
-export interface GroundPicker {
-  screenToGround(x: number, y: number, height?: number): Vec2;
-}
+import type { GroundPicker } from './stick.ts';
+import { TouchControls } from './touch.ts';
 
 const LEFT = 0;
 const RIGHT = 2;
@@ -16,12 +13,14 @@ const AIM_ASSIST = 0.45;
 /** Um clique dado pouco antes de o ataque estar pronto ainda conta. */
 const ATTACK_BUFFER = 0.18;
 
-/** Traduz rato e teclado em intenções. É o único sítio que sabe que botão faz o quê. */
+/** Traduz rato, teclado e toque em intenções. É o único sítio que sabe que botão faz o quê. */
 export class Controls {
   onPause: () => void = () => {};
   onFocusLost: () => void = () => {};
-  /** Só bloqueia o comportamento normal das teclas enquanto se joga. */
-  enabled = false;
+  onDeviceChange: (touch: boolean) => void = () => {};
+  readonly touch: TouchControls;
+  #enabled = false;
+  #usingTouch = false;
   readonly #cursor = vec();
   #moveHeld = false;
   /** Onde foi o último clique direito por ler. O cursor pode já ter saído de lá. */
@@ -29,11 +28,22 @@ export class Controls {
   #attackHeld = false;
   #attackBuffer = 0;
   #dodge = false;
+  #rewind = false;
 
-  constructor(surface: HTMLElement) {
+  constructor(surface: HTMLElement, pad: EventTarget = new EventTarget()) {
+    this.touch = new TouchControls(pad);
+    this.touch.onPause = () => this.onPause();
+    this.touch.onAttack = () => (this.#attackBuffer = ATTACK_BUFFER);
+    // Num portátil com ecrã tátil manda o último que se usou, dedo ou rato.
+    window.addEventListener('pointerdown', (e) => this.useTouch(e.pointerType !== 'mouse'), { capture: true });
+    window.addEventListener('pointermove', (e) => {
+      // O browser inventa movimentos de rato parado quando a página muda; esses não contam.
+      if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) this.useTouch(false);
+    }, { capture: true });
+
     surface.addEventListener('mousedown', (e) => {
       this.#track(e);
-      if (!this.enabled) return;
+      if (!this.#enabled || this.#usingTouch) return;
       if (e.button === RIGHT) {
         this.#moveHeld = true;
         this.#moveClick = vec(e.clientX, e.clientY);
@@ -51,18 +61,37 @@ export class Controls {
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && !e.repeat) this.onPause();
-      if (e.code !== 'Space' || !this.enabled) return;
+      if (!this.#enabled) return;
+      if (e.code === 'KeyE' && !e.repeat) this.#rewind = true;
+      if (e.code !== 'Space') return;
       e.preventDefault();
       if (!e.repeat) this.#dodge = true;
     });
-    window.addEventListener('blur', () => {
+    const away = () => {
       this.release();
       this.onFocusLost();
-    });
+    };
+    window.addEventListener('blur', away);
+    window.addEventListener('pagehide', away);
+    // Num telemóvel, trocar de aplicação nem sempre avisa com `blur`.
+    window.addEventListener('visibilitychange', () => document.hidden && away());
+  }
+
+  /** Só ouve o jogador, e só bloqueia o comportamento normal das teclas, enquanto se joga. */
+  set enabled(on: boolean) {
+    this.#enabled = this.touch.enabled = on;
+  }
+
+  useTouch(on: boolean): void {
+    if (on === this.#usingTouch) return;
+    this.#usingTouch = on;
+    this.release();
+    this.onDeviceChange(on);
   }
 
   release(): void {
-    this.#moveHeld = this.#attackHeld = this.#dodge = false;
+    this.touch.release();
+    this.#moveHeld = this.#attackHeld = this.#dodge = this.#rewind = false;
     this.#moveClick = null;
     this.#attackBuffer = 0;
   }
@@ -73,6 +102,7 @@ export class Controls {
   }
 
   aim(picker: GroundPicker, world: World): Vec2 {
+    if (this.#usingTouch) return this.touch.aimPoint ?? world.player.pos;
     const point = picker.screenToGround(this.#cursor.x, this.#cursor.z, AIM_HEIGHT);
     let best = point;
     let bestDistance = Infinity;
@@ -86,19 +116,20 @@ export class Controls {
   /** Lê e consome os toques: cada clique ou tecla chega à simulação uma única vez. */
   read(picker: GroundPicker, world: World, dt: number): PlayerIntent {
     const dragged = this.#moveHeld ? picker.screenToGround(this.#cursor.x, this.#cursor.z) : null;
+    const touch = this.#usingTouch ? this.touch.read(picker, world) : null;
     const intent: PlayerIntent = {
       moveTo: this.clickedGround(picker) ?? dragged,
       steering: this.#moveHeld,
-      heading: null,
-      attack: this.#attackHeld || this.#attackBuffer > 0,
-      dodge: this.#dodge,
-      dodgeDir: null,
-      rewind: false,
+      heading: touch?.heading ?? null,
+      attack: this.#attackHeld || this.#attackBuffer > 0 || this.touch.held('attack') !== null,
+      dodge: this.#dodge || touch?.dodge === true,
+      dodgeDir: touch?.dodgeDir ?? null,
+      rewind: this.#rewind || touch?.rewind === true,
       aim: this.aim(picker, world),
     };
     this.#attackBuffer = Math.max(0, this.#attackBuffer - dt);
     this.#moveClick = null;
-    this.#dodge = false;
+    this.#dodge = this.#rewind = false;
     return intent;
   }
 
