@@ -28,7 +28,13 @@ export interface Echo {
   health: number;
 }
 
+interface Moment extends Echo {
+  at: number;
+}
+
 const ARRIVE = 0.02;
+/** Com menos passado do que isto, o Rewind mal se notava. */
+const MIN_PAST = 0.5;
 /** Destino tapado por um inimigo ou inalcançável: ao fim deste tempo sem avançar, Lucius para. */
 const STUCK_TIME = 0.25;
 
@@ -59,7 +65,12 @@ export class Player {
 
   #dodgeDir = vec(0, 1);
   #dodgeBuffer = 0;
+  /** Direção pedida com o toque que ainda está à espera. */
+  #dodgeWish: Vec2 | null = null;
   #stuck = 0;
+  #clock = 0;
+  /** Os últimos segundos de Lucius, do mais antigo para o mais recente. */
+  #past: Moment[] = [];
   readonly #path: FlowField;
 
   constructor(config: PlayerConfig, bolt: ProjectileAbility, start: Vec2, path: FlowField) {
@@ -91,7 +102,9 @@ export class Player {
       copy(this.velocity, vec());
       return;
     }
-    this.#tick(dt, world.inCombat);
+    this.#tick(dt, world);
+    this.#remember();
+    if (intent.rewind && this.#rewind(world)) return;
     this.#updateDodge(dt, intent, world);
     if (!this.dodging) {
       this.#updateAttack(dt, intent, world);
@@ -112,23 +125,64 @@ export class Player {
     this.mana = clamp(this.mana + amount, 0, this.config.maxMana);
   }
 
-  #tick(dt: number, inCombat: boolean): void {
+  #tick(dt: number, world: World): void {
+    this.#clock += dt;
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
-    this.invulnerableLeft = Math.max(0, this.invulnerableLeft - dt);
+    // Conta no tempo dos inimigos: com o mundo abrandado, o golpe esquivado também chega mais tarde.
+    this.invulnerableLeft = Math.max(0, this.invulnerableLeft - world.enemyTime(dt));
     this.slowLeft = Math.max(0, this.slowLeft - dt);
+    this.rewindCooldown = Math.max(0, this.rewindCooldown - dt);
     this.sinceHurt += dt;
     this.gainMana(this.config.manaRegen * dt);
 
     const { delay, healthPerSecond } = this.config.recovery;
-    if (!inCombat && this.sinceHurt > delay) {
+    if (!world.inCombat && this.sinceHurt > delay) {
       this.health = Math.min(this.config.maxHealth, this.health + healthPerSecond * dt);
     }
+  }
+
+  #remember(): void {
+    this.#past.push({ at: this.#clock, pos: copy(vec(), this.pos), facing: this.facing, health: this.health });
+    while (this.#clock - this.#past[0]!.at > this.config.rewind.seconds + 1e-6) this.#past.shift();
+    const oldest = this.#past[0]!;
+    this.echo = this.#clock - oldest.at >= MIN_PAST ? oldest : null;
+  }
+
+  /** Volta ao eco. Devolve se voltou mesmo. */
+  #rewind(world: World): boolean {
+    const cfg = this.config.rewind;
+    if (this.rewindCooldown > 0 || !this.echo) return false;
+    if (this.mana < cfg.manaCost) {
+      world.events.emit('manaDenied', undefined);
+      return false;
+    }
+    const from = copy(vec(), this.pos);
+    // Voltar atrás nunca tira vida.
+    const healed = Math.max(0, this.echo.health - this.health);
+    this.mana -= cfg.manaCost;
+    this.rewindCooldown = cfg.cooldown;
+    this.health += healed;
+    this.facing = this.echo.facing;
+    copy(this.pos, this.echo.pos);
+    world.terrain.resolve(this.pos, this.config.radius);
+    copy(this.prevPos, this.pos);
+    copy(this.velocity, vec());
+    this.invulnerableLeft = Math.max(this.invulnerableLeft, cfg.invulnerability);
+    this.dodgeLeft = this.#dodgeBuffer = this.slowLeft = 0;
+    this.windupLeft = null;
+    this.moveTarget = null;
+    // A história recomeça aqui, senão dava para saltar entre dois pontos.
+    this.#past = [];
+    this.echo = null;
+    world.events.emit('playerRewound', { from, to: copy(vec(), this.pos), healed });
+    return true;
   }
 
   #updateDodge(dt: number, intent: PlayerIntent, world: World): void {
     const cfg = this.config.dodge;
     this.#dodgeBuffer = intent.dodge ? cfg.inputBuffer : Math.max(0, this.#dodgeBuffer - dt);
+    if (intent.dodge || intent.dodgeDir) this.#dodgeWish = intent.dodgeDir;
 
     if (this.#dodgeBuffer > 0 && !this.dodging && this.dodgeCooldown <= 0) {
       this.#dodgeBuffer = 0;
@@ -142,9 +196,10 @@ export class Player {
         this.windupLeft = null;
         this.slowLeft = 0;
         this.moveTarget = null;
-        this.#dodgeDir = normalize(sub(intent.aim, this.pos), fromAngle(this.facing));
+        this.#dodgeDir = normalize(this.#dodgeWish ?? sub(intent.aim, this.pos), fromAngle(this.facing));
         this.facing = angleOf(this.#dodgeDir);
         world.events.emit('playerDodged', { from: copy(vec(), this.pos), dir: this.#dodgeDir });
+        world.judgeDodge();
       }
     }
 
@@ -176,7 +231,9 @@ export class Player {
   }
 
   #updateMovement(dt: number, intent: PlayerIntent, world: World): void {
-    if (intent.moveTo) {
+    const stick = intent.heading;
+    if (stick) this.moveTarget = null;
+    else if (intent.moveTo) {
       this.moveTarget = copy(vec(), intent.moveTo);
       // Um clique no vazio ou num pilar vale como o ponto livre mais próximo.
       world.terrain.resolve(this.moveTarget, this.config.radius);
@@ -185,14 +242,16 @@ export class Player {
 
     // A direção muda no próprio instante; só o módulo da velocidade é suavizado.
     const topSpeed = this.config.moveSpeed * (this.slowLeft > 0 ? this.bolt.slow.multiplier : 1);
-    const pace = lerp(length(this.velocity), this.moveTarget ? topSpeed : 0, damp(this.config.acceleration, dt));
+    const effort = stick ? Math.min(1, length(stick)) : this.moveTarget ? 1 : 0;
+    const pace = lerp(length(this.velocity), topSpeed * effort, damp(this.config.acceleration, dt));
     if (this.moveTarget) {
       const gap = distance(this.pos, this.moveTarget);
       const heading = this.#path.directionFrom(this.pos, this.config.radius);
       copy(this.velocity, scale(heading, Math.min(pace, gap / dt)));
       if (gap < ARRIVE) this.moveTarget = null;
     } else {
-      copy(this.velocity, scale(normalize(this.velocity), pace));
+      // Largar o manípulo trava na direção em que ia.
+      copy(this.velocity, scale(normalize(stick && effort > 0.01 ? stick : this.velocity), pace));
     }
     if (length(this.velocity) < 0.05) return;
 
@@ -202,6 +261,6 @@ export class Player {
       this.moveTarget = null;
       this.#stuck = 0;
     }
-    if (this.slowLeft <= 0 && this.moveTarget) this.facing = angleOf(this.velocity);
+    if (this.slowLeft <= 0 && effort > 0.01) this.facing = angleOf(this.velocity);
   }
 }

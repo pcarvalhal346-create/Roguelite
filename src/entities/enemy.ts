@@ -16,6 +16,22 @@ export interface ActiveAttack {
   touched: boolean;
   /** Fez mesmo dano? */
   landed: boolean;
+  /** Já rendeu uma esquiva perfeita? Cada golpe só abranda o mundo uma vez. */
+  outplayed: boolean;
+}
+
+export function startAttack(config: AttackConfig, origin: Vec2, dir: Vec2): ActiveAttack {
+  return {
+    config,
+    phase: 'windup',
+    time: 0,
+    origin: copy(vec(), origin),
+    dir: copy(vec(), dir),
+    travelled: 0,
+    touched: false,
+    landed: false,
+    outplayed: false,
+  };
 }
 
 export class Enemy {
@@ -39,6 +55,9 @@ export class Enemy {
   stunLeft = 0;
   patrolIndex = 0;
   attack: ActiveAttack | null = null;
+  /** Para onde vai quem luta à distância, enquanto não dispara. */
+  post: Vec2 | null = null;
+  postLeft = 0;
 
   constructor(id: number, config: EnemyConfig, spawn: SpawnConfig) {
     this.id = id;
@@ -63,6 +82,7 @@ export class Enemy {
   enter(state: EnemyState): void {
     this.state = state;
     this.stateTime = 0;
+    this.post = null;
     if (state !== 'attack') this.attack = null;
   }
 }
