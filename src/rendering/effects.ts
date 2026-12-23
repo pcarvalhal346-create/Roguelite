@@ -2,10 +2,12 @@ import {
   AdditiveBlending, BoxGeometry, type BufferGeometry, Color, DoubleSide, DynamicDrawUsage, type Group, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, Quaternion, RingGeometry, type SkinnedMesh, TetrahedronGeometry, Vector3,
 } from 'three';
-import { freezePose } from '../assets/character-model.ts';
+import { capturePose, PoseGhost, type PoseSnapshot } from '../assets/character-model.ts';
 import { merge, part } from '../assets/geometry.ts';
+import { echoMaterial } from '../assets/materials.ts';
 import { angleOf, clamp, fromAngle, smoothstep, type Vec2 } from '../core/math.ts';
 import { PALETTE } from '../assets/palette.ts';
+import { glowSprite } from './glow.ts';
 
 interface Particle {
   life: number;
@@ -31,6 +33,14 @@ export interface Burst {
   gravity?: number;
 }
 
+interface GhostOptions {
+  life?: number;
+  /** Espera antes de aparecer, para encadear vários. */
+  delay?: number;
+  opacity?: number;
+  pose?: PoseSnapshot;
+}
+
 interface Timed {
   age: number;
   life: number;
@@ -39,7 +49,7 @@ interface Timed {
 }
 
 const MAX_PARTICLES = 320;
-const MAX_GHOSTS = 5;
+const MAX_GHOSTS = 14;
 
 /** Efeitos de curta duração. Nada aqui influencia o jogo. */
 export class Effects {
@@ -47,7 +57,8 @@ export class Effects {
   readonly #particles: Particle[] = [];
   readonly #cloud: InstancedMesh;
   readonly #timed = new Set<Timed>();
-  readonly #dial = dialGeometry();
+  /** Mostrador deitado, partilhado com o eco do Rewind. */
+  readonly dialShape = dialGeometry();
   readonly #matrix = new Matrix4();
   readonly #quaternion = new Quaternion();
   readonly #scale = new Vector3();
@@ -84,7 +95,7 @@ export class Effects {
       p.maxLife = p.life = life * (0.6 + Math.random() * 0.6);
       p.size = size * (0.6 + Math.random() * 0.8);
       p.gravity = gravity;
-      this.#cloud.setColorAt(index, base.clone().multiplyScalar(0.8 + Math.random() * 0.5));
+      this.#cloud.setColorAt(index, base.clone().multiplyScalar(0.9 + Math.random() * 1.1));
     }
     if (this.#cloud.instanceColor) this.#cloud.instanceColor.needsUpdate = true;
   }
@@ -92,9 +103,9 @@ export class Effects {
   /** Mostrador que se abre no chão: a assinatura visual da magia do tempo. */
   dial(at: Vec2, height: number, color: number, radius: number, life = 0.35): void {
     const material = new MeshBasicMaterial({
-      color, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
+      color: new Color(color).multiplyScalar(1.5), transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
     });
-    const mesh = new Mesh(this.#dial, material);
+    const mesh = new Mesh(this.dialShape, material);
     mesh.position.set(at.x, height, at.z);
     const spin = Math.random() * 6;
     this.#run(mesh, life, (t) => {
@@ -121,22 +132,46 @@ export class Effects {
     }, () => geometry.dispose());
   }
 
-  /** Eco: uma cópia imóvel da pose atual que se apaga. */
-  ghost(body: SkinnedMesh, color: number, life = 0.42): void {
-    if (this.#ghosts >= MAX_GHOSTS) return;
-    this.#ghosts++;
-    const material = new MeshBasicMaterial({
-      color, transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false,
-    });
-    const copy = freezePose(body, material);
-    this.#parent.add(copy);
+  /** Clarão redondo e breve no ponto de um impacto. */
+  flash(at: Vec2, height: number, color: number, size: number, life = 0.16): void {
+    const sprite = glowSprite(color, size, 1);
+    sprite.material.color.multiplyScalar(1.8);
+    sprite.position.set(at.x, height, at.z);
+    sprite.renderOrder = 4;
+    this.#parent.add(sprite);
     this.#timed.add({
       age: 0,
       life,
-      update: (t) => (material.opacity = 0.4 * (1 - smoothstep(t))),
+      update: (t) => {
+        sprite.material.opacity = (1 - t) ** 1.5;
+        sprite.scale.setScalar(size * (0.6 + 0.6 * t));
+      },
       end: () => {
-        copy.removeFromParent();
-        copy.skeleton.dispose();
+        sprite.removeFromParent();
+        sprite.material.dispose();
+      },
+    });
+  }
+
+  /** Eco: uma cópia imóvel de uma pose que se apaga. Sem `pose`, usa a atual. */
+  ghost(body: SkinnedMesh, color: number, { life = 0.42, delay = 0, opacity = 0.75, pose }: GhostOptions = {}): void {
+    if (this.#ghosts >= MAX_GHOSTS) return;
+    this.#ghosts++;
+    const material = echoMaterial(color, 0);
+    const ghost = new PoseGhost(body, material);
+    ghost.show(pose ?? capturePose(body));
+    ghost.mesh.renderOrder = 3;
+    this.#parent.add(ghost.mesh);
+    const total = life + delay;
+    this.#timed.add({
+      age: 0,
+      life: total,
+      update: (t) => {
+        const age = t * total - delay;
+        material.opacity = age < 0 ? 0 : opacity * (1 - smoothstep(age / life));
+      },
+      end: () => {
+        ghost.dispose();
         material.dispose();
         this.#ghosts--;
       },

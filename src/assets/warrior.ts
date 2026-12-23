@@ -1,7 +1,7 @@
 import {
   BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TetrahedronGeometry, TorusGeometry,
 } from 'three';
-import { clamp, damp, smoothstep } from '../core/math.ts';
+import { clamp, smoothstep } from '../core/math.ts';
 import { CharacterBlueprint } from './character-model.ts';
 import { lathe, part, taperedTube } from './geometry.ts';
 import { HumanoidRig } from './humanoid.ts';
@@ -34,8 +34,10 @@ const blueprint = new CharacterBlueprint()
   .bone('foreL', 'armL', 0, -0.32, 0)
   .bone('legR', 'hips', -0.18, -0.04, 0)
   .bone('shinR', 'legR', 0, -0.44, 0)
+  .bone('footR', 'shinR', 0, -0.42, 0)
   .bone('legL', 'hips', 0.18, -0.04, 0)
-  .bone('shinL', 'legL', 0, -0.44, 0);
+  .bone('shinL', 'legL', 0, -0.44, 0)
+  .bone('footL', 'shinL', 0, -0.42, 0);
 
 blueprint.add('hips', [
   part(lathe([[0.22, -0.14], [0.27, -0.06], [0.25, 0.08], [0.2, 0.12]], 14), DARK, { scale: [1, 1, 0.78] }),
@@ -118,8 +120,10 @@ for (const side of ['L', 'R'] as const) {
     part(lathe([[0.1, -0.44], [0.102, -0.34], [0.132, -0.14], [0.125, 0.0]], 12), STEEL, { metal: 0.9 }),
     part(new SphereGeometry(0.115, 12, 8), STEEL_LIGHT, { at: [0, 0.01, 0.045], scale: [0.95, 1, 0.85], metal: 1 }),
     part(new ConeGeometry(0.04, 0.12, 5), STEEL_LIGHT, { at: [0, 0.04, 0.15], rotate: [Math.PI / 2, 0, 0], metal: 1 }),
-    part(new SphereGeometry(0.1, 12, 8), PLATE, { at: [0, -0.44, 0.065], scale: [1.05, 0.65, 1.8], metal: 0.8 }),
-    part(new BoxGeometry(0.17, 0.05, 0.34), DARK, { at: [0, -0.475, 0.06] }),
+  ]);
+  blueprint.add(`foot${side}`, [
+    part(new SphereGeometry(0.1, 12, 8), PLATE, { at: [0, -0.02, 0.065], scale: [1.05, 0.65, 1.8], metal: 0.8 }),
+    part(new BoxGeometry(0.17, 0.05, 0.34), DARK, { at: [0, -0.055, 0.06] }),
   ]);
 }
 
@@ -137,10 +141,10 @@ blueprint.add('sword', [
 
 export class WarriorRig extends HumanoidRig {
   constructor() {
-    super(blueprint, { outline: 0.014, silhouette: 0xff9a66 }, 1.06);
+    super(blueprint, { outline: 0.014, silhouette: 0xff9a66 }, 1.06, { drop: 0.04, thigh: 0.44, shin: 0.42, sole: 0.08 });
   }
 
-  protected animate(pose: CharacterPose, dt: number): void {
+  protected animate(pose: CharacterPose, dt: number): number {
     const { speed, action, progress } = pose;
     this.stride += dt * 9.5 * speed * (pose.forward < -0.2 ? -1 : 1);
     const swing = Math.sin(this.stride) * speed;
@@ -157,7 +161,7 @@ export class WarriorRig extends HumanoidRig {
       this.limb('leg', 'L', [[left, 0.08, 0.05], leftBend], rate, dt);
       this.limb('leg', 'R', [[right, -0.08, -0.05], rightBend], rate, dt);
     };
-    let height = 0.98 + Math.abs(step) * 0.07 * speed - 0.04 * speed;
+    const bounce = (Math.abs(step) * 0.06 - 0.01) * speed;
     let blade = 0.52;
     let bladeRate = 14;
 
@@ -173,7 +177,6 @@ export class WarriorRig extends HumanoidRig {
     } else if (action === 'windup') {
       // Investida: baixa-se atrás da lâmina, já apontada.
       const t = smoothstep(progress * 2);
-      height = 0.98 - 0.2 * t;
       this.turn('hips', [0.3 * t, 0, 0], 14, dt);
       this.turn('chest', [0.12, -0.55 * t, 0], 14, dt);
       this.limb('arm', 'R', [[0.55, 0.3, -0.25], -1.9], 14, dt);
@@ -181,7 +184,6 @@ export class WarriorRig extends HumanoidRig {
       legs(-1.0 * t, 1.25 * t, 0.35 * t, 0.75 * t);
       blade = 0.04;
     } else if (action === 'strike') {
-      height = 0.86;
       this.turn('hips', [0.55, 0, 0], 40, dt);
       this.turn('chest', [0.05, 0.5, 0], 40, dt);
       this.limb('arm', 'R', [[-1.95, 0, 0.1], -0.05], 50, dt);
@@ -193,7 +195,6 @@ export class WarriorRig extends HumanoidRig {
       const back = smoothstep((progress - 0.45) / 0.55);
       const slash = pose.attackId === 'slash' ? 1 - back : 0;
       const left = 1 - back;
-      height = 0.98 - 0.1 * left;
       this.turn('hips', [0.2 * left, 0.3 * slash, 0], 24, dt);
       this.turn('chest', [0.16 * left, 1.0 * slash, 0], 38, dt);
       this.limb('arm', 'R', [[-0.35 - 0.7 * left, 0, 0.75 * slash - 0.12 * back], -0.35], 38, dt);
@@ -202,7 +203,6 @@ export class WarriorRig extends HumanoidRig {
       blade = 0.52 - 0.32 * slash;
       bladeRate = 34;
     } else if (action === 'stunned') {
-      height = 0.94;
       this.turn('hips', [0.2, 0, Math.sin(this.time * 5) * 0.09], 14, dt);
       this.turn('chest', [0.34, 0, 0], 12, dt);
       this.limb('arm', 'R', [[-0.3, 0, -0.18], -0.25], 12, dt);
@@ -225,7 +225,6 @@ export class WarriorRig extends HumanoidRig {
     const drag = 0.12 + 0.5 * speed + (action === 'strike' ? 0.8 : 0);
     this.turn('cloak', [drag + 0.05 * Math.sin(this.time * 2.3), 0, 0], 7, dt);
     this.turn('tabard', [-0.1 - this.bone('hips').rotation.x + Math.min(0, -Math.abs(swing) * 0.4), 0, 0], 12, dt);
-    const hips = this.bone('hips');
-    hips.position.y += (height - hips.position.y) * damp(24, dt);
+    return action === 'move' ? bounce : 0;
   }
 }

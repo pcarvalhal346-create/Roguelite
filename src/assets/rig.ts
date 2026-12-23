@@ -41,6 +41,36 @@ export function reach(bone: Object3D, x: number, y: number, z: number, rate: num
   bone.rotation.z += (z - bone.rotation.z) * t;
 }
 
+/** Medidas de uma perna, em metros do próprio modelo. */
+export interface LegSize {
+  /** Da anca ao início da coxa. */
+  drop: number;
+  thigh: number;
+  shin: number;
+  /** Do tornozelo à sola. */
+  sole: number;
+}
+
+/**
+ * Assenta os pés: a sola fica paralela ao chão e devolve-se a altura a que a anca tem de estar
+ * para o pé (ou o joelho) mais baixo tocar no chão.
+ */
+export function plantFeet(bone: (name: string) => Object3D, { drop, thigh, shin, sole }: LegSize, level = 1): number {
+  const lean = bone('hips').rotation.x;
+  let height = 0;
+  for (const side of ['L', 'R']) {
+    const upper = lean + bone(`leg${side}`).rotation.x;
+    const lower = upper + bone(`shin${side}`).rotation.x;
+    const foot = bone(`foot${side}`);
+    foot.rotation.x = -lower * level;
+    const knee = drop + thigh * Math.cos(upper);
+    // Com o pé inclinado, é a biqueira que chega primeiro ao chão.
+    const toe = Math.abs(Math.sin(lower + foot.rotation.x)) * 0.12;
+    height = Math.max(height, knee + 0.09, knee + shin * Math.cos(lower) + sole + toe);
+  }
+  return height;
+}
+
 interface FlashMaterial {
   emissive: { set(color: number): unknown };
   emissiveIntensity: number;

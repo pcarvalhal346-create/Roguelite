@@ -1,5 +1,5 @@
 import {
-  Bone, BufferAttribute, type BufferGeometry, Group, type IUniform, type Material, Matrix4, Skeleton, SkinnedMesh, Vector3,
+  Bone, BufferAttribute, type BufferGeometry, Group, type Material, Matrix4, Skeleton, SkinnedMesh, Vector3,
 } from 'three';
 import { merge, type Triple, withOutlineNormals } from './geometry.ts';
 import { markInStencil, outlineMaterial, silhouetteMaterial, toonMaterial, type ToonMaterial } from './materials.ts';
@@ -91,7 +91,7 @@ export class CharacterModel {
   readonly mesh: SkinnedMesh;
   readonly material: ToonMaterial = toonMaterial();
   readonly #bones: Map<string, Bone>;
-  readonly #extras: Material[] = [];
+  readonly #extras: SkinnedMesh[] = [];
 
   constructor(blueprint: CharacterBlueprint, { outline, silhouette }: ModelOptions) {
     this.#bones = blueprint.createBones();
@@ -110,12 +110,13 @@ export class CharacterModel {
     this.mesh = layer(this.material);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
 
-    const line = outlineMaterial(outline, undefined, this.material.toon.uDissolve as IUniform<number>);
+    const line = outlineMaterial(outline);
     markInStencil(line);
-    layer(line);
+    this.#extras.push(layer(line));
     const hidden = silhouetteMaterial(silhouette);
-    layer(hidden).renderOrder = 1;
-    this.#extras.push(line, hidden);
+    const shade = layer(hidden);
+    shade.renderOrder = 1;
+    this.#extras.push(shade);
   }
 
   bone(name: string): Bone {
@@ -127,21 +128,45 @@ export class CharacterModel {
   dispose(): void {
     this.root.removeFromParent();
     this.mesh.skeleton.dispose();
-    for (const m of [this.material, ...this.#extras]) m.dispose();
+    this.material.dispose();
+    for (const { material } of this.#extras) (material as Material).dispose();
+  }
+
+  /** Desfaz o corpo, de 0 a 1. O contorno e a silhueta saem logo: são de um corpo inteiro. */
+  dissolve(amount: number): void {
+    this.material.toon.uDissolve.value = amount;
+    for (const extra of this.#extras) extra.visible = amount <= 0;
+    this.mesh.castShadow = amount < 0.45;
   }
 }
 
-/** Cópia imóvel da pose atual: os ossos ficam fora da cena, por isso nunca mais se mexem. */
-export function freezePose(body: SkinnedMesh, material: Material): SkinnedMesh {
-  body.updateWorldMatrix(true, true);
-  const { bones, boneInverses } = body.skeleton;
-  const frozen = bones.map((bone) => {
-    const copy = new Bone();
-    copy.matrixWorld.copy(bone.matrixWorld);
-    return copy;
-  });
-  const copy = new SkinnedMesh(body.geometry, material);
-  copy.frustumCulled = false;
-  copy.bind(new Skeleton(frozen, boneInverses), new Matrix4());
-  return copy;
+/** Matrizes dos ossos, seguidas, para guardar ou repor uma pose inteira. */
+export type PoseSnapshot = Float32Array;
+
+export function capturePose(body: SkinnedMesh, out: PoseSnapshot = new Float32Array(body.skeleton.bones.length * 16)): PoseSnapshot {
+  body.skeleton.bones.forEach((bone, i) => bone.matrixWorld.toArray(out, i * 16));
+  return out;
+}
+
+/**
+ * Cópia de uma personagem que mostra poses guardadas. Os ossos ficam fora da cena,
+ * por isso só mudam quando se lhes dá outra pose.
+ */
+export class PoseGhost {
+  readonly mesh: SkinnedMesh;
+
+  constructor(body: SkinnedMesh, material: Material) {
+    this.mesh = new SkinnedMesh(body.geometry, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.bind(new Skeleton(body.skeleton.bones.map(() => new Bone()), body.skeleton.boneInverses), new Matrix4());
+  }
+
+  show(pose: PoseSnapshot): void {
+    this.mesh.skeleton.bones.forEach((bone, i) => bone.matrixWorld.fromArray(pose, i * 16));
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.skeleton.dispose();
+  }
 }

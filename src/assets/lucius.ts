@@ -5,9 +5,10 @@ import { clamp, damp } from '../core/math.ts';
 import { Cape } from './cape.ts';
 import { CharacterBlueprint, CharacterModel } from './character-model.ts';
 import { ellipse, faceDecal, lathe, part, type PartOptions, taperedTube, type Triple } from './geometry.ts';
-import { type CharacterPose, type CharacterRig, HitFlash, reach } from './rig.ts';
+import { type CharacterPose, type CharacterRig, HitFlash, plantFeet, reach } from './rig.ts';
 
 const SCALE = 1.12;
+const LEGS = { drop: 0.02, thigh: 0.42, shin: 0.42, sole: 0.07 };
 
 const SKIN = 0xffd9bd;
 const HAIR = 0xf7c948;
@@ -41,8 +42,10 @@ const blueprint = new CharacterBlueprint()
   .bone('foreR', 'armR', 0, -0.26, 0)
   .bone('legL', 'hips', 0.095, -0.02, 0)
   .bone('shinL', 'legL', 0, -0.42, 0)
+  .bone('footL', 'shinL', 0, -0.42, 0)
   .bone('legR', 'hips', -0.095, -0.02, 0)
-  .bone('shinR', 'legR', 0, -0.42, 0);
+  .bone('shinR', 'legR', 0, -0.42, 0)
+  .bone('footR', 'shinR', 0, -0.42, 0);
 
 // Tronco: colete justo com botões, camisa branca no peito e cinto.
 blueprint.add('spine', [
@@ -106,8 +109,8 @@ blueprint.add('head', [
   part(new SphereGeometry(0.09, 14, 10), SKIN, { face: true, at: [0, 0.075, 0.062], scale: [1, 0.8, 1] }),
   part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
   part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [-0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
-  part(new SphereGeometry(0.014, 8, 6), 0xf6c0a4, { face: true, at: [0, 0.142, 0.186], scale: [0.8, 1, 0.9] }),
-  feature(faceDecal([[-0.03, -0.106], [0, -0.115], [0.034, -0.1], [0, -0.121]], HEAD, 0.006), 0xa8574c),
+feature(faceDecal([[-0.004, -0.062], [0.013, -0.06], [0.004, -0.042]], HEAD, 0.004), 0xd99a7c),
+  feature(faceDecal([[-0.034, -0.1], [-0.002, -0.109], [0.04, -0.092], [0.002, -0.119]], HEAD, 0.006), 0x9c4a42),
   part(new SphereGeometry(0.014, 8, 6), TRIM, { at: [0.176, 0.12, -0.005], metal: 1, glow: 0.3 }),
   ...eye(1, 0x67b8ff, 0x2a4fb0),
   ...eye(-1, 0xffc857, 0xa8661c),
@@ -119,22 +122,26 @@ const lock = (points: Triple[], width: number, color: number) =>
 const hair: ReturnType<typeof part>[] = [
   part(new SphereGeometry(1, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), HAIR, { at: [0, 0.225, -0.02], scale: [0.18, 0.2, 0.19], rotate: [-0.38, 0, 0] }),
 ];
-for (let i = 0; i < 9; i++) {
-  const s = (i - 4) / 4;
-  const lift = 1 - s * s * 0.5;
-  hair.push(
-    lock(
-      [
-        [s * 0.12, 0.33 + 0.03 * lift, 0.125 - Math.abs(s) * 0.05],
-        [s * 0.158, 0.4 + 0.036 * lift, 0.05],
-        [s * 0.18, 0.375 + 0.05 * lift, -0.1],
-        [s * 0.19, 0.26 + 0.04 * lift, -0.195],
-        [s * 0.235, 0.2 + (i % 2) * 0.05, -0.25],
-      ],
-      0.056,
-      i % 3 === 1 ? HAIR_LIGHT : HAIR,
-    ),
-  );
+// Madeixas em cúpula: cada uma segue o crânio da testa à nuca e solta a ponta.
+const COMB = [
+  { z: 0.125, x: 0.105, y: 0.115 },
+  { z: 0.04, x: 0.17, y: 0.2 },
+  { z: -0.09, x: 0.188, y: 0.2 },
+  { z: -0.185, x: 0.17, y: 0.125 },
+  { z: -0.255, x: 0.2, y: 0.05 },
+];
+for (let i = 0; i < 11; i++) {
+  const across = ((i - 5) / 5) * 1.3 + 0.08;
+  const wave = Math.sin(i * 2.4);
+  const points = COMB.map(({ z, x, y }, k): Triple => {
+    const loose = k === 4 ? 1 : 0;
+    return [
+      Math.sin(across + (k === 1 ? 0.12 : 0)) * x + wave * 0.022 * loose,
+      0.235 + Math.cos(across) * y + (k === 1 ? 0.02 * Math.cos(i * 1.7) : 0) + wave * 0.035 * loose,
+      z - 0.03 * loose * Math.cos(i),
+    ];
+  });
+  hair.push(lock(points, 0.054, i % 3 === 1 ? HAIR_LIGHT : HAIR));
 }
 for (const side of [1, -1] as const) {
   hair.push(
@@ -165,8 +172,10 @@ for (const side of ['L', 'R'] as const) {
   blueprint.add(`shin${side}`, [
     part(lathe([[0.052, -0.44], [0.058, -0.34], [0.074, -0.18], [0.082, -0.03], [0.09, 0.01]], 14), BOOT),
     part(lathe([[0.084, -0.045], [0.097, -0.015], [0.095, 0.022], [0.082, 0.026]], 14), TRIM, { metal: 0.8 }),
-    part(new SphereGeometry(0.06, 12, 9), BOOT, { at: [0, -0.445, 0.045], scale: [0.92, 0.62, 1.75] }),
-    part(new BoxGeometry(0.075, 0.03, 0.18), 0x241c45, { at: [0, -0.475, 0.04] }),
+  ]);
+  blueprint.add(`foot${side}`, [
+    part(new SphereGeometry(0.06, 12, 9), BOOT, { at: [0, -0.025, 0.045], scale: [0.92, 0.62, 1.75] }),
+    part(new BoxGeometry(0.075, 0.03, 0.18), 0x241c45, { at: [0, -0.055, 0.04] }),
   ]);
 }
 
@@ -245,6 +254,9 @@ export class LuciusRig implements CharacterRig {
     if (pose.action === 'dead') this.#animateDeath(dt);
     else if (pose.action === 'dodge') this.#animateDodge(dt);
     else this.#animateMove(pose, dt);
+    const running = pose.action === 'move' ? pose.speed : 0;
+    const height = plantFeet((name) => this.#b[name]!, LEGS, 1 - 0.45 * running) + (Math.abs(Math.cos(this.#stride)) * 0.075 - 0.01) * running;
+    hips.position.y += (height - hips.position.y) * damp(pose.action === 'dead' ? 9 : 34, dt);
 
     const breathe = Math.sin(this.#time * 1.9);
     if (pose.action === 'move') {
@@ -278,7 +290,6 @@ export class LuciusRig implements CharacterRig {
     const lift = [Math.cos(this.#stride), Math.cos(this.#stride + Math.PI)] as const;
 
     reach(hips, 0.2 * speed * forward, wave[0] * 0.12 * speed, 0.02 * idle, 18, dt);
-    hips.position.y = 0.92 + Math.abs(lift[0]) * 0.07 * speed - 0.035 * speed + breathe * 0.006 * idle;
 
     const cast = this.#castLeft ** 1.4;
     const casting = this.#castArm === 'L' ? 0 : 1;
@@ -304,20 +315,18 @@ export class LuciusRig implements CharacterRig {
   #animateDodge(dt: number): void {
     const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
     reach(hips, 0.62, 0, 0, 45, dt);
-    hips.position.y += (0.72 - hips.position.y) * damp(45, dt);
     reach(spine, 0.22, 0, 0, 45, dt);
     reach(chest, 0, 0.25, 0, 45, dt);
     reach(head, -0.55, 0, 0, 45, dt);
-    this.#limbs(45, dt, [[[1.15, 0, 0.35], -0.25], [[1.25, 0, -0.35], -0.35]], [[[-1.25, 0, 0.05], 1.15], [[0.45, 0, -0.05], 0.55]]);
+    this.#limbs(45, dt, [[[0.55, 0, 0.5], -0.35], [[0.75, 0, -0.45], -0.4]], [[[-1.25, 0, 0.05], 1.15], [[0.45, 0, -0.05], 0.55]]);
   }
 
   #animateDeath(dt: number): void {
     const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
-    hips.position.y += (0.5 - hips.position.y) * damp(5, dt);
     reach(hips, 0.28, 0, 0.06, 5, dt);
     reach(spine, 0.4, 0, 0, 5, dt);
     reach(chest, 0.25, 0, 0, 5, dt);
     reach(head, 0.5, 0.15, 0, 5, dt);
-    this.#limbs(5, dt, [[[-0.5, 0, 0.2], -0.35], [[-0.35, 0, -0.25], -0.5]], [[[-0.42, 0.1, 0.1], 1.7], [[-0.3, 0, -0.1], 1.75]]);
+    this.#limbs(5, dt, [[[-0.5, 0, 0.2], -0.35], [[-0.35, 0, -0.25], -0.5]], [[[-0.5, 0.1, 0.1], 1.75], [[-0.35, 0, -0.1], 1.8]]);
   }
 }

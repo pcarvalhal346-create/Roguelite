@@ -1,6 +1,7 @@
 import type { Bone, Object3D, SkinnedMesh } from 'three';
 import { CharacterModel, type CharacterBlueprint, type ModelOptions } from './character-model.ts';
-import { type CharacterPose, type CharacterRig, HitFlash, reach } from './rig.ts';
+import { damp } from '../core/math.ts';
+import { type CharacterPose, type CharacterRig, HitFlash, type LegSize, plantFeet, reach } from './rig.ts';
 import type { Triple } from './geometry.ts';
 
 /** Ângulos de um braço ou perna: a articulação de cima e a dobra do meio. */
@@ -15,8 +16,11 @@ export abstract class HumanoidRig implements CharacterRig {
   protected time = Math.random() * 6;
   readonly #flash: HitFlash;
 
-  constructor(blueprint: CharacterBlueprint, options: ModelOptions, scale: number) {
+  readonly #legs: LegSize;
+
+  constructor(blueprint: CharacterBlueprint, options: ModelOptions, scale: number, legs: LegSize) {
     this.model = new CharacterModel(blueprint, options);
+    this.#legs = legs;
     this.root = this.model.root;
     this.body = this.model.mesh;
     this.root.scale.setScalar(scale);
@@ -34,18 +38,20 @@ export abstract class HumanoidRig implements CharacterRig {
   update(pose: CharacterPose, dt: number): void {
     this.time += dt;
     this.#flash.update(dt);
-    const { uDissolve } = this.model.material.toon;
     if (pose.action === 'dead') {
       // Não cai: desfaz-se de baixo para cima, como se nunca tivesse existido.
-      uDissolve.value = Math.max(0.001, pose.progress);
+      this.model.dissolve(Math.max(0.001, pose.progress));
       this.bone('hips').position.y += dt * 0.5;
-      this.model.mesh.castShadow = pose.progress < 0.45;
       return;
     }
-    this.animate(pose, dt);
+    const lift = this.animate(pose, dt);
+    const hips = this.bone('hips');
+    const height = plantFeet((name) => this.bone(name), this.#legs, 1 - 0.4 * pose.speed) + lift;
+    hips.position.y += (height - hips.position.y) * damp(30, dt);
   }
 
-  protected abstract animate(pose: CharacterPose, dt: number): void;
+  /** Põe os ossos na pose e devolve quanto o corpo deve subir além dos pés assentes. */
+  protected abstract animate(pose: CharacterPose, dt: number): number;
 
   protected bone(name: string): Bone {
     return this.model.bone(name);

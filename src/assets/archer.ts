@@ -31,8 +31,10 @@ const blueprint = new CharacterBlueprint()
   .bone('foreR', 'armR', 0, -0.31, 0)
   .bone('legL', 'hips', 0.11, -0.02, 0)
   .bone('shinL', 'legL', 0, -0.45, 0)
+  .bone('footL', 'shinL', 0, -0.42, 0)
   .bone('legR', 'hips', -0.11, -0.02, 0)
-  .bone('shinR', 'legR', 0, -0.45, 0);
+  .bone('shinR', 'legR', 0, -0.45, 0)
+  .bone('footR', 'shinR', 0, -0.42, 0);
 
 blueprint.add('hips', [
   part(lathe([[0.25, -0.38], [0.22, -0.2], [0.165, 0.0], [0.15, 0.08]], 14), HOOD_DARK, { scale: [1, 1, 0.8], top: HOOD }),
@@ -75,8 +77,10 @@ for (const side of ['L', 'R'] as const) {
   blueprint.add(`leg${side}`, [part(taperedTube([[0, 0.02, 0], [0, -0.22, 0.01], [0, -0.45, 0], [0, -0.66, 0]], (t) => 0.082 - 0.026 * t, { segments: 10, sides: 9 }), DARK)], knee);
   blueprint.add(`shin${side}`, [
     part(lathe([[0.05, -0.44], [0.056, -0.3], [0.072, -0.12], [0.07, -0.04]], 10), LEATHER),
-    part(new SphereGeometry(0.06, 10, 8), LEATHER, { at: [0, -0.445, 0.045], scale: [0.9, 0.62, 1.75] }),
-    part(new BoxGeometry(0.08, 0.03, 0.19), DARK, { at: [0, -0.473, 0.04] }),
+  ]);
+  blueprint.add(`foot${side}`, [
+    part(new SphereGeometry(0.06, 10, 8), LEATHER, { at: [0, -0.025, 0.045], scale: [0.9, 0.62, 1.75] }),
+    part(new BoxGeometry(0.08, 0.03, 0.19), DARK, { at: [0, -0.053, 0.04] }),
   ]);
 }
 
@@ -102,10 +106,10 @@ blueprint.add('nock', [
 
 export class ArcherRig extends HumanoidRig {
   constructor() {
-    super(blueprint, { outline: 0.012, silhouette: 0xff9a66 }, 1.04);
+    super(blueprint, { outline: 0.012, silhouette: 0xff9a66 }, 1.04, { drop: 0.02, thigh: 0.45, shin: 0.42, sole: 0.068 });
   }
 
-  protected animate(pose: CharacterPose, dt: number): void {
+  protected animate(pose: CharacterPose, dt: number): number {
     const { speed, action, progress } = pose;
     this.stride += dt * 11 * speed * (pose.forward < -0.2 ? -1 : 1);
     const swing = Math.sin(this.stride) * speed;
@@ -126,10 +130,9 @@ export class ArcherRig extends HumanoidRig {
       this.limb('leg', 'L', [[left, 0.1, 0.06], leftBend], 26, dt);
       this.limb('leg', 'R', [[right, -0.1, -0.06], rightBend], 26, dt);
     };
-    let height = 0.96 + Math.abs(step) * 0.06 * speed - 0.03 * speed;
+    const bounce = (Math.abs(step) * 0.06 - 0.01) * speed;
     let bowPitch = 0.35;
     if (drawing || (action === 'recover' && progress < 0.4)) {
-      height = 0.93;
       this.turn('hips', [0.04, -0.75, 0], 16, dt);
       this.turn('chest', [-0.04, -0.25, 0], 16, dt);
       // O arco fica à frente do alvo; a outra mão acompanha a corda.
@@ -140,7 +143,6 @@ export class ArcherRig extends HumanoidRig {
       legs(-0.42, 0.35, 0.38, 0.3);
       bowPitch = 0;
     } else if (action === 'stunned') {
-      height = 0.86;
       this.turn('hips', [0.22, 0, Math.sin(this.time * 5) * 0.1], 14, dt);
       this.turn('chest', [0.35, 0, 0], 12, dt);
       this.limb('arm', 'L', [[-0.3, 0, 0.2], -0.3], 12, dt);
@@ -162,6 +164,6 @@ export class ArcherRig extends HumanoidRig {
     const hips = this.bone('hips');
     this.turn('head', [-0.08 - chest.rotation.x * 0.5 + settle * 0.03, -(chest.rotation.y + hips.rotation.y) * 0.85, 0], 16, dt);
     this.turn('cloak', [0.1 + 0.6 * speed * Math.max(0, pose.forward) + 0.05 * Math.sin(this.time * 2.1), 0, 0], 7, dt);
-    hips.position.y += (height - hips.position.y) * damp(24, dt);
+    return action === 'move' ? bounce : 0;
   }
 }

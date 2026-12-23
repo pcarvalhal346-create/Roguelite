@@ -8,6 +8,7 @@ import type { Enemy } from '../entities/enemy.ts';
 import type { World } from '../world/world.ts';
 import { CameraRig } from './camera-rig.ts';
 import { CharacterView, enemyPose, playerPose } from './character-view.ts';
+import { EchoTrail } from './echo.ts';
 import { Effects } from './effects.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
@@ -31,6 +32,7 @@ export class GameView {
   readonly #sun = new DirectionalLight(0xffe0b0, 2.9);
   readonly #enemies = new Map<Enemy, CharacterView>();
   #player!: CharacterView;
+  #echo!: EchoTrail;
   #world!: World;
   #time = 0;
   #ghostTimer = 0;
@@ -62,7 +64,9 @@ export class GameView {
     for (const { rig } of this.#enemies.values()) rig.dispose();
     this.#enemies.clear();
     this.#player?.rig.dispose();
+    this.#echo?.dispose();
     this.#player = this.#spawn('lucius', world.player.facing);
+    this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, world.player.config.rewind.seconds, this.#effects.dialShape);
     for (const enemy of world.enemies) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing));
     this.#zone.reset();
     this.camera.snapTo(world.player.pos);
@@ -92,7 +96,11 @@ export class GameView {
       this.#ghostTimer = GHOST_INTERVAL;
       this.#effects.ghost(this.#player.rig.body, PALETTE.time);
     }
+    const { rewind } = player.config;
+    const canRewind = player.alive && player.rewindCooldown <= 0 && player.mana >= rewind.manaCost;
+    this.#echo.update(canRewind && player.echo ? player.echo.pos : null, this.#player.position, dt);
 
+    const worldDt = dt * this.#world.timeScale;
     const present = new Set(this.#world.enemies);
     for (const [enemy, character] of this.#enemies) {
       if (!present.has(enemy)) {
@@ -100,10 +108,10 @@ export class GameView {
         this.#enemies.delete(enemy);
         continue;
       }
-      character.place(enemy.prevPos, enemy.pos, alpha, enemy.facing, 20, dt);
-      character.rig.update(enemyPose(enemy), dt);
+      character.place(enemy.prevPos, enemy.pos, alpha, enemy.facing, 20, worldDt);
+      character.rig.update(enemyPose(enemy), worldDt);
     }
-    this.#projectiles.update(this.#world.projectiles, alpha);
+    this.#projectiles.update(this.#world.projectiles, alpha, this.#time);
     this.#telegraphs.update(this.#world.enemies, (e) => this.#enemies.get(e)!.position);
     this.#effects.update(dt);
 
@@ -153,12 +161,33 @@ export class GameView {
       this.camera.shake(shake.hurt);
       fx.burst({ at: player.pos, height: 1.1, color: PALETTE.danger, count: 14, speed: 7 });
     });
-    events.on('projectileEnded', ({ pos, dir, reason }) => {
+    events.on('perfectDodge', ({ from }) => {
+      // O instante parte-se: vários mostradores abrem-se do sítio onde o golpe ia acertar.
+      [1.6, 3.4, 6.5].forEach((radius, i) => fx.dial(from, 0.16 + i * 0.02, i === 1 ? PALETTE.gold : PALETTE.time, radius, 0.45 + i * 0.2));
+      fx.flash(from, 1.1, PALETTE.timeBright, 5, 0.25);
+      fx.burst({ at: from, height: 1.1, color: PALETTE.gold, count: 26, speed: 9, gravity: 0, life: 0.9 });
+      fx.ghost(this.#player.rig.body, PALETTE.gold, { life: 0.8, opacity: 1 });
+      this.camera.shake(shake.stun);
+    });
+    events.on('playerRewound', ({ from, to }) => {
+      const { body } = this.#player.rig;
+      this.#echo.unwind(9).forEach((pose, i) => fx.ghost(body, i % 2 ? PALETTE.violet : PALETTE.time, { pose, delay: i * 0.028, life: 0.45, opacity: 0.8 }));
+      fx.dial(from, 0.14, PALETTE.violet, 1.6, 0.4);
+      fx.dial(to, 0.15, PALETTE.gold, 2.6, 0.75);
+      fx.flash(to, 1.1, PALETTE.gold, 4.5, 0.3);
+      fx.burst({ at: to, height: 0.9, color: PALETTE.gold, count: 22, speed: 5, gravity: -4, life: 0.9 });
+    });
+    events.on('projectileEnded', ({ pos, dir, reason, hostile }) => {
+      if (hostile) {
+        fx.burst({ at: pos, height: BOLT_HEIGHT, color: reason === 'player' ? PALETTE.danger : PALETTE.stone[1], count: 7, speed: 6, dir: scale(dir, -1), life: 0.35 });
+        return;
+      }
       if (reason === 'range') {
         fx.burst({ at: pos, height: BOLT_HEIGHT, color: PALETTE.time, count: 4, speed: 2, size: 0.6, gravity: 0 });
         return;
       }
       const back = scale(dir, -1);
+      fx.flash(pos, BOLT_HEIGHT, PALETTE.time, reason === 'enemy' ? 2.4 : 1.4);
       fx.burst({ at: pos, height: BOLT_HEIGHT, color: PALETTE.time, count: 9, speed: 7, dir: back, life: 0.35 });
       fx.dial(pos, BOLT_HEIGHT, PALETTE.time, reason === 'enemy' ? 0.85 : 0.5, 0.26);
     });

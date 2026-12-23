@@ -1,5 +1,5 @@
 import {
-  BackSide, Color, DataTexture, GreaterDepth, type IUniform, KeepStencilOp, LinearFilter, type Material, MeshBasicMaterial,
+  AdditiveBlending, BackSide, Color, DataTexture, GreaterDepth, type IUniform, KeepStencilOp, LinearFilter, type Material, MeshBasicMaterial,
   MeshToonMaterial, NotEqualStencilFunc, RedFormat, ReplaceStencilOp, type Side,
 } from 'three';
 import { smoothstep } from '../core/math.ts';
@@ -154,14 +154,13 @@ export function toonMaterial({ side, rim = 0x9fb4ff, rimStrength = 0.55, sway = 
 }
 
 /** Contorno: a mesma malha, virada do avesso e um pouco mais gorda. */
-export function outlineMaterial(width: number, color: number = PALETTE.outline, dissolve?: IUniform<number>): Material {
+export function outlineMaterial(width: number, color: number = PALETTE.outline): Material {
   const material = new MeshBasicMaterial({ color, side: BackSide });
   return patchShader(material, 'outline', (shader) => {
     shader.uniforms.uWidth = { value: width };
-    shader.uniforms.uDissolve = dissolve ?? { value: 0 };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;\nuniform float uWidth, uDissolve;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aSmooth * uWidth * (1.0 - step(0.001, uDissolve));');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;\nuniform float uWidth;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aSmooth * uWidth;');
   });
 }
 
@@ -186,5 +185,18 @@ export function silhouetteMaterial(color: number): Material {
     stencilFunc: NotEqualStencilFunc,
     stencilZPass: ReplaceStencilOp,
     stencilFail: KeepStencilOp,
+  });
+}
+
+/** Corpo translúcido de um eco: quase vazio por dentro, aceso no contorno. */
+export function echoMaterial(color: number, opacity: number): MeshBasicMaterial {
+  const material = new MeshBasicMaterial({ color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false });
+  return patchShader(material, 'echo', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vEdge;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvEdge = 1.0 - abs(normalize(transformedNormal).z);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vEdge;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= 1.0 + 1.2 * vEdge;\ndiffuseColor.a *= 0.16 + 0.84 * vEdge * vEdge;\n#include <opaque_fragment>');
   });
 }
