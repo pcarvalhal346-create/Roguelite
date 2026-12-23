@@ -2,7 +2,9 @@
 
 RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, TypeScript e Vite.
 
-![Lucius a sair do caminho de uma investida, com quatro Guardas Esquecidos à frente da Fratura](docs/prototipo.jpg)
+![Lucius na Rua dos Relojoeiros, com as áreas dos golpes de dois guardas marcadas no chão](docs/prototipo.jpg)
+
+![Prólogo: Lucius aguenta a Fratura enquanto a cidade se apaga à sua volta](docs/prologo.jpg)
 
 - **Visão do jogo:** [`GAME_DESIGN.md`](GAME_DESIGN.md)
 - **Arquitetura, decisões e fases:** [`docs/PLANO_TECNICO.md`](docs/PLANO_TECNICO.md)
@@ -36,7 +38,7 @@ Objetivo: derrotar os guardas e os arqueiros da Rua dos Relojoeiros e atravessar
 | `npm run preview` | Serve a build |
 | `npm test` | Testes unitários (Node, sem browser) |
 | `npm run balance` | Seis perfis de jogador simulado jogam a zona e sai uma tabela de equilíbrio |
-| `npm run test:e2e` | Joga a build num Chromium verdadeiro, do título à vitória. Precisa do Playwright (ver `tests/e2e/play.ts`) |
+| `npm run test:e2e` | Joga a build num Chromium verdadeiro, do título à vitória. `menus`, `cenas` ou `partidas` corre só um grupo. Precisa do Playwright (ver `tests/e2e/play.ts`) |
 
 ## Afinar o jogo
 
