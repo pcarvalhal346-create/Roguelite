@@ -187,6 +187,20 @@ export class LuciusFx {
     particles.emit({ at: at3(at, 1.1), shape: 'spark', count: 12, color: WHITE, fade: VIOLET, force: 1.5, size: [0.09, 0.15], life: [0.22, 0.45], speed: [5, 11], drag: 4 });
   }
 
+  /** Uma memória volta: o estilhaço desfaz-se e entra-lhe no peito. */
+  memory(at: Vec2): void {
+    const { particles } = this.#fx;
+    const me = this.#where();
+    this.#fx.pillar(at, 0.9, 11, WHITE, BLUE, 1.5, 1.1);
+    this.#fx.wave(at, 6.5, WHITE, BLUE, 0.9);
+    this.#fx.ripple(at, 1.4, 7, 0.022, 0.8);
+    this.#fx.light(at, 2.2, BLUE, 10, 13, 1.4);
+    this.#fx.sigil(at, { radius: 3.4, life: 3, rim: GOLD, core: BLUE, draw: 0.25, fade: 0.5, spin: 1.6, pool: 0.7 });
+    this.#fx.streak(at, () => this.#where(), 1.4, { core: WHITE, edge: BLUE, thread: GOLD, width: 0.7 }, 0.55);
+    particles.emit({ at: at3(me, CHEST), shape: 'spark', count: 70, color: WHITE, fade: BLUE, force: 1.7, size: [0.09, 0.18], life: [0.4, 0.8], gather: [1.4, 5], flat: 0.7, swirl: 2.6, delay: [0, 0.9] });
+    particles.emit({ at: at3(me, CHEST), shape: 'shard', count: 36, color: GOLD, fade: VIOLET, force: 1.4, size: [0.08, 0.17], life: [0.5, 0.9], gather: [1.2, 4], flat: 0.8, swirl: -2, delay: [0.1, 1] });
+  }
+
   /** Time Shift: rasga o ar de um lado e sai do outro, com o caminho inteiro por desenhar de uma vez. */
   shift(from: Vec2, to: Vec2, radius: number): void {
     const { particles } = this.#fx;

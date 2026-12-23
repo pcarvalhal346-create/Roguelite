@@ -9,15 +9,25 @@ type Hands = (intent: PlayerIntent) => void;
 
 export function drive(game: Game, name: string, seed: number): Promise<void> {
   const skill = SKILLS[name]!;
-  const bot = createBot(skill, createRandom(seed));
+  let bot = createBot(skill, createRandom(seed));
+  let { world: known } = game;
   const act = skill.touch ? fingers(game) : mouseAndKeys(game);
   let last = 0;
   return new Promise((resolve) => {
     const think = () => {
       const { world } = game;
-      if (world.phase !== 'playing') {
+      if (world !== known) {
+        known = world;
+        last = 0;
+        bot = createBot(skill, createRandom(seed));
+      }
+      if (game.mode !== 'playing') {
         act({ moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: world.player.pos });
-        return resolve();
+        // As cenas passam depressa: aqui interessa o jogo.
+        if (game.mode === 'story') game.view.cutscene?.update(0.2);
+        if (game.mode === 'ended') return resolve();
+        requestAnimationFrame(think);
+        return;
       }
       const intent = bot(world, world.stats.time - last);
       last = world.stats.time;
@@ -53,6 +63,10 @@ function mouseAndKeys(game: Game): Hands {
       mouse('mouseup', RIGHT);
     }
     if (intent.attack || intent.dodge) point(intent.aim, AIM_HEIGHT);
+    if (intent.skill) {
+      point(intent.skill.at, 0);
+      key({ shift: 'KeyQ', stasis: 'KeyW', collapse: 'KeyR' }[intent.skill.id]);
+    }
     mouse(intent.attack ? 'mousedown' : 'mouseup');
     if (intent.dodge) key('Space');
     if (intent.rewind) key('KeyE');
@@ -88,9 +102,9 @@ function fingers(game: Game): Hands {
       press(STICK, 'stick', base);
       send('pointermove', STICK, window, base.x + ((to.x - from.x) / length) * 50, base.y + ((to.y - from.y) / length) * 50);
     } else lift(STICK);
-    if (intent.dodge || intent.rewind) {
+    if (intent.dodge || intent.rewind || intent.skill) {
       lift(THUMB);
-      press(THUMB, intent.dodge ? 'dodge' : 'rewind');
+      press(THUMB, intent.dodge ? 'dodge' : intent.rewind ? 'rewind' : intent.skill!.id);
       lift(THUMB);
     } else if (intent.attack && !down.has(THUMB)) press(THUMB, 'attack');
     else if (!intent.attack) lift(THUMB);

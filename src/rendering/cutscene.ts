@@ -1,15 +1,16 @@
 import { Color, type DirectionalLight, type HemisphereLight, type Scene } from 'three';
-import { capturePose } from '../assets/character-model.ts';
+import { capturePose, type PoseSnapshot } from '../assets/character-model.ts';
 import { PALETTE } from '../assets/palette.ts';
 import type { CharacterPose } from '../assets/rig.ts';
-import { angleOf, copy, fromAngle, scale, vec } from '../core/math.ts';
-import { type Act, type ActorState, actorAt, cameraAt, type CameraView, type Cue, type Line, lineAt, type Script, type TrackName, trackAt } from '../story/script.ts';
+import { angleOf, copy, fromAngle, lerpVec, scale, sub, type Vec2, vec } from '../core/math.ts';
+import { type Act, type ActorState, actorAt, anchored, type CameraKey, cameraAt, type CameraView, type Cue, type Line, lineAt, type Script, type TrackName, trackAt } from '../story/script.ts';
 import type { World } from '../world/world.ts';
 import type { CameraRig } from './camera-rig.ts';
 import type { CharacterView } from './character-view.ts';
 import { City } from './city.ts';
 import type { Effects } from './effects.ts';
 import type { PostProcess } from './post.ts';
+import { Visitor } from './visitor.ts';
 import type { ZoneView } from './zone-view.ts';
 
 /** Tudo o que se pode mexer num plano. */
@@ -39,7 +40,9 @@ export class Cutscene {
   readonly #crew: Crew;
   readonly #cues: Cue[];
   readonly #daylight: { sun: Color; sunStrength: number; sky: number };
+  readonly #keys: CameraKey[];
   #city: City | null = null;
+  #visitor: Visitor | null = null;
   #act: Act = 'stand';
   #shot: CameraView;
 
@@ -48,6 +51,9 @@ export class Cutscene {
     this.#crew = crew;
     this.#cues = [...(script.cues ?? [])].sort((a, b) => a.at - b.at);
     this.#daylight = { sun: crew.sun.color.clone(), sunStrength: crew.sun.intensity, sky: crew.sky.intensity };
+    const { player, boss } = crew.world;
+    this.#keys = anchored(script.camera, { lucius: { ...player.pos }, boss: { ...(boss ?? player).pos } });
+    if (script.visitor) crew.scene.add((this.#visitor = new Visitor(script.visitor)).root);
     const last = script.lucius?.at(-1);
     // A câmara do jogo espera já no sítio onde o guião vai acabar.
     if (last) crew.camera.snapTo(vec(last.x, last.z));
@@ -91,6 +97,8 @@ export class Cutscene {
     this.#stage(0);
     this.#city?.dispose();
     this.#city = null;
+    this.#visitor?.dispose();
+    this.#visitor = null;
     zone.present.visible = true;
     sun.color.copy(this.#daylight.sun);
     sun.intensity = this.#daylight.sunStrength;
@@ -107,13 +115,19 @@ export class Cutscene {
     return this.#act !== 'stand' && this.#act !== 'hidden' ? { ...pose, mood, action: this.#act, progress: 1, speed: 0 } : { ...pose, mood };
   }
 
+  /** Os inimigos também obedecem ao guião, enquanto o combate não começa. */
+  foePose(pose: CharacterPose): CharacterPose {
+    const raise = this.#track('raise');
+    return raise > 0 ? { ...pose, action: 'windup', attackId: 'hammer', progress: raise } : pose;
+  }
+
   #track(name: TrackName, otherwise = 0): number {
     return trackAt(this.script.tracks?.[name], this.time, otherwise);
   }
 
   #frame(): CameraView {
     const { camera } = this.#crew;
-    return cameraAt(this.script.camera, this.time, camera.gameView, camera.filmSpread);
+    return cameraAt(this.#keys, this.time, camera.gameView, camera.filmSpread);
   }
 
   #stage(dt: number): void {
@@ -136,6 +150,8 @@ export class Cutscene {
         });
       }
     }
+    this.#visitor?.show(this.#track('visitor'), this.time);
+    for (const [at, act] of this.script.acts ?? []) if (this.time >= at) this.#act = act;
     if (this.script.lucius) this.#direct(actorAt(this.script.lucius, this.time));
   }
 
@@ -150,7 +166,7 @@ export class Cutscene {
     this.#crew.lucius.visible = act !== 'hidden';
   }
 
-  #perform({ do: action, name = '', amount = 1 }: Cue): void {
+  #perform({ do: action, name = '', amount = 1, x = 0, z = 0 }: Cue): void {
     const { camera, effects: fx, world, onSound, onHush } = this.#crew;
     const at = world.player.pos;
     if (action === 'sound') onSound(name);
@@ -162,8 +178,45 @@ export class Cutscene {
       fx.wave(at, 3.2 * amount, PALETTE.goldBright, PALETTE.gold, 0.8, { force: 0.7 });
       fx.particles.emit({ at: { x: at.x, y: 0.2, z: at.z }, shape: 'glow', count: 14, color: PALETTE.gold, fade: PALETTE.time, force: 1.3, size: [0.05, 0.13], grow: 0.3, life: [0.9, 1.6], radius: 1.4, speed: [0.2, 0.8], gravity: -1.6, swirl: 2 });
     }
+    if (action === 'still') {
+      fx.dome(at, 3.4 * amount, 3.2);
+      fx.wave(at, 5, PALETTE.timeBright, PALETTE.time, 0.8);
+      fx.sigil(at, { radius: 3.4 * amount, life: 3.4, rim: PALETTE.gold, core: PALETTE.time, draw: 0.1, fade: 0.2, spin: 0, pool: 0.6 });
+    }
+    if (action === 'leap') this.#leap(vec(x, z));
+    if (action === 'toll') {
+      const from = world.boss?.pos ?? at;
+      fx.wave(from, 12 * amount, PALETTE.dangerBright, PALETTE.danger, 1.1, { force: 0.8 });
+      fx.ripple(from, 2, 13 * amount, 0.04, 0.9);
+      camera.shake(0.4 * amount);
+    }
     if (action === 'depart') this.#scatter(1);
     if (action === 'arrive') this.#scatter(-1);
+  }
+
+  /** Um Lucius de outro dia corre e aparece do outro lado, sem passar pelo meio. */
+  #leap(to: Vec2): void {
+    const { effects: fx, lucius, world } = this.#crew;
+    const from = world.player.pos;
+    const { body } = lucius.rig;
+    body.updateWorldMatrix(true, true);
+    const still = capturePose(body);
+    const moved = (t: number): PoseSnapshot => {
+      const pose = still.slice();
+      const by = sub(lerpVec(from, to, t), from);
+      for (let bone = 0; bone < pose.length; bone += 16) {
+        pose[bone + 12]! += by.x;
+        pose[bone + 14]! += by.z;
+      }
+      return pose;
+    };
+    [0.06, 0.16, 0.26].forEach((t, i) => fx.ghost(body, PALETTE.time, { pose: moved(t), delay: i * 0.09, life: 0.5, opacity: 0.8 }));
+    fx.during(0.36, () => {}, () => {
+      fx.streak(lerpVec(from, to, 0.28), to, 1, { core: PALETTE.timeBright, edge: PALETTE.time, thread: PALETTE.gold, width: 0.9 }, 0.5);
+      fx.wave(to, 2.6, PALETTE.timeBright, PALETTE.time, 0.5);
+      fx.sigil(to, { radius: 1.6, life: 1.2, rim: PALETTE.gold, core: PALETTE.time, draw: 0.2, fade: 0.5, spin: 3, pool: 0.8 });
+      fx.ghost(body, PALETTE.gold, { pose: moved(1), life: 1.1, opacity: 1 });
+    });
   }
 
   /** Lucius desfaz-se em ecos que sobem, ou junta-se a partir deles. */

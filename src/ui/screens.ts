@@ -42,7 +42,7 @@ const COMMANDS: Command[] = [
   { name: 'Atacar', text: 'Lança estilhaços para o cursor.', keys: ['mouseLeft'], touch: 'attack' },
   { name: 'Esquivar', text: 'No último instante, abranda o mundo.', keys: ['Espaço'], touch: 'dodge' },
   { name: 'Rewind', text: 'Volta ao holograma e rebenta à chegada.', keys: ['E'], touch: 'rewind' },
-  { name: 'Time Shift', text: 'Atravessa o espaço até ao cursor.', keys: ['Q'], touch: 'shift', skill: 'shift' },
+  { name: 'Time Shift', text: 'Atravessa o espaço, e os vãos, até ao cursor.', keys: ['Q'], touch: 'shift', skill: 'shift' },
   { name: 'Stasis', text: 'Para o tempo onde apontares.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
   { name: 'Time Collapse', text: 'Puxa tudo para um ponto, e rebenta.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
   { name: 'Pausa', text: 'O tempo para, literalmente.', keys: ['Esc'] },
@@ -52,10 +52,16 @@ const TOUCH_TEXT: Record<string, string> = {
   Mover: 'Pousa o polegar à esquerda e arrasta.',
   Atacar: 'Mantém premido, ou arrasta para mirar.',
   Esquivar: 'No último instante, abranda o mundo.',
-  'Time Shift': 'Toca, ou arrasta para escolher onde.',
-  Stasis: 'Toca, ou arrasta para escolher onde.',
-  'Time Collapse': 'Toca, ou arrasta para escolher onde.',
+  'Time Shift': 'Salta para onde apontas o manípulo, mesmo sobre vãos.',
+  Stasis: 'Para o tempo onde houver mais inimigos.',
+  'Time Collapse': 'Puxa os inimigos mais juntos, e rebenta.',
 };
+
+/** Como se usa uma habilidade acabada de recordar. */
+export function skillHint(id: SkillId, touch: boolean): string {
+  const { name, text, keys } = COMMANDS.find((command) => command.skill === id)!;
+  return touch ? `Tens um botão novo. ${TOUCH_TEXT[name]}` : `Tecla ${keys[0]}. ${text}`;
+}
 
 interface Page {
   kind: string;
@@ -73,9 +79,18 @@ interface Page {
 
 export interface PauseInfo {
   zone: string;
+  chapter: string;
   fallen: number;
   total: number;
   time: number;
+  /** Já há uma memória para onde voltar? */
+  remembered: boolean;
+}
+
+export interface TitleInfo {
+  start(): void;
+  saved: { place: string; chapter: string; resume(): void } | null;
+  record: number | null;
 }
 
 /** Tudo o que cobre o jogo: título, pausa, comandos, definições e fim. Só há uma página de cada vez. */
@@ -123,20 +138,23 @@ export class Screens {
     return true;
   }
 
-  title(start: () => void, record: number | null, selected = 0): void {
-    const again = (index: number) => () => this.title(start, record, index);
+  title(info: TitleInfo, selected = 0): void {
+    const { start, saved, record } = info;
+    const again = (index: number) => () => this.title(info, index);
+    const play = saved ? [option('Continuar', saved.resume), option('Nova história', () => this.#beginAgain(start, again(1)))] : [option('Começar', start)];
+    const epigraph = saved ? `${saved.chapter} · ${saved.place}` : record ? `Melhor tempo: ${clock(record)}` : 'Ontem havia aqui uma cidade. Hoje só eu me lembro dela.';
     this.#show({
       kind: 'title',
       label: 'Lucius — Echoes of Time',
       stops: [
-        option('Começar', start),
-        option('Comandos', () => this.#commands(again(1))),
-        option('Definições', () => this.#options(again(2))),
+        ...play,
+        option('Comandos', () => this.#commands(again(play.length))),
+        option('Definições', () => this.#options(again(play.length + 1))),
       ],
       wheel: { pitch: 62, at: 0.66, selected },
       around: [
         el('header', 'brand', logo(), el('p', 'subtitle', 'Echoes of Time')),
-        el('p', 'epigraph', record ? `Melhor tempo: ${clock(record)}` : 'Ontem havia aqui uma cidade. Hoje só eu me lembro dela.'),
+        el('p', 'epigraph', epigraph),
       ],
       hints: [[['↑', '↓'], 'Escolher'], [['Enter'], 'Confirmar']],
     });
@@ -151,7 +169,7 @@ export class Screens {
         option('Continuar', actions.resume),
         option('Comandos', () => this.#commands(again(1))),
         option('Definições', () => this.#options(again(2))),
-        option('Recomeçar', actions.restart),
+        option(info.remembered ? 'Voltar à memória' : 'Recomeçar', actions.restart),
         option('Sair para o título', actions.leave),
       ],
       wheel: { pitch: 58, at: 0.54, selected },
@@ -160,9 +178,10 @@ export class Screens {
         el(
           'aside',
           'journal',
+          el('p', 'chapter', info.chapter),
           el('h2', '', info.zone),
           rule(),
-          el('p', 'figures', el('span', '', `${info.fallen} de ${info.total} guardas derrotados`), el('span', '', clock(info.time))),
+          el('p', 'figures', el('span', '', `${info.fallen} de ${info.total} inimigos derrotados`), el('span', '', clock(info.time))),
           el('p', 'tip', this.#nextTip()),
         ),
       ],
@@ -177,7 +196,7 @@ export class Screens {
     ]);
   }
 
-  victory(stats: RunStats, record: boolean, actions: { restart(): void; leave(): void }): void {
+  victory(chapter: string, stats: RunStats, record: boolean, actions: { restart(): void; leave(): void }): void {
     const accuracy = stats.shots ? Math.round((stats.hits / stats.shots) * 100) : 0;
     const figure = (name: string, value: string, note = '') => el('div', '', el('dt', '', name), el('dd', '', value), note && el('small', '', note));
     const results = el(
@@ -188,7 +207,7 @@ export class Screens {
       figure('Golpes evitados', String(stats.evaded)),
       figure('Pontaria', `${accuracy}%`),
     );
-    this.#end('victory', 'Atravessas a Fratura', 'Do outro lado, a cidade ainda tem nome.', [results], [
+    this.#end('victory', 'O dia acabou', `Fim do ${chapter.replace(' · ', ', ')}. Ainda faltam os outros dias.`, [results], [
       option('Jogar outra vez', actions.restart),
       option('Sair para o título', actions.leave),
     ]);
@@ -208,6 +227,19 @@ export class Screens {
     stops.forEach(({ focus }) => focus!.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && document.activeElement !== focus && focus!.focus()));
     stops.forEach(({ focus }) => focus!.addEventListener('focus', () => this.onSound('select')));
     if (!this.#touch) (stops[0]!.focus as HTMLElement).focus({ preventScroll: true });
+  }
+
+  /** Começar de novo apaga o caminho feito, por isso pergunta-se. */
+  #beginAgain(start: () => void, back: () => void): void {
+    this.#show({
+      kind: 'options',
+      label: 'Nova história',
+      stops: [option('Voltar', back), option('Esquecer tudo', start)],
+      wheel: { pitch: 58, at: 0.55 },
+      around: [heading('Nova história'), el('p', 'help', 'Recomeças na Rua dos Relojoeiros, e o caminho que já fizeste perde-se.')],
+      hints: [[['Esc'], 'Voltar']],
+      back,
+    });
   }
 
   #commands(back: () => void): void {

@@ -59,6 +59,8 @@ export class Enemy {
   state: EnemyState = 'idle';
   stateTime = 0;
   stunLeft = 0;
+  /** Tempo que falta para se poder mexer, quando o guardião vira o relógio. */
+  turnLeft = 0;
   patrolIndex = 0;
   attack: ActiveAttack | null = null;
   /** Para onde vai quem luta à distância, enquanto não dispara. */
@@ -78,7 +80,7 @@ export class Enemy {
     this.pos = copy(vec(), spawn.at);
     this.prevPos = copy(vec(), spawn.at);
     this.orbit = id % 2 === 0 ? 1 : -1;
-    this.facing = id * 1.7;
+    this.facing = spawn.facing === undefined ? id * 1.7 : (spawn.facing * Math.PI) / 180;
     this.health = config.maxHealth;
   }
 

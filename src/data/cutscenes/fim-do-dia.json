@@ -1,0 +1,41 @@
+{
+  "length": 19.6,
+  "visitor": {"x": -7.4, "z": -7.4, "facing": 225},
+  "camera": [
+    {"at": 0, "x": -13, "y": 1.7, "z": -13, "yaw": 24, "pitch": 8, "size": 3.2, "lens": 36},
+    {"at": 3.8, "x": -13.2, "y": 1.6, "z": -13.2, "yaw": 34, "pitch": 5, "size": 2.1, "lens": 36},
+    {"at": 3.8, "cut": true, "x": -10.4, "y": 1.75, "z": -10.4, "yaw": 208, "pitch": 4, "size": 2.5, "lens": 48},
+    {"at": 8, "x": -9.9, "y": 1.85, "z": -9.9, "yaw": 214, "pitch": 3, "size": 2.2, "lens": 48},
+    {"at": 8, "cut": true, "x": -13.2, "y": 1.55, "z": -13.2, "yaw": 64, "pitch": 1, "size": 1.35, "lens": 30},
+    {"at": 10, "x": -13.2, "y": 1.55, "z": -13.2, "yaw": 56, "pitch": 0, "size": 1.15, "lens": 30},
+    {"at": 10, "cut": true, "x": -7.4, "y": 2.4, "z": -7.4, "yaw": 238, "pitch": -5, "size": 1.6, "lens": 30},
+    {"at": 13.8, "x": -7.4, "y": 2.5, "z": -7.4, "yaw": 228, "pitch": -6, "size": 1.1, "lens": 30},
+    {"at": 13.8, "cut": true, "x": -12, "y": 3.4, "z": -12, "yaw": 45, "pitch": 9, "size": 5.6, "lens": 40},
+    {"at": 19.6, "x": -13.4, "y": 4.4, "z": -13.4, "yaw": 45, "pitch": 4, "size": 6.8, "lens": 40}
+  ],
+  "lucius": [
+    {"at": 0, "x": -10.8, "z": -10.8, "facing": 225},
+    {"at": 2.6, "x": -13.2, "z": -13.2, "facing": 225},
+    {"at": 4.8, "x": -13.2, "z": -13.2, "facing": 225},
+    {"at": 6.2, "x": -13.2, "z": -13.2, "facing": 45},
+    {"at": 19.6, "x": -13.2, "z": -13.2, "facing": 45}
+  ],
+  "tracks": {
+    "dark": [[0, 0.9], [0.8, 0], [17.6, 0], [19.2, 1]],
+    "open": [[0, 1]],
+    "mood": [[0, 0], [5, 0], [6, 1]],
+    "visitor": [[3.4, 0], [4.6, 1], [15, 1], [16.6, 0]]
+  },
+  "lines": [
+    {"at": 0.8, "until": 3.4, "text": "Nunca o silêncio me soube tão bem."},
+    {"at": 4.6, "until": 7.7, "text": "Deste-lhes um fim. Perguntaste se o queriam?", "who": "Voz desconhecida"},
+    {"at": 8.3, "until": 9.8, "text": "Outra vez tu.", "who": "Lucius"},
+    {"at": 10.3, "until": 13.4, "text": "Foste tu que me pediste para esqueceres.", "who": "Voz desconhecida"}
+  ],
+  "cues": [
+    {"at": 0, "do": "hush", "amount": 1},
+    {"at": 3.8, "do": "sound", "name": "fallen"},
+    {"at": 15, "do": "sound", "name": "erase"},
+    {"at": 15.1, "do": "shake", "amount": 0.3}
+  ]
+}

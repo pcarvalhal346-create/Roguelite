@@ -1,19 +1,19 @@
 import { Sound } from './audio/sound.ts';
-import { type GameConfig } from './config/index.ts';
+import { campaign, configFor, gameConfig, type SkillId } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import view from './data/view.json' with { type: 'json' };
-import { recall, remember } from './core/storage.ts';
 import type { EffectName } from './audio/mixer.ts';
 import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
+import { bestTime, loadProgress, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
-import { STORY, type StoryName } from './story/index.ts';
+import { STORY } from './story/index.ts';
 import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
 import { Hud } from './ui/hud.ts';
-import { Screens } from './ui/screens.ts';
+import { Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
 import { type Projector, WorldLabels } from './ui/world-labels.ts';
 import { World } from './world/world.ts';
@@ -23,14 +23,11 @@ type Mode = 'title' | 'story' | 'playing' | 'paused' | 'ended';
 /** Tempo entre morrer e o ecrã aparecer: deixa ver o que aconteceu. */
 const DEFEAT_DELAY = 1.1;
 const VICTORY_DELAY = 0.35;
-/** Onde fica guardado o melhor tempo. */
-const RECORD = 'recorde';
 
 /** Junta simulação, desenho, controlos e interface, e decide em que modo o jogo está. */
 export class Game {
   world: World;
   readonly view: GameView;
-  readonly #config: GameConfig;
   readonly #host: HTMLElement;
   readonly #controls: Controls;
   readonly #hud: Hud;
@@ -47,12 +44,12 @@ export class Game {
   #endDelay = 0;
   #resized = true;
   /** Cutscenes já vistas desde o título: repetir uma tentativa não repete a história. */
-  readonly #told = new Set<StoryName>();
+  readonly #told = new Set<string>();
   #afterStory: () => void = () => {};
+  #progress: Progress = { zone: 0, recalled: 0, stats: noStats() };
 
-  constructor(host: HTMLElement, config: GameConfig, overrides: Partial<SettingsData> = {}) {
+  constructor(host: HTMLElement, overrides: Partial<SettingsData> = {}) {
     this.#host = host;
-    this.#config = config;
     this.#settings = new Settings(overrides);
     this.#screens = new Screens(this.#settings);
     this.world = this.#titleWorld();
@@ -110,26 +107,60 @@ export class Game {
     this.#loop.start();
   }
 
-  restart(): void {
-    this.world = new World(this.#config);
+  /** Entra na campanha: `zone` é a posição em `campaign`, `recalled` as memórias já encontradas nela. */
+  play({ zone = 0, recalled = 0, stats = noStats() }: Partial<Progress> = {}): void {
+    this.#progress = { zone, recalled, stats };
+    saveProgress(this.#progress);
+    this.world = new World(configFor(campaign[zone]!), recalled);
     this.view.attach(this.world);
     this.#attach();
     this.#freeze = 0;
     this.#veil();
     this.#screens.close();
-    this.#tell('prologo', () => this.#hud.announce(this.world.zone.name, 'Derrota os guardas e chega à Fratura.'));
+    const { story, name, objective, chapter } = this.world.zone;
+    // Quem recomeça numa memória já viu a chegada.
+    this.#tell(recalled ? undefined : story.start, () => this.#hud.announce(name, objective, chapter));
   }
 
-  /** Mostra uma cutscene, se ainda não se viu, e só depois segue o jogo. */
-  #tell(name: StoryName, then: () => void): void {
+  /** Volta à última memória. O tempo perdido também conta. */
+  restart(): void {
+    this.play({ ...this.#progress, stats: this.#spent });
+  }
+
+  /** Volta ao título. O que se gastou nesta tentativa conta na mesma. */
+  #leave(): void {
+    saveProgress({ ...this.#progress, stats: this.#spent });
+    this.#enterTitle();
+  }
+
+  get #spent(): Progress['stats'] {
+    return sumStats(this.#progress.stats, this.world.stats);
+  }
+
+  /** Passa à zona seguinte; depois da última, acaba o capítulo. */
+  #advance(): void {
+    const stats = this.#spent;
+    const zone = this.#progress.zone + 1;
+    if (zone < campaign.length) {
+      this.play({ zone, stats });
+      return;
+    }
+    this.#progress = { ...this.#progress, stats };
+    saveProgress(null);
+    this.#veil();
+    this.#end(VICTORY_DELAY);
+  }
+
+  /** Mostra uma cutscene, se houver e ainda não se viu, e só depois segue o jogo. */
+  #tell(name: string | undefined, then: () => void): void {
     this.#afterStory = then;
-    if (this.#told.has(name)) {
+    if (!name || this.#told.has(name)) {
       this.#setMode('playing');
       then();
       return;
     }
     this.#told.add(name);
-    this.view.play(STORY[name]);
+    this.view.play(STORY[name]!);
     this.#setMode('story');
     this.#cinema.open(this.view.cutscene!);
   }
@@ -149,7 +180,7 @@ export class Game {
   /** A imagem do título é a própria zona: Lucius à espera diante do relógio partido. */
   #titleWorld(): World {
     const { x, z, facing } = view.title.player;
-    const world = new World({ ...this.#config, zone: { ...this.#config.zone, playerStart: { x, z }, enemies: [] } });
+    const world = new World({ ...gameConfig, zone: { ...gameConfig.zone, playerStart: { x, z }, enemies: [] } });
     world.player.facing = facing;
     return world;
   }
@@ -162,7 +193,15 @@ export class Game {
     this.#veil();
     this.#told.clear();
     this.#setMode('title');
-    this.#screens.title(() => this.restart(), recall<number>(RECORD));
+    const saved = loadProgress();
+    this.#screens.title({
+      start: () => {
+        this.#told.clear();
+        this.play();
+      },
+      saved: saved && { place: campaign[saved.zone]!.name, chapter: campaign[saved.zone]!.chapter, resume: () => this.play(saved) },
+      record: bestTime(),
+    });
   }
 
   /** O corte entre cenas passa por um instante de tinta. */
@@ -182,6 +221,9 @@ export class Game {
     this.#hud.attach(this.world);
     this.#labels.attach(this.world);
     this.#sound.attach(this.world);
+    this.#screens.known = this.world.player.skills;
+    const { story, memories, turn } = this.world.zone;
+    const recalled = (id: SkillId) => () => this.#hud.announce(this.world.player.abilities[id].name, skillHint(id, this.#host.classList.contains('touch')), 'Recordaste');
     const freeze = (seconds: number) => () => (this.#freeze = Math.max(this.#freeze, seconds));
     events.on('enemyDied', freeze(view.hitStop.kill));
     events.on('playerHurt', freeze(view.hitStop.hurt));
@@ -189,13 +231,14 @@ export class Game {
     events.on('collapseBurst', freeze(view.hitStop.collapse));
     events.on('playerRewound', ({ struck }) => struck && freeze(view.hitStop.stun)());
     events.on('playerDied', () => this.#end(DEFEAT_DELAY));
-    events.on('zoneCleared', () => this.#tell('fratura', () => this.#hud.announce('A Fratura abriu-se', 'Atravessa-a.')));
-    events.on('zoneCompleted', () =>
-      this.#tell('travessia', () => {
-        this.#veil();
-        this.#end(VICTORY_DELAY);
-      }),
-    );
+    events.on('memoryFound', ({ memory }) => {
+      this.#progress = { ...this.#progress, recalled: memories.indexOf(memory) + 1 };
+      saveProgress({ ...this.#progress, stats: this.#spent });
+      this.#tell(memory.story, recalled(memory.skill));
+    });
+    events.on('bossTurned', () => turn && this.#tell(story.turn, recalled(turn.skill)));
+    events.on('zoneCleared', () => this.#tell(story.open, () => this.#hud.announce('A Fratura abriu-se', 'Atravessa-a.')));
+    events.on('zoneCompleted', () => this.#tell(story.end, () => this.#advance()));
   }
 
   #update(dt: number): void {
@@ -222,16 +265,12 @@ export class Game {
     if (this.#screens.open) return;
     this.#endDelay -= dt;
     if (this.#endDelay > 0) return;
-    const actions = { restart: () => this.restart(), leave: () => this.#enterTitle() };
     if (this.world.phase === 'lost') {
-      this.#screens.defeat(actions);
+      this.#screens.defeat({ restart: () => this.restart(), leave: () => this.#leave() });
       return;
     }
-    const { stats } = this.world;
-    const best = recall<number>(RECORD);
-    const record = best === null || stats.time < best;
-    if (record) remember(RECORD, stats.time);
-    this.#screens.victory(stats, record, actions);
+    const { stats } = this.#progress;
+    this.#screens.victory(this.world.zone.chapter, stats, setBestTime(stats.time), { restart: () => this.play(), leave: () => this.#enterTitle() });
   }
 
   #render(alpha: number, frameDt: number): void {
@@ -274,8 +313,8 @@ export class Game {
     this.#setMode('paused');
     const { zone, enemyTotal: total, enemiesLeft, stats } = this.world;
     this.#screens.pause(
-      { zone: zone.name, fallen: total - enemiesLeft, total, time: stats.time },
-      { resume: () => this.#resume(), restart: () => this.restart(), leave: () => this.#enterTitle() },
+      { zone: zone.name, chapter: zone.chapter, fallen: total - enemiesLeft, total, time: this.#progress.stats.time + stats.time, remembered: this.#progress.recalled > 0 },
+      { resume: () => this.#resume(), restart: () => this.restart(), leave: () => this.#leave() },
     );
   }
 

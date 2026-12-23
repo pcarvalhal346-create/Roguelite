@@ -4,7 +4,7 @@ import {
 import { createCharacter } from '../assets/index.ts';
 import { add, damp, distance, scale, type Vec2 } from '../core/math.ts';
 import view from '../data/view.json' with { type: 'json' };
-import type { ZoneConfig } from '../config/index.ts';
+import type { MemoryConfig, ZoneConfig } from '../config/index.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { Script } from '../story/script.ts';
 import type { World } from '../world/world.ts';
@@ -19,6 +19,8 @@ import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
 import { TelegraphLayer } from './telegraphs.ts';
 import { PostProcess, RIPPLES } from './post.ts';
 import { AdaptiveQuality, type QualityChoice } from './quality.ts';
+import { FoeFx } from './foe-fx.ts';
+import { Shrine } from './shrine.ts';
 import { ZoneView } from './zone-view.ts';
 
 /** Luz baixa, da frente-esquerda do ecrã: ilumina o lado das personagens que a câmara vê. */
@@ -40,6 +42,8 @@ export class GameView {
   #shownZone = '';
   readonly #effects: Effects;
   readonly #magic: LuciusFx;
+  readonly #foes: FoeFx;
+  readonly #shrines = new Map<MemoryConfig, Shrine>();
   readonly #telegraphs: TelegraphLayer;
   readonly #projectiles: ProjectileLayer;
   readonly #sun = new DirectionalLight();
@@ -68,6 +72,7 @@ export class GameView {
     this.#scene.add(this.#sun, this.#sun.target);
     this.#effects = new Effects(this.#actors);
     this.#magic = new LuciusFx(this.#effects, () => this.#player.rig.body, () => this.#player.position);
+    this.#foes = new FoeFx(this.#effects);
     this.#telegraphs = new TelegraphLayer(this.#actors);
     this.#projectiles = new ProjectileLayer(this.#actors, (at, dir) => this.#magic.boltTrail(at, dir));
     this.attach(world);
@@ -124,11 +129,25 @@ export class GameView {
     this.#echo?.dispose();
     this.#player = this.#spawn('lucius', world.player.facing);
     this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, world.player.config.rewind);
-    for (const enemy of world.enemies) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing));
+    for (const shrine of this.#shrines.values()) shrine.dispose();
+    this.#shrines.clear();
+    for (const memory of world.memories) {
+      const shrine = new Shrine(memory);
+      this.#shrines.set(memory, shrine);
+      this.#scene.add(shrine.root);
+    }
+    this.#meet();
     this.#zone.reset();
     this.#post.slow = this.#post.grey = 0;
     this.camera.snapTo(world.player.pos);
     this.#listen(world);
+  }
+
+  /** Dá corpo a quem ainda não o tem: um guardião pode chamar outros a meio do combate. */
+  #meet(): void {
+    for (const enemy of this.#world.enemies) {
+      if (!this.#enemies.has(enemy)) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing));
+    }
   }
 
   resize(width: number, height: number, pixelRatio: number): void {
@@ -176,7 +195,7 @@ export class GameView {
     const scene = this.#cutscene;
     scene?.update(dt);
     // Num guião com Lucius em cena, o combate ainda não começou: os guardas não existem.
-    const staged = scene?.script.lucius !== undefined;
+    const staged = scene?.script.lucius !== undefined && !scene.script.foes;
     this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
     this.#player.rig.update(scene?.pose(playerPose(player)) ?? playerPose(player), dt);
     if (player.dodging) this.#magic.dodging(dt);
@@ -198,12 +217,14 @@ export class GameView {
         continue;
       }
       character.place(enemy.prevPos, enemy.pos, alpha, enemy.facing, 20, worldDt);
-      character.visible = !staged && !enemy.vanished && distance(enemy.pos, this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
+      character.visible = !staged && !enemy.vanished && distance(enemy.pos, scene ? scene.focus : this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
       character.rig.chill?.(enemy.pace === 0 ? 1 : (1 - enemy.pace) * 0.5);
-      if (character.visible) character.rig.update(enemyPose(enemy), worldDt * enemy.pace, dt);
+      if (character.visible) character.rig.update(scene?.foePose(enemyPose(enemy)) ?? enemyPose(enemy), worldDt * enemy.pace, dt);
     }
     this.#projectiles.update(this.#world.projectiles, alpha, this.#time);
-    this.#telegraphs.update(this.#world.enemies, this.#world.hazards, (e) => this.#enemies.get(e)!.position);
+    this.#telegraphs.update(this.#world.enemies, this.#world.hazards, (e) => this.positionOf(e));
+    const { goal } = this.#world;
+    for (const [memory, shrine] of this.#shrines) shrine.update(this.#time, dt, goal === memory.at);
     this.#effects.update(dt);
 
     this.camera.update(this.#player.position, aim, dt);
@@ -323,8 +344,11 @@ export class GameView {
     events.on('enemyStrike', ({ enemy, attack }) => {
       const { dir } = enemy.attack!;
       this.camera.shake(shake.strike);
-      if (attack.kind === 'cone') fx.slash(enemy.pos, dir, attack.reach, attack.angle);
-      else if (attack.kind === 'blink' || attack.kind === 'chimes') return;
+      if (attack.kind === 'cone') {
+        fx.slash(enemy.pos, dir, attack.reach, attack.angle);
+        if (enemy.config.boss) this.#foes.hammer(enemy.pos, dir, attack.reach);
+      } else if (attack.kind === 'blink') this.#foes.vanish(enemy.pos);
+      else if (attack.kind === 'chimes') fx.wave(enemy.pos, 5, PALETTE.dangerBright, PALETTE.danger, 0.5);
       else fx.burst({ at: enemy.pos, height: 0.3, color: PALETTE.stone[1], count: 12, speed: 6, dir: scale(dir, -1) });
     });
     events.on('enemyStunned', ({ enemy }) => {
@@ -333,7 +357,27 @@ export class GameView {
       fx.burst({ at: front, height: 0.8, color: PALETTE.stone[0], count: 22, speed: 8, size: 1.3, life: 0.7 });
       fx.dial(enemy.pos, 2.5, PALETTE.gold, 0.9, enemy.stunLeft);
     });
+    events.on('hazardStruck', ({ hazard }) => {
+      if (hazard.leap) this.#foes.land(hazard.at, hazard.radius);
+      else this.#foes.toll(hazard);
+      this.camera.shake(shake.strike);
+    });
+    events.on('bossTurned', ({ enemy }) => {
+      this.#meet();
+      this.#foes.turnBack(enemy.pos, this.#world.enemies.filter((e) => e !== enemy && e.state === 'turning'), enemy.turnLeft);
+      this.camera.shake(shake.collapse);
+    });
+    events.on('memoryFound', ({ memory }) => {
+      this.#shrines.get(memory)?.find();
+      magic.memory(memory.at);
+      this.camera.shake(shake.stun);
+    });
     events.on('enemyDied', ({ enemy }) => {
+      if (enemy.config.boss) {
+        this.camera.shake(shake.collapse);
+        this.#foes.fall(enemy.pos);
+        return;
+      }
       this.camera.shake(shake.kill);
       magic.kill(enemy.pos);
     });

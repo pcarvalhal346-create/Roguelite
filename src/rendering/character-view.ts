@@ -62,7 +62,10 @@ export function enemyPose(enemy: Enemy): CharacterPose {
     return { ...move, action: attack.phase, attackId: attack.config.id, progress: clamp(progress, 0, 1) };
   }
   if (enemy.state === 'dead') return { ...move, action: 'dead', progress: clamp(enemy.stateTime / enemy.config.dyingTime, 0, 1) };
-  if (enemy.state === 'turning') return { ...move, action: 'turning', progress: clamp(enemy.stateTime / enemy.config.boss!.turnTime, 0, 1) };
+  if (enemy.state === 'turning') {
+    const progress = clamp(enemy.stateTime / (enemy.stateTime + enemy.turnLeft), 0, 1);
+    return { ...move, action: enemy.config.boss ? 'turning' : 'rising', progress };
+  }
   if (enemy.state === 'stunned') return { ...move, action: 'stunned', progress: 0 };
   return { ...move, action: 'move', progress: 0 };
 }

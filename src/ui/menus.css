@@ -62,6 +62,7 @@
 /* Pausa ------------------------------------------------------------------- */
 .journal { position: absolute; right: max(var(--right), 7vw); top: 50%; translate: 0 -50%; width: min(330px, 34vw); display: grid; gap: 12px; }
 .journal h2 { font: 700 30px/1 var(--carved); }
+.journal .chapter { margin-bottom: -6px; font-size: 16px; color: var(--brass-light); }
 .journal .figures { display: grid; font-size: 19px; font-variant-numeric: lining-nums; }
 .tip { color: #cfc7e0; text-wrap: pretty; }
 
@@ -138,7 +139,7 @@
 @media (max-height: 479px) {
   .heading { left: auto; right: calc(var(--right) + 8px); font-size: 30px; top: calc(var(--top) + 4px); }
   .options .heading, .hints { display: none; }
-  .brand { top: calc(var(--top) + 2px); width: 40vw; }
+  .brand { top: calc(var(--top) + 2px); width: 34vw; }
   .epigraph { display: none; }
   .journal { gap: 7px; width: 30vw; right: calc(var(--right) + 8px); top: 56%; }
   .journal h2 { font-size: 23px; }

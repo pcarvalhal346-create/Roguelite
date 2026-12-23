@@ -1,6 +1,8 @@
 import abilities from '../data/abilities.json' with { type: 'json' };
 import enemies from '../data/enemies.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
+import adro from '../data/zones/adro.json' with { type: 'json' };
+import bosque from '../data/zones/bosque.json' with { type: 'json' };
 import fratura from '../data/zones/fratura.json' with { type: 'json' };
 import type { EnemyConfig, GameConfig, ZoneConfig } from './types.ts';
 
@@ -29,7 +31,7 @@ export function validate(config: GameConfig): GameConfig {
 }
 
 /** As zonas da campanha, pela ordem em que se atravessam. */
-export const campaign: readonly ZoneConfig[] = [fratura as ZoneConfig];
+export const campaign: readonly ZoneConfig[] = [fratura, bosque, adro] as ZoneConfig[];
 
 /** Tudo o que uma partida precisa de saber para se jogar numa zona. */
 export const configFor = (zone: ZoneConfig): GameConfig =>

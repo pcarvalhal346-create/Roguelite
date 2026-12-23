@@ -118,7 +118,7 @@
     "reactionTime": 0.5,
     "holdDistance": 4,
     "dyingTime": 2.4,
-    "boss": { "title": "O sineiro que não deixou o dia acabar", "pace": 0.45, "turnsAt": 0.5, "turnTime": 1.8 },
+    "boss": { "title": "O sineiro que não deixou o dia acabar", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4 },
     "attacks": [
       {
         "id": "hours",
@@ -137,7 +137,7 @@
         "trackFraction": 0.5,
         "recover": 1.5,
         "cooldown": 13,
-        "damage": 20
+        "damage": 16
       },
       {
         "id": "rush",
@@ -151,7 +151,7 @@
         "trackFraction": 0.7,
         "recover": 1.1,
         "cooldown": 7,
-        "damage": 26,
+        "damage": 22,
         "wallStun": 2.4
       },
       {
@@ -169,7 +169,7 @@
         "trackFraction": 0.5,
         "recover": 1,
         "cooldown": 8,
-        "damage": 18
+        "damage": 14
       },
       {
         "id": "hammer",
@@ -182,7 +182,7 @@
         "trackFraction": 0.45,
         "recover": 0.9,
         "cooldown": 0.6,
-        "damage": 22
+        "damage": 19
       }
     ]
   }

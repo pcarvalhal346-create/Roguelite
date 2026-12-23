@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { gameConfig } from '../../src/config/index.ts';
+import { campaign, gameConfig } from '../../src/config/index.ts';
 import { close, inject, open, SHOTS, state } from './browser.ts';
 import type { Level } from './listen.ts';
 
@@ -184,11 +184,46 @@ async function story(): Promise<void> {
   await page.getByText('Tu não devias lembrar-te.').waitFor();
   await page.screenshot({ path: `${SHOTS}/travessia.png` });
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Jogar outra vez' }).click();
-  assert.equal((await state(page)).mode, 'playing', 'jogar outra vez vai direto ao jogo');
+  await page.getByText('A Fratura não me levou para casa.').waitFor();
+  await page.keyboard.press('Escape');
+  assert.deepEqual([(await state(page)).mode, (await state(page)).zone], ['playing', campaign[1]!.id], 'a rua dá para o bosque');
+
+  // A primeira memória ensina o Time Shift e passa a ser o sítio onde se recomeça.
+  const [memory] = campaign[1]!.memories;
+  await page.evaluate(({ at, after }: any) => {
+    const { world } = (window as any).lucius;
+    for (const enemy of [...world.enemies]) if (enemy.group <= after) world.hurtEnemy(enemy, 1e6, { x: 0, z: 1 }, 0);
+    Object.assign(world.player.pos, at);
+  }, memory);
+  await page.getByText('Eu corria por este caminho.').waitFor();
+  await page.screenshot({ path: `${SHOTS}/memoria.png` });
+  await page.keyboard.press('Escape');
+  await page.locator('.banner').getByText('Time Shift').waitFor();
+  assert.deepEqual((await state(page)).skills, ['shift']);
+
+  // Fechar o separador não perde o caminho feito.
+  await page.reload();
+  await page.getByText(campaign[1]!.name).waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/continuar.png` });
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  const resumed = await state(page);
+  assert.deepEqual([resumed.mode, resumed.zone, resumed.skills], ['playing', campaign[1]!.id, ['shift']], 'continua na última memória');
+  assert.ok(Math.hypot(resumed.pos.x - memory!.at.x, resumed.pos.z - memory!.at.z) < 3);
+  assert.ok(resumed.enemies < campaign[1]!.enemies.length, 'os que já caíram ficam caídos');
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Voltar à memória' }).waitFor();
+  await page.getByRole('button', { name: 'Sair para o título' }).click();
+  await page.getByRole('button', { name: 'Nova história' }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/nova-historia.png` });
+  await page.getByRole('button', { name: 'Esquecer tudo' }).click();
+  await page.getByText('Esta era a Rua dos Relojoeiros.').waitFor();
+  assert.equal((await state(page)).zone, campaign[0]!.id);
   await page.close();
   assert.deepEqual(problems, []);
-  console.log('✓ cutscenes: tocam, saltam-se, não contam para o tempo e não se repetem');
+  console.log('✓ história: cutscenes, passagem de zona, memória, guardar, continuar e começar de novo');
 }
 
 /** O som começa com o primeiro clique, cala-se quando deve e lembra-se da escolha. */
@@ -243,50 +278,56 @@ async function soundLevels(): Promise<void> {
   console.log(`✓ ${Object.keys(levels).length} sons medidos, sem distorção e com os avisos por cima da música`);
 }
 
-/** Uma partida inteira, do título ao ecrã de vitória. */
-async function fullRun(skill: string, seed: number, width: number, height: number, touch = false): Promise<void> {
+/** Uma zona inteira, da chegada até à seguinte ou ao ecrã de vitória. */
+async function fullRun(zone: number, skill: string, seed: number, width: number, height: number, touch = false): Promise<void> {
   const { page, problems } = await open(width, height, touch);
+  const { id } = campaign[zone]!;
+  if (zone) await page.evaluate((zone: number) => (window as any).lucius.play({ zone }), zone);
   await inject(page, 'tests/e2e/driver.ts', 'driver');
   await page.evaluate(
     ([s, n]: [string, number]) => void (window as any).driver.drive((window as any).lucius, s, n),
     [skill, seed],
   );
-  const folder = `${SHOTS}/${touch ? 'toque' : 'rato'}`;
+  const folder = `${SHOTS}/${touch ? 'toque' : 'rato'}-${id}`;
   mkdirSync(folder, { recursive: true });
   let result = await state(page);
+  let now = result;
   let mostNodes = 0;
-  for (let i = 0; result.phase === 'playing' && result.stats.time < 120; i++) {
+  for (let i = 0; now.zone === id && now.mode !== 'ended' && now.stats.time < 200; i++) {
+    result = now;
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${folder}/jogo-${String(i).padStart(2, '0')}.png` });
-    result = await state(page);
-    mostNodes = Math.max(mostNodes, result.audioNodes);
+    now = await state(page);
+    mostNodes = Math.max(mostNodes, now.audioNodes);
   }
   const { stats } = result;
   console.log(
-    `  ${skill}: ${result.phase} em ${stats.time.toFixed(0)} s, dano sofrido ${stats.damageTaken}, ` +
+    `  ${id}, ${skill}: ${now.phase} em ${stats.time.toFixed(0)} s, dano sofrido ${stats.damageTaken}, ` +
       `${stats.hits}/${stats.shots} tiros certeiros, ${stats.evaded} golpes evitados, no máximo ${mostNodes} nós de áudio`,
   );
-  assert.equal(result.phase, 'won', 'um bom jogador acaba a zona');
-  // A travessia acaba sozinha e dá lugar ao ecrã de vitória.
-  assert.equal(result.mode, 'story');
-  await skim(page, 17);
-  await page.getByRole('button', { name: 'Jogar outra vez' }).waitFor();
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: `${folder}/vitoria.png` });
-  // Passado o fim da partida só resta a música: se os nós se acumulassem, via-se aqui.
-  await page.waitForTimeout(3500);
-  const left = (await state(page)).audioNodes;
-  assert.ok(left < 200, `ficaram ${left} nós de áudio ligados`);
+  const next = campaign[zone + 1];
+  if (next) assert.equal(now.zone, next.id, 'um bom jogador acaba a zona e segue para a próxima');
+  else {
+    assert.equal(now.phase, 'won', 'um bom jogador acaba o capítulo');
+    await page.getByRole('button', { name: 'Jogar outra vez' }).waitFor();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${folder}/vitoria.png` });
+    // Passado o fim da partida só resta a música: se os nós se acumulassem, via-se aqui.
+    await page.waitForTimeout(3500);
+    const left = (await state(page)).audioNodes;
+    assert.ok(left < 200, `ficaram ${left} nós de áudio ligados`);
+  }
   await page.close();
   assert.deepEqual(problems, []);
-  console.log(`✓ zona completa jogada com ${touch ? 'os dedos' : 'rato e teclado'}, sem erros na consola`);
+  console.log(`✓ ${campaign[zone]!.name}: jogada com ${touch ? 'os dedos' : 'rato e teclado'}, sem erros na consola`);
 }
 
 /** Poucas páginas de cada vez: sem placa gráfica, mais do que isto e o jogo passa a câmara lenta. */
 const GROUPS: Record<string, (() => Promise<void>)[]> = {
   menus: [menus, () => phone(667, 375), () => phone(390, 844)],
   cenas: [story, soundSwitch, soundLevels],
-  partidas: [() => fullRun('experiente', 3, 640, 360), () => fullRun('telemóvel', 5, 568, 320, true)],
+  partidas: campaign.map((_, zone) => () => fullRun(zone, 'experiente', 3, 640, 360)),
+  toque: campaign.map((_, zone) => () => fullRun(zone, 'telemóvel', 5, 568, 320, true)),
 };
 
 /** `npm run test:e2e cenas` corre só um grupo. */

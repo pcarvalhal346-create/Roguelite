@@ -17,6 +17,12 @@ export interface Script {
   cues?: Cue[];
   /** Lucius em cena. Sem isto, fica onde está. */
   lucius?: ActorKey[];
+  /** Gestos de quem fica onde está: [instante, gesto]. */
+  acts?: [number, Act][];
+  /** Mostra também os inimigos da zona, ainda à espera. */
+  foes?: boolean;
+  /** Onde aparece a figura sem cara; a faixa `visitor` diz quando. */
+  visitor?: { x: number; z: number; facing: number };
 }
 
 export interface CameraView {
@@ -41,6 +47,8 @@ export type CameraKey = Partial<Omit<CameraView, 'spread'>> & {
   cut?: boolean;
   /** Chega exatamente à câmara do jogo. */
   game?: boolean;
+  /** `x` e `z` contam-se a partir desta personagem. */
+  on?: 'lucius' | 'boss';
 };
 
 export interface Line {
@@ -51,14 +59,17 @@ export interface Line {
   who?: string;
 }
 
-export type TrackName = 'city' | 'dark' | 'white' | 'grey' | 'clock' | 'tear' | 'erase' | 'fall' | 'open' | 'stranger' | 'mood';
-export type CueName = 'sound' | 'hush' | 'shake' | 'shield' | 'depart' | 'arrive' | 'flash';
+export type TrackName = 'city' | 'dark' | 'white' | 'grey' | 'clock' | 'tear' | 'erase' | 'fall' | 'open' | 'stranger' | 'mood' | 'visitor' | 'raise';
+export type CueName = 'sound' | 'hush' | 'shake' | 'shield' | 'depart' | 'arrive' | 'flash' | 'leap' | 'still' | 'toll';
 
 export interface Cue {
   at: number;
   do: CueName;
   name?: string;
   amount?: number;
+  /** Para onde, no `leap`. */
+  x?: number;
+  z?: number;
 }
 
 export type Act = 'stand' | 'brace' | 'raise' | 'land' | 'hidden';
@@ -113,7 +124,7 @@ export function cameraAt(keys: readonly CameraKey[], time: number, game: CameraV
   return view;
 }
 
-const stripped = ({ at: _, cut: __, game: ___, ...view }: CameraKey): Partial<CameraView> => view;
+const stripped = ({ at: _, cut: __, game: ___, on: ____, ...view }: CameraKey): Partial<CameraView> => view;
 
 export function trackAt(keys: readonly [number, number][] | undefined, time: number, otherwise = 0): number {
   if (!keys?.length) return otherwise;
@@ -124,6 +135,10 @@ export function trackAt(keys: readonly [number, number][] | undefined, time: num
   }
   return keys.at(-1)![1];
 }
+
+/** Troca as chaves contadas a partir de alguém por sítios no mapa. */
+export const anchored = (keys: readonly CameraKey[], where: Record<'lucius' | 'boss', { x: number; z: number }>): CameraKey[] =>
+  keys.map((key) => (key.on ? { ...key, x: where[key.on].x + (key.x ?? 0), z: where[key.on].z + (key.z ?? 0) } : key));
 
 export function lineAt(lines: readonly Line[], time: number): Line | null {
   return lines.find(({ at, until }) => time >= at && time < until) ?? null;

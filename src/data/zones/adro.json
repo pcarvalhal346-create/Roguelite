@@ -1,0 +1,73 @@
+{
+  "id": "adro",
+  "chapter": "Capítulo I · Ecos Perdidos",
+  "name": "Adro da Meia-Noite",
+  "objective": "Cala o sino do Guardião.",
+  "look": "court",
+  "skills": ["shift", "stasis"],
+  "memories": [],
+  "turn": { "skill": "collapse", "summons": [{ "type": "warrior", "at": { "x": -15.27, "z": -3.8 } }, { "type": "warrior", "at": { "x": -3.8, "z": -15.27 } }, { "type": "archer", "at": { "x": -17.97, "z": -12.65 } }] },
+  "story": { "start": "adro", "turn": "meia-noite", "open": "silencio", "end": "fim-do-dia" },
+  "seed": 37,
+  "maxAttackers": 1,
+  "playerStart": { "x": 5.6, "z": 5.6 },
+  "exit": { "x": -17, "z": -17, "radius": 2 },
+  "road": [
+    { "x": 8, "z": 8 },
+    { "x": 2, "z": 2 },
+    { "x": -8, "z": -8 },
+    { "x": -17, "z": -17 }
+  ],
+  "ground": [
+    { "a": { "x": 6, "z": 6 }, "b": { "x": 2, "z": 2 }, "radius": 4.5 },
+    { "a": { "x": -8, "z": -8 }, "b": { "x": -8, "z": -8 }, "radius": 14 }
+  ],
+  "obstacles": [
+    { "model": "pillar", "a": { "x": 2.0, "z": -8.0 }, "radius": 0.85, "height": 1.9 },
+    { "model": "pillar", "a": { "x": -8.0, "z": 2.0 }, "radius": 0.85, "height": 2.2 },
+    { "model": "pillar", "a": { "x": -15.07, "z": -0.93 }, "radius": 0.85, "height": 3.2 },
+    { "model": "pillar", "a": { "x": -18.0, "z": -8.0 }, "radius": 0.85, "height": 3.4 },
+    { "model": "pillar", "a": { "x": -8.0, "z": -18.0 }, "radius": 0.85, "height": 3.4 },
+    { "model": "pillar", "a": { "x": -0.93, "z": -15.07 }, "radius": 0.85, "height": 2.9 }
+  ],
+  "enemies": [
+    { "type": "guardian", "group": 1, "at": { "x": -12, "z": -12 }, "patrol": [], "facing": 45 }
+  ],
+  "scenery": {
+    "groves": [
+      { "x": -20.4, "z": 2.4, "radius": 2.6 },
+      { "x": -23.7, "z": -2.9, "radius": 3 },
+      { "x": -24.7, "z": -9.2, "radius": 3.2 },
+      { "x": -8.6, "z": -24.7, "radius": 3.2 },
+      { "x": -2.3, "z": -23.6, "radius": 3 },
+      { "x": 2.8, "z": -20.0, "radius": 2.6 },
+      { "x": -1.2, "z": 8.6, "radius": 2.4 },
+      { "x": 8.6, "z": -1.2, "radius": 2.4 }
+    ],
+    "lamps": [
+      { "x": 5.74, "z": -5.08 },
+      { "x": -5.08, "z": 5.74 },
+      { "x": -13.26, "z": 5.03 },
+      { "x": -20.17, "z": -0.98 },
+      { "x": -21.91, "z": -6.04 },
+      { "x": -21.44, "z": -12.11 },
+      { "x": -12.11, "z": -21.44 },
+      { "x": -6.04, "z": -21.91 },
+      { "x": -0.97, "z": -20.17 },
+      { "x": 5.03, "z": -13.26 }
+    ],
+    "ruins": [
+      { "model": "bell", "x": -31, "y": -1.6, "z": -2, "yaw": 20, "tilt": 16, "scale": 1.4 },
+      { "model": "hand", "x": -29, "y": -2.4, "z": 8, "yaw": -20, "tilt": -8, "scale": 1.4 },
+      { "model": "arch", "x": -34, "y": -1, "z": -15, "yaw": 55, "tilt": 10, "scale": 1.3 },
+      { "model": "house", "x": -24, "y": -1, "z": -36, "yaw": 30, "tilt": 12, "scale": 1.2 },
+      { "model": "bell", "x": -6, "y": -2, "z": -32, "yaw": -15, "tilt": -20, "scale": 1.2 },
+      { "model": "chimney", "x": -14, "y": 0.6, "z": -35, "yaw": 10, "tilt": 22, "scale": 1.1 },
+      { "model": "arch", "x": 8, "y": -2.8, "z": -24, "yaw": -30, "tilt": -12, "scale": 1.1 },
+      { "model": "steps", "x": 14, "y": -2.6, "z": -9, "yaw": 60, "tilt": 8, "scale": 1 },
+      { "model": "steps", "x": -10, "y": -2.8, "z": 15, "yaw": 20, "tilt": -8, "scale": 1 }
+    ],
+    "clock": { "x": -20.8, "y": 2.4, "z": -20.8, "radius": 6.4 },
+    "dial": { "x": -8, "z": -8, "radius": 7.2 }
+  }
+}

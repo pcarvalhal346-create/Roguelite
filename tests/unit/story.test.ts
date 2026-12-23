@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gameConfig } from '../../src/config/index.ts';
+import { campaign, gameConfig } from '../../src/config/index.ts';
 import audio from '../../src/data/audio.json' with { type: 'json' };
 import { World } from '../../src/world/world.ts';
 import { STORY } from '../../src/story/index.ts';
@@ -63,13 +63,14 @@ for (const [name, script] of Object.entries(STORY)) {
   });
 }
 
-test('o prólogo entrega Lucius onde o jogo começa, virado para a rua', () => {
-  const { x, z } = gameConfig.zone.playerStart;
-  const { lucius, camera, length } = STORY.prologo;
-  const end = actorAt(lucius!, length);
-  assert.deepEqual([end.x, end.z, end.act, end.vx], [x, z, 'stand', 0]);
-  assert.equal(camera.at(-1)!.game, true);
-});
+for (const zone of campaign) {
+  const script = STORY[zone.story.start!]!;
+  test(`a chegada a "${zone.name}" entrega Lucius onde o jogo começa`, () => {
+    const end = actorAt(script.lucius!, script.length);
+    assert.deepEqual([end.x, end.z, end.act, end.vx], [zone.playerStart.x, zone.playerStart.z, 'stand', 0]);
+    assert.equal(script.camera.at(-1)!.game, true);
+  });
+}
 
 test('com o último guarda desaparecem as flechas em voo', () => {
   const world = new World(gameConfig);

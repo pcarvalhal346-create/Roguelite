@@ -12,12 +12,14 @@ export interface RunResult extends RunStats {
   rewinds: number;
   denied: number;
   stuns: number;
+  casts: number;
 }
 
-export function simulateRun(config: GameConfig, skill: Skill, seed: number, timeLimit = 240): RunResult {
-  const world = new World(config);
+export function simulateRun(config: GameConfig, skill: Skill, seed: number, recalled = 0, timeLimit = 300): RunResult {
+  const world = new World(config, recalled);
   const bot = createBot(skill, createRandom(seed));
-  const count = { dodges: 0, perfect: 0, rewinds: 0, denied: 0, stuns: 0 };
+  const count = { casts: 0, dodges: 0, perfect: 0, rewinds: 0, denied: 0, stuns: 0 };
+  world.events.on('skillUsed', () => count.casts++);
   world.events.on('playerDodged', () => count.dodges++);
   world.events.on('perfectDodge', () => count.perfect++);
   world.events.on('playerRewound', () => count.rewinds++);

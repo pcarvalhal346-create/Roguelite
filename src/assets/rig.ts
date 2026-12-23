@@ -3,7 +3,7 @@ import { damp } from '../core/math.ts';
 
 /** O que uma personagem está a fazer, em termos que qualquer modelo consegue animar. */
 export interface CharacterPose {
-  action: 'move' | 'dodge' | 'windup' | 'strike' | 'recover' | 'stunned' | 'dead' | 'raise' | 'brace' | 'land' | 'turning';
+  action: 'move' | 'dodge' | 'windup' | 'strike' | 'recover' | 'stunned' | 'dead' | 'raise' | 'brace' | 'land' | 'turning' | 'rising';
   /** Qual o ataque, quando a ação é um ataque. */
   attackId?: string;
   /** Fração cumprida da ação, 0 a 1. */

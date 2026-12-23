@@ -1,0 +1,39 @@
+{
+  "length": 16.4,
+  "foes": true,
+  "camera": [
+    {"at": 0, "x": -2, "y": 3.6, "z": -9, "yaw": 14, "pitch": 7, "size": 6.4, "lens": 36},
+    {"at": 4.8, "x": -2.4, "y": 4.4, "z": -11, "yaw": 8, "pitch": -2, "size": 5.6, "lens": 36},
+    {"at": 4.8, "cut": true, "x": 0.7, "y": 1.45, "z": 5.6, "yaw": 200, "pitch": 2, "size": 2.1, "lens": 30},
+    {"at": 8.6, "x": 0.6, "y": 1.6, "z": 5.4, "yaw": 216, "pitch": 0, "size": 1.35, "lens": 30},
+    {"at": 8.6, "cut": true, "x": -3.4, "y": 1.5, "z": -18.6, "yaw": 52, "pitch": 8, "size": 2.6, "lens": 30},
+    {"at": 12.4, "x": -3.4, "y": 1.55, "z": -18.6, "yaw": 30, "pitch": 5, "size": 1.9, "lens": 30},
+    {"at": 12.4, "cut": true, "x": -0.4, "y": 1.5, "z": 1.5, "yaw": 24, "pitch": 9, "size": 3.4, "lens": 36},
+    {"at": 16.4, "game": true}
+  ],
+  "lucius": [
+    {"at": 0, "x": 0.8, "z": 6, "facing": 190, "act": "hidden"},
+    {"at": 3.2, "x": 0.8, "z": 6, "facing": 190, "act": "land"},
+    {"at": 4.4, "x": 0.8, "z": 6, "facing": 190},
+    {"at": 12.4, "x": 0.8, "z": 6, "facing": 190},
+    {"at": 14.6, "x": 0, "z": 3.4, "facing": 197},
+    {"at": 16.4, "x": 0, "z": 3.4, "facing": 197}
+  ],
+  "tracks": {
+    "dark": [[0, 1], [1.4, 0]],
+    "mood": [[4.8, 0], [6, 1], [12, 1], [14, 0]]
+  },
+  "lines": [
+    {"at": 1.2, "until": 4.4, "text": "A Fratura não me levou para casa."},
+    {"at": 5, "until": 8.3, "text": "Aqui, o outono ficou a meio da queda."},
+    {"at": 8.9, "until": 12.1, "text": "E há quem ande às voltas no mesmo dia."}
+  ],
+  "cues": [
+    {"at": 2.9, "do": "sound", "name": "gather"},
+    {"at": 3.1, "do": "arrive"},
+    {"at": 3.2, "do": "shake", "amount": 0.3},
+    {"at": 8.6, "do": "hush", "amount": 1},
+    {"at": 9.4, "do": "sound", "name": "alert"},
+    {"at": 12.4, "do": "hush", "amount": 0}
+  ]
+}

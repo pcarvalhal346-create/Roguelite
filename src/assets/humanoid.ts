@@ -17,6 +17,7 @@ export abstract class HumanoidRig implements CharacterRig {
   readonly #flash: HitFlash;
 
   readonly #legs: LegSize;
+  #missing = 0;
 
   constructor(blueprint: CharacterBlueprint, options: ModelOptions, scale: number, legs: LegSize) {
     this.model = new CharacterModel(blueprint, options);
@@ -48,6 +49,9 @@ export abstract class HumanoidRig implements CharacterRig {
       this.bone('hips').position.y += dt * 0.5;
       return;
     }
+    // Quem volta do esquecimento refaz-se dos pés à cabeça.
+    const missing = pose.action === 'rising' ? 1 - pose.progress : 0;
+    if (missing !== this.#missing) this.model.dissolve((this.#missing = missing));
     const lift = this.animate(pose, dt);
     const hips = this.bone('hips');
     const height = plantFeet((name) => this.bone(name), this.#legs, 1 - 0.4 * pose.speed) + lift;

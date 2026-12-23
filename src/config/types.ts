@@ -209,6 +209,8 @@ export interface SpawnConfig {
   group: number;
   at: Vec2;
   patrol: Vec2[];
+  /** Para onde está virado, em graus. Sem isto, calha. */
+  facing?: number;
 }
 
 /** Uma memória de Lucius perdida no caminho. Encontrá-la devolve-lhe uma habilidade. */

@@ -35,15 +35,10 @@ export class WorldLabels {
     this.root.replaceChildren();
     this.#bars.clear();
     this.#labels = [];
-    for (const enemy of world.enemies) {
-      const node = el('div', `enemy-bar ${enemy.config.model}`, el('i', 'lag'), el('i', 'fill'));
-      this.#bars.set(enemy, node);
-      this.root.append(node);
-    }
 
     const { events, player } = world;
     events.on('enemyHurt', ({ enemy, amount }) => {
-      this.#bars.get(enemy)!.style.setProperty('--share', Math.max(0, enemy.health / enemy.config.maxHealth).toFixed(3));
+      this.#bars.get(enemy)?.style.setProperty('--share', Math.max(0, enemy.health / enemy.config.maxHealth).toFixed(3));
       if (!this.showDamage) return;
       const jitter = (Math.random() - 0.5) * 0.7;
       this.#say(String(amount), 'damage', { x: enemy.pos.x + jitter, z: enemy.pos.z - jitter }, enemy.config.height, 0.65);
@@ -56,9 +51,17 @@ export class WorldLabels {
     events.on('manaDenied', () => this.#say('Sem mana', 'mana', player.pos, 2.1, 0.8));
   }
 
+  /** Um guardião tem a vida ao alto do ecrã; os outros por cima da cabeça. */
+  #addBar(enemy: Enemy): void {
+    const node = el('div', `enemy-bar ${enemy.config.model}`, el('i', 'lag'), el('i', 'fill'));
+    this.#bars.set(enemy, node);
+    this.root.append(node);
+  }
+
   update(world: World, dt: number): void {
+    for (const enemy of world.enemies) if (!this.#bars.has(enemy) && !enemy.config.boss) this.#addBar(enemy);
     for (const [enemy, node] of this.#bars) {
-      const visible = enemy.alive && (enemy.engaged || enemy.health < enemy.config.maxHealth);
+      const visible = enemy.solid && enemy.state !== 'turning' && (enemy.engaged || enemy.health < enemy.config.maxHealth);
       node.classList.toggle('on', visible);
       node.classList.toggle('stunned', enemy.state === 'stunned');
       if (visible) this.#place(node, this.#projector.positionOf(enemy), enemy.config.height + 0.25);

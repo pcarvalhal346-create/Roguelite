@@ -60,7 +60,7 @@ export interface RunStats {
 }
 
 /** A que distância Lucius toca numa memória, em metros. */
-const MEMORY_REACH = 1.8;
+const MEMORY_REACH = 2.1;
 
 /** Estado completo de uma tentativa. Não sabe o que é um ecrã. */
 export class World {
@@ -122,6 +122,14 @@ export class World {
   /** A saída está aberta? */
   get cleared(): boolean {
     return this.enemiesLeft === 0 && this.memories.length === 0;
+  }
+
+  /** Para onde seguir agora: a próxima memória, se o caminho estiver livre, ou a saída. */
+  get goal(): Vec2 | null {
+    if (this.phase !== 'playing') return null;
+    const memory = this.memories[0];
+    if (!memory) return this.cleared ? this.zone.exit : null;
+    return this.enemies.some((e) => e.alive && e.group <= memory.after) ? null : memory.at;
   }
 
   /** Velocidade a que corre tudo o que não é de Lucius. */
@@ -238,8 +246,10 @@ export class World {
 
   /** O guardião volta o relógio atrás: os caídos regressam, e Lucius recorda-se. */
   #turn(enemy: Enemy): void {
+    const { turnTime } = enemy.config.boss!;
     enemy.phase = 2;
     enemy.enter('turning');
+    enemy.turnLeft = turnTime;
     enemy.cooldowns.clear();
     for (const hazard of this.hazards) hazard.done = true;
     this.shatterArrows();
@@ -247,7 +257,9 @@ export class World {
     if (turn) this.player.skills.add(turn.skill);
     for (const { type, at } of turn?.summons ?? []) {
       const guard = new Enemy(this.enemyTotal++, this.#config.enemies[type]!, { type, at, group: enemy.group, patrol: [] });
-      guard.enter('chase');
+      // Levantam-se enquanto os ponteiros correm.
+      guard.enter('turning');
+      guard.turnLeft = turnTime;
       this.enemies.push(guard);
     }
     this.events.emit('bossTurned', { enemy });

@@ -1,0 +1,24 @@
+{
+  "length": 10.4,
+  "acts": [[0, "stand"], [3.9, "raise"], [8.2, "stand"]],
+  "camera": [
+    {"at": 0, "on": "lucius", "x": 0, "y": 1.45, "z": 0, "yaw": 20, "pitch": 8, "size": 2.6, "lens": 28},
+    {"at": 4, "on": "lucius", "x": 0, "y": 1.6, "z": 0, "yaw": 34, "pitch": 4, "size": 1.5, "lens": 28},
+    {"at": 4, "cut": true, "on": "lucius", "x": 0, "y": 1.4, "z": 0, "yaw": 50, "pitch": 22, "size": 4.6, "lens": 30},
+    {"at": 8.4, "on": "lucius", "x": 0, "y": 1.4, "z": 0, "yaw": 40, "pitch": 16, "size": 3.9, "lens": 30},
+    {"at": 10.4, "game": true}
+  ],
+  "tracks": {
+    "mood": [[0, 0], [1, 0.6], [8, 0.6], [9, 0]]
+  },
+  "lines": [
+    {"at": 0.7, "until": 3.8, "text": "Conta até quatro, Lucius. O mundo espera.", "who": "Voz de mulher"},
+    {"at": 5, "until": 8.2, "text": "Alguém me ensinou isto. Perdi-lhe o nome."}
+  ],
+  "cues": [
+    {"at": 0, "do": "hush", "amount": 1},
+    {"at": 4.2, "do": "still"},
+    {"at": 4.2, "do": "sound", "name": "stasis"},
+    {"at": 8.4, "do": "hush", "amount": 0}
+  ]
+}

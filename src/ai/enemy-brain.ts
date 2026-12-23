@@ -85,9 +85,10 @@ const behaviours: Record<EnemyState, Behaviour> = {
     if (enemy.stunLeft <= 0) enemy.enter('chase');
   },
 
-  /** A meio da vida: não ataca nem pode ser ferido. */
-  turning(enemy) {
-    if (enemy.stateTime >= enemy.config.boss!.turnTime) enemy.enter('chase');
+  /** O relógio está a andar para trás: nem ataca nem pode ser ferido. */
+  turning(enemy, _world, dt) {
+    enemy.turnLeft -= dt;
+    if (enemy.turnLeft <= 0) enemy.enter('chase');
   },
 
   dead() {},

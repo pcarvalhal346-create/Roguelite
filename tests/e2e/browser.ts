@@ -64,7 +64,7 @@ export const state = (page: any): Promise<any> =>
     const { player, stats, phase, enemies } = world;
     const { nodes, context } = (window as any).audio;
     return {
-      mode, phase, stats: { ...stats }, health: player.health, pos: { ...player.pos }, rewindCooldown: player.rewindCooldown,
+      mode, phase, zone: world.zone.id, skills: [...player.skills], stats: { ...stats }, health: player.health, pos: { ...player.pos }, rewindCooldown: player.rewindCooldown,
       enemies: enemies.length, audio: context?.state ?? 'none', audioNodes: nodes.size,
     };
   });

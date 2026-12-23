@@ -30,7 +30,7 @@
     "rewindBurst": { "bus": "player", "volume": 0.6, "vary": 0, "gap": 0.2, "priority": 9 },
     "shift": { "bus": "player", "volume": 0.9, "vary": 20, "gap": 0.1, "priority": 8 },
     "stasis": { "bus": "player", "volume": 0.7, "vary": 0, "gap": 0.2, "priority": 8 },
-    "collapse": { "bus": "player", "volume": 0.7, "vary": 0, "gap": 0.2, "priority": 8 },
+    "collapse": { "bus": "player", "volume": 0.58, "vary": 0, "gap": 0.2, "priority": 8 },
     "collapseBurst": { "bus": "player", "volume": 0.55, "vary": 0, "gap": 0.2, "priority": 9 },
     "memory": { "bus": "player", "volume": 0.6, "vary": 0, "gap": 1, "priority": 9 },
     "blinkOut": { "bus": "world", "volume": 0.4, "vary": 90, "gap": 0.03, "priority": 5 },

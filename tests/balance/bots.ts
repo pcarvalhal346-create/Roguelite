@@ -1,14 +1,14 @@
+import { type Hazard, hazardReaches } from '../../src/combat/hazards.ts';
 import { flightTime, timeToHit } from '../../src/combat/imminence.ts';
 import { chooseTarget, escapeDirection, leadShot } from '../../src/controls/targeting.ts';
 import { add, distance, fromAngle, length, normalize, scale, sub, type Vec2, vec } from '../../src/core/math.ts';
 import type { ActiveAttack, Enemy } from '../../src/entities/enemy.ts';
-import type { PlayerIntent } from '../../src/entities/player.ts';
+import type { SkillId } from '../../src/config/index.ts';
+import type { Player, PlayerIntent } from '../../src/entities/player.ts';
 import type { World } from '../../src/world/world.ts';
 
 export type Bot = (world: World, dt: number) => PlayerIntent;
 
-/** Percurso até à saída, para os bots não ficarem presos nas curvas da rua. */
-const ROUTE: Vec2[] = [vec(0, -4), vec(0, -14), vec(-1, -22), vec(-10, -23.5), vec(-20, -24)];
 /** Até quando, em segundos, um jogador antecipa que um golpe lhe vai acertar. */
 const FORESIGHT = 1.4;
 
@@ -29,6 +29,8 @@ export interface Skill {
   attacks: boolean;
   /** Vida perdida nos últimos três segundos que o leva a usar o Rewind. */
   rewindAt?: number;
+  /** Usa as habilidades que já recordou? */
+  casts?: boolean;
   /** Joga com o manípulo e a mira automática do telemóvel. */
   touch?: boolean;
 }
@@ -37,27 +39,48 @@ export const SKILLS: Record<string, Skill> = {
   'só corre': { reaction: 0.3, lapse: 0, aimError: 0, attacks: false },
   'parado a disparar': { reaction: 0.3, lapse: 0, aimError: 0.3, attacks: true },
   'recua a disparar': { reaction: 0.3, lapse: 0, aimError: 0.4, kites: true, attacks: true },
-  'principiante': { reaction: 0.45, lapse: 0.4, aimError: 0.6, dodgeAt: [0.1, 0.5], kites: true, attacks: true },
-  'telemóvel': { reaction: 0.4, lapse: 0.3, aimError: 0, dodgeAt: [0.1, 0.4], kites: true, attacks: true, rewindAt: 45, touch: true },
-  'competente': { reaction: 0.3, lapse: 0.2, aimError: 0.35, dodgeAt: [0.08, 0.32], kites: true, sidesteps: true, attacks: true, rewindAt: 35 },
-  'experiente': { reaction: 0.2, lapse: 0.06, aimError: 0.15, dodgeAt: [0.06, 0.2], kites: true, sidesteps: true, attacks: true, rewindAt: 25 },
+  'principiante': { reaction: 0.45, lapse: 0.4, aimError: 0.6, dodgeAt: [0.1, 0.5], kites: true, attacks: true, rewindAt: 60 },
+  'telemóvel': { reaction: 0.4, lapse: 0.3, aimError: 0, dodgeAt: [0.1, 0.4], kites: true, attacks: true, rewindAt: 45, casts: true, touch: true },
+  'competente': { reaction: 0.3, lapse: 0.2, aimError: 0.35, dodgeAt: [0.08, 0.32], kites: true, sidesteps: true, attacks: true, rewindAt: 35, casts: true },
+  'experiente': { reaction: 0.2, lapse: 0.06, aimError: 0.15, dodgeAt: [0.06, 0.2], kites: true, sidesteps: true, attacks: true, rewindAt: 25, casts: true },
 };
 
 interface Threat {
   from: Vec2;
-  blow: ActiveAttack;
+  blow: ActiveAttack | Hazard;
+  /** Como se foge: de uma espada e de um círculo, para fora; do resto, para o lado. */
+  outwards: boolean;
+  dir: Vec2;
   /** Segundos até acertar. */
   left: number;
 }
 
+const ready = (player: Player, id: SkillId): boolean =>
+  player.skills.has(id) && player.skillCooldowns[id] <= 0 && player.mana >= player.abilities[id].manaCost;
+
+/** Stasis e Collapse valem a pena com vários inimigos juntos, ou com um guardião à frente. */
+function chooseMagic(world: World): PlayerIntent['skill'] {
+  const { player } = world;
+  const id = ready(player, 'collapse') ? 'collapse' : ready(player, 'stasis') ? 'stasis' : null;
+  if (!id) return null;
+  const { range, radius } = player.abilities[id];
+  for (const enemy of world.enemies) {
+    if (!enemy.solid || !enemy.engaged || enemy.state === 'turning' || distance(enemy.pos, player.pos) > range) continue;
+    const caught = world.enemies.filter((e) => e.solid && distance(e.pos, enemy.pos) < radius * 0.8);
+    if (caught.length >= 2 || enemy.config.boss) return { id, at: enemy.pos };
+  }
+  return null;
+}
+
 export function createBot(skill: Skill, random: () => number): Bot {
+  let route: readonly Vec2[] = [];
   let waypoint = 0;
   let time = 0;
   let target: Enemy | null = null;
   /** Quando é que cada golpe foi visto, e com quanta folga o jogador lhe vai fugir. */
-  const seen = new WeakMap<ActiveAttack, { at: number; dodgeAt: number }>();
+  const seen = new WeakMap<object, { at: number; dodgeAt: number }>();
 
-  const notice = (blow: ActiveAttack) => {
+  const notice = (blow: object) => {
     let memory = seen.get(blow);
     if (!memory) {
       const [min, max] = skill.dodgeAt ?? [0, 0];
@@ -73,11 +96,15 @@ export function createBot(skill: Skill, random: () => number): Bot {
     for (const enemy of world.enemies) {
       if (!enemy.attack || enemy.attack.phase === 'recover') continue;
       if (time < notice(enemy.attack).at) continue;
-      all.push({ from: enemy.pos, blow: enemy.attack, left: timeToHit(world, enemy, FORESIGHT) });
+      const { dir, config } = enemy.attack;
+      all.push({ from: enemy.pos, blow: enemy.attack, dir, outwards: config.kind === 'cone', left: timeToHit(world, enemy, FORESIGHT) });
     }
     for (const arrow of world.projectiles) {
       if (!arrow.blow || arrow.blow.touched || time < notice(arrow.blow).at) continue;
-      all.push({ from: arrow.pos, blow: arrow.blow, left: flightTime(world, arrow, FORESIGHT) });
+      all.push({ from: arrow.pos, blow: arrow.blow, dir: arrow.dir, outwards: false, left: flightTime(world, arrow, FORESIGHT) });
+    }
+    for (const hazard of world.hazards) {
+      if (hazardReaches(hazard, world) && time >= notice(hazard).at) all.push({ from: hazard.at, blow: hazard, dir: vec(0, 1), outwards: true, left: hazard.left });
     }
     return all.filter((t) => t.left < FORESIGHT).sort((a, b) => a.left - b.left);
   };
@@ -86,6 +113,11 @@ export function createBot(skill: Skill, random: () => number): Bot {
     time += dt;
     const { player } = world;
     const me = player.pos;
+    // O percurso até à saída é a linha do caminho; quem recomeça a meio apanha-a no ponto mais perto.
+    if (route.length === 0 || distance(me, route[waypoint] ?? world.zone.exit) > 17) {
+      route = world.zone.road;
+      waypoint = route.reduce((best, p, i) => (distance(p, me) < distance(route[best]!, me) ? i : best), 0);
+    }
     const intent: PlayerIntent = {
       moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: add(me, vec(0, -1)),
     };
@@ -99,8 +131,12 @@ export function createBot(skill: Skill, random: () => number): Bot {
     const nearest = awake.sort((a, b) => distance(a.pos, me) - distance(b.pos, me))[0];
 
     if (!nearest || !skill.attacks) {
-      const goal = ROUTE[waypoint] ?? world.zone.exit;
-      if (distance(me, goal) < 1.2 && waypoint < ROUTE.length) waypoint++;
+      const goal = route[waypoint] ?? world.zone.exit;
+      if (distance(me, goal) < 1.2 && waypoint < route.length) waypoint++;
+      // Um vão só se passa com o Time Shift.
+      const { shift } = player.abilities;
+      const gap = player.skills.has('shift') && distance(me, goal) <= shift.range && !world.terrain.isPathFree(me, goal, player.config.radius);
+      if (gap && player.skillCooldowns.shift <= 0 && player.mana >= shift.manaCost) intent.skill = { id: 'shift', at: goal };
       walk(goal);
       return intent;
     }
@@ -116,12 +152,12 @@ export function createBot(skill: Skill, random: () => number): Bot {
 
     const [threat] = threats(world);
     if (threat) {
-      const { config, dir } = threat.blow;
+      const { dir, outwards } = threat;
       const toMe = sub(me, threat.from);
       const side = dir.x * toMe.z - dir.z * toMe.x >= 0 ? 1 : -1;
       const lateral = vec(-dir.z * side, dir.x * side);
       // De uma investida ou de uma flecha sai-se para o lado; de um golpe de espada, para trás.
-      const escape = config.kind === 'cone' ? normalize(add(normalize(toMe), scale(lateral, 0.4))) : lateral;
+      const escape = outwards ? normalize(add(normalize(toMe), scale(lateral, 0.4))) : lateral;
       const able = player.mana >= dodge.manaCost && player.dodgeCooldown <= 0;
       if (skill.dodgeAt && able && threat.left <= notice(threat.blow).dodgeAt) {
         intent.aim = add(me, scale(escape, 5));
@@ -130,10 +166,21 @@ export function createBot(skill: Skill, random: () => number): Bot {
         intent.dodge = true;
         return intent;
       }
-      if (skill.sidesteps) {
+      if (skill.casts && !able && threat.left < 0.25 && ready(player, 'shift')) {
+        intent.skill = { id: 'shift', at: add(me, scale(escape, 5)) };
+        return intent;
+      }
+      // De um círculo, até um principiante sai a andar.
+      if (skill.sidesteps || (skill.dodgeAt && threat.blow && 'fuse' in threat.blow)) {
         walk(add(me, scale(escape, 3)));
         return intent;
       }
+    }
+
+    const magic = skill.casts && chooseMagic(world);
+    if (magic) {
+      intent.skill = magic;
+      return intent;
     }
 
     if (skill.touch) {
@@ -150,7 +197,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
     else if (skill.kites && gap < 6) {
       // Recua a contornar o centro da sala, para não acabar encostado à borda.
       const away = normalize(sub(me, nearest.pos));
-      const centre = ROUTE.reduce((a, b) => (distance(a, me) < distance(b, me) ? a : b));
+      const centre = world.zone.road.reduce((a, b) => (distance(a, me) < distance(b, me) ? a : b));
       const inward = sub(centre, me);
       const pull = Math.min(1, length(inward) / 6);
       walk(add(me, scale(normalize(add(away, scale(normalize(inward), pull * 1.3))), 3)));

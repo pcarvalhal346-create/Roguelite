@@ -1,0 +1,21 @@
+{
+  "length": 10,
+  "acts": [[0, "stand"], [0.5, "raise"], [4.1, "stand"]],
+  "camera": [
+    {"at": 0, "on": "lucius", "x": 0, "y": 1.3, "z": 0, "yaw": 45, "pitch": 24, "size": 3.6, "lens": 28},
+    {"at": 3.9, "on": "lucius", "x": 0, "y": 1.5, "z": 0, "yaw": 58, "pitch": 12, "size": 2.0, "lens": 28},
+    {"at": 3.9, "cut": true, "x": -16.9, "y": 0.2, "z": -30.3, "yaw": 66, "pitch": 30, "size": 5.9, "lens": 30},
+    {"at": 8.4, "x": -17.8, "y": 0.3, "z": -31, "yaw": 58, "pitch": 27, "size": 5.5, "lens": 30},
+    {"at": 10, "game": true}
+  ],
+  "lines": [
+    {"at": 0.7, "until": 3.5, "text": "Eu corria por este caminho."},
+    {"at": 4.2, "until": 8.2, "text": "Nunca dei a volta. O outro lado já era aqui."}
+  ],
+  "cues": [
+    {"at": 4.7, "do": "leap", "x": -21.8, "z": -33.7},
+    {"at": 5.05, "do": "sound", "name": "shift"},
+    {"at": 6.4, "do": "leap", "x": -21.8, "z": -33.7},
+    {"at": 6.75, "do": "sound", "name": "shift"}
+  ]
+}
