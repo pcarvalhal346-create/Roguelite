@@ -4,9 +4,12 @@ import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import view from './data/view.json' with { type: 'json' };
 import { recall, remember } from './core/storage.ts';
+import type { EffectName } from './audio/mixer.ts';
 import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
+import { STORY, type StoryName } from './story/index.ts';
+import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
 import { Hud } from './ui/hud.ts';
@@ -15,7 +18,7 @@ import { TouchPad } from './ui/touch-pad.ts';
 import { type Projector, WorldLabels } from './ui/world-labels.ts';
 import { World } from './world/world.ts';
 
-type Mode = 'title' | 'playing' | 'paused' | 'ended';
+type Mode = 'title' | 'story' | 'playing' | 'paused' | 'ended';
 
 /** Tempo entre morrer e o ecrã aparecer: deixa ver o que aconteceu. */
 const DEFEAT_DELAY = 1.1;
@@ -34,6 +37,7 @@ export class Game {
   readonly #labels: WorldLabels;
   readonly #pad: TouchPad;
   readonly #screens: Screens;
+  readonly #cinema = new Cinema();
   readonly #settings: Settings;
   readonly #loop: FixedLoop;
   readonly #sound = new Sound();
@@ -42,6 +46,9 @@ export class Game {
   #freeze = 0;
   #endDelay = 0;
   #resized = true;
+  /** Cutscenes já vistas desde o título: repetir uma tentativa não repete a história. */
+  readonly #told = new Set<StoryName>();
+  #afterStory: () => void = () => {};
 
   constructor(host: HTMLElement, config: GameConfig, overrides: Partial<SettingsData> = {}) {
     this.#host = host;
@@ -60,10 +67,13 @@ export class Game {
     this.#hud = new Hud(projector);
     this.#labels = new WorldLabels(projector);
     this.#pad = new TouchPad(projector);
-    host.append(materials(), this.#labels.root, this.#hud.root, this.#pad.root, this.#screens.root);
+    host.append(materials(), this.#labels.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root);
 
     this.#controls = new Controls(canvas, this.#pad.root);
-    this.#controls.onPause = () => this.#screens.back() || this.#togglePause();
+    this.#controls.onPause = () => (this.#mode === 'story' ? this.#endStory(true) : this.#screens.back() || this.#togglePause());
+    this.#cinema.onSkip = () => this.#endStory(true);
+    this.view.onSound = (name) => this.#sound.cue(name as EffectName);
+    this.view.onHush = (on) => this.#sound.hush(on);
     this.#controls.onFocusLost = () => this.#mode === 'playing' && this.#pause();
     this.#controls.onDeviceChange = (touch) => host.classList.toggle('touch', touch);
     this.#controls.useTouch(matchMedia('(pointer: coarse)').matches);
@@ -106,8 +116,34 @@ export class Game {
     this.#attach();
     this.#freeze = 0;
     this.#veil();
-    this.#resume();
-    this.#hud.announce(this.world.zone.name, 'Derrota os guardas e chega à Fratura.');
+    this.#screens.close();
+    this.#tell('prologo', () => this.#hud.announce(this.world.zone.name, 'Derrota os guardas e chega à Fratura.'));
+  }
+
+  /** Mostra uma cutscene, se ainda não se viu, e só depois segue o jogo. */
+  #tell(name: StoryName, then: () => void): void {
+    this.#afterStory = then;
+    if (this.#told.has(name)) {
+      this.#setMode('playing');
+      then();
+      return;
+    }
+    this.#told.add(name);
+    this.view.play(STORY[name]);
+    this.#setMode('story');
+    this.#cinema.open(this.view.cutscene!);
+  }
+
+  #endStory(skipped = false): void {
+    if (this.#mode !== 'story') return;
+    if (skipped) {
+      this.#sound.silence();
+      this.#veil();
+    }
+    this.view.cut();
+    this.#cinema.close();
+    this.#setMode('playing');
+    this.#afterStory();
   }
 
   /** A imagem do título é a própria zona: Lucius à espera diante do relógio partido. */
@@ -124,6 +160,7 @@ export class Game {
     this.view.camera.pose();
     this.#attach();
     this.#veil();
+    this.#told.clear();
     this.#setMode('title');
     this.#screens.title(() => this.restart(), recall<number>(RECORD));
   }
@@ -150,7 +187,13 @@ export class Game {
     events.on('playerHurt', freeze(view.hitStop.hurt));
     events.on('enemyStunned', freeze(view.hitStop.stun));
     events.on('playerDied', () => this.#end(DEFEAT_DELAY));
-    events.on('zoneCompleted', () => this.#end(VICTORY_DELAY));
+    events.on('zoneCleared', () => this.#tell('fratura', () => this.#hud.announce('A Fratura abriu-se', 'Atravessa-a.')));
+    events.on('zoneCompleted', () =>
+      this.#tell('travessia', () => {
+        this.#veil();
+        this.#end(VICTORY_DELAY);
+      }),
+    );
   }
 
   #update(dt: number): void {
@@ -163,6 +206,14 @@ export class Game {
       const destination = this.#controls.clickedGround(this.view.camera);
       if (destination) this.view.markDestination(destination);
       this.world.step(dt, this.#controls.read(this.view.camera, this.world, dt));
+      return;
+    }
+    if (this.#mode === 'story') {
+      if (!this.view.cutscene?.script.live) return;
+      // O tempo de ver a cena não conta para o recorde.
+      const { time } = this.world.stats;
+      this.world.step(dt, this.#noIntent());
+      this.world.stats.time = time;
       return;
     }
     this.world.step(dt, this.#noIntent());
@@ -190,6 +241,10 @@ export class Game {
     const playing = this.#mode === 'playing';
     const dt = this.#mode === 'paused' ? 0 : frameDt;
     this.view.render(alpha, dt, frameDt, playing ? this.#controls.aim(this.view.camera, this.world) : null, this.#mode === 'paused');
+    if (this.#mode === 'story') {
+      this.#cinema.update();
+      if (this.view.cutscene?.finished) this.#endStory();
+    }
     this.#hud.update(this.world);
     if (playing) this.#pad.update(this.world, this.#controls.touch);
     this.#labels.update(this.world, dt);

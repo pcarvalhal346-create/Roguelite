@@ -87,7 +87,6 @@ export class Hud {
     this.#vignette.classList.remove('hit');
     world.events.on('playerHurt', () => replay(this.#vignette, 'hit'));
     world.events.on('manaDenied', () => replay(this.#mana.root, 'denied'));
-    world.events.on('zoneCleared', () => this.announce('A Fratura abriu-se', 'Atravessa-a.'));
   }
 
   /** Título grande que aparece e desaparece sozinho. */

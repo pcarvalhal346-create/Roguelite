@@ -93,7 +93,7 @@ export const OBSTACLE_MODELS: Record<string, (o: ObstacleConfig, random: Random)
       boulder(r * 0.62, random, { at: [-r * 0.18, h * 0.3, -r * 0.1], scale: [1.1, h / r, 1] }),
       block([r * 0.95, h * 0.42, r * 0.7], random, { at: [r * 0.3, h * 0.34, r * 0.3], rotate: [0.22, 0.6, -0.3] }),
       block([r * 0.7, h * 0.36, r * 0.55], random, { at: [-r * 0.3, h * 0.78, r * 0.05], rotate: [-0.2, 1.9, 0.24] }),
-      ...gear(r * 0.6, 0.12, 11, PALETTE.gold, { ...BRASS }).map((g) => g.rotateX(-0.5).rotateY(0.9).translate(r * 0.36, h * 0.5, -r * 0.36)),
+      ...gear(r * 0.6, 0.12, 11, PALETTE.brass, { ...BRASS }).map((g) => g.rotateX(-0.5).rotateY(0.9).translate(r * 0.36, h * 0.5, -r * 0.36)),
     ];
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TURN + jitter(random, 0.5);
@@ -325,13 +325,14 @@ const hourAngle = (hour: number): number => Math.PI / 2 - (hour / 12) * TURN;
 /** Horas do mostrador monumental que se soltaram e ficaram a pairar. */
 const LOST_HOURS = [1, 2];
 
-/** Mostrador partido da antiga torre. Ponteiros e engrenagens são malhas à parte, para poderem andar. */
-export function clockFaceGeometry(radius: number, random: Random): BufferGeometry {
+/** Mostrador da antiga torre, partido ou, nas memórias, inteiro. Ponteiros e engrenagens são malhas à parte, para poderem andar. */
+export function clockFaceGeometry(radius: number, random: Random, whole = false): BufferGeometry {
   const pieces: BufferGeometry[] = [];
+  const lostHours = whole ? [] : LOST_HOURS;
   const stones = 24;
   for (let i = 0; i < stones; i++) {
     const hour = (i / stones) * 12;
-    const lost = hour > 0.4 && hour < 2.8;
+    const lost = !whole && hour > 0.4 && hour < 2.8;
     const near = Math.min(Math.abs(hour - 0.4), Math.abs(hour - 2.8)) < 0.5;
     if (lost && !near && i % 2) continue;
     const a = hourAngle(hour);
@@ -344,15 +345,15 @@ export function clockFaceGeometry(radius: number, random: Random): BufferGeometr
       }),
     );
   }
-  for (let i = 1; i < 12; i++) {
-    if (LOST_HOURS.includes(i)) continue;
+  for (let i = whole ? 0 : 1; i < 12; i++) {
+    if (lostHours.includes(i)) continue;
     const a = hourAngle(i + 0.5);
     for (const [inner, outer] of [[0.8, 0.83], [0.5, 0.525]] as const) {
-      pieces.push(part(bevelPrism(arcOutline(radius * inner, radius * outer, a - TURN / 24, a + TURN / 24, 4), radius * 0.05, radius * 0.006), PALETTE.gold, BRASS));
+      pieces.push(part(bevelPrism(arcOutline(radius * inner, radius * outer, a - TURN / 24, a + TURN / 24, 4), radius * 0.05, radius * 0.006), PALETTE.brass, BRASS));
     }
   }
   for (let hour = 0; hour < 12; hour++) {
-    const lost = LOST_HOURS.includes(hour);
+    const lost = lostHours.includes(hour);
     const a = hourAngle(hour);
     const d = radius * (lost ? 0.86 + hour * 0.09 : 0.665);
     for (const piece of numeral(hour, radius * 0.2, radius * 0.035)) {
@@ -420,7 +421,7 @@ export const slabGeometry = (random: Random): BufferGeometry =>
 export const shardGeometry = (): BufferGeometry =>
   part(new IcosahedronGeometry(0.16, 0), 0xffffff, { scale: [0.5, 1.7, 0.34], flat: true });
 
-/** Seta de latão no topo do relógio, só para lhe rematar a silhueta. */
+/** Remate de latão no topo de uma torre. */
 export const finialGeometry = (size: number): BufferGeometry =>
   merge([
     part(new ConeGeometry(size * 0.3, size, 6), PALETTE.brass, { ...BRASS, at: [0, size * 0.8, 0] }),

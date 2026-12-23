@@ -33,6 +33,7 @@ export class Sound {
   #paused = false;
   #muted = false;
   #volumes = { music: 1, effects: 1 };
+  #hushed = false;
   #sleep: ReturnType<typeof setTimeout> | undefined;
   #unsubscribe: (() => void)[] = [];
   /** O que cada inimigo está a fazer: se for interrompido, o som para com ele. */
@@ -48,7 +49,7 @@ export class Sound {
     const opened = this.#muted && !muted;
     this.#muted = muted;
     this.#volumes = { music, effects };
-    this.#safely(() => this.#mixer?.setVolumes(music, effects));
+    this.#safely(() => this.#mixer?.setVolumes(this.#hushed ? 0 : music, effects));
     this.#settle();
     if (opened) this.unlock();
   }
@@ -66,7 +67,7 @@ export class Sound {
       if (!this.#ctx) {
         this.#ctx = new AudioContext();
         this.#mixer = new Mixer(this.#ctx);
-        this.#mixer.setVolumes(this.#volumes.music, this.#volumes.effects);
+        this.#mixer.setVolumes(this.#hushed ? 0 : this.#volumes.music, this.#volumes.effects);
         this.#music = new Music(this.#mixer);
       }
       if (this.#ctx.state !== 'running') this.#settle();
@@ -142,6 +143,22 @@ export class Sound {
       pan: clamp(dot(sub(pos, listener), SCREEN_RIGHT) / reach, -1, 1) * width,
       volume: 1 / (1 + (distance(pos, listener) / far) ** 2),
     };
+  }
+
+  /** Corta o que ainda está a soar, menos a música. */
+  silence(): void {
+    this.#safely(() => this.#mixer?.reset());
+  }
+
+  /** Som de uma cutscene, sem lugar no mundo. */
+  cue(name: EffectName): void {
+    this.#play(name);
+  }
+
+  /** Cala a música, para o silêncio também contar. */
+  hush(on: boolean): void {
+    this.#hushed = on;
+    this.#safely(() => this.#mixer?.setVolumes(on ? 0 : this.#volumes.music, this.#volumes.effects));
   }
 
   /** Sons dos menus. Ouvem-se também em pausa, com o resto calado. */

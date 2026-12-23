@@ -33,13 +33,30 @@ Temas: mistério, rivalidades, evolução pessoal, sacrifício, reviravoltas, ba
 | Capítulo II — O Santuário Quebrado | Uma antiga ordem de magos e os segredos da magia temporal |
 | Capítulo III — O Paradoxo | A força responsável pela Fratura e a revelação sobre o passado de Lucius |
 
+### Cutscenes
+
+A história conta-se em cenas curtas feitas com o próprio jogo, com poucas palavras e sempre saltáveis.
+
+| Momento | O que acontece | Estado |
+|---|---|---|
+| `prologo` | A Rua dos Relojoeiros à noite, o relógio que não toca, a Fratura a apagar a cidade. Lucius aguenta-a com o seu poder e é o único que se lembra. Pega no tempo e chega ao início da rua | feita |
+| `fratura` | O último guarda cai e a passagem abre-se | feita |
+| `travessia` | Do outro lado a cidade está inteira, por um instante. Alguém diz-lhe que não devia lembrar-se | feita |
+| Capítulo I | Chegada à floresta; o primeiro eco de uma memória | com o capítulo |
+| Capítulo II | O santuário e a ordem de magos; o boss | com o capítulo |
+| Capítulo III | O Paradoxo e a verdade sobre Lucius; o final | com o capítulo |
+
+**O desconhecido.** Não tem rosto: no lugar dele há dois ponteiros. Traz nas costas o pedaço de mostrador que falta ao de Lucius. O jogo mostra-o e nunca o explica antes do Capítulo III.
+
 ## 3. Direção artística
 
 - Isométrico 3D com câmara ortográfica; low-poly estilizado; fantasia medieval; silhuetas reconhecíveis.
 - **Linguagem de cor:** azul, violeta e dourado pertencem ao tempo e a Lucius. Vermelho-alaranjado pertence só ao perigo. Se está quente no chão, sai de lá.
 - **Motivo visual:** o mostrador de relógio partido. Aparece nas costas de Lucius, no HUD, nos impactos e na Fratura.
 - **O mundo:** o que resta da cidade são ilhas de chão suspensas numa névoa, com destroços parados a meio da queda.
-- Interface minimalista e imersiva, no fundo do ecrã, sem molduras pesadas.
+- **A cidade antes:** noite azul, janelas acesas e um relógio em cada casa. Só se vê nas cutscenes, para fazer falta.
+- **Interface:** gravura de relojoeiro em latão, esmalte e tinta. Os menus rodam num mostrador; vida e mana são dois ponteiros no mesmo eixo. Grenze para títulos, Alegreya Sans para texto.
+- **Som:** o tempo e Lucius soam a cristal, sinos e relógio; o perigo soa a ferro, madeira e ondas ásperas.
 
 ## 4. Controlos
 
@@ -51,7 +68,10 @@ Temas: mistério, rivalidades, evolução pessoal, sacrifício, reviravoltas, ba
 | Q · W · E · R | Habilidades |
 | I | Inventário |
 | C | Progressão do personagem |
-| Esc | Pausa |
+| Esc | Pausa; numa cutscene, saltar |
+| M | Som |
+
+Num telemóvel: manípulo à esquerda, botões à direita, mira automática que se corrige a arrastar.
 
 ## 5. Combate
 

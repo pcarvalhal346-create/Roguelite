@@ -5,8 +5,10 @@ import { createCharacter } from '../assets/index.ts';
 import { add, damp, distance, scale, type Vec2 } from '../core/math.ts';
 import view from '../data/view.json' with { type: 'json' };
 import type { Enemy } from '../entities/enemy.ts';
+import type { Script } from '../story/script.ts';
 import type { World } from '../world/world.ts';
 import { CameraRig } from './camera-rig.ts';
+import { Cutscene } from './cutscene.ts';
 import { CharacterView, enemyPose, playerPose } from './character-view.ts';
 import { EchoTrail } from './echo.ts';
 import { Effects } from './effects.ts';
@@ -38,6 +40,10 @@ export class GameView {
   readonly #telegraphs: TelegraphLayer;
   readonly #projectiles: ProjectileLayer;
   readonly #sun = new DirectionalLight(0xffe0b0, 2.9);
+  readonly #sky = new HemisphereLight(0x9fb0ff, 0x5a4478, 1.5);
+  onSound: (name: string) => void = () => {};
+  onHush: (on: boolean) => void = () => {};
+  #cutscene: Cutscene | null = null;
   readonly #enemies = new Map<Enemy, CharacterView>();
   #player!: CharacterView;
   #echo!: EchoTrail;
@@ -54,7 +60,7 @@ export class GameView {
     this.#scene.background = new Color(PALETTE.mistDeep);
     this.#zone = new ZoneView(world.zone);
     this.#scene.add(this.#zone.root, this.#actors);
-    this.#scene.add(new HemisphereLight(0x9fb0ff, 0x5a4478, 1.5));
+    this.#scene.add(this.#sky);
     this.#sun.castShadow = true;
     this.#sun.shadow.bias = -0.0006;
     this.#sun.shadow.normalBias = 0.03;
@@ -65,8 +71,30 @@ export class GameView {
     this.attach(world);
   }
 
+  get cutscene(): Cutscene | null {
+    return this.#cutscene;
+  }
+
+  /** Passa a filmar um guião em vez de seguir o jogador. */
+  play(script: Script): void {
+    this.cut();
+    this.#cutscene = new Cutscene(script, {
+      world: this.#world, scene: this.#scene, zone: this.#zone, camera: this.camera, effects: this.#effects, post: this.#post,
+      sun: this.#sun, sky: this.#sky, lucius: this.#player,
+      onSound: (name) => this.onSound(name),
+      onHush: (on) => this.onHush(on),
+    });
+  }
+
+  /** Acaba a cutscene, se houver uma, e devolve a câmara ao jogo. */
+  cut(): void {
+    this.#cutscene?.finish();
+    this.#cutscene = null;
+  }
+
   /** Começa a desenhar outra tentativa na mesma zona. */
   attach(world: World): void {
+    this.cut();
     this.#world = world;
     this.#effects.clear();
     this.#telegraphs.clear();
@@ -124,15 +152,19 @@ export class GameView {
   render(alpha: number, dt: number, frameDt: number, aim: Vec2 | null, stopped = false): void {
     this.#time += dt;
     const { player } = this.#world;
+    const scene = this.#cutscene;
+    scene?.update(dt);
+    // Num guião com Lucius em cena, o combate ainda não começou: os guardas não existem.
+    const staged = scene?.script.lucius !== undefined;
     this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
-    this.#player.rig.update(playerPose(player), dt);
+    this.#player.rig.update(scene?.pose(playerPose(player)) ?? playerPose(player), dt);
     if (player.dodging && (this.#ghostTimer -= dt) <= 0) {
       this.#ghostTimer = GHOST_INTERVAL;
       this.#effects.ghost(this.#player.rig.body, PALETTE.time);
     }
     const { rewind } = player.config;
     const canRewind = player.alive && player.rewindCooldown <= 0 && player.mana >= rewind.manaCost;
-    this.#echo.update(canRewind && player.echo ? player.echo.pos : null, this.#player.position, dt);
+    this.#echo.update(!scene && canRewind && player.echo ? player.echo.pos : null, this.#player.position, dt);
 
     const worldDt = dt * this.#world.timeScale;
     const present = new Set(this.#world.enemies);
@@ -143,7 +175,7 @@ export class GameView {
         continue;
       }
       character.place(enemy.prevPos, enemy.pos, alpha, enemy.facing, 20, worldDt);
-      character.visible = distance(enemy.pos, this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
+      character.visible = !staged && distance(enemy.pos, this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
       if (character.visible) character.rig.update(enemyPose(enemy), worldDt);
     }
     this.#projectiles.update(this.#world.projectiles, alpha, this.#time);
@@ -151,10 +183,12 @@ export class GameView {
     this.#effects.update(dt);
 
     this.camera.update(this.#player.position, aim, dt);
-    this.#zone.update(this.#time, dt, this.#player.position, this.#world.cleared);
-    this.#followWithSun(this.#player.position);
+    const focus = scene?.focus ?? this.#player.position;
+    this.#zone.sky = this.camera.low;
+    this.#zone.update(this.#time, dt, focus, scene?.opened ?? this.#world.cleared);
+    this.#followWithSun(focus);
     this.#setMood(frameDt, stopped);
-    this.#post.render(this.#scene, this.camera.camera);
+    this.#post.render(this.#scene, this.camera.active);
   }
 
   #setMood(dt: number, stopped: boolean): void {

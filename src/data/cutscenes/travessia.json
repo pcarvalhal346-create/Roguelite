@@ -1,0 +1,46 @@
+{
+  "length": 18.4,
+  "camera": [
+    {"at": 0, "x": -26.13, "z": -28.13, "y": 1.6, "yaw": 58, "pitch": 5, "size": 2.7, "lens": 34},
+    {"at": 2.9, "x": -26.69, "z": -28.69, "y": 1.8, "yaw": 50, "pitch": 4, "size": 2.2, "lens": 34},
+    {"at": 2.9, "cut": true, "x": -24.43, "z": -26.43, "y": 5, "yaw": 36, "pitch": 6, "size": 6.8, "lens": 40},
+    {"at": 8.2, "x": -24.43, "z": -26.43, "y": 4.4, "yaw": 44, "pitch": 4, "size": 5.6, "lens": 40},
+    {"at": 8.2, "cut": true, "x": -25.28, "z": -27.28, "y": 1.9, "yaw": 40, "pitch": 1, "size": 2.3, "lens": 28},
+    {"at": 11.8, "x": -25.28, "z": -27.28, "y": 2.2, "yaw": 45, "pitch": -2, "size": 1.55, "lens": 28},
+    {"at": 11.8, "cut": true, "x": -17.0, "z": -19.0, "y": 1.35, "yaw": 208, "pitch": 2, "size": 1.35, "lens": 30},
+    {"at": 13.8, "x": -17.0, "z": -19.0, "y": 1.38, "yaw": 213, "pitch": 1, "size": 1.2, "lens": 30},
+    {"at": 13.8, "cut": true, "x": -23.01, "z": -25.01, "y": 3.6, "yaw": 45, "pitch": 5, "size": 5.2, "lens": 40},
+    {"at": 18.4, "x": -23.72, "z": -25.72, "y": 4, "yaw": 45, "pitch": 7, "size": 6.4, "lens": 40}
+  ],
+  "lucius": [
+    {"at": 0, "x": -25.06, "z": -27.06, "facing": 225},
+    {"at": 0.5, "x": -25.06, "z": -27.06},
+    {"at": 2.7, "x": -26.83, "z": -28.83, "act": "hidden", "facing": 225},
+    {"at": 2.9, "cut": true, "x": -17.0, "z": -19.0, "facing": 225},
+    {"at": 18.4, "x": -17.0, "z": -19.0, "facing": 225, "act": "hidden"}
+  ],
+  "tracks": {
+    "city": [[2.79, 0], [2.8, 1]],
+    "dark": [[0, 1], [0.6, 0], [17, 0], [18.2, 1]],
+    "white": [[2.2, 0], [2.7, 1], [2.9, 1], [4.2, 0]],
+    "clock": [[3, 1], [9, 1], [9.01, 0]],
+    "tear": [[0, 1]],
+    "erase": [[2.9, 8.6], [6.6, 0], [14.4, 0], [18.4, 6.5]],
+    "fall": [[2.9, 1], [4.6, 0]],
+    "stranger": [[8.3, 0], [9.6, 1]]
+  },
+  "lines": [
+    {"at": 4.4, "until": 7.6, "text": "Por um instante, estava tudo lá."},
+    {"at": 9.4, "until": 11.6, "text": "Tu não devias lembrar-te.", "who": "Voz desconhecida"},
+    {"at": 11.9, "until": 13.6, "text": "Quem és tu?", "who": "Lucius"},
+    {"at": 14, "until": 17, "text": "Pergunta antes quem eras.", "who": "Voz desconhecida"}
+  ],
+  "cues": [
+    {"at": 0, "do": "hush", "amount": 1},
+    {"at": 0.6, "do": "sound", "name": "gather"},
+    {"at": 2.6, "do": "flash"},
+    {"at": 9, "do": "sound", "name": "fallen"},
+    {"at": 14.3, "do": "sound", "name": "erase"},
+    {"at": 14.4, "do": "shake", "amount": 0.35}
+  ]
+}

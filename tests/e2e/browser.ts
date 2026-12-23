@@ -32,7 +32,8 @@ function watchAudio(): void {
   } as any;
 }
 
-export async function open(width: number, height: number, touch = false): Promise<{ page: any; problems: string[] }> {
+/** Começa uma partida. Com `story` fica no início do prólogo; sem ele, salta-o. */
+export async function open(width: number, height: number, touch = false, story = false): Promise<{ page: any; problems: string[] }> {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
   const page = await context.newPage();
   const problems: string[] = [];
@@ -43,7 +44,9 @@ export async function open(width: number, height: number, touch = false): Promis
   });
   await page.addInitScript(watchAudio);
   await page.goto(`http://localhost:${PORT}/?debug&quality=low`);
-  await page.getByRole('button', { name: 'Começar' })[touch ? 'tap' : 'click']();
+  const press = touch ? 'tap' : 'click';
+  await page.getByRole('button', { name: 'Começar' })[press]();
+  if (!story) await page.getByRole('button', { name: 'Saltar' })[press]();
   return { page, problems };
 }
 

@@ -249,10 +249,17 @@ export class LuciusRig implements CharacterRig {
     this.#dialSpin *= 1 - damp(3, dt);
     const { hips, spine, chest, head, dial, skirt } = this.#b as Record<'hips' | 'spine' | 'chest' | 'head' | 'dial' | 'skirt', Bone>;
     dial.rotation.z += (0.22 + this.#dialSpin) * dt;
+    // Com o poder solto, o mostrador das costas abre-se e corre.
+    const power = pose.action === 'raise' ? 1 : pose.action === 'brace' ? 0.6 : 0;
+    this.#dialSpin += power * dt * 9;
+    dial.scale.setScalar(dial.scale.x + (1 + 0.85 * power - dial.scale.x) * damp(2.6, dt));
     dial.position.y = 0.42 + Math.sin(this.#time * 1.3) * 0.018;
 
     if (pose.action === 'dead') this.#animateDeath(dt);
     else if (pose.action === 'dodge') this.#animateDodge(dt);
+    else if (pose.action === 'raise') this.#animateRaise(dt);
+    else if (pose.action === 'brace') this.#animateBrace(dt);
+    else if (pose.action === 'land') this.#animateLanding(dt);
     else this.#animateMove(pose, dt);
     const running = pose.action === 'move' ? pose.speed : 0;
     const height = plantFeet((name) => this.#b[name]!, LEGS, 1 - 0.45 * running) + (Math.abs(Math.cos(this.#stride)) * 0.075 - 0.01) * running;
@@ -319,6 +326,38 @@ export class LuciusRig implements CharacterRig {
     reach(chest, 0, 0.25, 0, 45, dt);
     reach(head, -0.55, 0, 0, 45, dt);
     this.#limbs(45, dt, [[[0.55, 0, 0.5], -0.35], [[0.75, 0, -0.45], -0.4]], [[[-1.25, 0, 0.05], 1.15], [[0.45, 0, -0.05], 0.55]]);
+  }
+
+  /** Peito aberto, um braço ao céu e o outro a segurar o chão: Lucius a pegar no tempo. */
+  #animateRaise(dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    const strain = Math.sin(this.#time * 17) * 0.015;
+    reach(hips, -0.05, 0, 0, 6, dt);
+    reach(spine, -0.12, 0, 0, 6, dt);
+    reach(chest, -0.1 + strain, 0.3, 0, 6, dt);
+    reach(head, -0.34, -0.12, 0, 6, dt);
+    this.#limbs(6, dt, [[[0.12, 0, 0.62], -0.35], [[-2.75 + strain, 0, -0.2], -0.12]], [[[-0.16, 0.2, 0.12], 0.12], [[0.24, -0.2, -0.12], 0.14]]);
+  }
+
+  /** Pés fincados e mãos à frente, contra uma força que o empurra. */
+  #animateBrace(dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    const strain = Math.sin(this.#time * 19) * 0.02;
+    reach(hips, 0.16, 0, 0, 7, dt);
+    reach(spine, 0.14 + strain, 0, 0, 7, dt);
+    reach(chest, 0.05, 0.22, 0, 7, dt);
+    reach(head, 0.02, -0.16, 0, 7, dt);
+    this.#limbs(7, dt, [[[-1.5 + strain, 0, 0.42], -0.28], [[-1.3 - strain, 0, -0.5], -0.5]], [[[-0.62, 0.1, 0.12], 0.62], [[0.5, -0.1, -0.12], 0.3]]);
+  }
+
+  /** Joelho e mão no chão, a travar a chegada. */
+  #animateLanding(dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    reach(hips, 0.4, 0, 0, 22, dt);
+    reach(spine, 0.42, 0, 0, 22, dt);
+    reach(chest, 0.2, 0.3, 0, 22, dt);
+    reach(head, -0.35, 0, 0, 12, dt);
+    this.#limbs(22, dt, [[[0.75, 0, 0.75], -0.25], [[-1.05, 0, -0.12], -0.1]], [[[-1.75, 0.1, 0.12], 1.9], [[-0.35, 0, -0.1], 1.95]]);
   }
 
   #animateDeath(dt: number): void {

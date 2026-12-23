@@ -181,13 +181,11 @@ export class Land {
   readonly #edge: Field;
   readonly #road: Field;
   readonly #rect: Vector4;
-  readonly #exit: Vec2;
 
   constructor(zone: ZoneConfig, extra: readonly Capsule[], contacts: readonly Contact[]) {
     const solid = capsuleField([...zone.ground, ...extra], 1.6);
     this.#edge = (x, z) => solid(x, z) - RIM - RAGGED * sampleNoise(1, x * 0.11, z * 0.11);
     this.#road = capsuleField(zone.road.slice(1).map((b, i) => ({ a: zone.road[i]!, b, radius: 0 })), 0);
-    this.#exit = zone.exit;
     const all = [...zone.ground, ...extra];
     const reach = (pick: (p: Vec2) => number, side: 1 | -1) =>
       side * Math.max(...all.flatMap((c) => [side * pick(c.a) + c.radius, side * pick(c.b) + c.radius])) + side * 3;
@@ -214,11 +212,6 @@ export class Land {
     const mid = sampleNoise(1, p.x * 0.071 + 0.37, p.z * 0.071 + 0.37);
     const small = sampleNoise(0, p.x * 0.27, p.z * 0.27);
     return this.#road(p.x, p.z) + (mid - 0.5) * 2.6 + (small - 0.5) * 0.9 - 1.67;
-  }
-
-  fadedAt(p: Vec2): number {
-    const mid = sampleNoise(1, p.x * 0.071 + 0.37, p.z * 0.071 + 0.37);
-    return 1 - smoothstep((distance(p, this.#exit) + (mid - 0.5) * 6 - 3) / 9.5);
   }
 
   /** Liga um material (relva) à pintura do chão. `use` recebe a cor em `ground`. */

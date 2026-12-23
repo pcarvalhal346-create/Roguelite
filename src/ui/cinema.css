@@ -1,0 +1,42 @@
+/* Faixas, legendas e saltar ------------------------------------------------ */
+.cinema { --bar: clamp(34px, 10.5vh, 118px); position: absolute; inset: 0; overflow: hidden; pointer-events: none; visibility: hidden; transition: visibility 0s 0.6s; }
+.cinema.open { visibility: visible; pointer-events: auto; transition: none; cursor: var(--pointer); }
+.bar { position: absolute; left: 0; right: 0; height: var(--bar); background: #07060f; transition: translate 0.6s var(--glide); }
+.bar:nth-child(1) { top: 0; translate: 0 -101%; }
+.bar:nth-child(2) { bottom: 0; translate: 0 101%; }
+.cinema.open .bar { translate: 0; }
+
+.caption {
+  position: absolute; left: 50%; bottom: calc(var(--bar) + 2.4vh); translate: -50%; width: min(88vw, 27em); display: grid; gap: 2px;
+  font: 500 clamp(23px, 4vh, 36px)/1.16 var(--carved); text-align: center; text-wrap: balance; text-shadow: var(--shade);
+  opacity: 0; transition: opacity 0.35s;
+}
+.caption.on { opacity: 1; animation: spoken 0.7s ease-out; }
+@keyframes spoken { from { opacity: 0; filter: blur(5px); } }
+.who { font-size: 0.68em; color: var(--brass-light); }
+.who:empty { display: none; }
+
+.skip {
+  position: absolute; right: max(var(--right), 22px); bottom: 0; height: max(44px, var(--bar)); padding: 0 4px; display: flex; align-items: center; gap: 9px;
+  border: 0; background: none; color: var(--ash); font: 400 19px/1 var(--plain); cursor: inherit; opacity: 0; transition: opacity 0.4s, color 0.15s; outline: none;
+}
+.open .skip { opacity: 1; transition-delay: 0.5s, 0s; }
+.skip:is(:hover, :focus-visible) { color: #fffaf0; }
+.skip:focus-visible { text-decoration: underline; text-underline-offset: 5px; }
+.skip svg { width: 25px; height: 25px; fill: currentColor; }
+.skip circle { fill: none; stroke: #3a3262; stroke-width: 2; }
+.skip .spent { stroke: var(--brass); stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--spent)); transform-origin: center; rotate: -90deg; }
+.touch .skip kbd { display: none; }
+.skip.nudge { animation: nudge 0.7s; }
+@keyframes nudge { 30% { color: #fffaf0; scale: 1.12; } }
+
+/* Em pé sobra altura: as faixas crescem e as legendas saem de cima da imagem. */
+@media (orientation: portrait) and (max-width: 599px) {
+  .cinema { --bar: 23vh; }
+  .caption { bottom: auto; top: calc(100% - var(--bar) + 16px); font-size: clamp(22px, 6.3vw, 30px); }
+  .skip { height: 52px; bottom: var(--bottom); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar { transition: none; }
+  .caption.on, .skip.nudge { animation: none; }
+}

@@ -40,7 +40,7 @@ const UP = /* glsl */ `
   }`;
 
 const FINAL = /* glsl */ `
-  uniform sampler2D uSource, uGlow; uniform float uBloom, uSlow, uGrey, uAspect; uniform vec3 uTint, uShade; varying vec2 vUv;
+  uniform sampler2D uSource, uGlow; uniform float uBloom, uSlow, uGrey, uDark, uWhite, uAspect; uniform vec3 uTint, uShade; varying vec2 vUv;
   float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
   void main() {
     vec2 centre = vUv - 0.5;
@@ -71,6 +71,8 @@ const FINAL = /* glsl */ `
 
     float edge = length(centre * vec2(mix(1.0, uAspect, 0.35), 1.0)) * 1.25;
     color = mix(color, color * uShade, smoothstep(0.42, 1.02, edge) * (0.72 + 0.28 * uSlow));
+    color = mix(color, vec3(0.9, 0.86, 1.0), uWhite);
+    color = mix(color, vec3(0.0033, 0.0027, 0.0097), uDark);
     gl_FragColor = vec4(max(color, 0.0), 1.0);
     #include <colorspace_fragment>
     // Um grão mínimo desfaz as faixas nos degradês escuros.
@@ -86,6 +88,9 @@ export class PostProcess {
   slow = 0;
   /** 0 = normal, 1 = sem cor (derrota). */
   grey = 0;
+  /** Cortes das cutscenes: 1 = só tinta, ou só luz. */
+  dark = 0;
+  white = 0;
   bloom = true;
   readonly #renderer: WebGLRenderer;
   readonly #camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -101,6 +106,8 @@ export class PostProcess {
     uBloom: { value: 1 },
     uSlow: { value: 0 },
     uGrey: { value: 0 },
+    uDark: { value: 0 },
+    uWhite: { value: 0 },
     uAspect: { value: 1 },
     uTint: { value: new Color(PALETTE.time) },
     uShade: { value: new Color(0x5a4f9c) },
@@ -131,12 +138,14 @@ export class PostProcess {
     this.#renderer.setRenderTarget(this.#scene);
     this.#renderer.render(scene, camera);
     if (this.bloom) this.#spreadGlow();
-    const { uSource, uGlow, uBloom, uSlow, uGrey } = this.#finalPass.uniforms;
+    const { uSource, uGlow, uBloom, uSlow, uGrey, uDark, uWhite } = this.#finalPass.uniforms;
     uSource!.value = this.#scene.texture;
     uGlow!.value = this.bloom ? this.#up[0]!.texture : null;
     uBloom!.value = this.bloom ? 0.62 : 0;
     uSlow!.value = this.slow;
     uGrey!.value = this.grey;
+    uDark!.value = this.dark;
+    uWhite!.value = this.white;
     this.#draw(this.#finalPass, null);
   }
 

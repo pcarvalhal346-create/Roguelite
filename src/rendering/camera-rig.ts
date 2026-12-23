@@ -1,9 +1,14 @@
-import { MathUtils, OrthographicCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { type Camera, MathUtils, OrthographicCamera, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { clamp, damp, length, scale, sub, type Vec2, vec } from '../core/math.ts';
 import view from '../data/view.json' with { type: 'json' };
+import type { CameraView } from '../story/script.ts';
 
 const CAMERA_DISTANCE = 60;
 const UP = new Vector3(0, 1, 0);
+/** Lente tão fechada que já não se distingue de uma vista isométrica. */
+const FLAT = 1.5;
+/** Largura mínima à vista numa cutscene, em relação à altura: num telemóvel em pé, a lente abre. */
+const FILM_ASPECT = 0.95;
 
 /** Câmara ortográfica isométrica: segue Lucius, espreita na direção da mira e treme com os impactos. */
 export class CameraRig {
@@ -17,6 +22,8 @@ export class CameraRig {
   #lookAhead = vec();
   #shake = 0;
   #posing = false;
+  readonly #film = new PerspectiveCamera();
+  #filming = false;
   /** Quanto treme, de 0 a 1: é uma escolha do jogador. */
   shakeScale = 1;
   #time = 0;
@@ -34,6 +41,47 @@ export class CameraRig {
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
     this.camera.matrixWorld.extractBasis(this.#right, this.#up, new Vector3());
+  }
+
+  /** A câmara com que se desenha este instante. */
+  get active(): Camera {
+    return this.#filming ? this.#film : this.camera;
+  }
+
+  /** Se se vê o horizonte. */
+  get low(): boolean {
+    return this.#filming || this.#posing;
+  }
+
+  /** Onde a câmara do jogo está agora, para uma cutscene poder sair dela e voltar. */
+  get gameView(): CameraView {
+    const { yaw, pitch } = view.camera;
+    return { x: this.#focus.x + this.#lookAhead.x, y: 0, z: this.#focus.z + this.#lookAhead.z, yaw, pitch, size: this.camera.top, lens: FLAT, spread: 1 };
+  }
+
+  get filmSpread(): number {
+    return Math.max(1, FILM_ASPECT / (this.#width / this.#height));
+  }
+
+  /** Filma de outro sítio; `null` devolve a câmara ao jogo. */
+  shoot(shot: CameraView | null, dt = 0): void {
+    this.#filming = shot !== null;
+    if (!shot) return;
+    const slope = Math.tan(MathUtils.degToRad(shot.lens / 2));
+    const distance = shot.size / slope;
+    const film = this.#film;
+    film.fov = MathUtils.radToDeg(2 * Math.atan(slope * shot.spread));
+    film.aspect = this.#width / this.#height;
+    film.near = Math.max(0.2, distance - 80);
+    film.far = distance + 200;
+    film.updateProjectionMatrix();
+    const [sx, sy] = this.#tremble(dt);
+    const target = new Vector3(shot.x, shot.y, shot.z);
+    film.position.setFromSphericalCoords(distance, MathUtils.degToRad(90 - shot.pitch), MathUtils.degToRad(shot.yaw)).add(target);
+    film.lookAt(target);
+    // O abanão acompanha o plano: num grande plano, a mesma força enjoava.
+    film.translateX((sx * shot.size) / 7.8).translateY((sy * shot.size) / 7.8);
+    film.updateMatrixWorld();
   }
 
   resize(width: number, height: number): void {
@@ -75,7 +123,7 @@ export class CameraRig {
 
   update(target: Vec2, aim: Vec2 | null, dt: number): void {
     if (this.#posing) {
-      this.#film(dt);
+      this.#frameTitle(dt);
       return;
     }
     const { follow, aimLookAhead, maxLookAhead } = view.camera;
@@ -93,12 +141,7 @@ export class CameraRig {
     this.#focus.x += (target.x - this.#focus.x) * t;
     this.#focus.z += (target.z - this.#focus.z) * t;
 
-    this.#time += dt;
-    this.#shake = Math.max(0, this.#shake - dt * 1.6);
-    const force = this.#shake ** 2 * 2.4;
-    const sx = Math.sin(this.#time * 71) * force;
-    const sy = Math.sin(this.#time * 53 + 1.3) * force;
-
+    const [sx, sy] = this.#tremble(dt);
     this.camera.position
       .copy(this.#focus)
       .add(this.#offset)
@@ -110,7 +153,7 @@ export class CameraRig {
   }
 
   /** Plano do título: ângulo baixo sobre o relógio partido, com um balanço quase impercetível. */
-  #film(dt: number): void {
+  #frameTitle(dt: number): void {
     const { yaw, pitch, sway, breath, wide, tall } = view.title;
     this.#time += dt;
     const aspect = this.#width / this.#height;
@@ -127,6 +170,13 @@ export class CameraRig {
       .add({ x: shot.x, y: shot.y, z: shot.z });
     this.camera.lookAt(shot.x, shot.y, shot.z);
     this.camera.updateMatrixWorld();
+  }
+
+  #tremble(dt: number): [number, number] {
+    this.#time += dt;
+    this.#shake = Math.max(0, this.#shake - dt * 1.6);
+    const force = this.#shake ** 2 * 2.4;
+    return [Math.sin(this.#time * 71) * force, Math.sin(this.#time * 53 + 1.3) * force];
   }
 
   /** Ponto do plano horizontal à altura `height` debaixo de um píxel do ecrã. */

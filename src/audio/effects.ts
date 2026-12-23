@@ -230,6 +230,52 @@ export const effects: Record<EffectName, Recipe> = {
     }
   },
 
+  /** Um tique do relógio grande da torre, com a rua por baixo. */
+  tock(v, { take = 0 }) {
+    tick(v, 0, 0.8, take % 2 === 1);
+    v.strike({ freq: take % 2 ? 196 : 233, body: GEAR, attack: 0.002, decay: 0.24, gain: 0.3 });
+  },
+
+  /** O tempo a rasgar-se: o ar é puxado para dentro, estala, e o chão responde. */
+  tear(v) {
+    const pull = 0.5;
+    v.noise({ from: 200, to: 5200, glide: pull, q: 1.1, attack: pull, decay: 0.03, gain: 0.7, swell: true })
+      .strike({ freq: D5, body: BELL, attack: pull, decay: 0.03, gain: 0.2, swell: true })
+      .tone({ at: pull, from: 120, to: 27, glide: 0.9, attack: 0.002, decay: 2.2, gain: 1 })
+      .noise({ at: pull, filter: 'lowpass', from: 6500, to: 110, glide: 1.3, attack: 0.002, decay: 1.9, gain: 0.95 })
+      .strike({ at: pull, freq: D5, body: CRYSTAL, attack: 0.001, decay: 1.4, gain: 0.3 })
+      .strike({ at: pull + 0.03, freq: D5 * 1.06, body: CRYSTAL, attack: 0.001, decay: 1.2, gain: 0.25 })
+      .strike({ at: pull + 0.09, freq: A5 * 1.03, body: CRYSTAL, attack: 0.001, decay: 0.9, gain: 0.16 })
+      .tone({ at: pull, wave: 'sawtooth', from: D2, to: D2 * 0.94, attack: 0.3, hold: 1.2, decay: 1.6, gain: 0.3, lowpass: [240, 700], tremble: [5, 11] });
+  },
+
+  /** Uma rua inteira a deixar de ter existido: areia e sinos cada vez mais longe. */
+  erase(v) {
+    v.noise({ from: 5600, to: 700, glide: 5, q: 0.6, attack: 0.9, hold: 2.2, decay: 3, gain: 0.55, tremble: [24, 7] })
+      .noise({ filter: 'highpass', from: 7000, attack: 1.4, hold: 1.4, decay: 2.8, gain: 0.12 });
+    [A5, F5, D5, A4, F4, D4].forEach((note, i) => {
+      v.strike({ at: 0.35 + i * 0.95, freq: note, body: BELL, attack: 0.006, decay: 2.2, gain: 0.26 - i * 0.034 });
+    });
+    v.tone({ wave: 'triangle', from: D3, to: D2, glide: 5.5, attack: 0.8, hold: 2, decay: 3.4, gain: 0.3 });
+  },
+
+  /** Lucius pega no tempo: os sinos da Fratura, mas afinados e a subir. */
+  gather(v) {
+    v.noise({ from: 320, to: 5400, glide: 2.6, q: 1.3, attack: 2.6, decay: 0.05, gain: 0.4, swell: true })
+      .tone({ from: 55, to: 146, glide: 2.6, attack: 2.5, decay: 0.12, gain: 0.5, swell: true });
+    [D4, F4, A4, D5, F5, A5, D6].forEach((note, i) => v.strike({ at: i * 0.36, freq: note, body: CRYSTAL, attack: 0.02, decay: 1.5, gain: 0.16 + i * 0.012 }));
+  },
+
+  /** Chegar: tudo se junta num ponto e assenta. */
+  arrive(v) {
+    v.strike({ freq: D4, body: BELL, attack: 0.002, decay: 3, gain: 0.42 })
+      .strike({ freq: A4, body: BELL, attack: 0.002, decay: 2.4, gain: 0.26 })
+      .strike({ at: 0.02, freq: D6, body: CRYSTAL, attack: 0.002, decay: 1.5, gain: 0.18 })
+      .tone({ from: 160, to: 36, glide: 0.4, decay: 1, gain: 0.95 })
+      .noise({ filter: 'lowpass', from: 3800, to: 140, glide: 0.5, decay: 0.7, gain: 0.8 });
+    pebbles(v, 7, 0.12, 0.7, 0.16);
+  },
+
   /** O ponteiro do menu a passar por uma opção. */
   select(v) {
     tick(v, 0, 0.5, true);

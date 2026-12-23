@@ -25,6 +25,8 @@ const SLAB_KINDS = 3;
 /** Todo o cenário de uma zona, construído a partir dos dados. Peças paradas juntam-se em poucas malhas. */
 export class ZoneView {
   readonly root = new Group();
+  /** O que resta hoje. Esconde-se quando uma cutscene mostra a cidade de antes. */
+  readonly present = new Group();
   readonly #zone: ZoneConfig;
   readonly #random: () => number;
   readonly #mist = createMist();
@@ -49,11 +51,17 @@ export class ZoneView {
     this.#land = new Land(zone, groves.map((g) => ({ a: vec(g.x, g.z), b: vec(g.x, g.z), radius: g.radius })), contacts);
     this.#vegetation = new Vegetation(zone, this.#land, growths, this.#random);
     this.#monument = new Monument(zone, this.#floating, this.#random);
-    this.root.add(this.#mist.root, this.#land.mesh, this.#vegetation.root, this.#monument.root, this.#motes.mesh);
+    this.present.add(this.#land.mesh, this.#vegetation.root, this.#monument.root);
+    this.root.add(this.#mist.root, this.present, this.#motes.mesh);
     this.#addRoad();
     this.#addObstacles();
     this.#addLamps();
     this.#addRuins();
+  }
+
+  /** O céu só faz falta quando a câmara desce. */
+  set sky(visible: boolean) {
+    this.#mist.sky.visible = visible;
   }
 
   /** Quanta relva se desenha, de 0 a 1. */
@@ -78,7 +86,7 @@ export class ZoneView {
     const geometry = withOutlineNormals(merge(pieces));
     const mesh = new Mesh(geometry, floating ? this.#floating : this.#grounded);
     mesh.castShadow = mesh.receiveShadow = true;
-    this.root.add(mesh, new Mesh(geometry, inTheAir(outlineMaterial(OUTLINE))));
+    this.present.add(mesh, new Mesh(geometry, inTheAir(outlineMaterial(OUTLINE))));
   }
 
   /** Lajes da rua, mais soltas nas margens. Para lá da saída continuam, a pairar, em direção ao relógio. */
@@ -127,14 +135,14 @@ export class ZoneView {
       });
       slabs.receiveShadow = true;
       slabs.computeBoundingSphere();
-      this.root.add(slabs);
+      this.present.add(slabs);
     }
 
     const dial = new Mesh(floorDialGeometry(scenery.dial.radius, random), inTheAir(toonMaterial({ rimStrength: 0.15 }), { painted: true }));
     dial.position.set(scenery.dial.x, 0, scenery.dial.z);
     dial.rotation.y = Math.PI / 4;
     dial.receiveShadow = true;
-    this.root.add(dial);
+    this.present.add(dial);
   }
 
   #addObstacles(): void {
@@ -167,7 +175,7 @@ export class ZoneView {
       glow.position.set(x, LAMP_LIGHT, z);
       const pool = new Mesh(poolGeometry, poolMaterial);
       pool.position.set(x, 0.1, z);
-      this.root.add(glow, pool);
+      this.present.add(glow, pool);
     }
   }
 

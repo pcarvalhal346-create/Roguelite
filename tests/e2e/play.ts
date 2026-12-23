@@ -127,6 +127,65 @@ async function phone(width: number, height: number): Promise<void> {
   console.log(`✓ telemóvel de ${width}×${height}: manípulo, ataque, Rewind e pausa com vários dedos`);
 }
 
+/** As cutscenes tocam até ao fim, saltam-se, e não se repetem a cada tentativa. */
+async function story(): Promise<void> {
+  const { page, problems } = await open(640, 360, false, true);
+  const mode = async (expected: string, timeout = 20000) =>
+    page.waitForFunction((m: string) => (window as any).lucius.mode === m, expected, { timeout });
+  /** Passa depressa pela cena sem a desenhar. */
+  const skim = (to: number) =>
+    page.evaluate((t: number) => {
+      const { cutscene } = (window as any).lucius.view;
+      while (cutscene.time < t) cutscene.update(1 / 30);
+    }, to);
+  await page.keyboard.press('Space');
+  await page.mouse.click(200, 150);
+  assert.equal((await state(page)).mode, 'story', 'um toque à pressa não salta o prólogo');
+  await page.getByText('Esta era a Rua dos Relojoeiros.').waitFor();
+  await skim(20);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/prologo.png` });
+  await skim(44.5);
+  await mode('playing');
+  const begun = await state(page);
+  const { x, z } = gameConfig.zone.playerStart;
+  assert.deepEqual(begun.pos, { x, z }, 'o prólogo entrega Lucius no início da rua');
+  assert.equal(begun.enemies, gameConfig.zone.enemies.length);
+  assert.ok(begun.stats.time < 1, 'a história não conta para o tempo');
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Recomeçar' }).click();
+  assert.equal((await state(page)).mode, 'playing', 'recomeçar não repete o prólogo');
+
+  const clear = () =>
+    page.evaluate(() => {
+      const { world } = (window as any).lucius;
+      for (const enemy of [...world.enemies]) world.hurtEnemy(enemy, 1e6, { x: 0, z: 1 }, 0);
+      return world.stats.time;
+    });
+  const cleared = await clear();
+  assert.equal((await state(page)).mode, 'story');
+  await page.getByText('A Fratura reconhece-me.').waitFor();
+  await page.screenshot({ path: `${SHOTS}/fratura.png` });
+  await mode('playing');
+  assert.ok((await state(page)).stats.time - cleared < 1, 'ver a Fratura abrir não conta para o tempo');
+
+  await page.evaluate(() => {
+    const { player, zone } = (window as any).lucius.world;
+    Object.assign(player.pos, { x: zone.exit.x, z: zone.exit.z });
+  });
+  await mode('story');
+  await skim(11);
+  await page.getByText('Tu não devias lembrar-te.').waitFor();
+  await page.screenshot({ path: `${SHOTS}/travessia.png` });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Jogar outra vez' }).click();
+  assert.equal((await state(page)).mode, 'playing', 'jogar outra vez vai direto ao jogo');
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log('✓ cutscenes: tocam, saltam-se, não contam para o tempo e não se repetem');
+}
+
 /** O som começa com o primeiro clique, cala-se quando deve e lembra-se da escolha. */
 async function soundSwitch(): Promise<void> {
   const { page, problems } = await open(640, 360);
@@ -203,7 +262,8 @@ async function fullRun(skill: string, seed: number, width: number, height: numbe
       `${stats.hits}/${stats.shots} tiros certeiros, ${stats.evaded} golpes evitados, no máximo ${mostNodes} nós de áudio`,
   );
   assert.equal(result.phase, 'won', 'um bom jogador acaba a zona');
-  await page.getByRole('button', { name: 'Jogar outra vez' }).waitFor();
+  // Entre a chegada e este ecrã passa a cutscene da travessia, inteira.
+  await page.getByRole('button', { name: 'Jogar outra vez' }).waitFor({ timeout: 60000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${folder}/vitoria.png` });
   // Passado o fim da partida só resta a música: se os nós se acumulassem, via-se aqui.
@@ -215,15 +275,19 @@ async function fullRun(skill: string, seed: number, width: number, height: numbe
   console.log(`✓ zona completa jogada com ${touch ? 'os dedos' : 'rato e teclado'}, sem erros na consola`);
 }
 
-/** `npm run test:e2e curtos` ou `partidas` corre só essa metade. */
-const only = process.argv[2];
+/** Poucas páginas de cada vez: sem placa gráfica, mais do que isto e o jogo passa a câmara lenta. */
+const GROUPS: Record<string, (() => Promise<void>)[]> = {
+  menus: [menus, () => phone(667, 375), () => phone(390, 844)],
+  cenas: [story, soundSwitch, soundLevels],
+  partidas: [() => fullRun('experiente', 3, 640, 360), () => fullRun('telemóvel', 5, 568, 320, true)],
+};
+
+/** `npm run test:e2e cenas` corre só um grupo. */
+const only = process.argv.slice(2).filter((name) => name in GROUPS);
 try {
-  // Poucas páginas de cada vez: sem placa gráfica, mais do que isto e o jogo passa a câmara lenta.
-  if (only !== 'partidas') {
-    await Promise.all([menus(), phone(667, 375), phone(390, 844)]);
-    await Promise.all([soundSwitch(), soundLevels()]);
+  for (const [name, checks] of Object.entries(GROUPS)) {
+    if (only.length === 0 || only.includes(name)) await Promise.all(checks.map((check) => check()));
   }
-  if (only !== 'curtos') await Promise.all([fullRun('experiente', 3, 640, 360), fullRun('telemóvel', 5, 568, 320, true)]);
 } finally {
   await close();
 }

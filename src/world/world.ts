@@ -164,7 +164,14 @@ export class World {
     if (enemy.health > 0) return;
     enemy.enter('dead');
     this.events.emit('enemyDied', { enemy });
-    if (this.cleared) this.events.emit('zoneCleared', undefined);
+    if (!this.cleared) return;
+    // Com o último guarda vão-se as flechas dele: ninguém morre depois de ganhar.
+    for (const p of this.projectiles) {
+      if (!p.hostile || !p.alive) continue;
+      p.alive = false;
+      this.events.emit('projectileEnded', { pos: copy(vec(), p.pos), dir: p.dir, reason: 'range', hostile: true });
+    }
+    this.events.emit('zoneCleared', undefined);
   }
 
   stunEnemy(enemy: Enemy, duration: number): void {
@@ -216,6 +223,7 @@ export class World {
 
   #stepProjectiles(dt: number, enemyDt: number): void {
     for (const p of this.projectiles) {
+      if (!p.alive) continue;
       p.advance(p.hostile ? enemyDt : dt);
       const target = p.hostile ? undefined : this.#firstEnemyTouching(p);
       if (this.#strikesPlayer(p)) {

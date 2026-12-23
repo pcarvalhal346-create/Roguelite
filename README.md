@@ -9,21 +9,23 @@ RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, 
 
 ## Jogar
 
-Precisa de Node.js 22.18 ou mais recente, rato e teclado.
+Precisa de Node.js 22.18 ou mais recente. Joga-se com rato e teclado ou num telemóvel, de pé ou deitado.
 
 ```bash
 npm install
 npm run dev        # abre o endereço indicado, normalmente http://localhost:5173
 ```
 
-| Entrada | Ação |
-|---|---|
-| Botão direito | Mover (clicar ou manter premido) |
-| Botão esquerdo | Atacar (manter premido repete) |
-| Espaço | Esquivar na direção do cursor; gasta mana |
-| Esc | Pausa |
+| Computador | Telemóvel | Ação |
+|---|---|---|
+| Botão direito | Polegar à esquerda e arrastar | Mover |
+| Botão esquerdo | Botão de ataque (arrastar para mirar) | Atacar; manter premido repete |
+| Espaço | Botão de esquiva | Esquivar; gasta mana. No último instante, abranda o mundo |
+| E | Botão de Rewind | Voltar ao lugar e à vida de há três segundos |
+| Esc | Botão de pausa | Pausa; numa cutscene, saltar |
+| M | — | Ligar e desligar o som |
 
-Objetivo: derrotar os sete Guardas Esquecidos e atravessar a Fratura. Uma partida dura cerca de um minuto.
+Objetivo: derrotar os guardas e os arqueiros da Rua dos Relojoeiros e atravessar a Fratura. O prólogo dura 46 segundos e pode saltar-se; uma partida dura cerca de um minuto.
 
 ## Comandos
 
@@ -46,22 +48,25 @@ Os números estão em `src/data/` e não obrigam a mexer em código:
 | `abilities.json` | Temporal Bolt: dano, cadência, alcance, abrandamento |
 | `enemies.json` | Atributos e ataques dos inimigos |
 | `zone-fracture.json` | Chão, obstáculos, inimigos e cenário da zona |
-| `view.json` | Câmara, sombras, tremor e paragens de impacto |
+| `cutscenes/*.json` | Guiões das cutscenes: planos de câmara, legendas, luz, sons e o que Lucius faz |
+| `audio.json` | Mistura dos sons e acordes da música |
+| `view.json` | Câmara, imagem do título, níveis de qualidade, tremor e paragens de impacto |
 
 Depois de mudar números de combate, corre `npm run balance`.
 
 ## Progresso
 
 - [x] **Fase 1 — Protótipo jogável:** cenário, câmara isométrica, Lucius, movimento, colisões, ataque básico, esquiva, um inimigo com dois ataques, vida e mana, interface básica
-- [ ] Fase 2 — Combate: Q/W/E/R, efeitos, áudio, três inimigos, primeiro boss
+- [x] **Pedidos depois da Fase 1:** Lucius, inimigos e cenário novos; esquiva perfeita; Rewind com eco; som e música; arqueiro; controlos táteis; menus, HUD e definições; cutscenes de abertura, da Fratura a abrir e da travessia
+- [ ] Fase 2 — Combate: Q, W e R, terceiro inimigo, primeiro boss
 - [ ] Fase 3 — Progressão: experiência, loot, inventário, rede temporal
 - [ ] Fase 4 — Mundo e narrativa
 - [ ] Fase 5 — Polimento
 
-Ainda **não** existem: som, habilidades Q/W/E/R, experiência, loot, inventário, diálogos, definições nem guardar o jogo.
+Ainda **não** existem: habilidades Q, W e R, experiência, loot, inventário, diálogos com escolhas nem guardar a campanha. Ficam guardados as definições e o melhor tempo.
 
 ## Créditos
 
-Modelos, cenário e efeitos são originais e gerados em código. Fontes: Marcellus e Alegreya Sans, sob a SIL Open Font License 1.1 (licenças em `src/ui/fonts/`).
+Modelos, cenário, efeitos, sons, música e gravuras da interface são originais e gerados em código. Fontes: Grenze, Grenze Gotisch e Alegreya Sans, sob a SIL Open Font License 1.1 (licenças em `src/ui/fonts/`).
 
 O jogo que estava antes neste repositório, *Sinos do Ossuário*, continua no ramo `claude/focused-gates-5oizrg`.

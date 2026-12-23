@@ -9,7 +9,7 @@ O repositório tinha outro jogo (*Sinos do Ossuário*, Phaser + Android). Foi re
 A simulação não conhece o Three.js nem o DOM. Recebe intenções, avança em passos fixos de 1/60 s e emite eventos. A renderização e a interface leem o estado e ouvem os eventos.
 
 ```
- rato/teclado ─► controls ─► PlayerIntent ─► World.step(1/60) ─► eventos ─► rendering, ui
+ rato/teclas/toque ─► controls ─► PlayerIntent ─► World.step(1/60) ─► eventos ─► rendering, ui
                                                    │
                                                    └─ estado (posições, vida, telegrafias) ─► rendering interpola
 ```
@@ -22,14 +22,16 @@ A simulação não conhece o Three.js nem o DOM. Recebe intenções, avança em 
 | `src/entities` | Estado e comportamento de Lucius, inimigos e projéteis | não |
 | `src/combat` | Dano e formas de ataque | não |
 | `src/ai` | Máquina de estados dos inimigos | não |
-| `src/controls` | Rato e teclado → `PlayerIntent` | não; recebe da câmara a projeção do cursor |
-| `src/assets` | Modelos provisórios feitos em código | sim |
-| `src/rendering` | Cena, câmara, vistas, efeitos | sim |
-| `src/ui` | HUD, ecrãs e texto flutuante em HTML/CSS | não |
+| `src/controls` | Rato, teclado e toque → `PlayerIntent` | não; recebe da câmara a projeção do cursor |
+| `src/story` | Lê os guiões das cutscenes num instante: planos, legendas, atores | não |
+| `src/assets` | Personagens, cenário, plantas e cidade feitos em código | sim |
+| `src/rendering` | Cena, câmara, vistas, efeitos, pós-processamento, realização das cutscenes | sim |
+| `src/audio` | Síntese dos sons e da música, mistura | não |
+| `src/ui` | HUD, menus, legendas e texto flutuante em HTML, SVG e CSS | não |
 
-`src/game.ts` junta as peças e decide o modo (título, a jogar, pausa, fim).
+`src/game.ts` junta as peças e decide o modo (título, história, a jogar, pausa, fim).
 
-As pastas de habilidades, inventário, loot, progressão, missões, áudio e persistência aparecem na fase que as usa. Não há pastas vazias à espera.
+As pastas de habilidades, inventário, loot, progressão e missões aparecem na fase que as usa. Não há pastas vazias à espera.
 
 ## Decisões
 
@@ -44,6 +46,30 @@ As pastas de habilidades, inventário, loot, progressão, missões, áudio e per
 | Fontes dentro do projeto | O jogo tem de funcionar offline |
 | Única dependência de execução: `three` | Pedido do projeto |
 
+## Cutscenes
+
+Uma cutscene é um ficheiro em `src/data/cutscenes/`. `src/story/script.ts` diz, para um instante, onde está a câmara, que legenda se lê e o que Lucius faz; `src/rendering/cutscene.ts` põe isso em cena com o cenário e as personagens do próprio jogo. Não há vídeo.
+
+| No guião | Para quê |
+|---|---|
+| `camera` | Planos. Cada chave herda da anterior; `cut` corta, `game` chega à câmara do jogo sem salto |
+| `lucius` | Onde está, para onde olha e o que faz (`stand`, `brace`, `raise`, `land`, `hidden`) |
+| `tracks` | Valores ao longo do tempo: cidade inteira ou desfeita, relógio, fenda, clarões e escuro |
+| `cues` | Momentos: sons, silêncio da música, tremor, partida e chegada pelo tempo |
+| `lines` | Legendas, e quem fala |
+| `live` | O jogo continua por baixo (só na Fratura a abrir) |
+
+Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e chamar `#tell` em `game.ts` no momento certo. `tests/unit/story.test.ts` verifica todos os guiões: ordem dos tempos, sons que existem, legendas com tempo para se lerem.
+
+| Decisão | Porquê |
+|---|---|
+| Feitas com o motor do jogo | Passam para o jogo sem corte, pesam 8 kB em vez de dezenas de MB, e servem para telemóveis em pé |
+| Cada uma conta-se uma vez por história | «Tentar de novo» vai direto ao combate. «Começar», no título, volta a contar tudo |
+| Saltam-se com um toque no botão, Esc, Espaço ou Enter | Tocar noutro sítio só mostra onde se salta, e as teclas de combate não contam no primeiro instante |
+| O tempo a ver não conta para o recorde | Ninguém deve saltar a história para melhorar o tempo |
+| Em ecrãs estreitos a lente abre e a câmara não recua | Recuar metia-a dentro das casas |
+| A cidade constrói-se ao entrar na cena e deita-se fora no fim | O combate não paga por ela |
+
 ## Decisões de design da Fase 1
 
 | Decisão | Porquê |
@@ -55,8 +81,21 @@ As pastas de habilidades, inventário, loot, progressão, missões, áudio e per
 | O guarda tem uma investida além da espada | Contra um herói à distância, um inimigo só corpo a corpo não é ameaça |
 | Investir contra algo sólido atordoa o guarda | Transforma os pilares numa ferramenta |
 | No máximo dois atacantes em simultâneo (`maxAttackers`) | Evita dano impossível de evitar |
-| A vida volta fora de combate | Ainda não há cura; o Rewind chega na Fase 2 |
-| Sem som | O áudio está na Fase 2 |
+| A vida volta fora de combate | Ainda não há cura |
+
+## Decisões depois da Fase 1
+
+| Decisão | Porquê |
+|---|---|
+| Esquivar no último instante abranda o mundo meio segundo e devolve mana | Premeia arriscar em vez de fugir cedo |
+| O Rewind entrou antes das outras habilidades, com um eco visível | É a habilidade que melhor conta quem Lucius é, e o eco torna-a previsível |
+| O Rewind não devolve mana | Senão pagava-se a si próprio |
+| O arqueiro foi o segundo inimigo | Acaba com o conforto de lutar sempre à distância |
+| Com o último guarda desaparecem as flechas em voo | Ninguém morre depois de ganhar |
+| Todo o som é sintetizado | Zero ficheiros para carregar, e cada aviso dura exatamente o que o ataque dura |
+| Num telemóvel a mira é automática, e arrastar o botão mira à mão | Um polegar não acerta como um rato |
+| Menus num mostrador de relógio, em latão, esmalte e tinta | A interface pertence ao mundo do jogo |
+| A qualidade baixa sozinha e nunca sobe | Um telemóvel fraco joga fluido, sem saltos de nitidez |
 
 ## Como se testa
 
@@ -70,8 +109,8 @@ Problemas que estes testes apanharam e que agora têm teste próprio: guardas pr
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 — Protótipo jogável | Projeto, cenário, câmara, Lucius, movimento, colisões, ataque básico, um inimigo, vida e mana, interface básica | feita, à espera de aprovação |
-| 2 — Combate | Habilidades Q/W/E/R, cooldowns, IA, efeitos, áudio, três inimigos, primeiro boss | por aprovar |
+| 1 — Protótipo jogável | Projeto, cenário, câmara, Lucius, movimento, colisões, ataque básico, um inimigo, vida e mana, interface básica | feita |
+| 2 — Combate | Habilidades Q/W/E/R, cooldowns, IA, efeitos, áudio, três inimigos, primeiro boss | Rewind, áudio, efeitos e segundo inimigo já feitos, a pedido; o resto por aprovar |
 | 3 — Progressão | Experiência, níveis, loot, inventário, equipamento, rede | — |
 | 4 — Mundo e narrativa | Aldeia, zonas, NPCs, diálogos, missões, capítulos, crafting | — |
 | 5 — Polimento | Modelos definitivos, otimização, equilíbrio, guardar e carregar | — |

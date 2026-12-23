@@ -2,6 +2,7 @@ import './ui/style.css';
 import './ui/hud.css';
 import './ui/touch.css';
 import './ui/menus.css';
+import './ui/cinema.css';
 import { gameConfig } from './config/index.ts';
 import { Game } from './game.ts';
 import type { QualityChoice } from './rendering/quality.ts';

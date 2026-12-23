@@ -1,5 +1,5 @@
-import { Color, Group, type Material, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
-import { patchShader, windUniforms } from '../assets/materials.ts';
+import { BackSide, Color, Group, type Material, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry } from 'three';
+import { NOISE_GLSL, patchShader, windUniforms } from '../assets/materials.ts';
 import { noiseTexture } from '../assets/noise.ts';
 import { PALETTE } from '../assets/palette.ts';
 
@@ -8,6 +8,7 @@ const MIST_LEVEL = -13;
 const WISP_LEVEL = -4.2;
 /** Altura a que as falésias já desapareceram por completo na névoa. */
 const HIDDEN_AT = -7.5;
+const HORIZON = 0x3a2f78;
 
 /** Cor para dentro do shader, já em espaço linear. */
 export const glslColor = (hex: number): string => `vec3(${new Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
@@ -33,14 +34,15 @@ const plane = (y: number, body: string, transparent: boolean): Mesh => {
   const material = new ShaderMaterial({
     uniforms,
     vertexShader: /* glsl */ `
-      varying vec2 vPos;
+      varying vec2 vPos, vCentre;
       void main() {
+        vCentre = modelMatrix[3].xz;
         vec4 world = modelMatrix * vec4(position, 1.0);
         vPos = world.xz;
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vPos;
+      varying vec2 vPos, vCentre;
       ${MIST_GLSL}
       void main() {
         ${body}
@@ -54,10 +56,45 @@ const plane = (y: number, body: string, transparent: boolean): Mesh => {
   return mesh;
 };
 
+/** Céu de noite. A câmara do jogo nunca o vê: só o título e as cutscenes. */
+function createSky(): Mesh {
+  const material = new ShaderMaterial({
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vDir;
+      ${NOISE_GLSL}
+      void main() {
+        vec3 dir = normalize(vDir);
+        float up = dir.y;
+        vec3 color = mix(${glslColor(HORIZON)}, ${glslColor(0x7a56ad)}, smoothstep(-0.12, 0.05, up));
+        color = mix(color, ${glslColor(0x2b2468)}, smoothstep(0.03, 0.3, up));
+        color = mix(color, ${glslColor(0x110e30)}, smoothstep(0.25, 0.8, up));
+        // A costura do céu fica virada para onde nenhuma câmara olha.
+        vec2 sphere = vec2(atan(dir.x + dir.z, dir.z - dir.x) * 1.6, up * 3.0);
+        color = mix(color, ${glslColor(0x8d62b8)}, smoothstep(0.52, 0.8, fbm(sphere * vec2(1.6, 4.0))) * smoothstep(-0.05, 0.12, up) * smoothstep(0.6, 0.15, up) * 0.45);
+        vec2 cell = floor(sphere * 34.0);
+        vec2 spot = fract(sphere * 34.0) - 0.5 - (vec2(hash(cell), hash(cell + 7.0)) - 0.5) * 0.7;
+        float bright = step(0.9, hash(cell + 3.0)) * hash(cell + 11.0);
+        color += vec3(0.95, 0.92, 1.0) * bright * smoothstep(0.09, 0.0, length(spot)) * smoothstep(0.04, 0.3, up) * 1.6;
+        gl_FragColor = vec4(color, 1.0);
+        #include <colorspace_fragment>
+      }`,
+    side: BackSide,
+    depthWrite: false,
+  });
+  const sky = new Mesh(new SphereGeometry(90, 32, 20), material);
+  sky.renderOrder = -20;
+  sky.visible = false;
+  return sky;
+}
+
 /** Mar de névoa por baixo das ilhas, em duas alturas que se movem a ritmos diferentes. */
-export function createMist(): { root: Group; update(x: number, z: number): void } {
+export function createMist(): { root: Group; sky: Mesh; update(x: number, z: number): void } {
   const root = new Group();
-  const sea = plane(MIST_LEVEL, 'gl_FragColor = vec4(mistColor(vPos), 1.0);', false);
+  // Ao longe, o mar de névoa funde-se com o céu, para não se ver onde acaba.
+  const sea = plane(MIST_LEVEL, `gl_FragColor = vec4(mix(mistColor(vPos), ${glslColor(HORIZON)}, smoothstep(30.0, 62.0, distance(vPos, vCentre))), 1.0);`, false);
   sea.renderOrder = -10;
   const wisps = plane(
     WISP_LEVEL,
@@ -67,9 +104,11 @@ export function createMist(): { root: Group; update(x: number, z: number): void 
     true,
   );
   wisps.renderOrder = -5;
-  root.add(sea, wisps);
+  const sky = createSky();
+  root.add(sky, sea, wisps);
   return {
     root,
+    sky,
     update(x, z) {
       root.position.set(x, 0, z);
     },
@@ -118,9 +157,9 @@ export function inTheAir<M extends Material>(material: M, { painted = false, gro
         outgoingLight *= mix(vec3(0.8, 0.79, 0.93), vec3(1.0), cloud);
         float mistAmount = smoothstep(-0.8, ${HIDDEN_AT.toFixed(1)}, vWorld.y);
         if (mistAmount > 0.0) {
-          // Câmara ortográfica: o raio de visão tem a mesma direção em todo o ecrã.
-          vec3 ray = vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z);
-          vec2 behind = vWorld.xz - ray.xz / ray.y * (vWorld.y - ${MIST_LEVEL.toFixed(1)});
+          // No jogo o raio de visão tem a mesma direção em todo o ecrã; nas cutscenes não.
+          vec3 ray = isOrthographic ? vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z) : cameraPosition - vWorld;
+          vec2 behind = vWorld.xz - ray.xz / max(ray.y, 0.02) * (vWorld.y - ${MIST_LEVEL.toFixed(1)});
           outgoingLight = mix(outgoingLight, mistColor(behind), mistAmount);
         }
         #include <opaque_fragment>`,

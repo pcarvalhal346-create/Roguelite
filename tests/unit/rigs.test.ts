@@ -29,8 +29,15 @@ const POSES: [string, Partial<CharacterPose>][] = [
   ['a acabar de recuperar', { action: 'recover', attackId: 'slash', progress: 1 }],
 ];
 
+/** Só Lucius tem poses de cutscene. */
+const SCENES: [string, Partial<CharacterPose>][] = [
+  ['a erguer o braço', { action: 'raise' }],
+  ['a aguentar a Fratura', { action: 'brace' }],
+  ['a aterrar', { action: 'land' }],
+];
+
 for (const name of ['lucius', 'warrior', 'archer']) {
-  for (const [label, partial] of POSES) {
+  for (const [label, partial] of name === 'lucius' ? [...POSES, ...SCENES] : POSES) {
     test(`${name} ${label} não atravessa o chão`, () => {
       const y = lowest(name, partial);
       assert.ok(y > -0.16, `ponto mais baixo: ${y.toFixed(2)} m`);
