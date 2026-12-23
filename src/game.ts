@@ -1,3 +1,4 @@
+import { Sound } from './audio/sound.ts';
 import { type GameConfig } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
@@ -27,6 +28,7 @@ export class Game {
   readonly #labels: WorldLabels;
   readonly #screens = new Screens();
   readonly #loop: FixedLoop;
+  readonly #sound = new Sound();
   #mode: Mode = 'title';
   /** Paragem curta nos impactos fortes. */
   #freeze = 0;
@@ -58,6 +60,7 @@ export class Game {
       update: (dt) => this.#update(dt),
       render: (alpha, dt) => this.#render(alpha, dt),
     });
+    this.#screens.offerSound(this.#sound);
     this.#attach();
     this.#setMode('title');
     this.#screens.title(() => this.restart());
@@ -83,6 +86,7 @@ export class Game {
     const { events } = this.world;
     this.#hud.attach(this.world);
     this.#labels.attach(this.world);
+    this.#sound.attach(this.world);
     const freeze = (seconds: number) => () => (this.#freeze = Math.max(this.#freeze, seconds));
     events.on('enemyDied', freeze(view.hitStop.kill));
     events.on('playerHurt', freeze(view.hitStop.hurt));
@@ -117,6 +121,7 @@ export class Game {
     this.view.render(alpha, dt, playing ? this.#controls.aim(this.view.camera, this.world) : null);
     this.#hud.update(this.world);
     this.#labels.update(this.world, dt);
+    this.#sound.update();
   }
 
   #noIntent(): PlayerIntent {
@@ -127,6 +132,7 @@ export class Game {
     this.#mode = mode;
     this.#controls.enabled = mode === 'playing';
     this.#controls.release();
+    this.#sound.paused = mode === 'paused';
     this.#host.classList.toggle('playing', mode === 'playing');
   }
 

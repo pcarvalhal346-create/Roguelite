@@ -6,6 +6,7 @@ const CONTROLS: [string, string][] = [
   ['Botão esquerdo', 'atacar'],
   ['Espaço', 'esquivar para o cursor; gasta mana'],
   ['Esc', 'pausa'],
+  ['M', 'ligar e desligar o som'],
 ];
 
 const TIPS = [
@@ -24,13 +25,30 @@ interface ScreenOptions {
   actions: { label: string; run: () => void }[];
 }
 
+/** O que o botão do som precisa de saber. */
+interface SoundSwitch {
+  readonly muted: boolean;
+  onMuted: () => void;
+  toggle(): void;
+}
+
 /** Ecrãs que param o jogo: título, pausa e fim. Só existe um de cada vez. */
 export class Screens {
   readonly root = el('div', 'screens');
+  readonly #sound = el('button', 'sound');
   #tip = 0;
 
   get open(): boolean {
     return this.root.childElementCount > 0;
+  }
+
+  /** O botão é um só, e passa de ecrã em ecrã. */
+  offerSound(sound: SoundSwitch): void {
+    const label = () => (this.#sound.textContent = sound.muted ? 'Som desligado' : 'Som ligado');
+    this.#sound.type = 'button';
+    this.#sound.addEventListener('click', () => sound.toggle());
+    sound.onMuted = label;
+    label();
   }
 
   close(): void {
@@ -103,6 +121,7 @@ export class Screens {
       button.addEventListener('click', run);
       return button;
     });
+    buttons.push(this.#sound);
     const panel = el(
       'section',
       `screen ${kind}`,

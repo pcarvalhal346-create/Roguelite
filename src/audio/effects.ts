@@ -80,18 +80,24 @@ export const effects: Record<EffectName, Recipe> = {
     tick(v, duration, 0.45);
   },
 
-  /** Tudo ao contrário e a subir: notas que crescem e se cortam, com tiques virados do avesso. */
+  /**
+   * Tudo ao contrário e a subir: notas que crescem e se cortam, com tiques virados do avesso.
+   * Lucius já lá está quando isto começa, por isso o som arranca de repente e é curto.
+   */
   rewind(v) {
-    const length = 0.52;
+    const length = 0.4;
+    tick(v, 0, 0.5);
+    v.noise({ from: 6500, to: 700, glide: 0.09, q: 1.5, attack: 0.002, decay: 0.12, gain: 0.5 });
     [D4, F4, A4, D5, F5].forEach((note, i) => {
-      const cut = length * (0.36 + i * 0.16);
-      v.strike({ at: i * 0.05, freq: note, body: BELL, attack: cut - i * 0.05, decay: 0.025, gain: 0.2, swell: true });
+      const [at, cut] = [i * 0.03, length * (0.4 + i * 0.15)];
+      v.strike({ at, freq: note, body: BELL, attack: cut - at, decay: 0.025, gain: 0.24, swell: true });
     });
-    v.noise({ from: 260, to: 5200, q: 1.6, attack: length, decay: 0.05, gain: 0.55, swell: true })
+    v.noise({ from: 260, to: 5200, q: 1.6, attack: length, decay: 0.05, gain: 0.6, swell: true })
       .tone({ from: 55, to: 330, attack: length, decay: 0.04, gain: 0.3, swell: true });
-    for (const at of [0.06, 0.19, 0.3, 0.39, 0.46]) {
-      v.strike({ at, freq: 2350, body: GEAR, attack: 0.045, decay: 0.006, gain: 0.26, swell: true })
-        .noise({ at, from: 4200, attack: 0.04, decay: 0.005, gain: 0.32, swell: true });
+    // Cada vez mais juntos: o ponteiro a correr para trás.
+    for (const at of [0.05, 0.15, 0.23, 0.29, 0.34]) {
+      v.strike({ at, freq: 2350, body: GEAR, attack: 0.045, decay: 0.006, gain: 0.3, swell: true })
+        .noise({ at, from: 4200, attack: 0.04, decay: 0.005, gain: 0.4, swell: true });
     }
     v.strike({ at: length, freq: D6, body: CRYSTAL, attack: 0.002, decay: 0.9, gain: 0.2 })
       .tone({ at: length, from: 170, to: 60, decay: 0.22, gain: 0.6 });
