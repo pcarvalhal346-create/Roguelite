@@ -1,0 +1,233 @@
+import { thinkEnemy } from '../ai/enemy-brain.ts';
+import type { AttackConfig, GameConfig, ZoneConfig } from '../config/index.ts';
+import { EventBus } from '../core/events.ts';
+import { add, copy, distance, length, scale, sub, type Vec2, vec } from '../core/math.ts';
+import { Enemy } from '../entities/enemy.ts';
+import { Player, type PlayerIntent } from '../entities/player.ts';
+import { Projectile } from '../entities/projectile.ts';
+import { Terrain } from './collision.ts';
+import { FlowField, NavGrid } from './navigation.ts';
+
+export interface GameEvents {
+  playerCast: void;
+  playerDodged: { from: Vec2; dir: Vec2 };
+  playerHurt: { amount: number };
+  /** Um golpe acertou em Lucius durante a esquiva. */
+  playerEvaded: void;
+  playerDied: void;
+  manaDenied: void;
+  projectileEnded: { pos: Vec2; dir: Vec2; reason: 'enemy' | 'obstacle' | 'range' };
+  enemyAlerted: { enemy: Enemy };
+  enemyWindup: { enemy: Enemy; attack: AttackConfig };
+  enemyStrike: { enemy: Enemy; attack: AttackConfig };
+  enemyStunned: { enemy: Enemy };
+  enemyHurt: { enemy: Enemy; amount: number; dir: Vec2 };
+  enemyDied: { enemy: Enemy };
+  /** Último inimigo derrotado: a saída abre. */
+  zoneCleared: void;
+  zoneCompleted: void;
+}
+
+export type WorldPhase = 'playing' | 'lost' | 'won';
+
+export interface RunStats {
+  time: number;
+  shots: number;
+  hits: number;
+  damageTaken: number;
+  evaded: number;
+}
+
+/** Estado completo de uma tentativa. Não sabe o que é um ecrã. */
+export class World {
+  readonly events = new EventBus<GameEvents>();
+  readonly zone: ZoneConfig;
+  readonly terrain: Terrain;
+  /** Caminhos até Lucius, partilhados por todos os inimigos. */
+  readonly paths: FlowField;
+  readonly player: Player;
+  readonly enemyTotal: number;
+  readonly stats: RunStats = { time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0 };
+  enemies: Enemy[];
+  projectiles: Projectile[] = [];
+  phase: WorldPhase = 'playing';
+  /** Quantos inimigos estão a preparar ou a executar um golpe. */
+  attackers = 0;
+
+  #nextProjectileId = 1;
+
+  constructor(config: GameConfig) {
+    this.zone = config.zone;
+    this.terrain = new Terrain(
+      config.zone.ground,
+      config.zone.obstacles.map((o) => ({ a: o.a, b: o.b ?? o.a, radius: o.radius })),
+    );
+    const grid = new NavGrid(this.terrain);
+    this.paths = new FlowField(grid);
+    this.player = new Player(
+      config.player,
+      config.abilities.temporalBolt,
+      config.zone.playerStart,
+      new FlowField(grid),
+    );
+    this.enemies = config.zone.enemies.map((spawn, i) => new Enemy(i, config.enemies[spawn.type]!, spawn));
+    this.enemyTotal = this.enemies.length;
+  }
+
+  get enemiesLeft(): number {
+    return this.enemies.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
+  }
+
+  get cleared(): boolean {
+    return this.enemiesLeft === 0;
+  }
+
+  get inCombat(): boolean {
+    return this.enemies.some((e) => e.engaged);
+  }
+
+  step(dt: number, intent: PlayerIntent): void {
+    if (this.phase === 'playing') this.stats.time += dt;
+    this.player.step(dt, intent, this);
+    this.#stepEnemies(dt);
+    this.#stepProjectiles(dt);
+    this.#checkExit();
+  }
+
+  spawnBolt(origin: Vec2, dir: Vec2): void {
+    const { projectile, manaOnHit } = this.player.bolt;
+    this.projectiles.push(new Projectile(this.#nextProjectileId++, projectile, manaOnHit, origin, dir));
+    this.stats.shots++;
+  }
+
+  hurtPlayer(amount: number): void {
+    const { player } = this;
+    if (!player.alive) return;
+    if (!player.hurt(amount)) {
+      if (player.evading) {
+        this.stats.evaded++;
+        this.events.emit('playerEvaded', undefined);
+      }
+      return;
+    }
+    this.stats.damageTaken += amount;
+    this.events.emit('playerHurt', { amount });
+    if (!player.alive) {
+      this.phase = 'lost';
+      this.events.emit('playerDied', undefined);
+    }
+  }
+
+  hurtEnemy(enemy: Enemy, amount: number, dir: Vec2, knockback: number): void {
+    enemy.health -= amount;
+    copy(enemy.push, add(enemy.push, scale(dir, knockback)));
+    this.alertGroup(enemy.group);
+    this.events.emit('enemyHurt', { enemy, amount, dir });
+    if (enemy.health > 0) return;
+    enemy.enter('dead');
+    this.events.emit('enemyDied', { enemy });
+    if (this.cleared) this.events.emit('zoneCleared', undefined);
+  }
+
+  stunEnemy(enemy: Enemy, duration: number): void {
+    if (enemy.attack) enemy.cooldowns.set(enemy.attack.config.id, enemy.attack.config.cooldown);
+    enemy.enter('stunned');
+    enemy.stunLeft = duration;
+    this.events.emit('enemyStunned', { enemy });
+  }
+
+  /** Quem vê Lucius avisa o resto do grupo. */
+  alertGroup(group: number): void {
+    for (const enemy of this.enemies) {
+      if (enemy.group !== group || (enemy.state !== 'idle' && enemy.state !== 'patrol')) continue;
+      enemy.enter('chase');
+      this.events.emit('enemyAlerted', { enemy });
+    }
+  }
+
+  #stepEnemies(dt: number): void {
+    this.paths.setGoal(this.player.pos);
+    for (const enemy of this.enemies) {
+      this.attackers = this.enemies.filter((e) => e.attack && e.attack.phase !== 'recover').length;
+      copy(enemy.prevPos, enemy.pos);
+      thinkEnemy(enemy, this, dt);
+      if (length(enemy.push) > 0) {
+        this.terrain.move(enemy.pos, enemy.push, enemy.config.radius);
+        copy(enemy.push, vec());
+      }
+    }
+    this.#separateBodies();
+    for (const enemy of this.enemies) copy(enemy.velocity, scale(sub(enemy.pos, enemy.prevPos), 1 / dt));
+    this.enemies = this.enemies.filter((e) => e.alive || e.stateTime < e.config.dyingTime);
+  }
+
+  /** Ninguém ocupa o mesmo lugar. Durante a esquiva, Lucius atravessa os inimigos. */
+  #separateBodies(): void {
+    const { player } = this;
+    const living = this.enemies.filter((e) => e.alive);
+    living.forEach((enemy, i) => {
+      for (const other of living.slice(i + 1)) {
+        pushApart(enemy.pos, enemy.config.radius, other.pos, other.config.radius, 0.5);
+      }
+      if (player.alive && !player.dodging && enemy.attack?.phase !== 'strike') {
+        pushApart(player.pos, player.config.radius, enemy.pos, enemy.config.radius, 0.5);
+      }
+    });
+    for (const enemy of living) this.terrain.resolve(enemy.pos, enemy.config.radius);
+    this.terrain.resolve(player.pos, player.config.radius);
+  }
+
+  #stepProjectiles(dt: number): void {
+    for (const p of this.projectiles) {
+      p.advance(dt);
+      const target = this.#firstEnemyTouching(p);
+      if (target) {
+        this.stats.hits++;
+        this.player.gainMana(p.manaOnHit);
+        this.#endProjectile(p, 'enemy');
+        this.hurtEnemy(target, p.config.damage, p.dir, p.config.knockback);
+      } else if (this.terrain.hitObstacle(p.pos, p.config.radius * 0.5)) {
+        this.#endProjectile(p, 'obstacle');
+      } else if (p.remaining <= 0) {
+        this.#endProjectile(p, 'range');
+      }
+    }
+    this.projectiles = this.projectiles.filter((p) => p.alive);
+  }
+
+  #firstEnemyTouching(p: Projectile): Enemy | undefined {
+    let best: Enemy | undefined;
+    let bestDistance = Infinity;
+    for (const enemy of this.enemies) {
+      if (!enemy.alive) continue;
+      const d = distance(p.pos, enemy.pos);
+      if (d < p.config.radius + enemy.config.radius && d < bestDistance) [best, bestDistance] = [enemy, d];
+    }
+    return best;
+  }
+
+  #endProjectile(p: Projectile, reason: 'enemy' | 'obstacle' | 'range'): void {
+    p.alive = false;
+    this.events.emit('projectileEnded', { pos: copy(vec(), p.pos), dir: p.dir, reason });
+  }
+
+  #checkExit(): void {
+    if (this.phase !== 'playing' || !this.cleared) return;
+    if (distance(this.player.pos, this.zone.exit) > this.zone.exit.radius) return;
+    this.phase = 'won';
+    this.events.emit('zoneCompleted', undefined);
+  }
+}
+
+/** Afasta dois círculos sobrepostos. `share` é a parte que cabe ao primeiro. */
+function pushApart(a: Vec2, ra: number, b: Vec2, rb: number, share: number): void {
+  const d = sub(a, b);
+  const len = length(d);
+  const overlap = ra + rb - len;
+  if (overlap <= 0) return;
+  const dir = len > 1e-6 ? scale(d, 1 / len) : vec(1, 0);
+  a.x += dir.x * overlap * share;
+  a.z += dir.z * overlap * share;
+  b.x -= dir.x * overlap * (1 - share);
+  b.z -= dir.z * overlap * (1 - share);
+}

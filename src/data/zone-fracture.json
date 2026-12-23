@@ -1,0 +1,43 @@
+{
+  "name": "Rua dos Relojoeiros",
+  "seed": 11,
+  "maxAttackers": 2,
+  "playerStart": { "x": 1, "z": 4 },
+  "exit": { "x": -27, "z": -29, "radius": 2 },
+  "road": [
+    { "x": 2, "z": 7 },
+    { "x": 0, "z": -4 },
+    { "x": 0, "z": -20 },
+    { "x": -10, "z": -24 },
+    { "x": -21, "z": -24 },
+    { "x": -29, "z": -31 }
+  ],
+  "ground": [
+    { "a": { "x": 0, "z": 3 }, "b": { "x": 1, "z": 0 }, "radius": 6.5 },
+    { "a": { "x": 0, "z": -3 }, "b": { "x": 0, "z": -14 }, "radius": 3.8 },
+    { "a": { "x": -1, "z": -19 }, "b": { "x": 2, "z": -20 }, "radius": 8.5 },
+    { "a": { "x": -4, "z": -23 }, "b": { "x": -14, "z": -24 }, "radius": 4 },
+    { "a": { "x": -20, "z": -22 }, "b": { "x": -23, "z": -25 }, "radius": 10 }
+  ],
+  "obstacles": [
+    { "model": "pillar", "a": { "x": -4.4, "z": 1.5 }, "radius": 0.7, "height": 2.6 },
+    { "model": "rubble", "a": { "x": 5, "z": -1.5 }, "radius": 0.9, "height": 0.9 },
+    { "model": "pillar", "a": { "x": -4.2, "z": -17 }, "radius": 0.75, "height": 2.2 },
+    { "model": "pillar", "a": { "x": 4.6, "z": -22.5 }, "radius": 0.75, "height": 3 },
+    { "model": "wall", "a": { "x": 4.2, "z": -15.4 }, "b": { "x": 6.8, "z": -16.6 }, "radius": 0.4, "height": 1.2 },
+    { "model": "pillar", "a": { "x": -17.5, "z": -19.5 }, "radius": 0.8, "height": 2.4 },
+    { "model": "pillar", "a": { "x": -26, "z": -20.5 }, "radius": 0.8, "height": 3.2 },
+    { "model": "pillar", "a": { "x": -18.5, "z": -29 }, "radius": 0.8, "height": 1.8 },
+    { "model": "rubble", "a": { "x": -22.5, "z": -15.8 }, "radius": 1, "height": 1 },
+    { "model": "wall", "a": { "x": -14.6, "z": -29.6 }, "b": { "x": -12.6, "z": -28.6 }, "radius": 0.4, "height": 1 }
+  ],
+  "enemies": [
+    { "type": "warrior", "group": 1, "at": { "x": 0, "z": -12.5 }, "patrol": [{ "x": 1.4, "z": -9.5 }, { "x": -1.2, "z": -14 }] },
+    { "type": "warrior", "group": 2, "at": { "x": -3, "z": -23 }, "patrol": [{ "x": -2, "z": -24 }, { "x": -6.5, "z": -20 }] },
+    { "type": "warrior", "group": 2, "at": { "x": 6.5, "z": -20 }, "patrol": [] },
+    { "type": "warrior", "group": 3, "at": { "x": -22, "z": -22 }, "patrol": [{ "x": -22, "z": -19 }, { "x": -20, "z": -26 }] },
+    { "type": "warrior", "group": 3, "at": { "x": -26, "z": -25.5 }, "patrol": [] },
+    { "type": "warrior", "group": 3, "at": { "x": -22.5, "z": -29.5 }, "patrol": [] },
+    { "type": "warrior", "group": 3, "at": { "x": -28, "z": -23 }, "patrol": [] }
+  ]
+}

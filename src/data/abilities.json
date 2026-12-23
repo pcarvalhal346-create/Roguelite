@@ -1,0 +1,16 @@
+{
+  "temporalBolt": {
+    "name": "Temporal Bolt",
+    "windup": 0.09,
+    "cooldown": 0.42,
+    "slow": { "multiplier": 0.38, "duration": 0.26 },
+    "manaOnHit": 4,
+    "projectile": {
+      "speed": 21,
+      "range": 11.5,
+      "radius": 0.28,
+      "damage": 12,
+      "knockback": 0.16
+    }
+  }
+}

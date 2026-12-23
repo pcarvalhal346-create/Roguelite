@@ -1,0 +1,18 @@
+{
+  "radius": 0.45,
+  "maxHealth": 100,
+  "maxMana": 100,
+  "moveSpeed": 6.2,
+  "acceleration": 22,
+  "manaRegen": 5,
+  "recovery": { "delay": 3.5, "healthPerSecond": 14 },
+  "hitInvulnerability": 0.4,
+  "dodge": {
+    "distance": 4.6,
+    "duration": 0.22,
+    "invulnerability": 0.28,
+    "cooldown": 0.8,
+    "manaCost": 22,
+    "inputBuffer": 0.15
+  }
+}
