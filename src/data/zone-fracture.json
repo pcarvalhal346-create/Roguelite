@@ -39,5 +39,38 @@
     { "type": "warrior", "group": 3, "at": { "x": -26, "z": -25.5 }, "patrol": [] },
     { "type": "warrior", "group": 3, "at": { "x": -22.5, "z": -29.5 }, "patrol": [] },
     { "type": "warrior", "group": 3, "at": { "x": -28, "z": -23 }, "patrol": [] }
-  ]
+  ],
+  "scenery": {
+    "groves": [
+      { "x": -7.6, "z": -1.5, "radius": 3 },
+      { "x": -7, "z": 5.4, "radius": 2.6 },
+      { "x": -6.6, "z": -8.5, "radius": 2.7 },
+      { "x": 8.5, "z": -27.5, "radius": 3.4 },
+      { "x": 0.5, "z": -30.5, "radius": 3 },
+      { "x": -9.5, "z": -30.2, "radius": 2.8 },
+      { "x": -33.5, "z": -19, "radius": 3.4 },
+      { "x": -18.5, "z": -35.8, "radius": 2.8 }
+    ],
+    "lamps": [
+      { "x": -3.6, "z": -3.6 },
+      { "x": 4, "z": -10.2 },
+      { "x": -3.9, "z": -13.2 },
+      { "x": -7.5, "z": -27.9 },
+      { "x": -12.6, "z": -19.6 },
+      { "x": -31.4, "z": -25.6 }
+    ],
+    "ruins": [
+      { "model": "house", "x": -13.5, "y": -2.2, "z": -7.5, "yaw": 40, "tilt": 9, "scale": 1.15 },
+      { "model": "chimney", "x": -17.5, "y": 0.4, "z": -11.5, "yaw": 15, "tilt": -28, "scale": 1 },
+      { "model": "arch", "x": 9.5, "y": -2.6, "z": -7.5, "yaw": -30, "tilt": 12, "scale": 1 },
+      { "model": "house", "x": 15.5, "y": -4.2, "z": -16, "yaw": 160, "tilt": -14, "scale": 1 },
+      { "model": "steps", "x": 10, "y": -2.6, "z": 3.5, "yaw": 70, "tilt": -8, "scale": 1 },
+      { "model": "chimney", "x": -11, "y": -2.4, "z": 5, "yaw": 80, "tilt": 20, "scale": 0.9 },
+      { "model": "arch", "x": -6, "y": -1.2, "z": -36.5, "yaw": 45, "tilt": -10, "scale": 1.2 },
+      { "model": "house", "x": -38.5, "y": -1.8, "z": -26, "yaw": 100, "tilt": 16, "scale": 1.2 },
+      { "model": "steps", "x": -12.5, "y": -2.8, "z": -14.5, "yaw": -20, "tilt": 10, "scale": 0.9 },
+      { "model": "chimney", "x": -27, "y": 1.2, "z": -39, "yaw": 10, "tilt": 24, "scale": 1.1 }
+    ],
+    "clock": { "x": -33.5, "y": 3.4, "z": -35.5, "radius": 4.6 }
+  }
 }

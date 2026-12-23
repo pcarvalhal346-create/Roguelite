@@ -112,6 +112,14 @@ export interface SpawnConfig {
   patrol: Vec2[];
 }
 
+/** Só visual: nada disto conta para as colisões, por isso fica fora do chão pisável. */
+export interface SceneryConfig {
+  groves: (Vec2 & { radius: number })[];
+  lamps: Vec2[];
+  ruins: (Vec2 & { model: string; y: number; yaw: number; tilt: number; scale: number })[];
+  clock: Vec2 & { y: number; radius: number };
+}
+
 export interface ZoneConfig {
   name: string;
   seed: number;
@@ -125,6 +133,7 @@ export interface ZoneConfig {
   ground: Capsule[];
   obstacles: ObstacleConfig[];
   enemies: SpawnConfig[];
+  scenery: SceneryConfig;
 }
 
 export interface GameConfig {

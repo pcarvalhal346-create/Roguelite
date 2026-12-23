@@ -1,0 +1,15 @@
+{
+  "camera": {
+    "yaw": 45,
+    "pitch": 44,
+    "halfHeight": 8.4,
+    "minHalfWidth": 9.5,
+    "follow": 9,
+    "aimLookAhead": 0.13,
+    "maxLookAhead": 1.8
+  },
+  "shadowMapSize": 2048,
+  "maxPixelRatio": 2,
+  "hitStop": { "kill": 0.06, "hurt": 0.09, "stun": 0.05 },
+  "shake": { "kill": 0.16, "hurt": 0.42, "stun": 0.3, "strike": 0.1 }
+}

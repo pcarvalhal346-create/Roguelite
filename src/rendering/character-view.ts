@@ -1,0 +1,57 @@
+import type { CharacterPose, CharacterRig } from '../assets/rig.ts';
+import { clamp, dot, fromAngle, length, lerpAngle, lerpVec, damp, normalize, type Vec2, vec } from '../core/math.ts';
+import type { Enemy } from '../entities/enemy.ts';
+import type { Player } from '../entities/player.ts';
+
+/** Liga uma entidade ao seu modelo: posição interpolada, rotação suave e pose. */
+export class CharacterView {
+  readonly rig: CharacterRig;
+  /** Posição desenhada neste frame. */
+  position: Vec2 = vec();
+  #facing: number;
+
+  constructor(rig: CharacterRig, facing: number) {
+    this.rig = rig;
+    this.#facing = facing;
+  }
+
+  place(prev: Vec2, pos: Vec2, alpha: number, facing: number, turnRate: number, dt: number): void {
+    this.position = lerpVec(prev, pos, alpha);
+    this.#facing = lerpAngle(this.#facing, facing, damp(turnRate, dt));
+    this.rig.root.position.set(this.position.x, 0, this.position.z);
+    this.rig.root.rotation.y = this.#facing;
+  }
+}
+
+function movement(velocity: Vec2, facing: number, topSpeed: number): Pick<CharacterPose, 'speed' | 'forward'> {
+  const speed = length(velocity);
+  return {
+    speed: clamp(speed / topSpeed, 0, 1),
+    forward: speed > 0.1 ? dot(normalize(velocity), fromAngle(facing)) : 1,
+  };
+}
+
+export function playerPose(player: Player): CharacterPose {
+  const move = movement(player.velocity, player.facing, player.config.moveSpeed);
+  if (!player.alive) return { ...move, action: 'dead', progress: 1 };
+  if (player.dodging) return { ...move, action: 'dodge', progress: 1 - player.dodgeLeft / player.config.dodge.duration };
+  return { ...move, action: 'move', progress: 0 };
+}
+
+export function enemyPose(enemy: Enemy): CharacterPose {
+  const move = movement(enemy.velocity, enemy.facing, enemy.config.chaseSpeed);
+  const { attack } = enemy;
+  if (attack) {
+    const { windup, recover, reach } = attack.config;
+    const progress = {
+      windup: attack.time / windup,
+      strike: attack.travelled / reach,
+      recover: attack.time / recover,
+    }[attack.phase];
+    return { ...move, action: attack.phase, attackId: attack.config.id, progress: clamp(progress, 0, 1) };
+  }
+  if (enemy.state === 'dead') return { ...move, action: 'dead', progress: clamp(enemy.stateTime / enemy.config.dyingTime, 0, 1) };
+  if (enemy.state === 'stunned') return { ...move, action: 'stunned', progress: 0 };
+  return { ...move, action: 'move', progress: 0 };
+}
+

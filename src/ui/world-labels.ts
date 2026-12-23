@@ -1,0 +1,85 @@
+import type { Vec2 } from '../core/math.ts';
+import type { Enemy } from '../entities/enemy.ts';
+import type { World } from '../world/world.ts';
+import { el } from './dom.ts';
+
+/** O que a interface precisa da renderização para colar texto ao mundo. */
+export interface Projector {
+  worldToScreen(pos: Vec2, height: number): { x: number; y: number };
+  positionOf(enemy: Enemy): Vec2;
+}
+
+interface Label {
+  node: HTMLElement;
+  pos: Vec2;
+  height: number;
+  left: number;
+}
+
+const MAX_LABELS = 24;
+
+/** Barras de vida dos inimigos, números de dano e avisos curtos junto das personagens. */
+export class WorldLabels {
+  readonly root = el('div', 'labels');
+  readonly #projector: Projector;
+  readonly #bars = new Map<Enemy, { node: HTMLElement; fill: HTMLElement }>();
+  #labels: Label[] = [];
+
+  constructor(projector: Projector) {
+    this.#projector = projector;
+  }
+
+  attach(world: World): void {
+    this.root.replaceChildren();
+    this.#bars.clear();
+    this.#labels = [];
+    for (const enemy of world.enemies) {
+      const fill = el('i');
+      const node = el('div', 'enemy-bar', fill);
+      this.#bars.set(enemy, { node, fill });
+      this.root.append(node);
+    }
+
+    const { events, player } = world;
+    events.on('enemyHurt', ({ enemy, amount }) => {
+      this.#bars.get(enemy)!.fill.style.transform = `scaleX(${Math.max(0, enemy.health / enemy.config.maxHealth)})`;
+      const jitter = (Math.random() - 0.5) * 0.7;
+      this.#say(String(amount), 'damage', { x: enemy.pos.x + jitter, z: enemy.pos.z - jitter }, enemy.config.height, 0.65);
+    });
+    events.on('enemyAlerted', ({ enemy }) => this.#say('!', 'alert', enemy.pos, enemy.config.height + 0.5, 0.7));
+    events.on('enemyStunned', ({ enemy }) => this.#say('Atordoado', 'good', enemy.pos, enemy.config.height + 0.4, 1.1));
+    events.on('playerHurt', ({ amount }) => this.#say(`-${amount}`, 'hurt', player.pos, 2, 0.8));
+    events.on('playerEvaded', () => this.#say('Evitado', 'good', player.pos, 2.1, 0.8));
+    events.on('manaDenied', () => this.#say('Sem mana', 'mana', player.pos, 2.1, 0.8));
+  }
+
+  update(world: World, dt: number): void {
+    for (const [enemy, { node }] of this.#bars) {
+      const visible = enemy.alive && (enemy.engaged || enemy.health < enemy.config.maxHealth);
+      node.classList.toggle('on', visible);
+      if (visible) this.#place(node, this.#projector.positionOf(enemy), enemy.config.height + 0.25);
+    }
+    for (const label of this.#labels) {
+      label.left -= dt;
+      if (label.left <= 0) label.node.remove();
+      else this.#place(label.node, label.pos, label.height);
+    }
+    this.#labels = this.#labels.filter((l) => l.left > 0);
+    this.root.hidden = world.phase === 'won';
+  }
+
+  #say(text: string, kind: string, at: Vec2, height: number, life: number): void {
+    if (this.#labels.length >= MAX_LABELS) this.#labels.shift()!.node.remove();
+    const node = el('div', `label ${kind}`, el('span', '', text));
+    node.style.setProperty('--life', `${life}s`);
+    this.root.append(node);
+    const label = { node, pos: { x: at.x, z: at.z }, height, left: life };
+    this.#labels.push(label);
+    this.#place(node, label.pos, height);
+  }
+
+  #place(node: HTMLElement, pos: Vec2, height: number): void {
+    const { x, y } = this.#projector.worldToScreen(pos, height);
+    node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+}
