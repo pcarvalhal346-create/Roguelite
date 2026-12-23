@@ -37,6 +37,11 @@ const blueprint = new CharacterBlueprint()
   .bone('dial', 'chest', 0, 0.42, -0.3)
   .bone('skirt', 'hips', 0, 0.05, 0)
   .bone('armL', 'chest', 0.2, 0.2, 0)
+  .bone('browL', 'head', 0.07, HEAD.centre[1] + 0.06, HEAD.centre[2] + 0.16)
+  .bone('browR', 'head', -0.07, HEAD.centre[1] + 0.06, HEAD.centre[2] + 0.16)
+  .bone('lids', 'head', 0, HEAD.centre[1] + 0.024, HEAD.centre[2])
+  .bone('smile', 'head', 0, HEAD.centre[1] - 0.104, HEAD.centre[2] + 0.15)
+  .bone('grave', 'head', 0, HEAD.centre[1] - 0.106, HEAD.centre[2] + 0.15)
   .bone('foreL', 'armL', 0, -0.26, 0)
   .bone('armR', 'chest', -0.2, 0.2, 0)
   .bone('foreR', 'armR', 0, -0.26, 0)
@@ -98,19 +103,31 @@ const eye = (side: 1 | -1, iris: number, irisDark: number) => {
     feature(faceDecal(ellipse(x - 0.003 * side, y - 0.011, 0.019, 0.022), HEAD, 0.007), iris, { glow: 0.35 }),
     feature(faceDecal(ellipse(x - 0.003 * side, y - 0.002, 0.009, 0.015), HEAD, 0.009), 0x1b1533),
     feature(faceDecal(ellipse(x + 0.007, y + 0.015, 0.0075, 0.009, 10), HEAD, 0.011), 0xffffff, { glow: 0.3 }),
-    // Pestana e sobrancelha dão a expressão: calma, um pouco divertida.
+    // A sobrancelha está à parte, para se poder mexer.
     feature(faceDecal([[x - 0.044 * side, y + 0.026], [x - 0.012 * side, y + 0.047], [x + 0.036 * side, y + 0.036], [x + 0.052 * side, y + 0.014], [x + 0.036 * side, y + 0.027], [x - 0.012 * side, y + 0.036]], HEAD, 0.01), 0x4a2e2c),
-    feature(faceDecal([[x - 0.04 * side, y + 0.076], [x + 0.012 * side, y + 0.094], [x + 0.052 * side, y + 0.074], [x + 0.012 * side, y + 0.083]], HEAD, 0.008), 0xc08a2e),
   ];
 };
+/** Traço colado ao crânio, mas preso a um osso só dele. */
+const onBone = (bone: string, outline: readonly (readonly [number, number])[], lift: number, color: number) => {
+  const [at, head] = [blueprint.restPosition(bone), blueprint.restPosition('head')];
+  const centre: Triple = [HEAD.centre[0] - at.x + head.x, HEAD.centre[1] - at.y + head.y, HEAD.centre[2] - at.z + head.z];
+  blueprint.add(bone, [feature(faceDecal(outline, { centre, radii: HEAD.radii }, lift), color)]);
+};
+for (const side of [1, -1]) {
+  const [x, y] = [0.069 * side, -0.022];
+  onBone(side > 0 ? 'browL' : 'browR', [[x - 0.04 * side, y + 0.076], [x + 0.012 * side, y + 0.094], [x + 0.052 * side, y + 0.074], [x + 0.012 * side, y + 0.083]], 0.008, 0xc08a2e);
+  onBone('lids', ellipse(x, y, 0.043, 0.046), 0.019, SKIN);
+  onBone('lids', [[x - 0.04, y - 0.02], [x, y - 0.034], [x + 0.04, y - 0.02], [x, y - 0.046]], 0.021, 0x4a2e2c);
+}
+onBone('smile', [[-0.034, -0.1], [-0.002, -0.109], [0.04, -0.092], [0.002, -0.119]], 0.006, 0x9c4a42);
+onBone('grave', [[-0.03, -0.109], [0.002, -0.101], [0.032, -0.108], [0.002, -0.109]], 0.006, 0x9c4a42);
 blueprint.add('head', [
   part(new CylinderGeometry(0.052, 0.058, 0.13, 12), SKIN, { at: [0, 0.0, -0.005] }),
   part(new SphereGeometry(1, 26, 20), SKIN, { face: true, at: HEAD.centre, scale: HEAD.radii }),
   part(new SphereGeometry(0.09, 14, 10), SKIN, { face: true, at: [0, 0.075, 0.062], scale: [1, 0.8, 1] }),
   part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
   part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [-0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
-feature(faceDecal([[-0.004, -0.062], [0.013, -0.06], [0.004, -0.042]], HEAD, 0.004), 0xd99a7c),
-  feature(faceDecal([[-0.034, -0.1], [-0.002, -0.109], [0.04, -0.092], [0.002, -0.119]], HEAD, 0.006), 0x9c4a42),
+  feature(faceDecal([[-0.004, -0.062], [0.013, -0.06], [0.004, -0.042]], HEAD, 0.004), 0xd99a7c),
   part(new SphereGeometry(0.014, 8, 6), TRIM, { at: [0.176, 0.12, -0.005], metal: 1, glow: 0.3 }),
   ...eye(1, 0x67b8ff, 0x2a4fb0),
   ...eye(-1, 0xffc857, 0xa8661c),
@@ -194,6 +211,8 @@ for (let i = 0; i < 12; i++) {
 }
 blueprint.add('dial', dialParts);
 
+const BLINK_EVERY = 3.7;
+
 export class LuciusRig implements CharacterRig {
   readonly root;
   readonly body: SkinnedMesh;
@@ -206,6 +225,7 @@ export class LuciusRig implements CharacterRig {
   #castLeft = 0;
   #castArm: 'L' | 'R' = 'R';
   #dialSpin = 0;
+  #mood = 0;
 
   constructor() {
     this.root = this.#model.root;
@@ -272,11 +292,26 @@ export class LuciusRig implements CharacterRig {
       head.rotation.x = 0.03 * breathe - 0.16 - 0.14 * pose.speed;
       head.rotation.y = -chest.rotation.y * 0.7 + Math.sin(this.#time * 0.6) * 0.08 * (1 - pose.speed);
     }
+    this.#express(pose.mood ?? 0, dt);
     skirt.rotation.x = 0.06 + 0.3 * pose.speed * pose.forward + 0.05 * Math.sin(this.#stride * 2) * pose.speed;
     hips.updateMatrixWorld();
     this.#cape.update(dt, SCALE);
     const { emissive, emissiveIntensity } = this.#model.material;
     this.#cape.flash(emissive, emissiveIntensity);
+  }
+
+  /** Pestaneja, e o rosto fecha-se quando a cena é grave. */
+  #express(mood: number, dt: number): void {
+    const { browL, browR, lids, smile, grave } = this.#b as Record<'browL' | 'browR' | 'lids' | 'smile' | 'grave', Bone>;
+    this.#mood += (mood - this.#mood) * damp(7, dt);
+    const sinceBlink = this.#time % BLINK_EVERY;
+    const shut = Math.max(0, 1 - Math.abs(sinceBlink - 0.09) / 0.09);
+    lids.scale.y = Math.max(0.001, shut);
+    for (const [brow, side] of [[browL, 1], [browR, -1]] as const) {
+      brow.rotation.z = 0.3 * side * this.#mood;
+    }
+    smile.scale.setScalar(this.#mood < 0.5 ? 1 : 0.001);
+    grave.scale.setScalar(this.#mood < 0.5 ? 0.001 : 1);
   }
 
   #limbs(rate: number, dt: number, arm: [Triple, number][], leg: [Triple, number][]): void {

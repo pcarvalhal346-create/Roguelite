@@ -103,7 +103,8 @@ export class Cutscene {
   }
 
   pose(pose: CharacterPose): CharacterPose {
-    return this.#act !== 'stand' && this.#act !== 'hidden' ? { ...pose, action: this.#act, progress: 1, speed: 0 } : pose;
+    const mood = this.#track('mood');
+    return this.#act !== 'stand' && this.#act !== 'hidden' ? { ...pose, mood, action: this.#act, progress: 1, speed: 0 } : { ...pose, mood };
   }
 
   #track(name: TrackName, otherwise = 0): number {

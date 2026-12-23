@@ -12,6 +12,8 @@ export interface CharacterPose {
   speed: number;
   /** Direção do movimento em relação à frente: 1 = em frente, -1 = às arrecuas. */
   forward: number;
+  /** De 0, sereno, a 1, grave. Só se nota de perto. */
+  mood?: number;
 }
 
 /**

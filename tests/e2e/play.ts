@@ -127,25 +127,26 @@ async function phone(width: number, height: number): Promise<void> {
   console.log(`✓ telemóvel de ${width}×${height}: manípulo, ataque, Rewind e pausa com vários dedos`);
 }
 
+/** Passa depressa por uma cutscene, sem a desenhar. */
+const skim = (page: any, to: number): Promise<void> =>
+  page.evaluate((t: number) => {
+    const { cutscene } = (window as any).lucius.view;
+    while (cutscene.time < t) cutscene.update(1 / 30);
+  }, to);
+
 /** As cutscenes tocam até ao fim, saltam-se, e não se repetem a cada tentativa. */
 async function story(): Promise<void> {
   const { page, problems } = await open(640, 360, false, true);
   const mode = async (expected: string, timeout = 20000) =>
     page.waitForFunction((m: string) => (window as any).lucius.mode === m, expected, { timeout });
-  /** Passa depressa pela cena sem a desenhar. */
-  const skim = (to: number) =>
-    page.evaluate((t: number) => {
-      const { cutscene } = (window as any).lucius.view;
-      while (cutscene.time < t) cutscene.update(1 / 30);
-    }, to);
   await page.keyboard.press('Space');
   await page.mouse.click(200, 150);
   assert.equal((await state(page)).mode, 'story', 'um toque à pressa não salta o prólogo');
   await page.getByText('Esta era a Rua dos Relojoeiros.').waitFor();
-  await skim(20);
+  await skim(page, 20);
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/prologo.png` });
-  await skim(44.5);
+  await skim(page, 44.5);
   await mode('playing');
   const begun = await state(page);
   const { x, z } = gameConfig.zone.playerStart;
@@ -175,7 +176,7 @@ async function story(): Promise<void> {
     Object.assign(player.pos, { x: zone.exit.x, z: zone.exit.z });
   });
   await mode('story');
-  await skim(11);
+  await skim(page, 11);
   await page.getByText('Tu não devias lembrar-te.').waitFor();
   await page.screenshot({ path: `${SHOTS}/travessia.png` });
   await page.keyboard.press('Escape');
@@ -262,8 +263,10 @@ async function fullRun(skill: string, seed: number, width: number, height: numbe
       `${stats.hits}/${stats.shots} tiros certeiros, ${stats.evaded} golpes evitados, no máximo ${mostNodes} nós de áudio`,
   );
   assert.equal(result.phase, 'won', 'um bom jogador acaba a zona');
-  // Entre a chegada e este ecrã passa a cutscene da travessia, inteira.
-  await page.getByRole('button', { name: 'Jogar outra vez' }).waitFor({ timeout: 60000 });
+  // A travessia acaba sozinha e dá lugar ao ecrã de vitória.
+  assert.equal(result.mode, 'story');
+  await skim(page, 17);
+  await page.getByRole('button', { name: 'Jogar outra vez' }).waitFor();
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${folder}/vitoria.png` });
   // Passado o fim da partida só resta a música: se os nós se acumulassem, via-se aqui.
