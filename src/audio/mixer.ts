@@ -1,0 +1,230 @@
+import { clamp } from '../core/math.ts';
+import data from '../data/audio.json' with { type: 'json' };
+import { effects } from './effects.ts';
+import { Voice } from './voice.ts';
+
+export type Bus = 'music' | 'world' | 'player' | 'ui';
+export type EffectName = keyof typeof data.effects;
+
+export interface PlayOptions {
+  /** -1 esquerda, 1 direita. */
+  pan?: number;
+  volume?: number;
+  /** Duração do gesto que o som acompanha, para os que têm de acabar com ele. */
+  duration?: number;
+  /** Instante, dentro da preparação, em que a direção do ataque fica presa. */
+  lock?: number;
+  /** Quantas vezes este som já tocou. */
+  take?: number;
+}
+
+/** Prioridade da música: nunca cede o lugar a um efeito, nem acaba com a tentativa. */
+export const AMBIENT = Infinity;
+
+const OPEN = 18000;
+/** Atraso e velocidade com que tudo se cala ou volta, sem estalidos. */
+const FADE = 0.03;
+
+/**
+ * Barramentos, espaço e limite de vozes. Só precisa de um contexto de áudio, por isso
+ * também corre num `OfflineAudioContext`, onde os sons se medem sem ouvidos.
+ *
+ *   mundo, música ─► filtro do tempo ─┐
+ *   jogador ──────────────────────────┴─► jogo ─► saída ─► compressor
+ *   interface ────────────────────────────────────┘
+ */
+export class Mixer {
+  readonly ctx: BaseAudioContext;
+  readonly random: () => number;
+  readonly buses: Record<Bus, GainNode>;
+  readonly #game: GainNode;
+  readonly #master: GainNode;
+  readonly #time: BiquadFilterNode;
+  readonly #bend: ConstantSourceNode;
+  readonly #noise: AudioBuffer;
+  readonly #played = new Map<EffectName, { at: number; take: number }>();
+  #voices: Voice[] = [];
+  /** Vozes cortadas a meio, à espera de se calarem. */
+  #leaving: Voice[] = [];
+
+  constructor(ctx: BaseAudioContext, random: () => number = Math.random) {
+    this.ctx = ctx;
+    this.random = random;
+    const { limiter, buses, space } = data;
+
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = limiter.threshold;
+    compressor.knee.value = limiter.knee;
+    compressor.ratio.value = limiter.ratio;
+    compressor.attack.value = limiter.attack;
+    compressor.release.value = limiter.release;
+    // O compressor dos browsers sobe o volume por conta própria; isto repõe-no.
+    compressor.connect(this.#gain(limiter.output, ctx.destination));
+    this.#master = this.#gain(1, compressor);
+    this.#game = this.#gain(1, this.#master);
+
+    this.#time = ctx.createBiquadFilter();
+    this.#time.frequency.value = OPEN;
+    this.#time.connect(this.#game);
+    this.#bend = ctx.createConstantSource();
+    this.#bend.offset.value = 0;
+    this.#bend.start();
+
+    this.buses = {
+      music: this.#gain(buses.music, this.#time),
+      world: this.#gain(buses.world, this.#time),
+      player: this.#gain(buses.player, this.#game),
+      ui: this.#gain(buses.ui, this.#master),
+    };
+
+    const reverb = ctx.createConvolver();
+    reverb.buffer = this.#echoes(space.seconds);
+    reverb.connect(this.#game);
+    this.#time.connect(this.#gain(space.world, reverb));
+    this.buses.player.connect(this.#gain(space.player, reverb));
+
+    this.#noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const samples = this.#noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = random() * 2 - 1;
+  }
+
+  get noise(): AudioBuffer {
+    return this.#noise;
+  }
+
+  get voiceCount(): number {
+    return this.#voices.length + this.#leaving.length;
+  }
+
+  /** Devolve `null` se o som não chegou a tocar: repetido, ou sem lugar para ele. */
+  play(name: EffectName, options: PlayOptions = {}): Voice | null {
+    const { bus, volume, vary, gap, priority } = data.effects[name];
+    const now = this.ctx.currentTime;
+    const last = this.#played.get(name) ?? { at: -Infinity, take: -1 };
+    // Dois sons iguais no mesmo instante só se somam em volume.
+    if (now - last.at < gap) return null;
+    const cents = (this.random() * 2 - 1) * vary;
+    const voice = this.voice(this.buses[bus as Bus], priority, {
+      volume: volume * (options.volume ?? 1) * (1 - this.random() * 0.12),
+      pan: options.pan,
+      pitch: 2 ** (cents / 1200),
+      bends: bus === 'world',
+    });
+    if (!voice) return null;
+    const take = last.take + 1;
+    this.#played.set(name, { at: now, take });
+    effects[name](voice, { take, ...options });
+    return voice;
+  }
+
+  /** Uma voz vazia, se houver lugar. Cheio, sai a menos importante; entre iguais, a mais velha. */
+  voice(
+    out: AudioNode,
+    priority: number,
+    { at = this.ctx.currentTime, volume = 1, pan = 0, pitch = 1, bends = true }:
+      { at?: number; volume?: number; pan?: number; pitch?: number; bends?: boolean } = {},
+  ): Voice | null {
+    this.sweep();
+    if (this.#voices.length >= data.maxVoices) {
+      const weakest = this.#voices.reduce((a, b) => (b.priority < a.priority ? b : a));
+      if (weakest.priority > priority) return null;
+      this.#voices.splice(this.#voices.indexOf(weakest), 1);
+      this.#dismiss(weakest);
+    }
+    const voice = new Voice({
+      ctx: this.ctx,
+      out,
+      noise: this.#noise,
+      bend: bends ? this.#bend : null,
+      random: this.random,
+      start: at,
+      volume,
+      pan: clamp(pan, -1, 1),
+      pitch,
+      priority,
+    });
+    this.#voices.push(voice);
+    return voice;
+  }
+
+  /** Solta as vozes que já acabaram. */
+  sweep(): void {
+    const now = this.ctx.currentTime;
+    const sounding = (voice: Voice): boolean => {
+      if (voice.end > now) return true;
+      voice.release();
+      return false;
+    };
+    this.#voices = this.#voices.filter(sounding);
+    this.#leaving = this.#leaving.filter(sounding);
+  }
+
+  /** O som de tudo o que não é Lucius afunda durante `seconds` e volta a abrir. */
+  sink(seconds: number): void {
+    const { cutoff, cents, fall, rise } = data.slow;
+    const now = this.ctx.currentTime;
+    const { frequency } = this.#time;
+    settle(frequency, now);
+    frequency.exponentialRampToValueAtTime(cutoff, now + fall);
+    frequency.setValueAtTime(cutoff, now + Math.max(fall, seconds));
+    frequency.exponentialRampToValueAtTime(OPEN, now + Math.max(fall, seconds) + rise);
+    const { offset } = this.#bend;
+    settle(offset, now);
+    offset.linearRampToValueAtTime(cents, now + fall);
+    offset.setValueAtTime(cents, now + Math.max(fall, seconds));
+    offset.linearRampToValueAtTime(0, now + Math.max(fall, seconds) + rise);
+  }
+
+  /** Outra tentativa: nada do que estava a soar passa para a seguinte. */
+  reset(): void {
+    const now = this.ctx.currentTime;
+    for (const voice of this.#voices) if (voice.priority < AMBIENT) this.#dismiss(voice, 0.12);
+    this.#voices = this.#voices.filter((voice) => voice.priority === AMBIENT);
+    settle(this.#time.frequency, now);
+    this.#time.frequency.exponentialRampToValueAtTime(OPEN, now + FADE);
+    settle(this.#bend.offset, now);
+    this.#bend.offset.linearRampToValueAtTime(0, now + FADE);
+  }
+
+  /** Abre ou fecha o jogo (em pausa só a interface se ouve) e a saída inteira. */
+  open(game: boolean, master: boolean): void {
+    this.#game.gain.setTargetAtTime(game ? 1 : 0, this.ctx.currentTime, FADE);
+    this.#master.gain.setTargetAtTime(master ? 1 : 0, this.ctx.currentTime, FADE);
+  }
+
+  #dismiss(voice: Voice, fade?: number): void {
+    voice.stop(this.ctx.currentTime, fade);
+    this.#leaving.push(voice);
+  }
+
+  #gain(value: number, to: AudioNode): GainNode {
+    const node = this.ctx.createGain();
+    node.gain.value = value;
+    node.connect(to);
+    return node;
+  }
+
+  /** Resposta de uma praça vazia: ruído que se apaga, com os agudos a morrer primeiro. */
+  #echoes(seconds: number): AudioBuffer {
+    const { ctx, random } = this;
+    const length = Math.round(ctx.sampleRate * seconds);
+    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const samples = buffer.getChannelData(channel);
+      let smooth = 0;
+      for (let i = 0; i < length; i++) {
+        const age = i / length;
+        smooth += (random() * 2 - 1 - smooth) * (0.75 * (1 - age) ** 2 + 0.05);
+        samples[i] = smooth * 10 ** (-3 * age) * Math.min(1, i / 200);
+      }
+    }
+    return buffer;
+  }
+}
+
+/** Fixa um parâmetro onde está agora, para lhe dar outro destino sem saltos. */
+function settle(param: AudioParam, now: number): void {
+  const { value } = param;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(value, now);
+}
