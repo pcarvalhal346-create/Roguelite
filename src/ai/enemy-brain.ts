@@ -56,7 +56,8 @@ const behaviours: Record<EnemyState, Behaviour> = {
       return;
     }
 
-    const mayAttack = world.attackers < world.zone.maxAttackers;
+    // Um guardião não espera pela sua vez.
+    const mayAttack = enemy.config.boss !== undefined || world.attackers < world.zone.maxAttackers;
     const attack = mayAttack && chooseAttack(enemy, world, gap);
     if (attack) return beginAttack(enemy, world, attack, toPlayer);
     if (enemy.config.keepAway !== undefined) return reposition(enemy, world, toPlayer, gap, dt);

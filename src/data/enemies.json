@@ -73,5 +73,117 @@
         "damage": 14
       }
     ]
+  },
+  "errant": {
+    "name": "Eco Errante",
+    "model": "errant",
+    "maxHealth": 54,
+    "radius": 0.5,
+    "height": 2.2,
+    "patrolSpeed": 1.8,
+    "chaseSpeed": 5.6,
+    "turnSpeed": 10,
+    "aggroRange": 10,
+    "reactionTime": 0.35,
+    "holdDistance": 5.5,
+    "keepAway": 3.5,
+    "dyingTime": 1.1,
+    "attacks": [
+      {
+        "id": "pounce",
+        "kind": "blink",
+        "minRange": 0,
+        "maxRange": 9,
+        "reach": 9,
+        "radius": 1.7,
+        "fuse": 0.62,
+        "windup": 0.45,
+        "trackFraction": 1,
+        "recover": 1.15,
+        "cooldown": 2.4,
+        "damage": 18
+      }
+    ]
+  },
+  "guardian": {
+    "name": "Guardião da Meia-Noite",
+    "model": "guardian",
+    "maxHealth": 860,
+    "radius": 1.1,
+    "height": 4.4,
+    "patrolSpeed": 1.5,
+    "chaseSpeed": 3.9,
+    "turnSpeed": 5,
+    "aggroRange": 40,
+    "reactionTime": 0.5,
+    "holdDistance": 4,
+    "dyingTime": 2.4,
+    "boss": { "title": "O sineiro que não deixou o dia acabar", "pace": 0.45, "turnsAt": 0.5, "turnTime": 1.8 },
+    "attacks": [
+      {
+        "id": "hours",
+        "kind": "chimes",
+        "pattern": "ring",
+        "phase": 2,
+        "minRange": 0,
+        "maxRange": 12,
+        "reach": 6,
+        "count": 12,
+        "every": 0.14,
+        "fuse": 0.95,
+        "radius": 1.9,
+        "ring": 5.6,
+        "windup": 0.8,
+        "trackFraction": 0.5,
+        "recover": 1.5,
+        "cooldown": 13,
+        "damage": 20
+      },
+      {
+        "id": "rush",
+        "kind": "charge",
+        "minRange": 5,
+        "maxRange": 13,
+        "reach": 14,
+        "width": 2.4,
+        "speed": 19,
+        "windup": 0.95,
+        "trackFraction": 0.7,
+        "recover": 1.1,
+        "cooldown": 7,
+        "damage": 26,
+        "wallStun": 2.4
+      },
+      {
+        "id": "chase",
+        "kind": "chimes",
+        "pattern": "chase",
+        "minRange": 3.5,
+        "maxRange": 14,
+        "reach": 14,
+        "count": 5,
+        "every": 0.42,
+        "fuse": 0.85,
+        "radius": 2,
+        "windup": 0.7,
+        "trackFraction": 0.5,
+        "recover": 1,
+        "cooldown": 8,
+        "damage": 18
+      },
+      {
+        "id": "hammer",
+        "kind": "cone",
+        "minRange": 0,
+        "maxRange": 3.6,
+        "reach": 4.6,
+        "angle": 130,
+        "windup": 0.85,
+        "trackFraction": 0.45,
+        "recover": 0.9,
+        "cooldown": 0.6,
+        "damage": 22
+      }
+    ]
   }
 }

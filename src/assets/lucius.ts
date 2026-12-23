@@ -1,7 +1,7 @@
 import {
   BoxGeometry, type Bone, type BufferGeometry, CylinderGeometry, IcosahedronGeometry, type SkinnedMesh, SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
-import { clamp, damp } from '../core/math.ts';
+import { angleDelta, clamp, damp, lerp, smoothstep } from '../core/math.ts';
 import { Cape } from './cape.ts';
 import { CharacterBlueprint, CharacterModel } from './character-model.ts';
 import { ellipse, faceDecal, lathe, part, type PartOptions, taperedTube, type Triple } from './geometry.ts';
@@ -221,6 +221,13 @@ export class LuciusRig implements CharacterRig {
   readonly #cape: Cape;
   readonly #b: Record<string, Bone>;
   #stride = 0;
+  /** 0 = passeio, 1 = corrida. */
+  #run = 0;
+  #lastSpeed = 0;
+  #lastYaw = 0;
+  /** Quanto está a travar (positivo) ou a arrancar (negativo), e quanto está a virar. */
+  #brake = 0;
+  #bank = 0;
   #time = 0;
   #castLeft = 0;
   #castArm: 'L' | 'R' = 'R';
@@ -284,19 +291,21 @@ export class LuciusRig implements CharacterRig {
     else if (pose.action === 'brace') this.#animateBrace(dt);
     else if (pose.action === 'land') this.#animateLanding(dt);
     else this.#animateMove(pose, dt);
-    const running = pose.action === 'move' ? pose.speed : 0;
-    const height = plantFeet((name) => this.#b[name]!, LEGS, 1 - 0.45 * running) + (Math.abs(Math.cos(this.#stride)) * 0.075 - 0.01) * running;
+    const moving = pose.action === 'move' ? pose.speed : 0;
+    const height = plantFeet((name) => this.#b[name]!, LEGS, 1 - 0.45 * this.#run) + this.#float(moving);
     hips.position.y += (height - hips.position.y) * damp(pose.action === 'dead' ? 9 : 34, dt);
 
     const breathe = Math.sin(this.#time * 1.9);
     if (pose.action === 'move') {
-      reach(spine, 0.02 * breathe + 0.04 * pose.speed, spine.rotation.y, 0, 14, dt);
-      // Queixo erguido: a câmara vê-o de cima e a cara tem de aparecer.
-      head.rotation.x = 0.03 * breathe - 0.16 - 0.14 * pose.speed;
-      head.rotation.y = -chest.rotation.y * 0.7 + Math.sin(this.#time * 0.6) * 0.08 * (1 - pose.speed);
+      reach(spine, 0.02 * breathe + 0.06 * this.#run - 0.05 * (1 - this.#run), spine.rotation.y, -hips.rotation.z * 0.9, 14, dt);
+      // Queixo erguido: a câmara vê-o de cima e a cara tem de aparecer. A cabeça não acompanha a ginga.
+      const lean = hips.rotation.x + spine.rotation.x + chest.rotation.x;
+      head.rotation.x = 0.03 * breathe - 0.18 - 0.75 * Math.max(0, lean);
+      head.rotation.y = -(chest.rotation.y + hips.rotation.y) * 0.8 + Math.sin(this.#time * 0.6) * 0.08 * (1 - pose.speed);
+      head.rotation.z = -(hips.rotation.z + spine.rotation.z + chest.rotation.z) * 0.7;
     }
     this.#express(pose.mood ?? 0, dt);
-    skirt.rotation.x = 0.06 + 0.3 * pose.speed * pose.forward + 0.05 * Math.sin(this.#stride * 2) * pose.speed;
+    skirt.rotation.x = 0.06 + (0.12 + 0.24 * this.#run) * pose.speed * pose.forward + 0.05 * Math.sin(this.#stride * 2) * pose.speed;
     hips.updateMatrixWorld();
     this.#cape.update(dt, SCALE);
     const { emissive, emissiveIntensity } = this.#model.material;
@@ -326,15 +335,40 @@ export class LuciusRig implements CharacterRig {
     });
   }
 
+  /** A corrida tem um instante no ar a cada passada; o passeio quase não sobe. */
+  #float(speed: number): number {
+    const air = Math.abs(Math.cos(this.#stride + 0.35)) ** 1.4;
+    return (air * (0.03 + 0.1 * this.#run) - 0.012) * speed;
+  }
+
+  /**
+   * Dois andares próprios. A passear vai direito e sereno, com uma mão atrás das costas. A correr
+   * solta-se: tronco para a frente, ombros a gingar e braços baixos, a ficarem para trás.
+   */
   #animateMove({ speed, forward }: CharacterPose, dt: number): void {
     const { hips, chest } = this.#b as Record<'hips' | 'chest', Bone>;
-    this.#stride += dt * 12.5 * speed * (forward < -0.2 ? -1 : 1);
+    this.#feelMotion(speed, dt);
+    const run = this.#run;
+    // O passo avança como um ponteiro: demora-se no ar e assenta de repente.
+    const tick = 1 + 0.32 * run * Math.sin(this.#stride * 2 + 0.6);
+    this.#stride += dt * 11.6 * speed ** 0.6 * tick * (forward < -0.2 ? -1 : 1);
     const breathe = Math.sin(this.#time * 1.9);
-    const idle = 1 - speed;
+    const idle = Math.max(0, 1 - speed * 4);
+    const walk = 1 - run;
+    // A passear, a passada é larga mesmo devagar: abranda-se a cadência, não o gesto.
+    const pace = lerp(Math.min(1, speed * 2.5), speed, run);
     const wave = [Math.sin(this.#stride), Math.sin(this.#stride + Math.PI)] as const;
     const lift = [Math.cos(this.#stride), Math.cos(this.#stride + Math.PI)] as const;
+    /** Os ombros chegam um pouco depois das ancas: é isso que dá a ginga. */
+    const late = Math.sin(this.#stride - 0.55);
 
-    reach(hips, 0.2 * speed * forward, wave[0] * 0.12 * speed, 0.02 * idle, 18, dt);
+    reach(
+      hips,
+      (0.3 * run * speed - 0.03 * walk) * forward - 0.42 * this.#brake,
+      wave[0] * (0.1 + 0.12 * run) * speed,
+      (0.035 * walk + 0.085 * run) * lift[0] * speed + 0.03 * idle - this.#bank,
+      18, dt,
+    );
 
     const cast = this.#castLeft ** 1.4;
     const casting = this.#castArm === 'L' ? 0 : 1;
@@ -343,18 +377,51 @@ export class LuciusRig implements CharacterRig {
       if (this.#castLeft > 0.05 && this.#castBoth) return [[-1.75 * Math.min(1, cast * 2.2), side * -0.12, side * 0.42], -0.12];
       if (this.#castLeft > 0.05 && i === casting) return [[-1.62 * Math.min(1, cast * 2.2), 0, side * 0.06], -0.06];
       if (this.#castLeft > 0.05) return [[0.5 * cast - 0.1, 0, side * 0.35], -0.9 * cast - 0.2];
-      const swing = wave[i ? 0 : 1] * speed;
-      return [[swing * 0.85 + 0.06 * idle, 0, side * (0.13 + 0.05 * speed + 0.015 * breathe)], -0.18 - 1.15 * speed - swing * 0.35];
+      const swing = Math.sin(this.#stride + (i ? 0 : Math.PI) - 0.45) * pace;
+      const sway = 0.015 * breathe;
+      // A mão esquerda descansa atrás das costas; a direita acompanha o passo sem pressa.
+      const calm: [Triple, number] = i === 0
+        ? [[0.62, -0.5, 0.2 + sway], -1.15]
+        : [[swing * 0.42 - 0.03, 0, -0.13 - sway], -0.24 - 0.12 * Math.abs(swing)];
+      const loose: [Triple, number] = [[0.52 + swing * 0.62, 0, side * (0.36 + 0.07 * wave[i])], -0.42 - 0.3 * Math.max(0, -swing)];
+      return [
+        [lerp(calm[0][0], loose[0][0], run), lerp(calm[0][1], loose[0][1], run), lerp(calm[0][2], loose[0][2], run)],
+        lerp(calm[1], loose[1], run),
+      ];
     });
     const leg = ([0, 1] as const).map((i): [Triple, number] => {
       const side = i === 0 ? 1 : -1;
+      const reachOut = 0.52 * walk + 0.98 * run;
+      const kick = Math.max(0, lift[i]);
       return [
-        [-wave[i] * 0.88 * speed + (i ? 0.04 : -0.06) * idle, side * 0.14 * idle, side * 0.045],
-        (0.2 + Math.max(0, lift[i]) * 1.35) * speed + (i ? 0.06 : 0.1) * idle,
+        [
+          -wave[i] * reachOut * pace - 0.2 * run * speed * forward + (i ? 0.05 : -0.1) * idle - 0.5 * Math.max(0, this.#brake) * (i ? 0.3 : 1),
+          side * 0.16 * idle,
+          side * 0.05 + 0.6 * this.#bank,
+        ],
+        (0.1 + 0.12 * run + kick * (0.62 * walk + 1.6 * run)) * pace + (i ? 0.05 : 0.14) * idle + 0.4 * Math.max(0, this.#brake),
       ];
     });
     this.#limbs(this.#castLeft > 0.05 ? 42 : 30, dt, arm, leg);
-    reach(chest, 0, (this.#castBoth ? 0 : casting ? 0.5 : -0.5) * cast - wave[0] * 0.2 * speed, 0, 30, dt);
+    reach(
+      chest,
+      -0.05 * walk,
+      (this.#castBoth ? 0 : casting ? 0.5 : -0.5) * cast - late * (0.13 + 0.25 * run) * speed + 0.12 * idle,
+      -late * 0.1 * run * speed,
+      30, dt,
+    );
+  }
+
+  /** O corpo sente o que faz: inclina-se nas curvas, atira-se ao arrancar e trava com os calcanhares. */
+  #feelMotion(speed: number, dt: number): void {
+    const yaw = this.root.rotation.y;
+    const turning = angleDelta(this.#lastYaw, yaw) / Math.max(dt, 1e-3);
+    const rushing = (speed - this.#lastSpeed) / Math.max(dt, 1e-3);
+    this.#lastYaw = yaw;
+    this.#lastSpeed = speed;
+    this.#run += (smoothstep((speed - 0.42) / 0.36) - this.#run) * damp(9, dt);
+    this.#brake += (clamp(-rushing * 0.11, -0.45, 0.6) - this.#brake) * damp(11, dt);
+    this.#bank += (clamp(turning * 0.045, -0.24, 0.24) * speed - this.#bank) * damp(9, dt);
   }
 
   /** Um passo rasante, inclinado para a frente, com os braços para trás. */

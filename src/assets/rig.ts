@@ -3,7 +3,7 @@ import { damp } from '../core/math.ts';
 
 /** O que uma personagem está a fazer, em termos que qualquer modelo consegue animar. */
 export interface CharacterPose {
-  action: 'move' | 'dodge' | 'windup' | 'strike' | 'recover' | 'stunned' | 'dead' | 'raise' | 'brace' | 'land';
+  action: 'move' | 'dodge' | 'windup' | 'strike' | 'recover' | 'stunned' | 'dead' | 'raise' | 'brace' | 'land' | 'turning';
   /** Qual o ataque, quando a ação é um ataque. */
   attackId?: string;
   /** Fração cumprida da ação, 0 a 1. */
@@ -12,6 +12,8 @@ export interface CharacterPose {
   speed: number;
   /** Direção do movimento em relação à frente: 1 = em frente, -1 = às arrecuas. */
   forward: number;
+  /** Fase do combate, nos guardiões. */
+  phase?: number;
   /** De 0, sereno, a 1, grave. Só se nota de perto. */
   mood?: number;
 }

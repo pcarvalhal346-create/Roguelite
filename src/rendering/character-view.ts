@@ -49,18 +49,20 @@ export function playerPose(player: Player): CharacterPose {
 }
 
 export function enemyPose(enemy: Enemy): CharacterPose {
-  const move = movement(enemy.velocity, enemy.facing, enemy.config.chaseSpeed);
+  const move = { ...movement(enemy.velocity, enemy.facing, enemy.config.chaseSpeed), phase: enemy.phase };
   const { attack } = enemy;
   if (attack) {
     const { windup, recover, reach } = attack.config;
+    const tolling = attack.config.kind === 'chimes' ? attack.time / (attack.config.count * attack.config.every) : attack.travelled / reach;
     const progress = {
       windup: attack.time / windup,
-      strike: attack.travelled / reach,
+      strike: tolling,
       recover: attack.time / recover,
     }[attack.phase];
     return { ...move, action: attack.phase, attackId: attack.config.id, progress: clamp(progress, 0, 1) };
   }
   if (enemy.state === 'dead') return { ...move, action: 'dead', progress: clamp(enemy.stateTime / enemy.config.dyingTime, 0, 1) };
+  if (enemy.state === 'turning') return { ...move, action: 'turning', progress: clamp(enemy.stateTime / enemy.config.boss!.turnTime, 0, 1) };
   if (enemy.state === 'stunned') return { ...move, action: 'stunned', progress: 0 };
   return { ...move, action: 'move', progress: 0 };
 }

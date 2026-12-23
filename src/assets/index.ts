@@ -1,4 +1,6 @@
 import { ArcherRig } from './archer.ts';
+import { ErrantRig } from './errant.ts';
+import { GuardianRig } from './guardian.ts';
 import { LuciusRig } from './lucius.ts';
 import type { CharacterRig } from './rig.ts';
 import { WarriorRig } from './warrior.ts';
@@ -8,6 +10,8 @@ const CHARACTERS: Record<string, () => CharacterRig> = {
   lucius: () => new LuciusRig(),
   warrior: () => new WarriorRig(),
   archer: () => new ArcherRig(),
+  errant: () => new ErrantRig(),
+  guardian: () => new GuardianRig(),
 };
 
 export function createCharacter(name: string): CharacterRig {
