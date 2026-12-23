@@ -5,36 +5,11 @@
  */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { build, preview } from 'vite';
 import { gameConfig } from '../../src/config/index.ts';
+import { close, inject, open, SHOTS, state } from './browser.ts';
+import type { Level } from './listen.ts';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
-const SHOTS = 'test-results';
 mkdirSync(SHOTS, { recursive: true });
-
-const server = await preview({ preview: { port: 4199, strictPort: true }, logLevel: 'error' });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-
-async function open(width: number, height: number): Promise<{ page: any; problems: string[] }> {
-  const page = await browser.newPage({ viewport: { width, height } });
-  const problems: string[] = [];
-  page.on('pageerror', (e: Error) => problems.push(e.message));
-  page.on('console', (m: any) => {
-    // Aviso do desenho por software ao tirar imagens; não vem do jogo.
-    if (['error', 'warning'].includes(m.type()) && !m.text().includes('GPU stall')) problems.push(m.text());
-  });
-  await page.goto('http://localhost:4199/?debug');
-  await page.getByRole('button', { name: 'Começar' }).click();
-  return { page, problems };
-}
-
-const state = (page: any): Promise<any> =>
-  page.evaluate(() => {
-    const { world, mode } = (window as any).lucius;
-    const { player, stats, phase, enemies } = world;
-    return { mode, phase, stats: { ...stats }, health: player.health, pos: { ...player.pos }, enemies: enemies.length };
-  });
 
 /** Menus e controlos básicos, com o rato e o teclado do Playwright. */
 async function menus(): Promise<void> {
@@ -56,11 +31,24 @@ async function menus(): Promise<void> {
   const goal = { x: 3, z: 0.5 };
   const { x, y } = await page.evaluate((g: any) => (window as any).lucius.view.camera.worldToScreen(g, 0), goal);
   await page.mouse.click(x, y, { button: 'right' });
-  await page.waitForFunction(() => (window as any).lucius.world.player.moveTarget === null, null, { timeout: 8000 });
-  const { pos } = await state(page);
-  assert.ok(Math.hypot(pos.x - goal.x, pos.z - goal.z) < 0.7, `parou em ${JSON.stringify(pos)}`);
+  await page.waitForFunction(
+    (g: any) => {
+      const { player } = (window as any).lucius.world;
+      return player.moveTarget === null && Math.hypot(player.pos.x - g.x, player.pos.z - g.z) < 0.7;
+    },
+    goal,
+    { timeout: 10000 },
+  );
 
-  await page.evaluate(() => (window as any).lucius.world.hurtPlayer(1e6));
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => (window as any).lucius.world.player.rewindCooldown > 0, null, { timeout: 4000 });
+
+  await page.evaluate(() => {
+    const { world } = (window as any).lucius;
+    // O Rewind protege por instantes; este golpe é para acertar.
+    world.player.invulnerableLeft = 0;
+    world.hurtPlayer(1e6);
+  });
   await page.getByRole('button', { name: 'Tentar de novo' }).waitFor();
   await page.screenshot({ path: `${SHOTS}/derrota.png` });
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
@@ -69,47 +57,150 @@ async function menus(): Promise<void> {
   assert.equal(fresh.enemies, gameConfig.zone.enemies.length);
   await page.close();
   assert.deepEqual(problems, []);
-  console.log('✓ menus, pausa, foco, movimento por clique, derrota e recomeço');
+  console.log('✓ menus, pausa, foco, movimento por clique, Rewind, derrota e recomeço');
+}
+
+/** Toques verdadeiros, pelo sistema de entrada do browser, com vários dedos ao mesmo tempo. */
+async function phone(width: number, height: number): Promise<void> {
+  const { page, problems } = await open(width, height, true);
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: string, ...points: [id: number, x: number, y: number][]) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
+  const centre = async (role: string): Promise<[number, number]> => {
+    const box = await page.locator(`[data-touch=${role}]`).boundingBox();
+    assert.ok(Math.min(box.width, box.height) >= 56, `${role} é pequeno demais para um dedo`);
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `${role} fora do ecrã`);
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const stick: [number, number, number] = [1, width * 0.2, height * 0.72 - 50];
+  const start = await state(page);
+  await touch('touchStart', [1, width * 0.2, height * 0.72]);
+  await touch('touchMove', stick);
+  await page.waitForTimeout(700);
+  const walked = await state(page);
+  assert.ok(Math.hypot(walked.pos.x - start.pos.x, walked.pos.z - start.pos.z) > 1, 'o manípulo move Lucius');
+
+  await touch('touchStart', stick, [2, ...(await centre('attack'))]);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/telemovel-${width}x${height}.png` });
+  assert.ok((await state(page)).stats.shots > 0, 'ataca enquanto anda');
+  await touch('touchEnd', stick);
+  await touch('touchStart', stick, [3, ...(await centre('rewind'))]);
+  await page.waitForTimeout(200);
+  assert.ok((await state(page)).rewindCooldown > 0, 'o botão usa o Rewind');
+  await touch('touchEnd');
+  await touch('touchStart', [4, ...(await centre('pause'))]);
+  await touch('touchEnd');
+  assert.equal((await state(page)).mode, 'paused');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/telemovel-pausa-${width}x${height}.png` });
+  // Nada fica fora do ecrã nem precisa de deslocar a página para se chegar aos botões.
+  for (const button of await page.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    if (box) assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+  }
+  await page.getByRole('button', { name: 'Continuar' }).tap();
+  assert.equal((await state(page)).mode, 'playing');
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ telemóvel de ${width}×${height}: manípulo, ataque, Rewind e pausa com vários dedos`);
+}
+
+/** O som começa com o primeiro clique, cala-se quando deve e lembra-se da escolha. */
+async function soundSwitch(): Promise<void> {
+  const { page, problems } = await open(640, 360);
+  const audio = async (expected: string) =>
+    page.waitForFunction((s: string) => (window as any).audio.context?.state === s, expected, { timeout: 10000 });
+  await audio('running');
+  await page.keyboard.press('Escape');
+  await audio('suspended');
+  await page.keyboard.press('Escape');
+  await audio('running');
+  await page.keyboard.press('m');
+  await audio('suspended');
+  await page.reload();
+  assert.equal(await page.getByRole('button', { name: 'Som desligado' }).count(), 1, 'lembra-se de que o som estava desligado');
+  await page.getByRole('button', { name: 'Som desligado' }).click();
+  await audio('running');
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log('✓ som: começa com um clique, cala-se em pausa e com M, e lembra-se da escolha');
+}
+
+/** Mede todos os sons: têm de se ouvir, de não distorcer e de respeitar a mistura. */
+async function soundLevels(): Promise<void> {
+  const { page, problems } = await open(320, 180);
+  await inject(page, 'tests/e2e/listen.ts', 'listen');
+  const levels: Record<string, Level> = await page.evaluate(() => (window as any).listen.listen());
+  if (process.argv.includes('--som')) {
+    console.table(
+      Object.fromEntries(
+        Object.entries(levels).map(([name, l]) => [
+          name,
+          { pico: l.peak.toFixed(2), 'volume (dB)': l.loud.toFixed(1), 'duração (s)': l.length.toFixed(2) },
+        ]),
+      ),
+    );
+  }
+  for (const [name, { peak, loud, broken }] of Object.entries(levels)) {
+    assert.ok(!broken, `${name}: valores impossíveis`);
+    assert.ok(peak < 0.9, `${name} quase distorce: ${peak}`);
+    assert.ok(loud > -40 && loud < -14, `${name} fora da mistura: ${loud} dB`);
+  }
+  const music = levels['música em combate']!.loud;
+  for (const warning of ['slashWindup', 'lungeWindup', 'bowDraw', 'hurt']) {
+    assert.ok(levels[warning]!.loud > music + 3, `${warning} perde-se na música`);
+  }
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ ${Object.keys(levels).length} sons medidos, sem distorção e com os avisos por cima da música`);
 }
 
 /** Uma partida inteira, do título ao ecrã de vitória. */
-async function fullRun(skill: string, seed: number): Promise<void> {
-  const { output } = [
-    await build({
-      configFile: false,
-      logLevel: 'error',
-      build: { write: false, lib: { entry: 'tests/e2e/driver.ts', formats: ['iife'], name: 'driver' } },
-    }),
-  ].flat()[0] as { output: { code: string }[] };
-  const { page, problems } = await open(800, 450);
-  await page.addScriptTag({ content: output[0]!.code });
+async function fullRun(skill: string, seed: number, width: number, height: number, touch = false): Promise<void> {
+  const { page, problems } = await open(width, height, touch);
+  await inject(page, 'tests/e2e/driver.ts', 'driver');
   await page.evaluate(
     ([s, n]: [string, number]) => void (window as any).driver.drive((window as any).lucius, s, n),
     [skill, seed],
   );
+  const folder = `${SHOTS}/${touch ? 'toque' : 'rato'}`;
+  mkdirSync(folder, { recursive: true });
   let result = await state(page);
+  let mostNodes = 0;
   for (let i = 0; result.phase === 'playing' && result.stats.time < 120; i++) {
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: `${SHOTS}/jogo-${String(i).padStart(2, '0')}.png` });
+    await page.screenshot({ path: `${folder}/jogo-${String(i).padStart(2, '0')}.png` });
     result = await state(page);
+    mostNodes = Math.max(mostNodes, result.audioNodes);
   }
   const { stats } = result;
   console.log(
     `  ${skill}: ${result.phase} em ${stats.time.toFixed(0)} s, dano sofrido ${stats.damageTaken}, ` +
-      `${stats.hits}/${stats.shots} tiros certeiros, ${stats.evaded} golpes evitados`,
+      `${stats.hits}/${stats.shots} tiros certeiros, ${stats.evaded} golpes evitados, no máximo ${mostNodes} nós de áudio`,
   );
-  assert.equal(result.phase, 'won', 'um bom jogador acaba a zona com rato e teclado');
+  assert.equal(result.phase, 'won', 'um bom jogador acaba a zona');
   await page.getByRole('button', { name: 'Jogar outra vez' }).waitFor();
   await page.waitForTimeout(500);
-  await page.screenshot({ path: `${SHOTS}/vitoria.png` });
+  await page.screenshot({ path: `${folder}/vitoria.png` });
+  // Passado o fim da partida só resta a música: se os nós se acumulassem, via-se aqui.
+  await page.waitForTimeout(3500);
+  const left = (await state(page)).audioNodes;
+  assert.ok(left < 200, `ficaram ${left} nós de áudio ligados`);
+  await page.close();
   assert.deepEqual(problems, []);
-  console.log('✓ zona completa jogada do início ao fim, sem erros na consola');
+  console.log(`✓ zona completa jogada com ${touch ? 'os dedos' : 'rato e teclado'}, sem erros na consola`);
 }
 
+/** `npm run test:e2e curtos` ou `partidas` corre só essa metade. */
+const only = process.argv[2];
 try {
-  await menus();
-  await fullRun('experiente', 3);
+  // Poucas páginas de cada vez: sem placa gráfica, mais do que isto e o jogo passa a câmara lenta.
+  if (only !== 'partidas') {
+    await Promise.all([menus(), phone(667, 375), phone(390, 844)]);
+    await Promise.all([soundSwitch(), soundLevels()]);
+  }
+  if (only !== 'curtos') await Promise.all([fullRun('experiente', 3, 640, 360), fullRun('telemóvel', 5, 568, 320, true)]);
 } finally {
-  await browser.close();
-  await server.close();
+  await close();
 }
