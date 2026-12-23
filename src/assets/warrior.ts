@@ -13,6 +13,9 @@ const DARK = 0x54567d;
 const CLOTH = 0xa8405a;
 const BLADE = 0xeef1fa;
 
+/** Ângulo do braço em que a ponta da espada roça o chão sem o atravessar. */
+const SWORD_REST = -0.8;
+
 /** Guarda Esquecido provisório: armadura oca, espada larga e um ombro que se está a desfazer. */
 export class WarriorRig extends ProceduralRig {
   readonly #body: Group;
@@ -137,7 +140,7 @@ export class WarriorRig extends ProceduralRig {
       lift = -0.16 * smoothstep(pose.progress * 2);
       reach(this.#body, 0.3, 0, 0, 14, dt);
       reach(this.#torso, 0.15, -0.55, 0, 14, dt);
-      reach(this.#sword, -0.75, 0.4, 0.15, 14, dt);
+      reach(this.#sword, -1.3, 0.4, 0.15, 14, dt);
       reach(this.#shield, -1.2, 0, 0, 14, dt);
       this.#legs[0].rotation.x = -0.7;
       this.#legs[1].rotation.x = 0.6;
@@ -153,17 +156,17 @@ export class WarriorRig extends ProceduralRig {
       const slash = pose.attackId === 'slash' ? 1 : 0;
       reach(this.#body, 0.2 * (1 - back), 0, 0, 24, dt);
       reach(this.#torso, 0.2 * (1 - back), 0.95 * slash * (1 - back), 0, 34, dt);
-      reach(this.#sword, -0.85 * (1 - back) - 0.15, 0, -0.3 * slash * (1 - back), 38, dt);
+      reach(this.#sword, SWORD_REST - 0.45 * (1 - back), 0, -0.3 * slash * (1 - back), 38, dt);
       reach(this.#shield, 0, 0, 0, 10, dt);
     } else if (action === 'stunned') {
       reach(this.#body, 0.22, 0, Math.sin(this.#time * 5) * 0.09, 14, dt);
       reach(this.#torso, 0.25, 0, 0, 12, dt);
-      reach(this.#sword, 0.1, 0, 0.1, 12, dt);
+      reach(this.#sword, SWORD_REST - 0.55, 0, 0.1, 12, dt);
       reach(this.#shield, 0.15, 0, 0, 12, dt);
     } else {
       reach(this.#body, 0.16 * speed, 0, 0, 12, dt);
       reach(this.#torso, 0.02 * settle, swing * 0.14, 0, 14, dt);
-      reach(this.#sword, -0.25 - swing * 0.3, 0, 0.1, 14, dt);
+      reach(this.#sword, SWORD_REST - 0.2 * speed - swing * 0.12, 0, 0.1, 14, dt);
       reach(this.#shield, -0.45 + swing * 0.35, 0, -0.06, 14, dt);
     }
     this.#head.rotation.x = action === 'stunned' ? 0.45 : settle * 0.03;

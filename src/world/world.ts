@@ -35,6 +35,7 @@ export interface RunStats {
   shots: number;
   hits: number;
   damageTaken: number;
+  /** Golpes inimigos que chegaram ao fim sem acertar. */
   evaded: number;
 }
 
@@ -100,15 +101,13 @@ export class World {
     this.stats.shots++;
   }
 
-  hurtPlayer(amount: number): void {
+  /** Devolve se o golpe fez dano. */
+  hurtPlayer(amount: number): boolean {
     const { player } = this;
-    if (!player.alive) return;
+    if (!player.alive) return false;
     if (!player.hurt(amount)) {
-      if (player.evading) {
-        this.stats.evaded++;
-        this.events.emit('playerEvaded', undefined);
-      }
-      return;
+      if (player.evading) this.events.emit('playerEvaded', undefined);
+      return false;
     }
     this.stats.damageTaken += amount;
     this.events.emit('playerHurt', { amount });
@@ -116,6 +115,7 @@ export class World {
       this.phase = 'lost';
       this.events.emit('playerDied', undefined);
     }
+    return true;
   }
 
   hurtEnemy(enemy: Enemy, amount: number, dir: Vec2, knockback: number): void {

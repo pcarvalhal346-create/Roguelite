@@ -98,21 +98,25 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
 
     if (cfg.kind === 'cone') {
       if (circleInCone(enemy.pos, attack.dir, cfg.reach, cfg.angle, player.pos, player.config.radius)) {
-        world.hurtPlayer(cfg.damage);
+        attack.landed = world.hurtPlayer(cfg.damage);
       }
-      beginRecovery(enemy);
+      beginRecovery(enemy, world);
       return;
     }
 
     const travel = Math.min(cfg.speed * dt, cfg.reach - attack.travelled);
     const progress = world.terrain.move(enemy.pos, scale(attack.dir, travel), enemy.config.radius);
     attack.travelled += travel;
-    if (!attack.landed && distance(enemy.pos, player.pos) < cfg.width / 2 + player.config.radius) {
-      attack.landed = true;
-      world.hurtPlayer(cfg.damage);
+    if (!attack.touched && distance(enemy.pos, player.pos) < cfg.width / 2 + player.config.radius) {
+      attack.touched = true;
+      attack.landed = world.hurtPlayer(cfg.damage);
     }
-    if (progress < CRASH_PROGRESS) world.stunEnemy(enemy, cfg.wallStun);
-    else if (attack.travelled >= cfg.reach - 1e-6) beginRecovery(enemy);
+    if (progress < CRASH_PROGRESS) {
+      if (!attack.landed) world.stats.evaded++;
+      world.stunEnemy(enemy, cfg.wallStun);
+    } else if (attack.travelled >= cfg.reach - 1e-6) {
+      beginRecovery(enemy, world);
+    }
   },
 
   recover(enemy) {
@@ -149,13 +153,15 @@ function beginAttack(enemy: Enemy, world: World, config: AttackConfig, dir: Vec2
     origin: copy(vec(), enemy.pos),
     dir: copy(vec(), dir),
     travelled: 0,
+    touched: false,
     landed: false,
   };
   world.events.emit('enemyWindup', { enemy, attack: config });
 }
 
-function beginRecovery(enemy: Enemy): void {
+function beginRecovery(enemy: Enemy, world: World): void {
   const attack = enemy.attack!;
+  if (!attack.landed) world.stats.evaded++;
   attack.phase = 'recover';
   attack.time = 0;
   enemy.cooldowns.set(attack.config.id, attack.config.cooldown + attack.config.recover);

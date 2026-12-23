@@ -12,6 +12,9 @@ export interface ActiveAttack {
   origin: Vec2;
   dir: Vec2;
   travelled: number;
+  /** Já tocou em Lucius? Cada golpe só conta uma vez. */
+  touched: boolean;
+  /** Fez mesmo dano? */
   landed: boolean;
 }
 

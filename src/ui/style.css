@@ -175,7 +175,7 @@ button {
 }
 button:first-child { color: #241c3d; background: var(--gold); box-shadow: none; }
 button:hover { filter: brightness(1.12); }
-button:focus-visible { outline: 3px solid var(--time); outline-offset: 3px; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 dl { margin: 0; display: grid; gap: 7px; }
 dl div { display: grid; grid-template-columns: 8.4em 1fr; }
 dt { color: var(--gold); }
@@ -185,6 +185,9 @@ dd { margin: 0; }
 .screen .notice { color: #ffb99c; }
 
 @media (max-height: 620px) {
+  .vitals { scale: 0.74; transform-origin: bottom; bottom: 14px; }
+  .objective { top: 10px; }
+  .objective p { margin-bottom: 4px; font-size: 17px; }
   .actions { margin: 18px 0; }
   .screen.title h1 { font-size: 72px; }
 }

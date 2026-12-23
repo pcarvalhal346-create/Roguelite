@@ -1,5 +1,5 @@
 import {
-  Color, GreaterDepth, Group, KeepStencilOp, Mesh, MeshBasicMaterial, MeshLambertMaterial, NotEqualStencilFunc,
+  Color, GreaterDepth, Group, KeepStencilOp, type Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, NotEqualStencilFunc,
   type Object3D, ReplaceStencilOp,
 } from 'three';
 import { damp } from '../core/math.ts';
@@ -28,6 +28,8 @@ export interface CharacterRig {
   cast?(): void;
   /** Clarão ao receber dano. */
   flash(color: number): void;
+  /** Tira o modelo da cena e liberta a memória da placa gráfica. */
+  dispose(): void;
 }
 
 const STENCIL_CHARACTER = 1;
@@ -43,6 +45,15 @@ export abstract class ProceduralRig implements CharacterRig {
   flash(color: number): void {
     this.#flash = 1;
     this.material.emissive.set(color);
+  }
+
+  dispose(): void {
+    this.root.removeFromParent();
+    this.root.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      o.geometry.dispose();
+      (o.material as Material).dispose();
+    });
   }
 
   protected updateFlash(dt: number): void {

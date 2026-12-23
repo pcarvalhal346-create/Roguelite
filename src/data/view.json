@@ -2,7 +2,7 @@
   "camera": {
     "yaw": 45,
     "pitch": 44,
-    "halfHeight": 8.4,
+    "halfHeight": 7.8,
     "minHalfWidth": 9.5,
     "follow": 9,
     "aimLookAhead": 0.13,

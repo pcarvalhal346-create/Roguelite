@@ -47,6 +47,7 @@ test('sair da área durante a preparação evita o golpe', () => {
   run(world, 0.3);
   run(world, 0.5, intent({ moveTo: vec(0, 6) }));
   assert.equal(world.stats.damageTaken, 0);
+  assert.equal(world.stats.evaded, 1);
 });
 
 test('uma investida contra um pilar deixa o guarda atordoado', () => {

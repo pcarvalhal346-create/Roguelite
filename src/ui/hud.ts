@@ -66,7 +66,7 @@ export class Hud {
 
     const fallen = world.enemyTotal - world.enemiesLeft;
     [...this.#pips.children].forEach((pip, i) => pip.classList.toggle('out', i < fallen));
-    const goal = world.cleared ? 'A Fratura abriu-se. Atravessa-a.' : 'Segue a rua até à Fratura';
+    const goal = world.cleared ? 'A Fratura abriu-se. Atravessa-a.' : 'Derrota os guardas e chega à Fratura';
     if (this.#goal.textContent !== goal) this.#goal.textContent = goal;
   }
 }

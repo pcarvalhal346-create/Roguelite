@@ -59,9 +59,9 @@ export class GameView {
     this.#world = world;
     this.#effects.clear();
     this.#telegraphs.clear();
-    for (const { rig } of this.#enemies.values()) rig.root.removeFromParent();
+    for (const { rig } of this.#enemies.values()) rig.dispose();
     this.#enemies.clear();
-    this.#player?.rig.root.removeFromParent();
+    this.#player?.rig.dispose();
     this.#player = this.#spawn('lucius', world.player.facing);
     for (const enemy of world.enemies) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing));
     this.#zone.reset();
@@ -96,7 +96,7 @@ export class GameView {
     const present = new Set(this.#world.enemies);
     for (const [enemy, character] of this.#enemies) {
       if (!present.has(enemy)) {
-        character.rig.root.removeFromParent();
+        character.rig.dispose();
         this.#enemies.delete(enemy);
         continue;
       }

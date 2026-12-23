@@ -44,9 +44,11 @@ test('a esquiva gasta mana, evita o golpe e falha sem mana', () => {
   const world = arena();
   run(world, 0.1, intent({ dodge: true }));
   assert.ok(world.player.mana < 100);
-  world.hurtPlayer(20);
+  let evaded = 0;
+  world.events.on('playerEvaded', () => evaded++);
+  assert.equal(world.hurtPlayer(20), false);
   assert.equal(world.player.health, 100);
-  assert.equal(world.stats.evaded, 1);
+  assert.equal(evaded, 1);
 
   let denied = 0;
   world.events.on('manaDenied', () => denied++);
