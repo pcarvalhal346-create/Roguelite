@@ -13,12 +13,16 @@ export interface Desk {
   progress: Progress;
   /** Pode-se partir daqui? A meio de um combate, ou de uma descida, não. */
   settled: boolean;
+  /** Ninguém o está a atacar. */
+  calm: boolean;
   travel(place: Place, floor: number, paradoxes: string[]): void;
   /** Subiu-se um degrau na casa de alguém: fecha-se o caderno para o ver. */
   works(who: string): void;
   /** Algo mudou: refaz Lucius, guarda, e volta a desenhar. */
   changed(sound: FolioSound): void;
   refuse(): void;
+  /** A janela mudou de sítio, ou do que mostra. */
+  look(): void;
 }
 
 export type FolioSound = 'page' | 'node' | 'equip' | 'craft' | 'denied' | 'select';

@@ -192,7 +192,7 @@ test('com Don’t Stop, cada um que cai acrescenta tempo', () => {
   assert.ok(world.player.quickLeft > left + 1);
 });
 
-test('no Quiet Room as flechas não entram, os golpes doem metade, e recupera-se', () => {
+test('no Quiet Room as flechas não entram, os golpes doem menos de metade, e recupera-se', () => {
   const world = practice('room', null);
   world.player.health = 50;
   const twin = practice('room', null);
@@ -200,7 +200,7 @@ test('no Quiet Room as flechas não entram, os golpes doem metade, e recupera-se
   world.hurtPlayer(40);
   twin.hurtPlayer(40);
   const [inside, outside] = [50 - world.player.health, twin.player.config.maxHealth - twin.player.health];
-  assert.ok(Math.abs(inside - outside / 2) <= 1.5, `${inside} contra ${outside}`);
+  assert.ok(Math.abs(inside - outside * world.player.abilities.room.ease) <= 1.5, `${inside} contra ${outside}`);
   const { health } = world.player;
   run(world, 3);
   assert.ok(world.player.health > health + 5);
@@ -301,11 +301,11 @@ test('Another Me dispara por ele, e não gasta o lugar de quem ficou para trás 
 test('The Wrong One chama os inimigos, e rebenta com eles à volta', () => {
   const world = practice('double', 'bait', [{ at: vec(5, -6) }, { at: vec(-5, -6) }], soft());
   const seen = count(world, 'playerHurt', 'doubleBurst');
-  cast(world, vec(0, -7), 3.5);
+  cast(world, vec(0, -7), 2.8);
   for (const enemy of world.enemies) assert.ok(distance(enemy.pos, vec(0, -7)) < 2.2, 'foram ter com o outro');
   run(world, 1.2);
   assert.deepEqual(seen, { playerHurt: 0, doubleBurst: 1 });
-  assert.ok(lost(world).every((n) => n >= 75));
+  assert.ok(lost(world).every((n) => n >= world.player.abilities.double.damage));
 });
 
 test('Tangle: o que dói a um dói aos outros, e a mais ninguém', () => {

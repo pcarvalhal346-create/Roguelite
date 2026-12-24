@@ -81,7 +81,11 @@ export class WorldLabels {
     });
     events.on('manaDrunk', ({ amount }) => amount > 0 && this.#say(`−${amount}`, 'mana', player.pos, 2.4, 0.9));
     events.on('enemyAlerted', ({ enemy }) => this.#say('!', 'alert', enemy.pos, enemy.config.height + 0.5, 0.7));
-    events.on('enemyStunned', ({ enemy }) => this.#say('Stunned', 'good', enemy.pos, enemy.config.height + 0.4, 1.1));
+    events.on('enemyStunned', ({ enemy }) => {
+      // Um grupo inteiro atordoado diz-se uma vez.
+      if (this.#labels.some(({ node, pos, left }) => node.textContent === 'Stunned' && left > 0.6 && distance(pos, enemy.pos) < 7)) return;
+      this.#say('Stunned', 'good', enemy.pos, enemy.config.height + 0.7, 1.1);
+    });
     events.on('playerHurt', ({ amount }) => this.#say(`-${amount}`, 'hurt', player.pos, 2, 0.8));
     events.on('perfectDodge', () => this.#say('Perfect Skip', 'perfect', player.pos, 2.3, 1.1));
     events.on('playerEvaded', () => world.slowLeft > 0 || this.#say('Evaded', 'good', player.pos, 2.1, 0.8));

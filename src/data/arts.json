@@ -94,7 +94,7 @@
         "text": "It costs health instead of mana. While it lasts, everything you do hits 25% harder.",
         "set": {
           "manaCost": 0,
-          "toll": 0.12,
+          "toll": 0.09,
           "force": 1.25
         }
       },
@@ -129,7 +129,7 @@
         "text": "Shorter. When it ends the glass breaks, with everyone still inside.",
         "set": {
           "duration": 2.2,
-          "breaks": 64
+          "breaks": 46
         }
       }
     }
@@ -252,10 +252,11 @@
         "name": "The Wrong One",
         "text": "He doesn’t throw. Everyone close goes after him instead, and when his time is up, he bursts.",
         "set": {
-          "bait": 7,
-          "duration": 4.5,
+          "bait": 5.5,
+          "duration": 3.4,
           "share": 0,
-          "damage": 75
+          "damage": 55,
+          "cooldown": 17
         }
       },
       "crowd": {
@@ -311,7 +312,7 @@
         "name": "Harvest",
         "text": "Everyone who falls in it makes it bigger, and makes it last.",
         "set": {
-          "grow": 0.45
+          "grow": 0.32
         }
       }
     }

@@ -516,8 +516,9 @@ export class LuciusFx {
     const { particles } = this.#fx;
     const end = add(from, scale(dir, reach));
     const force = again ? 0.7 : 1;
-    this.#fx.streak(from, end, CHEST, { core: WHITE, edge: GOLD, thread: BLUE, width: width * 1.5, force: 1.1 * force }, 0.42);
-    this.#fx.streak(add(from, scale(dir, 0.6)), end, 0.35, { core: PALE_GOLD, edge: BLUE, thread: GOLD, width: width * 0.9, force: 0.6 * force }, 0.6);
+    // Um rasto tem ponta e cauda: com dois, um de cada lado, a linha fica igual de ponta a ponta.
+    for (const [a, b] of [[from, end], [end, from]] as const) this.#fx.streak(a, b, CHEST, { core: WHITE, edge: PALE_GOLD, thread: BLUE, width: width * 1.05, force: 0.85 * force }, 0.42);
+    this.#fx.streak(add(from, scale(dir, 0.6)), end, 0.3, { core: WHITE, edge: BLUE, thread: GOLD, width: width * 0.8, force: 0.6 * force }, 0.6);
     this.#fx.flash(from, CHEST, PALE_GOLD, 1.9 * force, 0.14);
     this.#fx.flash(end, CHEST, WHITE, 1.4 * force, 0.18);
     this.#fx.light(add(from, scale(dir, reach / 2)), 1.6, GOLD, 7 * force, reach, 0.35);

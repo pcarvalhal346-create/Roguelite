@@ -36,6 +36,7 @@ import { Loot } from './loot.ts';
 import { Shrine } from './shrine.ts';
 import { PleaView } from './plea-view.ts';
 import { Belfry, Keepsake, PaperBird } from './tokens.ts';
+import { applyLook } from './looks.ts';
 import { ZoneView } from './zone-view.ts';
 
 /** Luz baixa, da frente-esquerda do ecrã: ilumina o lado das personagens que a câmara vê. */
@@ -57,7 +58,7 @@ const ELDER = hero.elite.scale;
 /** Desenha um `World`. Lê o estado e ouve os eventos; nunca altera nada na simulação. */
 export class GameView {
   readonly camera = new CameraRig();
-  readonly quality = new AdaptiveQuality(matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
+  readonly quality: AdaptiveQuality;
   readonly #renderer: WebGLRenderer;
   readonly #post: PostProcess;
   readonly #scene = new Scene();
@@ -112,17 +113,29 @@ export class GameView {
   #vanguard: Vanguard | null = null;
   /** Que corpo tem Lucius agora, e que corpo teria de mão dada. */
   #guise: Guise | undefined;
+  /** Quanta luz tem este palco, em relação ao que a zona pede. */
+  readonly #light: number;
   /** A mão já aqueceu. */
   warm = false;
   #world!: World;
   #time = 0;
   #size = { width: 1, height: 1, pixelRatio: 1 };
 
-  constructor(canvas: HTMLCanvasElement, world: World) {
-    this.#renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
-    this.#post = new PostProcess(this.#renderer);
-    this.#renderer.shadowMap.enabled = true;
-    this.#renderer.shadowMap.type = PCFShadowMap;
+  /** Num ecrã, ou por cima de outro jogo que já lá está: nesse caso partilham a placa gráfica, e desenha-se um de cada vez. */
+  constructor(on: HTMLCanvasElement | GameView, world: World, light = 1) {
+    this.#light = light;
+    if (on instanceof GameView) {
+      this.quality = on.quality;
+      this.#renderer = on.#renderer;
+      this.#post = on.#post;
+      this.#size = on.#size;
+    } else {
+      this.quality = new AdaptiveQuality(matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
+      this.#renderer = new WebGLRenderer({ canvas: on, antialias: false, depth: false, powerPreference: 'high-performance' });
+      this.#post = new PostProcess(this.#renderer);
+      this.#renderer.shadowMap.enabled = true;
+      this.#renderer.shadowMap.type = PCFShadowMap;
+    }
     this.#scene.background = new Color(PALETTE.mistDeep);
     this.#scene.add(this.#actors);
     this.#scene.add(this.#sky);
@@ -142,6 +155,13 @@ export class GameView {
 
   get cutscene(): Cutscene | null {
     return this.#cutscene;
+  }
+
+  /** Volta a ser este a desenhar: as cores do ar são de quem as pôs em último. */
+  wake(): void {
+    applyLook(this.#zone.look);
+    const { width, height, pixelRatio } = this.#size;
+    this.resize(width, height, pixelRatio);
   }
 
   /** Passa a filmar um guião em vez de seguir o jogador. */
@@ -179,10 +199,10 @@ export class GameView {
     this.#scene.add(this.#zone.root);
     const { sun, sky, colors } = this.#zone.look;
     this.#sun.color.set(sun.color);
-    this.#sun.intensity = sun.strength;
+    this.#sun.intensity = sun.strength * this.#light;
     this.#sky.color.set(sky.above);
     this.#sky.groundColor.set(sky.below);
-    this.#sky.intensity = sky.strength;
+    this.#sky.intensity = sky.strength * this.#light;
     (this.#scene.background as Color).set(colors.mistDeep);
   }
 

@@ -14,6 +14,7 @@ import type { EffectName } from './audio/mixer.ts';
 import type { Enemy } from './entities/enemy.ts';
 import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
+import { RehearsalView, type Showing } from './rendering/rehearsal-view.ts';
 import { bestTime, chaptersDone, complete, isOpen, loadProgress, newProgress, nextPlace, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
 import { ColdVoice } from './story/cold-voice.ts';
@@ -35,7 +36,7 @@ import type { StallInfo } from './ui/folio/stall.ts';
 import { Prompt } from './ui/prompt.ts';
 import { Talk } from './ui/talk.ts';
 import { Hud } from './ui/hud.ts';
-import { recollect } from './hero/arts.ts';
+import { lessonsEarned, recollect } from './hero/arts.ts';
 import { handHint, Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
 import { type Projector, WorldLabels } from './ui/world-labels.ts';
@@ -49,7 +50,7 @@ const DEFEAT_DELAY = 1.1;
 const ASIDE = 6.5;
 const VICTORY_DELAY = 0.35;
 /** Teclas do caderno. */
-const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyO: 'workshop', KeyN: 'atlas', KeyB: 'town' };
+const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyK: 'arts', KeyO: 'workshop', KeyN: 'atlas', KeyB: 'town' };
 
 /** Junta simulação, desenho, controlos e interface, e decide em que modo o jogo está. */
 export class Game {
@@ -64,6 +65,10 @@ export class Game {
   readonly #pad: TouchPad;
   readonly #screens: Screens;
   readonly #folio = new Folio();
+  /** A habilidade que se está a ver no caderno, e o palco dela, montado da primeira vez que faz falta. */
+  #showing: Showing | null = null;
+  #rehearsal: RehearsalView | null = null;
+  #opened = false;
   readonly #cinema = new Cinema();
   readonly #settings: Settings;
   readonly #loop: FixedLoop;
@@ -87,6 +92,9 @@ export class Game {
   #spoils: Spoils = {};
   /** Subiu de nível há pouco: o aviso espera pelo fim da cena ou do combate. */
   #grown = 0;
+  /** Um guardião ensinou-lhe qualquer coisa: diz-se um pouco depois de chegar ao sítio seguinte. */
+  #lesson = false;
+  #taughtIn = 0;
 
   constructor(host: HTMLElement, overrides: Partial<SettingsData> = {}) {
     this.#host = host;
@@ -127,6 +135,7 @@ export class Game {
     this.#hud.onSay = (who) => this.#sound.speak(who);
     this.#folio.onClose = () => this.#closeFolio();
     this.#folio.onPortrait = (at) => (this.view.camera.portrait = at);
+    this.#folio.onRehearse = (show) => this.#rehearse(show);
     this.#labels.verdict = (item) => (scrap(this.hero, item) ? 'scrap' : !this.hero.worn[item.slot] || ratingOf(item) > ratingOf(this.hero.worn[item.slot]!) ? 'better' : 'worse');
     this.#folio.onSound = (name) => this.#sound.menu(name === 'denied' ? 'select' : name);
     this.#folio.onChange = () => {
@@ -222,7 +231,33 @@ export class Game {
     if (this.#mode !== 'playing' && !this.#folio.open) return;
     if (this.#mode === 'playing') this.#setMode('paused');
     this.#hud.fresh = false;
-    this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon', ...(stall ? { stall } : {}) }, page, null, who);
+    this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon', calm: !this.world.inCombat, ...(stall ? { stall } : {}) }, page, null, who);
+  }
+
+  /** Mostra uma habilidade a ser usada, por uma janela no caderno. O jogo fica como estava. */
+  #rehearse(show: Showing | null): void {
+    if (!show && this.#rehearsal?.on) {
+      this.#rehearsal.hide();
+      this.view.wake();
+    }
+    this.#showing = show;
+  }
+
+  #drawRehearsal(show: Showing, frameDt: number): void {
+    if (!this.#rehearsal) {
+      // Primeiro aparece a página, e só depois se monta o palco.
+      if (this.#showing === show && !this.#opened) {
+        this.#opened = true;
+        return;
+      }
+      this.#rehearsal = new RehearsalView(this.view, this.hero, show);
+      this.#host.append(this.#rehearsal.root);
+    }
+    const { view, labels } = this.#rehearsal;
+    labels.showDamage = this.#labels.showDamage;
+    view.camera.shakeScale = this.view.camera.shakeScale;
+    this.#rehearsal.show(this.hero, show);
+    this.#rehearsal.render(frameDt);
   }
 
   #closeFolio(): void {
@@ -317,7 +352,8 @@ export class Game {
     Object.assign(this.world.stats, noStats());
     // Há um sítio com um segundo andar que não é uma descida.
     if (place.kind === 'story' && this.#progress.floor + 1 < place.floors) return this.#goTo(place, this.#progress.floor + 1);
-    const { advanced, chapter } = complete(this.#progress, place);
+    const { advanced, chapter, first } = complete(this.#progress, place);
+    if (first && place.boss) [this.#lesson, this.#taughtIn] = [true, 6];
     if (place.whose) return this.#bringBack(place, place.whose);
     if (place.kind === 'dungeon') return this.#landing(place, advanced);
     if (advanced && this.#progress.story === story.length) {
@@ -748,9 +784,20 @@ export class Game {
   }
 
   /** O aviso de nível novo só aparece com calma. */
-  #celebrate(): void {
-    if (this.#grown === 0 || this.#mode !== 'playing' || this.world.inCombat) return;
-    this.#hud.announce(`Level ${this.hero.level}`, this.#grown === 1 ? 'One more point for the Weave.' : `${this.#grown} more points for the Weave.`, 'Time moves forward');
+  #celebrate(dt: number): void {
+    if (this.#mode !== 'playing' || this.world.inCombat) return;
+    if (this.#grown === 0) {
+      if (this.#taughtIn > 0) this.#taughtIn -= dt;
+      if (!this.#lesson || this.#taughtIn > 0) return;
+      this.#lesson = false;
+      this.#hud.announce('One More Lesson', 'Open Skills in your folio.', 'Every guardian teaches you something');
+      this.#sound.cue('page');
+      return;
+    }
+    const { level } = this.hero;
+    const lessons = lessonsEarned(this.hero) - lessonsEarned({ ...this.hero, level: level - this.#grown });
+    const points = this.#grown === 1 ? 'One more point for the Weave' : `${this.#grown} more points for the Weave`;
+    this.#hud.announce(`Level ${level}`, `${points}${lessons === 0 ? '.' : lessons === 1 ? ', and one more lesson.' : `, and ${lessons} more lessons.`}`, 'Time moves forward');
     this.#sound.cue('levelUp');
     this.view.grow();
     this.#grown = 0;
@@ -770,7 +817,7 @@ export class Game {
       const destination = this.#controls.clickedGround(this.view.camera);
       if (destination) this.view.markDestination(destination);
       this.world.step(dt, this.#controls.read(this.view.camera, this.world, dt));
-      this.#celebrate();
+      this.#celebrate(dt);
       return;
     }
     if (this.#mode === 'story') {
@@ -800,6 +847,7 @@ export class Game {
     if (this.view.quality.measure(frameDt)) this.#resized = true;
     if (this.#resized) {
       this.view.resize(this.#host.clientWidth, this.#host.clientHeight, window.devicePixelRatio);
+      this.#rehearsal?.view.resize(this.#host.clientWidth, this.#host.clientHeight, window.devicePixelRatio);
       this.#resized = false;
     }
     const playing = this.#mode === 'playing';
@@ -808,7 +856,8 @@ export class Game {
     // Volta ao passo normal aos poucos.
     this.#loop.pace = playing ? 1 - (1 - slow.pace) * Math.min(1, (slow.left / slow.time) * 2) : 1;
     const dt = this.#mode === 'paused' ? 0 : frameDt * this.#loop.pace;
-    this.view.render(alpha, dt, frameDt, playing ? this.#controls.aim(this.view.camera, this.world) : null, this.#mode === 'paused');
+    if (this.#showing) this.#drawRehearsal(this.#showing, frameDt);
+    else this.view.render(alpha, dt, frameDt, playing ? this.#controls.aim(this.view.camera, this.world) : null, this.#mode === 'paused');
     if (this.#mode === 'story') {
       this.#cinema.update();
       if (this.view.cutscene?.finished) this.#endStory();

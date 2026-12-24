@@ -1,9 +1,12 @@
 import type { Place } from '../../campaign/atlas.ts';
 import type { Progress } from '../../progress.ts';
+import type { SkillId } from '../../config/index.ts';
+import { lessonsLeft } from '../../hero/arts.ts';
 import { pointsLeft, xpToNext, MAX_LEVEL } from '../../hero/hero.ts';
 import { el } from '../dom.ts';
 import { icon } from '../icons.ts';
 import { Atlas } from './atlas.ts';
+import { ArtsTab } from './arts.ts';
 import { Gear } from './gear.ts';
 import type { FolioSound, Tab } from './shared.ts';
 import { Stall, type StallInfo } from './stall.ts';
@@ -11,17 +14,18 @@ import { Town } from './town.ts';
 import { WeaveTab } from './weave.ts';
 import { Workshop } from './workshop.ts';
 
-export type FolioPage = 'gear' | 'weave' | 'workshop' | 'atlas' | 'town' | 'stall';
+export type FolioPage = 'gear' | 'weave' | 'arts' | 'workshop' | 'atlas' | 'town' | 'stall';
 
 /** O que o caderno precisa de saber ao abrir. */
 export interface FolioView {
   progress: Progress;
   settled: boolean;
+  calm: boolean;
   /** Está-se à conversa com quem vende. */
   stall?: StallInfo;
 }
 
-const PAGES: [FolioPage, string][] = [['gear', 'Gear'], ['weave', 'The Weave'], ['workshop', 'Workshop'], ['atlas', 'Atlas'], ['town', 'Evenfall']];
+const PAGES: [FolioPage, string][] = [['gear', 'Gear'], ['weave', 'The Weave'], ['arts', 'Skills'], ['workshop', 'Workshop'], ['atlas', 'Atlas'], ['town', 'Evenfall']];
 
 /** O caderno de Lucius: equipamento, grelha, oficina e mapa. Cobre o jogo, que fica parado por trás. */
 export class Folio {
@@ -35,10 +39,13 @@ export class Folio {
   onSound: (name: FolioSound) => void = () => {};
   /** Onde se vê Lucius nesta página, em píxeis do ecrã, ou `null` se não se vê. */
   onPortrait: (at: { x: number; y: number; size: number } | null) => void = () => {};
+  /** Que habilidade se está a ver, e onde fica a janela. `null`: nenhuma. */
+  onRehearse: (show: { id: SkillId; form: string | null; x: number; y: number; size: number } | null) => void = () => {};
   readonly #gear = new Gear();
+  readonly #arts = new ArtsTab();
   readonly #town = new Town();
   readonly #stall = new Stall();
-  readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), workshop: new Workshop(), atlas: new Atlas(), town: this.#town, stall: this.#stall };
+  readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), arts: this.#arts, workshop: new Workshop(), atlas: new Atlas(), town: this.#town, stall: this.#stall };
   #page: FolioPage = 'gear';
   #view: FolioView | null = null;
 
@@ -77,19 +84,21 @@ export class Folio {
     this.root.inert = true;
     this.root.classList.remove('open');
     this.onPortrait(null);
+    this.onRehearse(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
   }
 
   /** Abre no papel a janela por onde se vê Lucius, no meio do mostrador. */
   #look(): void {
     const glass = this.root.querySelector('.glass')?.getBoundingClientRect();
-    if (!glass) {
-      this.onPortrait(null);
-      return;
-    }
+    const rehearsing = this.#page === 'arts';
+    if (!glass || !rehearsing) this.onRehearse(null);
+    if (!glass || rehearsing) this.onPortrait(null);
+    if (!glass) return;
     const at = { x: glass.left + glass.width / 2, y: glass.top + glass.height / 2 };
     for (const [name, value] of Object.entries({ '--glass-x': at.x, '--glass-y': at.y, '--glass-r': glass.width / 2 })) this.root.style.setProperty(name, `${value}px`);
-    this.onPortrait({ ...at, size: glass.height * 0.94 });
+    if (rehearsing) this.onRehearse({ ...this.#arts.showing, ...at, size: glass.width });
+    else this.onPortrait({ ...at, size: glass.height * 0.94 });
   }
 
   #turn(page: FolioPage): void {
@@ -101,21 +110,22 @@ export class Folio {
 
   #render(): void {
     if (!this.#view) return;
-    const { progress, settled } = this.#view;
+    const { progress, settled, calm } = this.#view;
     const { hero } = progress;
     // Refazer a página não pode tirar o foco a quem anda com o teclado, nem voltar ao cimo da mala.
     const held = (document.activeElement as HTMLElement | null)?.dataset?.key;
     const scrolled = this.root.querySelector('.pieces')?.scrollTop ?? 0;
     const tab = this.#tabs[this.#page];
-    const points = pointsLeft(hero);
+    const waiting: Partial<Record<FolioPage, number>> = { weave: pointsLeft(hero), arts: lessonsLeft(hero) };
     const { stall } = this.#view;
-    const pages: typeof PAGES = stall ? [['stall', stall.who], ...PAGES.filter(([id]) => id === 'gear' || id === 'weave')] : PAGES;
+    const pages: typeof PAGES = stall ? [['stall', stall.who], ...PAGES.filter(([id]) => id === 'gear' || id === 'weave' || id === 'arts')] : PAGES;
     const tabs = pages.map(([id, name]) => {
-      const button = el('button', 'tab', el('span', '', name));
+      const [, the = '', short = name] = /^(The )(.+)$/.exec(name) ?? [];
+      const button = el('button', 'tab', el('span', '', ...(the ? [el('i', 'the', the)] : []), short));
       button.type = 'button';
       button.dataset.key = `tab-${id}`;
       button.setAttribute('aria-current', String(id === this.#page));
-      if (id === 'weave' && points > 0) button.append(el('b', 'badge', String(points)));
+      if ((waiting[id] ?? 0) > 0) button.append(el('b', 'badge', String(waiting[id])));
       button.addEventListener('click', () => this.#turn(id));
       return button;
     });
@@ -127,7 +137,8 @@ export class Folio {
     const growth = el('div', 'growth', el('b', '', `Level ${hero.level}`), el('small', '', hero.level >= MAX_LEVEL ? 'as far as time goes' : `${hero.xp} / ${next}`));
     growth.style.setProperty('--share', share.toFixed(3));
     tab.render({
-      hero, progress, settled,
+      hero, progress, settled, calm,
+      look: () => this.#look(),
       travel: (place, floor, paradoxes) => {
         this.onSound('page');
         this.onTravel(place, floor, paradoxes);
@@ -150,8 +161,8 @@ export class Folio {
   #key(e: KeyboardEvent): void {
     if (!this.#view || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Tab' || e.code === 'Escape') return;
-    const digit = { Digit1: 'gear', Digit2: 'weave', Digit3: 'workshop', Digit4: 'atlas', Digit5: 'town' }[e.code] as FolioPage | undefined;
-    if (digit && !(this.#view.stall && digit !== 'gear' && digit !== 'weave')) this.#turn(digit);
+    const digit = { Digit1: 'gear', Digit2: 'weave', Digit3: 'arts', Digit4: 'workshop', Digit5: 'atlas', Digit6: 'town' }[e.code] as FolioPage | undefined;
+    if (digit && !(this.#view.stall && !['gear', 'weave', 'arts'].includes(digit))) this.#turn(digit);
     else if (!(e.code === 'Enter' && document.activeElement?.matches('button')) && this.#tabs[this.#page].key?.(e.code)) this.onSound('select');
     else if (!this.#walk(e.code)) return;
     e.preventDefault();

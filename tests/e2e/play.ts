@@ -137,6 +137,56 @@ async function phone(width: number, height: number): Promise<void> {
   console.log(`✓ telemóvel de ${width}×${height}: manípulo, ataque, Rewind e pausa com vários dedos`);
 }
 
+/** A página das habilidades: aprende-se, escolhe-se onde fica, e o ensaio ao lado joga-se de verdade. */
+async function skillsPage(width: number, height: number, touch = false): Promise<void> {
+  const { page, problems } = await open(width, height, touch);
+  const press = async (key: string): Promise<void> => {
+    const button = page.locator(`[data-key="${key}"]`);
+    await button.scrollIntoViewIfNeeded();
+    await button[touch ? 'tap' : 'click']();
+  };
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'i-1', story: 3, recalled: 0, trail: null, cleared: { fratura: 1, 'i-1': 1 }, hero: { ...game.hero, level: 6, arts: { known: ['debt', 'stasis', 'collapse'], slots: ['debt', 'stasis', 'collapse'], forms: {}, lessons: 1 } } });
+    (document.querySelector('.skip') as HTMLElement | null)?.click();
+  });
+  if (touch) {
+    await page.locator('.folio-button').tap();
+    await press('tab-arts');
+  } else await page.keyboard.press('k');
+  await page.locator('.arts').waitFor();
+  for (const tab of await page.locator('.folio .tab').all()) {
+    const box = await tab.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width, 'os separadores cabem todos');
+  }
+  await press('art-hands');
+  // O ensaio é o próprio jogo: há inimigos, e a certa altura levam com ela.
+  await page.waitForSelector('.rehearsal .enemy-bar.on', { state: 'attached', timeout: 40000 });
+  await page.screenshot({ path: `${SHOTS}/habilidades-${width}x${height}.png` });
+  const act = async (): Promise<void> => {
+    const button = page.locator('.about .deed.main');
+    await button.scrollIntoViewIfNeeded();
+    await button[touch ? 'tap' : 'click']();
+  };
+  await act();
+  await press('slot-0');
+  const slots = () => page.evaluate(() => [...(window as any).lucius.hero.arts.slots]);
+  assert.equal((await slots())[0], 'hands');
+  if (!touch) {
+    await page.keyboard.press('r');
+    assert.equal((await slots())[2], 'hands', 'as teclas do combate também escolhem o lugar');
+  }
+  await press('way-fan');
+  await act();
+  assert.equal(await page.evaluate(() => (window as any).lucius.hero.arts.forms.hands), 'fan');
+  await page.keyboard.press('Escape');
+  assert.equal((await state(page)).mode, 'playing');
+  assert.ok((await state(page)).skills.includes('hands'), 'e já a tem na mão');
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ habilidades em ${width}×${height}: aprender, escolher o lugar, variante e ensaio`);
+}
+
 /** Passa depressa por uma cutscene, sem a desenhar. */
 const skim = (page: any, to: number): Promise<void> =>
   page.evaluate((t: number) => {
@@ -379,6 +429,7 @@ const ROUTE = ['fratura', 'i-1', 'oriel', 'harbor-below', 'gardener', 'vi-2', 'f
 /** Uma página de cada vez: sem placa gráfica, com mais do que isso o jogo passa a câmara lenta. */
 const GROUPS: Record<string, (() => Promise<void>)[]> = {
   menus: [menus, () => phone(667, 375), () => phone(390, 844)],
+  habilidades: [() => skillsPage(1024, 576), () => skillsPage(667, 375, true), () => skillsPage(390, 844, true)],
   cenas: [scenes, soundSwitch],
   quieto: [stillness],
   sons: [soundLevels],

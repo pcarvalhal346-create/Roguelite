@@ -17,6 +17,12 @@ export interface Portrait {
   size: number;
 }
 
+/** Uma janela redonda para um palco fixo: onde fica no ecrã, em píxeis, e o que se vê por ela, em metros. */
+export interface Booth extends Portrait {
+  at: Vec2;
+  metres: number;
+}
+
 /** Altura de Lucius no ecrã, em metros de câmara, e onde lhe fica o meio. */
 const FIGURE = { tall: 2.35, middle: 0.98 };
 
@@ -35,6 +41,8 @@ export class CameraRig {
   #close = { by: 0, left: 0, span: 1 };
   #posing = false;
   #portrait: Portrait | null = null;
+  /** Filma sempre o mesmo sítio, por uma janela no ecrã, em vez de seguir Lucius. */
+  booth: Booth | null = null;
   readonly #film = new PerspectiveCamera();
   #filming = false;
   /** Quanto treme, de 0 a 1: é uma escolha do jogador. */
@@ -174,6 +182,10 @@ export class CameraRig {
       this.camera.updateMatrixWorld();
       return;
     }
+    if (this.booth) {
+      this.#watch(this.booth, dt);
+      return;
+    }
     this.#zoom(dt);
     const { follow, aimLookAhead, maxLookAhead } = view.camera;
     let wanted = vec();
@@ -198,6 +210,20 @@ export class CameraRig {
       .addScaledVector(this.#up, sy);
     this.camera.position.x += this.#lookAhead.x;
     this.camera.position.z += this.#lookAhead.z;
+    this.camera.updateMatrixWorld();
+  }
+
+  #watch({ x, y, size, at, metres }: Booth, dt: number): void {
+    const each = metres / size;
+    const zoom = (this.camera.top * 2) / this.#height / each;
+    if (zoom !== this.camera.zoom) {
+      this.camera.zoom = zoom;
+      this.camera.updateProjectionMatrix();
+    }
+    const [sx, sy] = this.#tremble(dt);
+    this.camera.position.set(at.x, 0, at.z).add(this.#offset)
+      .addScaledVector(this.#right, (this.#width / 2 - x) * each + sx * 0.5)
+      .addScaledVector(this.#up, (y - this.#height / 2) * each + sy * 0.5);
     this.camera.updateMatrixWorld();
   }
 

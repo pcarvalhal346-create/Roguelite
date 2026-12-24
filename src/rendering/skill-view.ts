@@ -8,7 +8,6 @@ import { glowTexture } from './glow.ts';
 import type { LuciusFx } from './lucius-fx.ts';
 import { AGED, CHEST, MINT } from './lucius-fx.ts';
 import { PALETTE } from '../assets/palette.ts';
-import { Comet } from './vfx/comet.ts';
 import { Pillar } from './vfx/pillar.ts';
 import { Sigil } from './vfx/sigil.ts';
 
@@ -100,6 +99,40 @@ class Aim {
   }
 }
 
+/** Um fio esticado entre dois sítios, à altura do peito: uma linha clara dentro de um brilho. */
+class Thread {
+  readonly #lines: Mesh<PlaneGeometry, MeshBasicMaterial>[];
+
+  constructor(parent: Group) {
+    this.#lines = [PALETTE.violet, PALETTE.timeBright].map((color) => {
+      const line = new Mesh(strip, new MeshBasicMaterial({ map: glowTexture(), color, transparent: true, blending: AdditiveBlending, depthWrite: false, depthTest: false, side: DoubleSide }));
+      line.renderOrder = 5;
+      parent.add(line);
+      return line;
+    });
+  }
+
+  update(from: Vec2, to: Vec2, time: number, force: number): void {
+    const length = distance(from, to);
+    this.#lines.forEach((line, i) => {
+      // A textura apaga-se nas pontas: estica-se para lá delas, senão o fio não chegava a ninguém.
+      const spare = length * 0.3;
+      const dir = angleOf(sub(to, from));
+      line.position.set(from.x - Math.sin(dir) * spare, CHEST, from.z - Math.cos(dir) * spare);
+      line.rotation.y = dir;
+      line.scale.set((i ? 0.16 : 0.75) * (1 + 0.25 * Math.sin(time * 9 + length)), 1, Math.max(0.1, length + spare * 2));
+      line.material.opacity = force * (i ? 1 : 0.85);
+    });
+  }
+
+  dispose(): void {
+    for (const line of this.#lines) {
+      line.removeFromParent();
+      line.material.dispose();
+    }
+  }
+}
+
 /** O que as habilidades deixam no mundo enquanto duram: círculos, linhas à espera, fios, e o que Lucius traz à volta dele. */
 export class SkillView {
   readonly #fx: Effects;
@@ -107,7 +140,7 @@ export class SkillView {
   readonly #parent: Group;
   readonly #circles = new Map<Field, Circle>();
   readonly #aims = new Map<Field, Aim>();
-  readonly #threads: Comet[] = [];
+  readonly #threads: Thread[] = [];
   #ward: Sigil | null = null;
   #step = 0;
 
@@ -155,20 +188,10 @@ export class SkillView {
   #tie(held: readonly Vec2[] | null, left: number, time: number): void {
     const wanted = held && held.length > 1 ? held.length : 0;
     while (this.#threads.length > wanted) this.#threads.pop()!.dispose();
-    while (this.#threads.length < wanted) {
-      const thread = new Comet({ core: PALETTE.timeBright, edge: PALETTE.violet, thread: PALETTE.goldBright, length: 1, width: 0.34, force: 0.75 });
-      this.#threads.push(thread);
-      this.#parent.add(thread.mesh);
-    }
+    while (this.#threads.length < wanted) this.#threads.push(new Thread(this.#parent));
     if (!wanted) return;
     const middle = scale(held!.reduce((sum, at) => add(sum, at), vec()), 1 / wanted);
-    held!.forEach((at, i) => {
-      const thread = this.#threads[i]!;
-      thread.mesh.position.set(at.x, CHEST, at.z);
-      thread.mesh.rotation.y = angleOf(sub(at, middle));
-      thread.length = Math.max(0.1, distance(at, middle));
-      thread.update(time * 0.4, Math.min(1, left * 2));
-    });
+    held!.forEach((at, i) => this.#threads[i]!.update(middle, at, time, Math.min(1, left * 2)));
   }
 
   /** Enquanto espera pelo golpe, traz um mostrador à altura do peito: um por cada golpe que ainda para. */

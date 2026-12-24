@@ -6,7 +6,7 @@
 }
 .folio::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 90% 90% at 50% 40%, rgb(27 22 56 / 0.97), rgb(11 9 25 / 0.985) 78%); }
 /* Uma janela no papel: vê-se Lucius, ali mesmo onde está. */
-.folio.on-gear::before { mask: radial-gradient(circle at var(--glass-x) var(--glass-y), transparent calc(var(--glass-r) - 1px), #000 var(--glass-r)); }
+.folio:is(.on-gear, .on-arts)::before { mask: radial-gradient(circle at var(--glass-x) var(--glass-y), transparent calc(var(--glass-r) - 1px), #000 var(--glass-r)); }
 .folio.open { opacity: 1; visibility: visible; transition: opacity 0.2s; }
 .folio button { font: inherit; color: inherit; cursor: inherit; background: none; border: 0; padding: 0; outline: none; }
 .folio button:focus-visible { outline: 2px solid var(--brass-light); outline-offset: 3px; }
@@ -22,6 +22,7 @@
 .folio .tabs { display: flex; gap: clamp(14px, 2.6vw, 36px); }
 .folio .tab { position: relative; min-height: 44px; font: 500 clamp(21px, 3.6vh, 30px)/1 var(--carved); color: #bdb4d3; white-space: nowrap; }
 .folio .tab[aria-current='true'] { color: #fffaf0; }
+.folio .tab .the { font-style: normal; white-space: pre; }
 .folio .tab::after {
   content: ''; position: absolute; left: 0; right: -8px; bottom: -8px; height: 3px; scale: 0 1; transform-origin: left; transition: scale 0.3s var(--glide);
   background: linear-gradient(90deg, var(--brass-light), var(--brass) 45%, transparent); clip-path: polygon(0 0, 100% 45%, 100% 55%, 0 100%);
@@ -59,7 +60,7 @@ button:is(.place, .piece):hover { scale: 1.06; }
   position: absolute; left: 50%; top: 50%; width: 21.5%; margin: -10.75%;
   transform: rotate(calc(var(--hour) * 30deg)) translateY(-184%) rotate(calc(var(--hour) * -30deg));
 }
-.glass { position: absolute; inset: 21%; border-radius: 50%; box-shadow: inset 0 0 0 2px #c08f47, inset 0 0 0 5px rgb(11 9 25 / 0.7), inset 0 0 46px 12px rgb(11 9 25 / 0.62); }
+.folio .glass { position: absolute; inset: 21%; border-radius: 50%; box-shadow: inset 0 0 0 2px #c08f47, inset 0 0 0 5px rgb(11 9 25 / 0.7), inset 0 0 46px 12px rgb(11 9 25 / 0.62); }
 .figures h2 { font-size: clamp(20px, 2.1vw, 28px); white-space: nowrap; margin-bottom: 4px; }
 .figures dl { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 22px; margin: 0; }
 .figures dl div { display: flex; justify-content: space-between; gap: 8px; }
@@ -158,6 +159,64 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .about .kind { margin: 0 0 2px; }
 .about .perk { color: #efe8f8; margin: 6px 0 0; }
 .about .lines { margin: 8px 0 12px; }
+
+/* As habilidades: três correntes de quatro, e uma janela onde se veem a acontecer. */
+.arts { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1.06fr) minmax(0, 0.9fr); gap: clamp(12px, 2.8vw, 46px); min-height: 0; }
+.arts > * { min-width: 0; min-height: 0; }
+.branches { display: flex; flex-direction: column; justify-content: center; gap: clamp(8px, 2.4vh, 24px); }
+.branches header { display: flex; justify-content: space-between; align-items: baseline; }
+.branch h3 { font: 500 clamp(16px, 2.5vh, 21px)/1 var(--carved); color: var(--cls); margin-bottom: clamp(3px, 1vh, 9px); }
+.chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.folio .art { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; color: #bdb4d3; text-align: center; }
+.art .dial, .slot.dial { --size: clamp(48px, 9.6vh, 72px); }
+.art .dial { display: block; transition: scale 0.18s var(--glide); }
+/* O elo que vem da anterior: acende-se quando se pode passar por ele. */
+.art + .art::before { content: ''; position: absolute; z-index: -1; right: 50%; width: 100%; top: calc(clamp(48px, 9.6vh, 72px) / 2 - 2px); height: 4px; background: #37305f; }
+.art.ready + .art::before { background: color-mix(in srgb, var(--cls) 45%, #37305f); }
+.art.ready + .art.ready::before { background: var(--cls); }
+.art .name { font: 500 clamp(14px, 2.1vh, 17px)/1.05 var(--carved); text-wrap: balance; padding-inline: 3px; }
+.art:hover .dial { scale: 1.06; }
+.folio .art:hover, .folio .art[aria-pressed='true'] { color: #fffaf0; }
+.art[aria-pressed='true'] .dial::before, .slot.chosen::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--brass-light); }
+.art.far .dial { filter: saturate(0.15) brightness(0.5); }
+.art.open .dial { filter: saturate(0.5) brightness(0.72); }
+.art.open .dial::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--tint); animation: back 1.9s ease-out infinite; }
+.art .pips { height: 8px; }
+.art .pips i { color: #6b6199; } .art .pips .has { color: var(--tint); } .art .pips i:not(.has) { background: none; } .art .pips .has { background: color-mix(in srgb, var(--tint) 35%, transparent); } .art .pips .has.on { background: var(--tint); }
+.folio .dial kbd { pointer-events: none; }
+.folio .art kbd { left: auto; right: -5px; bottom: auto; top: -5px; translate: none; height: 20px; min-width: 20px; font-size: 13px; }
+.touch .folio .dial kbd { display: none; }
+
+.stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(6px, 1.8vh, 16px); }
+.theatre { position: relative; width: min(100%, calc(100vh - 290px)); aspect-ratio: 1; }
+.folio .theatre .glass { inset: 0; box-shadow: 0 0 0 2px #c08f47, 0 0 0 6px #0f0c22, 0 0 0 7px rgb(192 143 71 / 0.45), inset 0 0 0 4px rgb(11 9 25 / 0.75), inset 0 0 40px 8px rgb(11 9 25 / 0.6); }
+.belt { display: flex; gap: 14px; }
+.folio .slot { color: var(--tint); }
+.folio .slot.asks { animation: beckon 1.4s ease-in-out infinite; }
+.stage .hint { min-height: 1.2em; color: var(--ash); font-size: 17px; line-height: 1.2; }
+.arts .about { align-self: center; max-height: 100%; }
+.arts .text { font-size: 19px; line-height: 1.3; color: #efe8f8; text-wrap: pretty; margin-top: 4px; }
+.numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; margin: 12px 0; padding: 9px 0; border-block: 1px solid rgb(214 178 110 / 0.28); }
+.numbers div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+.numbers dt { color: var(--ash); font-size: 16px; line-height: 1.35; }
+.numbers dd { margin: 0; font: 700 17px/1.35 var(--carved); font-variant-numeric: lining-nums; }
+.ways { display: grid; gap: 3px; margin-bottom: 12px; }
+.folio .way { position: relative; display: grid; gap: 1px; min-height: 40px; align-content: center; padding: 5px 10px 6px 30px; text-align: left; color: #a79fba; }
+.way b { font: 500 20px/1.1 var(--carved); }
+.way small { font-size: 16px; line-height: 1.22; text-wrap: pretty; }
+/* Um losango por variante: vazio se não se sabe, cheio se é a que se usa. */
+.way::before { content: ''; position: absolute; left: 9px; top: 12px; width: 9px; height: 9px; rotate: 45deg; border: 1.5px solid currentColor; }
+.folio .way.has { color: #ded6ec; } .way.has::before { border-color: var(--cls); } .way.used::before { background: var(--cls); }
+.folio .way:hover { color: #fffaf0; }
+.folio .way[aria-pressed='true'] { color: #fffaf0; background: linear-gradient(90deg, color-mix(in srgb, var(--cls) 24%, transparent), transparent 90%); }
+
+/* O que se passa na janela: vida e números por cima da cena, só lá dentro. */
+.rehearsal { --light: 0; --health: 1; position: absolute; inset: 0; pointer-events: none; clip-path: circle(calc(var(--r) - 5px) at var(--x) var(--y)); }
+.rehearsal[hidden] { display: none; }
+#game .rehearsal .labels { opacity: var(--light); transition: none; scale: var(--scale); transform-origin: 0 0; overflow: visible; }
+.rehearsal::before { content: ''; position: absolute; inset: 0; background: #0b0919; opacity: calc(1 - var(--light)); }
+.rehearsal::after { content: ''; position: absolute; left: calc(var(--x) - var(--r)); top: calc(var(--y) - var(--r)); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; box-shadow: inset 0 0 46px 12px rgb(11 9 25 / 0.62); }
+.rehearsal .health { position: absolute; left: calc(var(--x) - 48px); top: calc(var(--y) + var(--r) - 30px); width: 96px; height: 5px; background: linear-gradient(90deg, #ff8d86 calc(var(--health) * 100%), rgb(11 9 25 / 0.7) 0); box-shadow: 0 0 0 1px rgb(11 9 25 / 0.8); opacity: var(--light); }
 
 /* A oficina */
 .workshop { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(14px, 4vw, 64px); min-height: 0; }
@@ -322,6 +381,14 @@ button:is(.place, .piece):hover { scale: 1.06; }
   .panel { gap: 4px; justify-content: flex-start; }
   .folio .class { min-height: 33px; } .folio .class b { font-size: 17px; } .folio .class small { font-size: 16px; }
   .about .lines { margin: 3px 0 6px; }
+  .arts { gap: 12px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.86fr) minmax(0, 1fr); }
+  .art .dial { --size: clamp(38px, 14.6vh, 56px); } .art + .art::before { top: calc(clamp(38px, 14.6vh, 56px) / 2 - 2px); }
+  .branches { gap: 5px; } .branch h3 { font-size: 15px; margin-bottom: 2px; } .art .name { display: none; } .art .pips { height: 6px; } .art .pips i { width: 6px; height: 6px; } .branches .points b { font-size: 22px; } .branches header { max-height: 26px; align-items: center; }
+  .numbers div:nth-child(n + 5) { display: none; }
+  .theatre { width: min(100%, calc(100vh - 150px)); }
+  .slot.dial { --size: 48px; } .belt { gap: 8px; } .stage .hint { font-size: 14px; }
+  .arts .text { font-size: 15.5px; line-height: 1.2; margin-top: 0; } .numbers { margin: 5px 0; padding: 4px 0; gap: 0 12px; } .numbers dt { font-size: 14px; line-height: 1.2; } .numbers dd { font-size: 14.5px; line-height: 1.2; }
+  .way b { font-size: 17px; } .way small { font-size: 14px; line-height: 1.15; } .ways { margin-bottom: 6px; } .way::before { top: 10px; }
   .order { gap: 3px; }
   .folio .pick { font-size: 15.5px; padding: 3px 2px; min-height: 40px; }
   .pick small { font-size: 12.5px; }
@@ -340,9 +407,9 @@ button:is(.place, .piece):hover { scale: 1.06; }
   .folio .ware { padding-block: 4px 8px; }
   .folio .top { flex-wrap: wrap; gap: 8px 18px; }
   .folio { grid-template-columns: minmax(0, 1fr); }
-  .folio .tabs { gap: clamp(9px, 3.4vw, 18px); }
+  .folio .tabs { gap: clamp(7px, 2.5vw, 18px); }
   .folio .tab::after { bottom: 0; right: 0; }
-  .folio .tab { font-size: clamp(15.5px, 4.5vw, 21px); }
+  .folio .tab { font-size: clamp(13.5px, 3.75vw, 21px); }
   .folio .tab .badge { position: absolute; right: -10px; top: 1px; min-width: 18px; height: 18px; font-size: 13px; }
   .stock li { gap: 6px; } .stock span { font-size: 16px; } .stock b { min-width: 1.9em; font-size: clamp(15px, 4.4vw, 18px); }
   .folio .shut span { display: none; }
@@ -358,6 +425,11 @@ button:is(.place, .piece):hover { scale: 1.06; }
   .classes { grid-auto-flow: column; gap: 6px; }
   .folio .class { flex-direction: column; align-items: flex-start; padding: 2px 0 2px 7px; margin: 0 !important; } .folio .class b { font-size: 16px; }
   .points b { font-size: 26px; } .points { font-size: 16px; }
+  .arts { grid-template-columns: none; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; }
+  .art .dial { --size: 46px; } .art + .art::before { top: 21px; } .branches { gap: 5px; } .branch h3 { font-size: 15px; margin-bottom: 3px; } .art .name { font-size: 14px; }
+  .stage { flex-direction: row; flex-wrap: wrap; gap: 0 18px; } .theatre { width: min(41vw, 25vh); } .stage .hint { flex: 1 0 100%; text-align: center; font-size: 15px; }
+  .belt { flex-direction: column; gap: 5px; } .slot.dial { --size: 48px; }
+  .arts .about { align-self: start; display: flex; flex-direction: column; } .arts .kind { display: none; } .arts .numbers { order: 1; } .arts .text { font-size: 17px; margin: 0; } .numbers { margin: 6px 0; padding: 5px 0; }
   .atlas { grid-template-columns: none; grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.9fr); gap: 8px; }
   .clock { width: min(58vw, 30vh); }
   .chapter-page .flavor { display: none; }
@@ -367,6 +439,9 @@ button:is(.place, .piece):hover { scale: 1.06; }
   .folio .pick { font-size: 15px; }
   .bench { justify-content: flex-start; }
 }
+/* Seis separadores não cabem ao lado do nível num telemóvel deitado. */
+@media (max-height: 479px) and (max-width: 860px) { .folio .tab { font-size: 18px; } .folio .tabs { gap: 14px; } .growth { min-width: 74px; } .growth small { display: none; } .tab .the { display: none; } }
+@media (max-width: 599px) { .tab .the { display: none; } }
 @media (prefers-reduced-motion: reduce) { .bench.made .result .plate { animation: none; } }
 
 /* No jogo: nível, bolsa e o que se apanhou ------------------------------- */

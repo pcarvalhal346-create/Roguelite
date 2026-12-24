@@ -61,17 +61,49 @@ interface Threat {
 const ready = (player: Player, id: SkillId): boolean =>
   player.skills.has(id) && player.skillCooldowns[id] <= 0 && player.mana >= player.abilities[id].manaCost;
 
-/** Stasis e Collapse valem a pena com vários inimigos juntos, ou com um guardião à frente. */
-function chooseMagic(world: World): PlayerIntent['skill'] {
+/** Pela ordem em que apetece usá-las: primeiro marca-se e junta-se, depois bate-se, e o que salva guarda-se para o fim. */
+const ORDER: readonly SkillId[] = ['parry', 'mend', 'debt', 'tangle', 'collapse', 'autumn', 'stasis', 'quicken', 'hands', 'lance', 'double', 'room'];
+
+/** Onde usar esta habilidade agora, ou `null` se não vale a pena. */
+function worth(world: World, id: SkillId, soon: number): Vec2 | null {
   const { player } = world;
-  // Primeiro marca-se, depois bate-se.
-  const id = (['debt', 'collapse', 'stasis'] as const).find((each) => ready(player, each));
-  if (!id) return null;
   const { range, radius } = player.abilities[id];
-  for (const enemy of world.enemies) {
-    if (!enemy.solid || !enemy.engaged || enemy.state === 'turning' || distance(enemy.pos, player.pos) > range) continue;
-    const caught = world.enemies.filter((e) => e.solid && distance(e.pos, enemy.pos) < radius * 0.8);
-    if (caught.length >= 2 || enemy.config.boss) return { id, at: enemy.pos };
+  const { pos } = player;
+  const foes = world.enemies.filter((e) => e.solid && e.engaged && e.state !== 'turning');
+  const near = (within: number) => foes.filter((e) => distance(e.pos, pos) < within);
+  const hard = (some: readonly Enemy[]) => some.length >= 2 || some.some((e) => e.config.boss || e.config.elite);
+  const health = player.health / player.config.maxHealth;
+  switch (id) {
+    case 'parry': return soon < player.abilities.parry.window * 0.6 ? pos : null;
+    case 'mend': return health < 0.55 ? pos : null;
+    case 'quicken': return hard(near(6)) ? pos : null;
+    case 'hands': return hard(near(radius * (player.abilities.hands.orbit ? 1.6 : 0.85))) ? near(radius * 1.6)[0]!.pos : null;
+    case 'room': return hard(near(11)) && health < 0.85 ? pos : null;
+    case 'double': return hard(near(10)) ? add(pos, scale(normalize(sub(near(10)[0]!.pos, pos)), 3)) : null;
+    case 'lance': {
+      const line = (to: Enemy) => {
+        const dir = normalize(sub(to.pos, pos));
+        return foes.filter((e) => {
+          const at = sub(e.pos, pos);
+          const along = at.x * dir.x + at.z * dir.z;
+          return along > 0 && along < range && Math.abs(at.x * dir.z - at.z * dir.x) < radius + e.config.radius;
+        });
+      };
+      return near(range).find((e) => hard(line(e)))?.pos ?? null;
+    }
+    default: {
+      // As de área valem a pena com vários inimigos juntos, ou com um guardião à frente.
+      const middle = near(range).find((enemy) => hard(world.enemies.filter((e) => e.solid && distance(e.pos, enemy.pos) < radius * 0.8)));
+      return middle?.pos ?? null;
+    }
+  }
+}
+
+/** `soon`: segundos até ao próximo golpe de que já se apercebeu. */
+function chooseMagic(world: World, soon: number): PlayerIntent['skill'] {
+  for (const id of ORDER) {
+    const at = ready(world.player, id) ? worth(world, id, soon) : null;
+    if (at) return { id, at };
   }
   return null;
 }
@@ -277,7 +309,14 @@ export function createBot(skill: Skill, random: () => number): Bot {
       }
     }
 
+    // Quem abriu um quarto fica lá dentro.
+    const settled = world.sheltered && !player.abilities.room.follows;
     const [threat] = threats(world);
+    // Quem tem com que parar o golpe não foge dele.
+    if (threat && skill.casts && ready(player, 'parry') && threat.left < 0.35) {
+      intent.skill = { id: 'parry', at: me };
+      return intent;
+    }
     if (threat) {
       const { dir, outwards } = threat;
       const toMe = sub(me, threat.from);
@@ -294,7 +333,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
         return intent;
       }
       // De um círculo, até um principiante sai a andar.
-      if (skill.sidesteps || (skill.dodgeAt && threat.blow && 'fuse' in threat.blow)) {
+      if ((skill.sidesteps && !settled) || (skill.dodgeAt && threat.blow && 'fuse' in threat.blow)) {
         walk(add(me, scale(escape, 3)));
         return intent;
       }
@@ -310,7 +349,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
       }
     }
 
-    const magic = skill.casts && chooseMagic(world);
+    const magic = skill.casts && chooseMagic(world, threat?.left ?? Infinity);
     if (magic) {
       intent.skill = magic;
       return intent;
@@ -328,7 +367,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
     const gap = distance(me, nearest.pos);
     // Quem ainda não nos viu pode estar atrás de uma pedra: chega-se mais.
     if (gap > 9.5 || (!nearest.engaged && gap > 3)) walk(nearest.pos);
-    else if (skill.kites && gap < 6) {
+    else if (skill.kites && gap < 6 && !settled) {
       // Recua a contornar o centro da sala, para não acabar encostado à borda.
       const away = normalize(sub(me, nearest.pos));
       const centre = world.zone.road.reduce((a, b) => (distance(a, me) < distance(b, me) ? a : b));
