@@ -10,6 +10,16 @@ const FLAT = 1.5;
 /** Largura mínima à vista numa cutscene, em relação à altura: num telemóvel em pé, a lente abre. */
 const FILM_ASPECT = 0.95;
 
+/** Onde Lucius deve aparecer num retrato: centro e tamanho, em píxeis. */
+export interface Portrait {
+  x: number;
+  y: number;
+  size: number;
+}
+
+/** Altura de Lucius no ecrã, em metros de câmara, e onde lhe fica o meio. */
+const FIGURE = { tall: 2.35, middle: 0.98 };
+
 /** Câmara ortográfica isométrica: segue Lucius, espreita na direção da mira e treme com os impactos. */
 export class CameraRig {
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, 160);
@@ -22,6 +32,7 @@ export class CameraRig {
   #lookAhead = vec();
   #shake = 0;
   #posing = false;
+  #portrait: Portrait | null = null;
   readonly #film = new PerspectiveCamera();
   #filming = false;
   /** Quanto treme, de 0 a 1: é uma escolha do jogador. */
@@ -51,6 +62,17 @@ export class CameraRig {
   /** Se se vê o horizonte. */
   get low(): boolean {
     return this.#filming || this.#posing;
+  }
+
+  /** Mostra Lucius de perto num sítio do ecrã, sem sair do jogo. `null` volta ao plano normal. */
+  set portrait(portrait: Portrait | null) {
+    this.#portrait = portrait;
+    this.camera.zoom = portrait ? (portrait.size / FIGURE.tall) * ((this.camera.top * 2) / this.#height) : 1;
+    this.camera.updateProjectionMatrix();
+  }
+
+  get portrait(): Portrait | null {
+    return this.#portrait;
   }
 
   /** Onde a câmara do jogo está agora, para uma cutscene poder sair dela e voltar. */
@@ -124,6 +146,15 @@ export class CameraRig {
   update(target: Vec2, aim: Vec2 | null, dt: number): void {
     if (this.#posing) {
       this.#frameTitle(dt);
+      return;
+    }
+    if (this.#portrait) {
+      const { x, y, size } = this.#portrait;
+      const metres = FIGURE.tall / size;
+      this.camera.position.set(target.x, FIGURE.middle, target.z).add(this.#offset)
+        .addScaledVector(this.#right, (this.#width / 2 - x) * metres)
+        .addScaledVector(this.#up, (y - this.#height / 2) * metres);
+      this.camera.updateMatrixWorld();
       return;
     }
     const { follow, aimLookAhead, maxLookAhead } = view.camera;

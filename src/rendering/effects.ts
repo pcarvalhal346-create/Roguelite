@@ -7,6 +7,7 @@ import { echoMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { angleOf, clamp, distance, fromAngle, lerpVec, smoothstep, sub, type Vec2 } from '../core/math.ts';
 import { Comet, type CometLook } from './vfx/comet.ts';
+import { Crescent } from './vfx/crescent.ts';
 import { Dome } from './vfx/dome.ts';
 import { Orb } from './vfx/orb.ts';
 import { Particles } from './vfx/particles.ts';
@@ -86,6 +87,18 @@ const LIGHTS = 2;
 const DOME_BREAK = 0.45;
 
 /** Efeitos de curta duração. Nada aqui influencia o jogo. */
+interface CrescentOptions {
+  from: number;
+  to: number;
+  edge: number;
+  body: number;
+  height?: number;
+  tilt?: number;
+  /** Quanto do raio é lâmina, de 0 a 1. */
+  thick?: number;
+  life?: number;
+}
+
 export class Effects {
   readonly particles = new Particles();
   readonly ripples = new Set<Ripple>();
@@ -228,6 +241,22 @@ export class Effects {
     spare.lamp.distance = reach;
     spare.left = spare.life = life;
     spare.strength = strength;
+  }
+
+  /** O rasto da arma de Lucius. Os ângulos são em radianos a partir da frente; `tilt` inclina o plano do golpe. */
+  crescent(at: Vec2, dir: Vec2, reach: number, { from, to, edge, body, height = 1, tilt = 0, thick = 0.58, life = 0.3 }: CrescentOptions): void {
+    const crescent = new Crescent().dress(from, to, edge, body, thick);
+    crescent.mesh.position.set(at.x, height, at.z);
+    crescent.mesh.rotation.set(0, angleOf(dir), tilt, 'YXZ');
+    this.#parent.add(crescent.mesh);
+    this.#run({
+      life,
+      update: (t) => {
+        crescent.show(t);
+        crescent.mesh.scale.setScalar(reach * (0.94 + 0.1 * t));
+      },
+      end: () => crescent.dispose(),
+    });
   }
 
   /** Rasto da espada, com a forma exata da área atingida. */

@@ -17,7 +17,7 @@ const TUNING = [
 export class Workshop implements Tab {
   readonly root = el('section', 'workshop');
   #slot: Slot = 'weapon';
-  #kind: Form | Family = 'hourglass';
+  #kind: Form | Family = 'hand';
   #tier = 1;
   #tuned = 0;
   #made: Item | null = null;
@@ -51,8 +51,8 @@ export class Workshop implements Tab {
     const slots = SLOTS.map((slot) =>
       this.#option(`slot-${slot}`, slot === this.#slot, () => {
         this.#slot = slot;
-        this.#kind = slot === 'weapon' ? 'hourglass' : FAMILIES.includes(this.#kind as Family) ? this.#kind : 'scholar';
-      }, art((slot === 'weapon' ? 'hourglass' : slot) as ArtName), el('span', '', data.slots[slot].name)));
+        this.#kind = slot === 'weapon' ? 'hand' : FAMILIES.includes(this.#kind as Family) ? this.#kind : 'scholar';
+      }, art((slot === 'weapon' ? 'hand' : slot) as ArtName), el('span', '', data.slots[slot].name)));
     const kinds = this.#slot === 'weapon'
       ? FORMS.map((form) => this.#option(`kind-${form}`, form === this.#kind, () => (this.#kind = form), art(form), el('span', '', data.forms[form].name), el('small', '', data.forms[form].text)))
       : FAMILIES.map((family) => this.#option(`kind-${family}`, family === this.#kind, () => (this.#kind = family), el('span', '', data.families[family].name), el('small', '', `For the ${CLASSES[data.families[family].cls as keyof typeof CLASSES].name}`)));

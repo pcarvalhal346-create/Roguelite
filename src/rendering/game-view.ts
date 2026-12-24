@@ -1,7 +1,9 @@
 import {
   Color, DirectionalLight, Group, HemisphereLight, PCFShadowMap, Scene, Vector3, WebGLRenderer,
 } from 'three';
+import { glowOf } from '../assets/arms.ts';
 import { createCharacter } from '../assets/index.ts';
+import { keyOf, type Wardrobe } from '../assets/lucius-body.ts';
 import { add, damp, distance, scale, type Vec2 } from '../core/math.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
@@ -32,6 +34,9 @@ const OFFSCREEN = 3;
 /** Velocidade com que a cor do mundo muda quando ele abranda ou acaba. */
 const MOOD_SPEED = { slow: 14, back: 5, grey: 1.6, stop: 9 };
 
+/** Quase de frente para a câmara, para se ver também a arma. */
+const PORTRAIT_FACING = ((view.camera.yaw + 14) * Math.PI) / 180;
+
 /** Quanto maior é um inimigo de elite. Igual a `elite.scale` em `hero.json`. */
 const ELDER = hero.elite.scale;
 
@@ -44,6 +49,9 @@ export class GameView {
   readonly #scene = new Scene();
   readonly #actors = new Group();
   #zone!: ZoneView;
+  /** O que Lucius traz vestido, e de que lado veio o último golpe. */
+  #worn: Wardrobe = {};
+  #swing: 1 | -1 = 1;
   #shownZone = '';
   readonly #effects: Effects;
   readonly #magic: LuciusFx;
@@ -133,10 +141,7 @@ export class GameView {
     this.#telegraphs.clear();
     for (const { rig } of this.#enemies.values()) rig.dispose();
     this.#enemies.clear();
-    this.#player?.rig.dispose();
-    this.#echo?.dispose();
-    this.#player = this.#spawn('lucius', world.player.facing);
-    this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, world.player.config.rewind);
+    this.#embody();
     for (const shrine of this.#shrines.values()) shrine.dispose();
     this.#shrines.clear();
     for (const memory of world.memories) {
@@ -154,6 +159,25 @@ export class GameView {
     this.#post.slow = this.#post.grey = 0;
     this.camera.snapTo(world.player.pos);
     this.#listen(world);
+  }
+
+  #embody(): void {
+    const { player } = this.#world;
+    this.#player?.rig.dispose();
+    this.#echo?.dispose();
+    this.#player = this.#spawn('lucius', player.facing);
+    this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, player.config.rewind);
+    this.#magic.glow = this.#worn.weapon ? glowOf(this.#worn.weapon) : PALETTE.time;
+  }
+
+  /** Lucius mudou de roupa ou de arma. Devolve se se nota. */
+  dress(worn: Wardrobe): boolean {
+    if (keyOf(worn) === keyOf(this.#worn)) return false;
+    this.#worn = { ...worn };
+    this.#embody();
+    const { player } = this.#world;
+    this.#player.place(player.pos, player.pos, 1, player.facing, 1000, 1);
+    return true;
   }
 
   /** Dá corpo a quem ainda não o tem: um guardião pode chamar outros a meio do combate. */
@@ -209,14 +233,19 @@ export class GameView {
     scene?.update(dt);
     // Num guião com Lucius em cena, o combate ainda não começou: os guardas não existem.
     const staged = scene?.script.lucius !== undefined && !scene.script.foes;
-    this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
+    if (this.camera.portrait) {
+      // Num retrato o jogo está parado, mas ele respira e olha para quem o vê.
+      this.#player.place(player.pos, player.pos, 1, PORTRAIT_FACING, 14, frameDt);
+      this.#player.rig.update({ action: 'move', progress: 0, speed: 0, forward: 1 }, frameDt);
+    } else this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
     const pose = scene?.pose(playerPose(player)) ?? playerPose(player);
-    this.#player.rig.update(pose, dt);
+    if (!this.camera.portrait) this.#player.rig.update(pose, dt);
     if (this.#player.stepped() && pose.action === 'move' && pose.speed > 0.12) this.onStep('lucius', this.#player.position, pose.speed);
     if (player.dodging) this.#magic.dodging(dt);
     if (player.alive && this.#player.visible) this.#magic.idle(dt, player.mana / player.config.maxMana);
     const { rewind } = player.config;
     if (player.rewinding) this.#magic.rewinding();
+    this.#echo.hidden = this.camera.portrait !== null;
     const ready = !scene && player.alive && player.rewindCooldown <= 0 ? (player.echo?.pos ?? null) : null;
     this.#echo.update(ready, this.#player.position, player.rewinding ? 0 : dt, {
       able: player.mana >= rewind.manaCost,
@@ -262,7 +291,7 @@ export class GameView {
     const slowed = this.#world.timeScale < 1;
     post.slow += ((slowed ? 1 : 0) - post.slow) * damp(slowed ? MOOD_SPEED.slow : MOOD_SPEED.back, dt);
     // O tempo parado não tem cor.
-    const grey = stopped ? 0.8 : this.#world.player.alive ? 0 : 0.85;
+    const grey = this.camera.portrait ? 0 : stopped ? 0.8 : this.#world.player.alive ? 0 : 0.85;
     post.grey += (grey - post.grey) * damp(stopped || this.#world.player.alive ? MOOD_SPEED.stop : MOOD_SPEED.grey, dt);
   }
 
@@ -294,7 +323,7 @@ export class GameView {
   }
 
   #spawn(model: string, facing: number, size = 1): CharacterView {
-    const character = new CharacterView(createCharacter(model), facing);
+    const character = new CharacterView(createCharacter(model, this.#worn), facing);
     character.rig.root.scale.setScalar(size);
     this.#actors.add(character.rig.root);
     if (character.rig.loose) this.#actors.add(character.rig.loose);
@@ -312,9 +341,14 @@ export class GameView {
     const [fx, magic] = [this.#effects, this.#magic];
     const { shake } = view;
 
-    events.on('playerCast', ({ dir }) => {
-      this.#player.rig.cast?.();
-      magic.cast(dir);
+    events.on('playerCut', ({ dir, struck }) => {
+      const { weapon } = this.#worn;
+      magic.cut(dir, this.#world.player.bolt.cut, this.#swing, struck, weapon?.kind === 'hands');
+      if (struck > 0) this.camera.shake(shake.kill * 0.6);
+    });
+    events.on('playerCast', () => {
+      this.#swing = this.#player.rig.strike?.(this.#world.player.bolt.windup) ?? 1;
+      magic.cast();
     });
     events.on('playerDodged', ({ from, dir }) => magic.dodge(from, dir));
     events.on('playerEvaded', () => magic.evade());

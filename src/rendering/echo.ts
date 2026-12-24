@@ -51,6 +51,8 @@ export class EchoTrail {
   readonly #reach = new Sigil().dress({ rim: PALETTE.time, core: PALETTE.violet, force: 0.34, spin: -0.35, pool: 0.12 });
   readonly #ticks = new InstancedMesh(tickGeometry(), new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), TICKS);
   readonly #radius: number;
+  /** Num retrato de Lucius o passado só tapava a vista. */
+  hidden = false;
   #samples: Sample[] = [];
   #time = 0;
   #shown = 0;
@@ -75,7 +77,7 @@ export class EchoTrail {
     const wanted = at && past ? 0.3 + 0.7 * clamp((distance(at, player) - NEAR) / (FAR - NEAR), 0, 1) : 0;
     this.#shown += (wanted - this.#shown) * damp(wanted ? 7 : 16, dt);
     this.#armed += ((armed && able ? 1 : 0) - this.#armed) * damp(9, dt);
-    const visible = this.#shown > 0.01 && past !== undefined;
+    const visible = !this.hidden && this.#shown > 0.01 && past !== undefined;
     for (const mesh of [this.#ghost.mesh, this.#mark.mesh, this.#reach.mesh, this.#ticks]) mesh.visible = visible;
     if (!visible) return;
     const { uTime, uShown, uAble } = this.#hologram.uniforms;

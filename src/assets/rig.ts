@@ -34,7 +34,9 @@ export interface CharacterRig {
   readonly gait?: number;
   /** Parado no tempo, de 0 a 1. */
   chill?(amount: number): void;
-  /** Gesto instantâneo de disparo. */
+  /** Golpe com a arma, que chega a meio ao fim de `windup` segundos. Devolve de que lado vem. */
+  strike?(windup: number): 1 | -1;
+  /** Gesto instantâneo de magia. */
   cast?(both?: boolean): void;
   /** Clarão ao receber dano. */
   flash(color: number): void;

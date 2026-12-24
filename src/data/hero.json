@@ -5,6 +5,6 @@
   "xp": {"warrior": 10, "archer": 9, "errant": 9, "guardian": 160, "growth": 0.12, "first": 12, "last": 120, "curve": 0.8},
   "threat": {"health": 1.072, "damage": 1.058},
   "elite": {"health": 2.6, "damage": 1.25, "xp": 4, "scale": 1.18},
-  "startingGear": "hourglass",
+  "startingGear": "hand",
   "loot": {"kill": {"item": 0.05, "dust": 0.6, "material": 0.3}, "elite": {"item": 0.55, "rarity": 1}, "boss": {"items": 2, "rarity": 2}, "gather": [2, 4], "chest": [{"items": 1, "rarity": 0, "materials": 5}, {"items": 2, "rarity": 1, "materials": 9}, {"items": 3, "rarity": 2, "materials": 14}]}
 }

@@ -83,7 +83,7 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
 
   const might = weapon.power * more('power');
   const spells = might * more('skills');
-  const form = items.forms[weapon.form] as { bolt: Partial<Record<string, number>>; count?: number; spread?: number; pierce?: number };
+  const form = items.forms[weapon.form] as { bolt: Partial<Record<string, number>>; cut: Partial<Record<string, number>>; count?: number; spread?: number; pierce?: number };
   const shaped = (key: string) => form.bolt[key] ?? 1;
   const maxHealth = Math.round((player.maxHealth + get('health')) * Math.max(LEAST_HEALTH, more('healthPct')));
 
@@ -121,6 +121,12 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
         count: form.count ?? 1,
         spread: form.spread ?? 0,
         pierce: (form.pierce ?? 0) + (has.has('pierce') ? 1 : 0),
+        cut: {
+          reach: bolt.cut.reach * (form.cut.reach ?? 1),
+          angle: Math.min(360, bolt.cut.angle * (form.cut.angle ?? 1)),
+          share: bolt.cut.share * (form.cut.share ?? 1),
+          knockback: bolt.cut.knockback * (form.cut.knockback ?? 1),
+        },
         projectile: {
           speed: bolt.projectile.speed * shaped('speed'),
           range: bolt.projectile.range * shaped('range'),

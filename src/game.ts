@@ -82,6 +82,7 @@ export class Game {
     };
     this.#hud.onSatchel = () => this.#openFolio();
     this.#folio.onClose = () => this.#closeFolio();
+    this.#folio.onPortrait = (at) => (this.view.camera.portrait = at);
     this.#folio.onSound = (name) => this.#sound.menu(name === 'denied' ? 'select' : name);
     this.#folio.onChange = () => {
       this.#retune();
@@ -141,6 +142,7 @@ export class Game {
   /** Lucius mudou de nível, de equipamento ou de grelha a meio da partida. */
   #retune(): void {
     this.world.player.retune(outfitOf(this.hero, baseLucius));
+    this.view.dress(this.hero.worn);
     this.#hud.showHero(this.hero);
   }
 
@@ -276,6 +278,7 @@ export class Game {
     this.#sound.attach(this.world);
     this.#screens.known = this.world.player.skills;
     this.#hud.showHero(this.hero);
+    this.view.dress(this.hero.worn);
     this.#hud.fresh = false;
     if (this.world.enemyTotal > 0) this.#travel();
     const { story, memories, turn } = this.world.zone;

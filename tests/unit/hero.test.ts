@@ -154,7 +154,7 @@ test('vestir, melhorar, passar de tier e desfazer', () => {
 
 test('uma peça de um tier acima, simples, vale mais do que a anterior melhorada ao máximo só até certo ponto', () => {
   // Trocar de tier tem de compensar sempre, mas não deitar fora uma peça boa.
-  const at = (tier: number, plus: number, rarity: number) => powerOf({ id: 1, slot: 'weapon', kind: 'hourglass', tier, rarity, plus, affixes: [] });
+  const at = (tier: number, plus: number, rarity: number) => powerOf({ id: 1, slot: 'weapon', kind: 'hand', tier, rarity, plus, affixes: [] });
   assert.ok(at(3, 0, 0) > at(2, 0, 4));
   assert.ok(at(3, 0, 2) > at(2, 5, 2));
 });

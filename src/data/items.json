@@ -1,36 +1,100 @@
 {
   "tiers": ["Tin", "Copper", "Bronze", "Brass", "Steel", "Silver", "Gold", "Starlight"],
   "rarities": [
-    { "id": "common", "name": "Common", "affixes": 0, "worth": 1, "weight": 100 },
-    { "id": "uncommon", "name": "Uncommon", "affixes": 1, "worth": 1.08, "weight": 46 },
-    { "id": "rare", "name": "Rare", "affixes": 2, "worth": 1.18, "weight": 15 },
-    { "id": "epic", "name": "Epic", "affixes": 3, "worth": 1.3, "weight": 3.6 },
-    { "id": "legendary", "name": "Legendary", "affixes": 3, "worth": 1.42, "weight": 0.55 }
+    {"id": "common", "name": "Common", "affixes": 0, "worth": 1, "weight": 100},
+    {"id": "uncommon", "name": "Uncommon", "affixes": 1, "worth": 1.08, "weight": 46},
+    {"id": "rare", "name": "Rare", "affixes": 2, "worth": 1.18, "weight": 15},
+    {"id": "epic", "name": "Epic", "affixes": 3, "worth": 1.3, "weight": 3.6},
+    {"id": "legendary", "name": "Legendary", "affixes": 3, "worth": 1.42, "weight": 0.55}
   ],
-  "upgrade": { "max": 5, "worth": 0.05 },
+  "upgrade": {"max": 5, "worth": 0.05},
   "weaponGrowth": 1.28,
   "forms": {
-    "hourglass": { "name": "Hourglass", "text": "Balanced shards.", "bolt": {} },
-    "hands": { "name": "Clock Hands", "text": "Quick, light needles.", "bolt": { "damage": 0.58, "cooldown": 0.58, "windup": 0.5, "range": 0.88, "radius": 0.8, "speed": 1.2, "manaOnHit": 0.6, "knockback": 0.4 } },
-    "pendulum": { "name": "Pendulum", "text": "Slow, heavy, and it goes through.", "bolt": { "damage": 2.05, "cooldown": 1.75, "windup": 2, "range": 1, "radius": 1.55, "speed": 0.8, "manaOnHit": 1.6, "knockback": 2.4 }, "pierce": 2 },
-    "astrolabe": { "name": "Astrolabe", "text": "Three shards in a fan.", "bolt": { "damage": 0.5, "cooldown": 1.22, "windup": 1.2, "range": 0.72, "radius": 1, "speed": 1, "manaOnHit": 0.45, "knockback": 0.8 }, "count": 3, "spread": 26 }
+    "hand": {"name": "Hour Hand", "text": "One great blade. Balanced, and it reaches.", "bolt": {}, "cut": {}},
+    "hands": {
+      "name": "Twin Hands",
+      "text": "Two quick blades, light needles.",
+      "bolt": {"damage": 0.58, "cooldown": 0.58, "windup": 0.5, "range": 0.88, "radius": 0.8, "speed": 1.2, "manaOnHit": 0.6, "knockback": 0.4},
+      "cut": {"reach": 0.84, "angle": 0.85, "share": 1.1, "knockback": 0.5}
+    },
+    "pendulum": {
+      "name": "Pendulum",
+      "text": "Slow, heavy, and it goes through.",
+      "bolt": {"damage": 2.05, "cooldown": 1.75, "windup": 2, "range": 1, "radius": 1.55, "speed": 0.8, "manaOnHit": 1.6, "knockback": 2.4},
+      "pierce": 2,
+      "cut": {"reach": 1.2, "angle": 1.25, "share": 0.95, "knockback": 2.6}
+    },
+    "astrolabe": {
+      "name": "Astrolabe",
+      "text": "Three shards in a fan. The ring cuts all around you.",
+      "bolt": {"damage": 0.5, "cooldown": 1.22, "windup": 1.2, "range": 0.72, "radius": 1, "speed": 1, "manaOnHit": 0.45, "knockback": 0.8},
+      "count": 3,
+      "spread": 26,
+      "cut": {"reach": 0.92, "angle": 2.77, "share": 1.1, "knockback": 0.8}
+    }
   },
   "families": {
-    "scholar": { "name": "Scholar", "cls": "chronomancer" },
-    "sentinel": { "name": "Sentinel", "cls": "keeper" },
-    "wanderer": { "name": "Wanderer", "cls": "weaver" }
+    "scholar": {"name": "Scholar", "cls": "chronomancer"},
+    "sentinel": {"name": "Sentinel", "cls": "keeper"},
+    "wanderer": {"name": "Wanderer", "cls": "weaver"}
   },
   "slots": {
-    "weapon": { "name": "Weapon", "cost": { "metal": 6, "glass": 6 } },
-    "hood": { "name": "Hood", "cost": { "cloth": 8 }, "scholar": { "health": 0.5, "haste": 1 }, "sentinel": { "health": 1, "armor": 0.6 }, "wanderer": { "health": 0.6, "crit": 1 } },
-    "coat": { "name": "Coat", "cost": { "cloth": 9, "metal": 4 }, "scholar": { "health": 0.9, "power": 1.1 }, "sentinel": { "health": 1.6, "armor": 1.1 }, "wanderer": { "health": 1.1, "armor": 0.4, "skills": 1 } },
-    "boots": { "name": "Boots", "cost": { "cloth": 6, "metal": 4 }, "scholar": { "health": 0.4, "regen": 1 }, "sentinel": { "health": 0.8, "armor": 0.6 }, "wanderer": { "health": 0.5, "speed": 1 } },
-    "amulet": { "name": "Amulet", "cost": { "glass": 9 }, "scholar": { "mana": 1, "power": 0.6 }, "sentinel": { "health": 0.9, "leech": 1 }, "wanderer": { "critPower": 1, "haste": 0.5 } },
-    "ring": { "name": "Ring", "cost": { "metal": 5, "glass": 4 }, "scholar": { "power": 0.8 }, "sentinel": { "armor": 0.7, "recovery": 1 }, "wanderer": { "crit": 0.7, "bolt": 0.6 } }
+    "weapon": {"name": "Weapon", "cost": {"metal": 6, "glass": 6}},
+    "hood": {
+      "name": "Hood",
+      "cost": {"cloth": 8},
+      "scholar": {"health": 0.5, "haste": 1},
+      "sentinel": {"health": 1, "armor": 0.6},
+      "wanderer": {"health": 0.6, "crit": 1}
+    },
+    "coat": {
+      "name": "Coat",
+      "cost": {"cloth": 9, "metal": 4},
+      "scholar": {"health": 0.9, "power": 1.1},
+      "sentinel": {"health": 1.6, "armor": 1.1},
+      "wanderer": {"health": 1.1, "armor": 0.4, "skills": 1}
+    },
+    "boots": {
+      "name": "Boots",
+      "cost": {"cloth": 6, "metal": 4},
+      "scholar": {"health": 0.4, "regen": 1},
+      "sentinel": {"health": 0.8, "armor": 0.6},
+      "wanderer": {"health": 0.5, "speed": 1}
+    },
+    "amulet": {
+      "name": "Amulet",
+      "cost": {"glass": 9},
+      "scholar": {"mana": 1, "power": 0.6},
+      "sentinel": {"health": 0.9, "leech": 1},
+      "wanderer": {"critPower": 1, "haste": 0.5}
+    },
+    "ring": {
+      "name": "Ring",
+      "cost": {"metal": 5, "glass": 4},
+      "scholar": {"power": 0.8},
+      "sentinel": {"armor": 0.7, "recovery": 1},
+      "wanderer": {"crit": 0.7, "bolt": 0.6}
+    }
   },
   "values": {
-    "health": [14, 88], "mana": [6, 26], "power": [3, 13], "bolt": [4, 16], "skills": [4, 18], "haste": [3, 11], "swift": [2, 9], "speed": [2, 7],
-    "crit": [2, 9], "critPower": [8, 40], "armor": [5, 26], "regen": [0.4, 1.8], "manaOnHit": [0.3, 1.1], "recovery": [10, 45], "leech": [0.4, 4.5], "luck": [4, 16], "yield": [6, 24], "rewindDamage": [6, 30]
+    "health": [14, 88],
+    "mana": [6, 26],
+    "power": [3, 13],
+    "bolt": [4, 16],
+    "skills": [4, 18],
+    "haste": [3, 11],
+    "swift": [2, 9],
+    "speed": [2, 7],
+    "crit": [2, 9],
+    "critPower": [8, 40],
+    "armor": [5, 26],
+    "regen": [0.4, 1.8],
+    "manaOnHit": [0.3, 1.1],
+    "recovery": [10, 45],
+    "leech": [0.4, 4.5],
+    "luck": [4, 16],
+    "yield": [6, 24],
+    "rewindDamage": [6, 30]
   },
   "affixes": {
     "weapon": ["power", "bolt", "skills", "crit", "critPower", "swift", "leech", "manaOnHit", "rewindDamage"],
@@ -42,20 +106,20 @@
   },
   "legends": {
     "weapon": [
-      { "form": "hourglass", "name": "The Second Voice", "perk": "echoShots", "flavor": "It says everything twice. The second time, it means it." },
-      { "form": "hands", "name": "Eight O'Clock", "perk": "splinter", "flavor": "They stopped at the hour nobody heard." },
-      { "form": "pendulum", "name": "Halloran's Regret", "perk": "overflow", "flavor": "The heaviest thing he ever cast, and he cast bells." },
-      { "form": "astrolabe", "name": "Maren's Sky", "perk": "pierce", "flavor": "She charted every star over Evenfall so you could find the way back." }
+      {"form": "hand", "name": "The Second Voice", "perk": "echoShots", "flavor": "It says everything twice. The second time, it means it."},
+      {"form": "hands", "name": "Eight O’Clock", "perk": "splinter", "flavor": "They stopped at the hour nobody heard."},
+      {"form": "pendulum", "name": "Halloran’s Regret", "perk": "overflow", "flavor": "The heaviest thing he ever cast, and he cast bells."},
+      {"form": "astrolabe", "name": "Maren’s Sky", "perk": "pierce", "flavor": "She charted every star over Evenfall so you could find the way back."}
     ],
-    "hood": [{ "name": "The Warden's Quiet", "perk": "afterglow", "flavor": "Lined with twelve kinds of silence." }],
-    "coat": [{ "name": "Father's Coat", "perk": "lastSecond", "flavor": "There is a paper bird in the left pocket." }],
-    "boots": [{ "name": "Always Beaten to the Gate", "perk": "doubleShift", "flavor": "Someone small was always faster." }],
-    "amulet": [{ "name": "The Unwound Heart", "perk": "bloodclock", "flavor": "It runs on what you can let go of." }],
-    "ring": [{ "name": "Four", "perk": "undertow", "flavor": "One. Two. Three." }]
+    "hood": [{"name": "The Warden’s Quiet", "perk": "afterglow", "flavor": "Lined with twelve kinds of silence."}],
+    "coat": [{"name": "Father’s Coat", "perk": "lastSecond", "flavor": "There is a paper bird in the left pocket."}],
+    "boots": [{"name": "Always Beaten to the Gate", "perk": "doubleShift", "flavor": "Someone small was always faster."}],
+    "amulet": [{"name": "The Unwound Heart", "perk": "bloodclock", "flavor": "It runs on what you can let go of."}],
+    "ring": [{"name": "Four", "perk": "undertow", "flavor": "One. Two. Three."}]
   },
   "materials": {
-    "metal": { "name": "Metal", "node": "Clockwork Vein" },
-    "cloth": { "name": "Thread", "node": "Threadbloom" },
-    "glass": { "name": "Glass", "node": "Stillglass" }
+    "metal": {"name": "Metal", "node": "Clockwork Vein"},
+    "cloth": {"name": "Thread", "node": "Threadbloom"},
+    "glass": {"name": "Glass", "node": "Stillglass"}
   }
 }

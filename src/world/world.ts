@@ -6,7 +6,7 @@ import type { AttackConfig, ChestConfig, GameConfig, GatherConfig, MemoryConfig,
 import hero from '../data/hero.json' with { type: 'json' };
 import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
-import { add, angleOf, copy, distance, fromAngle, length, scale, sub, type Vec2, vec } from '../core/math.ts';
+import { angleDelta, normalize, add, angleOf, copy, distance, fromAngle, length, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { Enemy } from '../entities/enemy.ts';
 import { Player, type PlayerIntent } from '../entities/player.ts';
 import { arrowFrom, Projectile } from '../entities/projectile.ts';
@@ -16,6 +16,8 @@ import { FlowField, NavGrid } from './navigation.ts';
 
 export interface GameEvents {
   playerCast: { dir: Vec2 };
+  /** A lâmina passou. `struck`: em quantos acertou. */
+  playerCut: { dir: Vec2; struck: number };
   playerDodged: { from: Vec2; dir: Vec2 };
   playerHurt: { amount: number };
   /** Um golpe acertou em Lucius durante a esquiva. */
@@ -209,6 +211,25 @@ export class World {
     if (this.player.has('afterglow')) this.player.heal(this.player.config.maxHealth * PERK.afterglow);
     if (this.player.has('flicker')) this.player.skillCooldowns.shift = 0;
     this.events.emit('perfectDodge', { from: copy(vec(), this.player.pos) });
+  }
+
+  /** O golpe da arma: apanha todos os que estiverem dentro do arco. */
+  cut(dir: Vec2): void {
+    const { player } = this;
+    const { cut, projectile } = player.bolt;
+    const facing = angleOf(dir);
+    let struck = 0;
+    for (const enemy of [...this.enemies]) {
+      if (!enemy.solid) continue;
+      const to = sub(enemy.pos, player.pos);
+      const gap = length(to) - enemy.config.radius;
+      if (gap > cut.reach) continue;
+      // Encostado, acerta sempre: o corpo tapa o arco todo.
+      if (gap > 0.15 && Math.abs(angleDelta(facing, angleOf(to))) > (cut.angle * Math.PI) / 360) continue;
+      this.hurtEnemy(enemy, projectile.damage * cut.share, normalize(to, dir), cut.knockback);
+      struck++;
+    }
+    this.events.emit('playerCut', { dir, struck });
   }
 
   /** `share`: que parte do dano leva, para os disparos do holograma. */

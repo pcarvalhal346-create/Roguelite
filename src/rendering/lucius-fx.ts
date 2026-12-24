@@ -40,12 +40,26 @@ export class LuciusFx {
     });
   }
 
-  cast(dir: Vec2): void {
-    const from = add(this.#where(), scale(dir, 0.75));
+  /** A cor da luz da arma que traz na mão. */
+  glow: number = BLUE;
+
+  /** Um instante antes do golpe: a luz corre para o gume. */
+  cast(): void {
+    this.#fx.particles.emit({ at: at3(this.#where(), CHEST), shape: 'spark', count: 6, color: WHITE, fade: this.glow, force: 1.3, size: [0.06, 0.12], life: [0.08, 0.15], gather: [0.7, 1.5], flat: 0.4, swirl: 2 });
+  }
+
+  /** O golpe: um crescente com a cor da arma, e o que ele levanta. `side` diz de que mão vem. */
+  cut(dir: Vec2, { reach, angle }: { reach: number; angle: number }, side: 1 | -1, struck: number, both: boolean): void {
+    const at = this.#where();
     const { particles } = this.#fx;
-    this.#fx.sigil(from, { radius: 0.62, life: 0.26, height: CHEST, facing: dir, rim: GOLD, core: BLUE, draw: 0.3, fade: 0.55, from: 0.5, to: 1.15, spin: 7, pool: 0.9, force: 1.2 });
-    particles.emit({ at: at3(from, CHEST), shape: 'spark', count: 7, color: WHITE, fade: BLUE, force: 1.4, size: [0.08, 0.14], life: [0.14, 0.26], speed: [5, 11], dir: flatDir(dir), spread: 0.55, drag: 5 });
-    particles.emit({ at: at3(from, CHEST), shape: 'glow', count: 1, color: BLUE, force: 1.3, size: [0.85, 0.85], grow: 1.4, life: [0.13, 0.13] });
+    const half = Math.min(Math.PI, (angle * Math.PI) / 360) + 0.12;
+    const look = { edge: WHITE, body: this.glow, height: CHEST, life: 0.3 };
+    this.#fx.crescent(at, dir, reach + 0.3, { ...look, from: -half * side, to: half * side, tilt: 0.16 * side });
+    if (both) this.#fx.crescent(at, dir, reach + 0.1, { ...look, from: half * side, to: -half * side, tilt: -0.24 * side, height: CHEST - 0.12, thick: 0.42 });
+    const from = add(at, scale(dir, 0.9));
+    particles.emit({ at: at3(from, CHEST), shape: 'spark', count: 8, color: WHITE, fade: this.glow, force: 1.5, size: [0.08, 0.15], life: [0.14, 0.28], speed: [6, 13], dir: flatDir(dir), spread: 0.7, drag: 5, flat: 0.4 });
+    particles.emit({ at: at3(from, CHEST), shape: 'glow', count: 1, color: this.glow, force: 0.9, size: [0.8, 0.8], grow: 1.5, life: [0.12, 0.12] });
+    if (struck > 0) this.#fx.ripple(from, CHEST, 1.6, 0.012, 0.22);
   }
 
   /** O que o projétil deixa pelo caminho. */

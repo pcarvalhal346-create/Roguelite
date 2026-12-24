@@ -48,6 +48,15 @@ export interface ProjectileConfig {
   knockback: number;
 }
 
+export interface CutConfig {
+  reach: number;
+  /** Abertura total, em graus. */
+  angle: number;
+  /** Que parte do dano do estilhaço leva a lâmina. */
+  share: number;
+  knockback: number;
+}
+
 export interface ProjectileAbility {
   name: string;
   windup: number;
@@ -59,6 +68,8 @@ export interface ProjectileAbility {
   count: number;
   spread: number;
   pierce: number;
+  /** O golpe da própria arma, antes de o estilhaço sair: apanha quem estiver à frente e perto. */
+  cut: CutConfig;
   projectile: ProjectileConfig;
 }
 

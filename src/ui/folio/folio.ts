@@ -17,6 +17,8 @@ export class Folio {
   onChange: () => void = () => {};
   onClose: () => void = () => {};
   onSound: (name: FolioSound) => void = () => {};
+  /** Onde se vê Lucius nesta página, em píxeis do ecrã, ou `null` se não se vê. */
+  onPortrait: (at: { x: number; y: number; size: number } | null) => void = () => {};
   readonly #gear = new Gear();
   readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), workshop: new Workshop() };
   #page: FolioPage = 'gear';
@@ -27,6 +29,7 @@ export class Folio {
     this.root.setAttribute('aria-label', 'Lucius’s folio');
     this.root.inert = true;
     window.addEventListener('keydown', (e) => this.#key(e));
+    window.addEventListener('resize', () => this.#hero && this.#look());
   }
 
   get open(): boolean {
@@ -52,7 +55,20 @@ export class Folio {
     this.#hero = null;
     this.root.inert = true;
     this.root.classList.remove('open');
+    this.onPortrait(null);
     (document.activeElement as HTMLElement | null)?.blur?.();
+  }
+
+  /** Abre no papel a janela por onde se vê Lucius, no meio do mostrador. */
+  #look(): void {
+    const glass = this.root.querySelector('.glass')?.getBoundingClientRect();
+    if (!glass) {
+      this.onPortrait(null);
+      return;
+    }
+    const at = { x: glass.left + glass.width / 2, y: glass.top + glass.height / 2 };
+    for (const [name, value] of Object.entries({ '--glass-x': at.x, '--glass-y': at.y, '--glass-r': glass.width / 2 })) this.root.style.setProperty(name, `${value}px`);
+    this.onPortrait({ ...at, size: glass.height * 0.94 });
   }
 
   #turn(page: FolioPage): void {
@@ -97,6 +113,7 @@ export class Folio {
     });
     this.root.className = `folio open on-${this.#page}`;
     this.root.replaceChildren(el('header', 'top', el('nav', 'tabs', ...tabs), growth, close), tab.root);
+    this.#look();
     if (held) this.root.querySelector<HTMLElement>(`[data-key="${held}"]`)?.focus({ preventScroll: true });
     this.root.querySelector('.pieces')?.scrollTo(0, scrolled);
   }

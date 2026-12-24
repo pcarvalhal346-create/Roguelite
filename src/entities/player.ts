@@ -363,6 +363,7 @@ export class Player {
     this.windupLeft -= dt;
     if (this.windupLeft <= 0) {
       this.windupLeft = null;
+      world.cut(dir);
       world.spawnBolt(add(this.pos, scale(dir, 0.5)), dir);
       if (this.has('echoShots')) this.#shots.push({ at: this.#clock, dir });
     }

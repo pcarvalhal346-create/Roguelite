@@ -1,225 +1,36 @@
-import {
-  BoxGeometry, type Bone, type BufferGeometry, CylinderGeometry, IcosahedronGeometry, type SkinnedMesh, SphereGeometry, TorusGeometry, Vector3,
-} from 'three';
+import { type Bone, Matrix4, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../core/math.ts';
 import { Cape } from './cape.ts';
-import { CharacterBlueprint, CharacterModel } from './character-model.ts';
-import { ellipse, faceDecal, lathe, part, type PartOptions, taperedTube, type Triple } from './geometry.ts';
+import { CharacterModel } from './character-model.ts';
+import type { Triple } from './geometry.ts';
+import { capeOf, tailor, type Wardrobe } from './lucius-body.ts';
 import { type CharacterPose, type CharacterRig, HitFlash, plantFeet, reach } from './rig.ts';
 
 const SCALE = 1.12;
 const LEGS = { drop: 0.02, thigh: 0.42, shin: 0.42, sole: 0.07 };
-
-const SKIN = 0xffd9bd;
-const HAIR = 0xf7c948;
-const HAIR_LIGHT = 0xffdd77;
-/** A madeixa que a Fratura lhe deixou branca. */
-const HAIR_MARKED = 0xf4f2ff;
-const COAT = 0x35419c;
-const COAT_DARK = 0x272f78;
-const SHIRT = 0xf6f1ff;
-const TROUSERS = 0xe6def2;
-const BOOT = 0x3a2f66;
-const TRIM = 0xf3bf55;
-const FUR = 0xfbf7ff;
-
-const HEAD: { centre: Triple; radii: Triple } = { centre: [0, 0.2, 0.005], radii: [0.166, 0.2, 0.178] };
-
-/**
- * Lucius: mago do tempo, loiro e sereno, manto real com gola de pelo e um mostrador partido
- * a pairar atrás da cabeça como uma auréola. Um olho azul, outro dourado.
- */
-const blueprint = new CharacterBlueprint()
-  .bone('hips', null, 0, 0.92, 0)
-  .bone('spine', 'hips', 0, 0.06, 0)
-  .bone('chest', 'spine', 0, 0.2, 0)
-  .bone('head', 'chest', 0, 0.31, 0.01)
-  .bone('dial', 'chest', 0, 0.42, -0.3)
-  .bone('skirt', 'hips', 0, 0.05, 0)
-  .bone('armL', 'chest', 0.2, 0.2, 0)
-  .bone('browL', 'head', 0.07, HEAD.centre[1] + 0.06, HEAD.centre[2] + 0.16)
-  .bone('browR', 'head', -0.07, HEAD.centre[1] + 0.06, HEAD.centre[2] + 0.16)
-  .bone('lids', 'head', 0, HEAD.centre[1] + 0.024, HEAD.centre[2])
-  .bone('smile', 'head', 0, HEAD.centre[1] - 0.104, HEAD.centre[2] + 0.15)
-  .bone('grave', 'head', 0, HEAD.centre[1] - 0.106, HEAD.centre[2] + 0.15)
-  .bone('foreL', 'armL', 0, -0.26, 0)
-  .bone('armR', 'chest', -0.2, 0.2, 0)
-  .bone('foreR', 'armR', 0, -0.26, 0)
-  .bone('legL', 'hips', 0.095, -0.02, 0)
-  .bone('shinL', 'legL', 0, -0.42, 0)
-  .bone('footL', 'shinL', 0, -0.42, 0)
-  .bone('legR', 'hips', -0.095, -0.02, 0)
-  .bone('shinR', 'legR', 0, -0.42, 0)
-  .bone('footR', 'shinR', 0, -0.42, 0);
-
-// Tronco: colete justo com botões, camisa branca no peito e cinto.
-blueprint.add('spine', [
-  part(lathe([[0.15, -0.12], [0.142, -0.04], [0.124, 0.06], [0.13, 0.16], [0.158, 0.28], [0.165, 0.36], [0.14, 0.43], [0.062, 0.47], [0.052, 0.53]], 20), COAT, { scale: [1, 1, 0.78] }),
-  part(lathe([[0.146, -0.02], [0.15, 0.0], [0.146, 0.05], [0.138, 0.06]], 20), TRIM, { scale: [1.02, 1, 0.82], metal: 0.7 }),
-  part(new BoxGeometry(0.075, 0.07, 0.03), TRIM, { at: [0, 0.022, 0.122], metal: 1 }),
-  part(new SphereGeometry(0.1, 12, 10), SHIRT, { at: [0, 0.35, 0.055], scale: [0.72, 1.25, 0.72] }),
-  part(taperedTube([[-0.1, 0.42, 0.06], [-0.06, 0.28, 0.128], [0, 0.1, 0.112]], () => 0.011, { sides: 5 }), TRIM, { metal: 0.6 }),
-  part(taperedTube([[0.1, 0.42, 0.06], [0.06, 0.28, 0.128], [0, 0.1, 0.112]], () => 0.011, { sides: 5 }), TRIM, { metal: 0.6 }),
-  ...[0.09, 0.15, 0.21].map((y) => part(new SphereGeometry(0.013, 8, 6), TRIM, { at: [0.035, y, 0.112], metal: 1 })),
-]);
-
-// Casaca aberta à frente, até ao joelho.
-blueprint.add('skirt', [
-  part(lathe([[0.27, -0.56], [0.262, -0.5], [0.222, -0.26], [0.15, 0.02]], 22, 0.62, Math.PI * 2 - 1.24), COAT_DARK, { scale: [1, 1, 0.92] }),
-  part(lathe([[0.276, -0.575], [0.278, -0.55], [0.268, -0.505]], 22, 0.62, Math.PI * 2 - 1.24), TRIM, { scale: [1, 1, 0.92], metal: 0.4 }),
-]);
-
-// Gola de pelo: muitas bolas pequenas em duas camadas, com fecho e joia.
-const fluff: ReturnType<typeof part>[] = [];
-for (let i = 0; i < 46; i++) {
-  const upper = i % 2 === 0;
-  const angle = (i / 46) * Math.PI * 2;
-  const front = Math.max(0, Math.cos(angle));
-  const wobble = Math.sin(i * 12.9898) * 0.5 + 0.5;
-  const reachOut = (upper ? 0.145 : 0.2) + wobble * 0.02;
-  fluff.push(
-    part(new IcosahedronGeometry(0.052 + wobble * 0.016, 1), FUR, {
-      at: [Math.sin(angle) * reachOut * 1.12, (upper ? 0.245 : 0.19) - front * 0.05 + wobble * 0.012, Math.cos(angle) * reachOut * 0.86],
-      scale: [1, 0.85, 1],
-    }),
-  );
-}
-blueprint.add('chest', [
-  ...fluff,
-  part(new CylinderGeometry(0.045, 0.045, 0.03, 12), TRIM, { at: [0, 0.135, 0.212], rotate: [Math.PI / 2 - 0.15, 0, 0], metal: 1 }),
-  part(new IcosahedronGeometry(0.027, 1), 0x8fd4ff, { at: [0, 0.135, 0.232], glow: 0.8 }),
-  part(taperedTube([[-0.14, 0.17, 0.18], [-0.08, 0.13, 0.208], [0, 0.135, 0.22]], () => 0.009, { sides: 5 }), TRIM, { metal: 1 }),
-  part(taperedTube([[0.14, 0.17, 0.18], [0.08, 0.13, 0.208], [0, 0.135, 0.22]], () => 0.009, { sides: 5 }), TRIM, { metal: 1 }),
-]);
-
-// Cabeça e rosto. Os traços são formas coladas ao crânio, nítidas a qualquer distância.
-const feature = (geometry: BufferGeometry, color: number, options: PartOptions = {}) => part(geometry, color, { face: true, ...options });
-const eye = (side: 1 | -1, iris: number, irisDark: number) => {
-  const x = 0.069 * side;
-  const y = -0.022;
-  return [
-    feature(faceDecal(ellipse(x, y, 0.036, 0.04), HEAD, 0.003), 0xffffff),
-    feature(faceDecal(ellipse(x - 0.003 * side, y - 0.002, 0.024, 0.036), HEAD, 0.005), irisDark),
-    feature(faceDecal(ellipse(x - 0.003 * side, y - 0.011, 0.019, 0.022), HEAD, 0.007), iris, { glow: 0.35 }),
-    feature(faceDecal(ellipse(x - 0.003 * side, y - 0.002, 0.009, 0.015), HEAD, 0.009), 0x1b1533),
-    feature(faceDecal(ellipse(x + 0.007, y + 0.015, 0.0075, 0.009, 10), HEAD, 0.011), 0xffffff, { glow: 0.3 }),
-    // A sobrancelha está à parte, para se poder mexer.
-    feature(faceDecal([[x - 0.044 * side, y + 0.026], [x - 0.012 * side, y + 0.047], [x + 0.036 * side, y + 0.036], [x + 0.052 * side, y + 0.014], [x + 0.036 * side, y + 0.027], [x - 0.012 * side, y + 0.036]], HEAD, 0.01), 0x4a2e2c),
-  ];
-};
-/** Traço colado ao crânio, mas preso a um osso só dele. */
-const onBone = (bone: string, outline: readonly (readonly [number, number])[], lift: number, color: number) => {
-  const [at, head] = [blueprint.restPosition(bone), blueprint.restPosition('head')];
-  const centre: Triple = [HEAD.centre[0] - at.x + head.x, HEAD.centre[1] - at.y + head.y, HEAD.centre[2] - at.z + head.z];
-  blueprint.add(bone, [feature(faceDecal(outline, { centre, radii: HEAD.radii }, lift), color)]);
-};
-for (const side of [1, -1]) {
-  const [x, y] = [0.069 * side, -0.022];
-  onBone(side > 0 ? 'browL' : 'browR', [[x - 0.04 * side, y + 0.076], [x + 0.012 * side, y + 0.094], [x + 0.052 * side, y + 0.074], [x + 0.012 * side, y + 0.083]], 0.008, 0xc08a2e);
-  onBone('lids', ellipse(x, y, 0.043, 0.046), 0.019, SKIN);
-  onBone('lids', [[x - 0.04, y - 0.02], [x, y - 0.034], [x + 0.04, y - 0.02], [x, y - 0.046]], 0.021, 0x4a2e2c);
-}
-onBone('smile', [[-0.034, -0.1], [-0.002, -0.109], [0.04, -0.092], [0.002, -0.119]], 0.006, 0x9c4a42);
-onBone('grave', [[-0.03, -0.109], [0.002, -0.101], [0.032, -0.108], [0.002, -0.109]], 0.006, 0x9c4a42);
-blueprint.add('head', [
-  part(new CylinderGeometry(0.052, 0.058, 0.13, 12), SKIN, { at: [0, 0.0, -0.005] }),
-  part(new SphereGeometry(1, 26, 20), SKIN, { face: true, at: HEAD.centre, scale: HEAD.radii }),
-  part(new SphereGeometry(0.09, 14, 10), SKIN, { face: true, at: [0, 0.075, 0.062], scale: [1, 0.8, 1] }),
-  part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
-  part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [-0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
-  feature(faceDecal([[-0.004, -0.062], [0.013, -0.06], [0.004, -0.042]], HEAD, 0.004), 0xd99a7c),
-  part(new SphereGeometry(0.014, 8, 6), TRIM, { at: [0.176, 0.12, -0.005], metal: 1, glow: 0.3 }),
-  ...eye(1, 0x67b8ff, 0x2a4fb0),
-  ...eye(-1, 0xffc857, 0xa8661c),
-]);
-
-// Cabelo: calota e madeixas penteadas para trás, com uma franja caída para o lado.
-const lock = (points: Triple[], width: number, color: number) =>
-  part(taperedTube(points, (t) => width * (0.55 + 0.75 * Math.sin(Math.min(1, t * 1.5 + 0.18) * Math.PI * 0.62)) * (1 - t ** 2.6), { segments: 10, sides: 8, squash: 0.62 }), color);
-const hair: ReturnType<typeof part>[] = [
-  part(new SphereGeometry(1, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), HAIR, { at: [0, 0.225, -0.02], scale: [0.18, 0.2, 0.19], rotate: [-0.38, 0, 0] }),
-];
-// Madeixas em cúpula: cada uma segue o crânio da testa à nuca e solta a ponta.
-const COMB = [
-  { z: 0.125, x: 0.105, y: 0.115 },
-  { z: 0.04, x: 0.17, y: 0.2 },
-  { z: -0.09, x: 0.188, y: 0.2 },
-  { z: -0.185, x: 0.17, y: 0.125 },
-  { z: -0.255, x: 0.2, y: 0.05 },
-];
-for (let i = 0; i < 11; i++) {
-  const across = ((i - 5) / 5) * 1.3 + 0.08;
-  const wave = Math.sin(i * 2.4);
-  const points = COMB.map(({ z, x, y }, k): Triple => {
-    const loose = k === 4 ? 1 : 0;
-    return [
-      Math.sin(across + (k === 1 ? 0.12 : 0)) * x + wave * 0.022 * loose,
-      0.235 + Math.cos(across) * y + (k === 1 ? 0.02 * Math.cos(i * 1.7) : 0) + wave * 0.035 * loose,
-      z - 0.03 * loose * Math.cos(i),
-    ];
-  });
-  hair.push(lock(points, 0.054, i % 3 === 1 ? HAIR_LIGHT : HAIR));
-}
-for (const side of [1, -1] as const) {
-  hair.push(
-    lock([[0.15 * side, 0.3, 0.06], [0.198 * side, 0.2, 0.0], [0.2 * side, 0.1, -0.06], [0.235 * side, 0.0, -0.13]], 0.05, HAIR),
-    lock([[0.14 * side, 0.25, -0.08], [0.19 * side, 0.13, -0.13], [0.15 * side, 0.0, -0.19], [0.2 * side, -0.09, -0.27]], 0.058, HAIR_LIGHT),
-    lock([[0.06 * side, 0.22, -0.15], [0.09 * side, 0.08, -0.2], [0.05 * side, -0.04, -0.22], [0.1 * side, -0.13, -0.3]], 0.06, HAIR),
-    lock([[0.128 * side, 0.34, 0.12], [0.172 * side, 0.27, 0.135], [0.176 * side, 0.17, 0.118], [0.158 * side, 0.09, 0.125]], 0.032, HAIR_LIGHT),
-  );
-}
-hair.push(
-  lock([[0.03, 0.385, 0.09], [-0.045, 0.385, 0.16], [-0.11, 0.31, 0.175], [-0.135, 0.23, 0.15]], 0.04, HAIR_MARKED),
-  lock([[0.05, 0.39, 0.09], [0.02, 0.385, 0.17], [-0.025, 0.325, 0.2], [-0.05, 0.275, 0.195]], 0.03, HAIR),
-  lock([[0.06, 0.385, 0.08], [0.1, 0.385, 0.145], [0.13, 0.31, 0.16], [0.15, 0.235, 0.135]], 0.036, HAIR_LIGHT),
-);
-blueprint.add('head', hair);
-
-for (const side of ['L', 'R'] as const) {
-  const elbow = { bone: `fore${side}`, weight: (_x: number, y: number) => clamp((-y - 0.2) / 0.12, 0, 1) };
-  blueprint.add(`arm${side}`, [part(taperedTube([[0, 0.03, 0], [0, -0.13, 0], [0, -0.26, 0], [0, -0.4, 0], [0, -0.45, 0]], (t) => 0.068 - 0.018 * t, { segments: 12, sides: 10 }), COAT)], elbow);
-  blueprint.add(`fore${side}`, [
-    part(lathe([[0.052, -0.21], [0.075, -0.2], [0.078, -0.13], [0.058, -0.1]], 14), SHIRT),
-    part(lathe([[0.066, -0.13], [0.07, -0.115], [0.062, -0.09]], 14), TRIM, { metal: 0.8 }),
-    part(new SphereGeometry(0.047, 12, 10), SKIN, { at: [0, -0.255, 0.004], scale: [0.72, 1.15, 1] }),
-    part(taperedTube([[0, -0.27, 0.03], [0, -0.31, 0.035], [0, -0.335, 0.025]], (t) => 0.018 * (1 - t * 0.5), { segments: 4, sides: 6 }), SKIN),
-  ]);
-  const knee = { bone: `shin${side}`, weight: (_x: number, y: number) => clamp((-y - 0.36) / 0.12, 0, 1) };
-  blueprint.add(`leg${side}`, [part(taperedTube([[0, 0.05, 0], [0, -0.2, 0.008], [0, -0.42, 0.004], [0, -0.56, 0]], (t) => 0.094 - 0.034 * t, { segments: 12, sides: 11 }), TROUSERS)], knee);
-  blueprint.add(`shin${side}`, [
-    part(lathe([[0.052, -0.44], [0.058, -0.34], [0.074, -0.18], [0.082, -0.03], [0.09, 0.01]], 14), BOOT),
-    part(lathe([[0.084, -0.045], [0.097, -0.015], [0.095, 0.022], [0.082, 0.026]], 14), TRIM, { metal: 0.8 }),
-  ]);
-  blueprint.add(`foot${side}`, [
-    part(new SphereGeometry(0.06, 12, 9), BOOT, { at: [0, -0.025, 0.045], scale: [0.92, 0.62, 1.75] }),
-    part(new BoxGeometry(0.075, 0.03, 0.18), 0x241c45, { at: [0, -0.055, 0.04] }),
-  ]);
-}
-
-// Mostrador partido: aro incompleto, marcas das horas e dois ponteiros parados.
-const dialParts = [
-  part(new TorusGeometry(0.4, 0.013, 6, 44, Math.PI * 1.6), TRIM, { rotate: [0, 0, 0.35], glow: 0.62 }),
-  part(new TorusGeometry(0.33, 0.007, 5, 36, Math.PI * 1.45), TRIM, { rotate: [0, 0, 0.75], glow: 0.55 }),
-];
-for (let i = 0; i < 12; i++) {
-  if (i === 10 || i === 11) continue;
-  const a = 0.36 + (i / 12) * Math.PI * 2;
-  const long = i % 3 === 0;
-  dialParts.push(
-    part(new BoxGeometry(0.018, long ? 0.12 : 0.055, 0.014), TRIM, { at: [Math.cos(a) * 0.365, Math.sin(a) * 0.365, 0], rotate: [0, 0, a - Math.PI / 2], glow: long ? 0.8 : 0.5 }),
-  );
-}
-blueprint.add('dial', dialParts);
-
 const BLINK_EVERY = 3.7;
+
+/** Peso de cada arma: as leves passam mais depressa e largam o corpo mais cedo. */
+const HEFT: Record<string, number> = { hand: 1, hands: 0.72, pendulum: 1.7, astrolabe: 1.05 };
+/** Para onde aponta cada arma a passear e a correr, vista da mão direita. */
+const CARRY: Record<string, { calm: Triple; run: Triple; edge: Triple }> = {
+  hand: { calm: [-0.42, 0.62, -0.72], run: [-0.42, -0.2, -0.95], edge: [0.2, 0.8, 0.6] },
+  hands: { calm: [-0.3, -0.52, 0.8], run: [-0.5, -0.12, -0.9], edge: [0, 0.8, 0.5] },
+  pendulum: { calm: [-0.46, 0.55, -0.75], run: [-0.45, -0.14, -0.95], edge: [0.6, 0.6, 0.2] },
+  astrolabe: { calm: [-0.42, -0.72, -0.5], run: [-0.6, -0.22, -0.85], edge: [0.1, -0.5, 0.85] },
+};
+const [TIP, EDGE, FLAT] = [new Vector3(), new Vector3(), new Vector3()];
+const [WANTED, HELD, BODY, BASIS] = [new Quaternion(), new Quaternion(), new Quaternion(), new Matrix4()];
 
 export class LuciusRig implements CharacterRig {
   readonly root;
   readonly body: SkinnedMesh;
-  readonly #model = new CharacterModel(blueprint, { outline: 0.011, silhouette: 0x8fb8ff });
-  readonly #flash = new HitFlash(this.#model.material);
+  readonly #model: CharacterModel;
+  readonly #flash: HitFlash;
   readonly #cape: Cape;
   readonly #b: Record<string, Bone>;
+  /** Que arma traz na mão. */
+  readonly #form: string | null;
   #stride = 0;
 
   get gait(): number {
@@ -234,13 +45,22 @@ export class LuciusRig implements CharacterRig {
   #brake = 0;
   #bank = 0;
   #time = 0;
+  /** Segundos desde que o golpe começou; infinito se não há nenhum. */
+  #swing = Infinity;
+  #windup = 0.09;
+  /** 1: da direita para a esquerda; -1: de volta. */
+  #swingSide: 1 | -1 = -1;
   #castLeft = 0;
   #castArm: 'L' | 'R' = 'R';
   #castBoth = false;
   #dialSpin = 0;
   #mood = 0;
 
-  constructor() {
+  constructor(worn: Wardrobe = {}) {
+    const blueprint = tailor(worn);
+    this.#model = new CharacterModel(blueprint, { outline: 0.011, silhouette: 0x8fb8ff });
+    this.#flash = new HitFlash(this.#model.material);
+    this.#form = worn.weapon?.kind ?? null;
     this.root = this.#model.root;
     this.body = this.#model.mesh;
     this.root.scale.setScalar(SCALE);
@@ -252,12 +72,21 @@ export class LuciusRig implements CharacterRig {
       arc: 3.9,
       length: 1.16,
       flare: 1.05,
-      colors: { outer: 0x5a3fd0, lining: 0xa8c4ff, hem: 0xf3bf55 },
+      colors: capeOf(worn),
     });
   }
 
   get loose(): Cape['root'] {
     return this.#cape.root;
+  }
+
+  strike(windup: number): 1 | -1 {
+    this.#castLeft = 0;
+    this.#swingSide = this.#swingSide === 1 ? -1 : 1;
+    this.#swing = 0;
+    this.#windup = Math.max(0.03, windup);
+    this.#dialSpin += 3;
+    return this.#swingSide;
   }
 
   /** `both`: magia maior, com os dois braços e mais demorada. */
@@ -279,6 +108,7 @@ export class LuciusRig implements CharacterRig {
 
   update(pose: CharacterPose, dt: number): void {
     this.#time += dt;
+    this.#swing += dt;
     this.#flash.update(dt);
     this.#castLeft = Math.max(0, this.#castLeft - dt * 3.2);
     this.#dialSpin *= 1 - damp(3, dt);
@@ -309,12 +139,76 @@ export class LuciusRig implements CharacterRig {
       head.rotation.y = -(chest.rotation.y + hips.rotation.y) * 0.8 + Math.sin(this.#time * 0.6) * 0.08 * (1 - pose.speed);
       head.rotation.z = -(hips.rotation.z + spine.rotation.z + chest.rotation.z) * 0.7;
     }
+    this.#hold(pose, dt);
     this.#express(pose.mood ?? 0, dt);
     skirt.rotation.x = 0.06 + (0.12 + 0.24 * this.#run) * pose.speed * pose.forward + 0.05 * Math.sin(this.#stride * 2) * pose.speed;
     hips.updateMatrixWorld();
     this.#cape.update(dt, SCALE);
     const { emissive, emissiveIntensity } = this.#model.material;
     this.#cape.flash(emissive, emissiveIntensity);
+  }
+
+  /** Quanto do golpe já passou, de -1 (armado atrás) a 1 (todo do outro lado). */
+  get #sweep(): number {
+    const { [this.#form ?? '']: weight = 1 } = HEFT;
+    const t = clamp((this.#swing - this.#windup * 0.55) / (this.#windup * 0.6 + 0.075 * weight), 0, 1);
+    return -1 + 2 * (1 - (1 - t) ** 2.2);
+  }
+
+  /** Quanto o corpo ainda está entregue ao golpe, de 1 a 0. */
+  get #striking(): number {
+    const { [this.#form ?? '']: weight = 1 } = HEFT;
+    return this.#swing === Infinity ? 0 : 1 - smoothstep((this.#swing - this.#windup - 0.16 * weight) / (0.16 * weight));
+  }
+
+  /**
+   * Para onde aponta a arma. Diz-se em relação ao corpo e não ao braço: assim a lâmina faz sempre o
+   * arco que se vê, por muito que o resto se mexa.
+   */
+  #hold(pose: CharacterPose, dt: number): void {
+    if (!this.#form) return;
+    this.#b.hips!.updateMatrixWorld();
+    const twin = this.#form === 'hands';
+    const striking = this.#striking;
+    for (const side of twin ? ([-1, 1] as const) : ([-1] as const)) {
+      const bone = this.#b[side < 0 ? 'weapon' : 'offhand']!;
+      if (striking > 0.02 && pose.action === 'move') {
+        // Na mão direita vai do lado dela para o outro; a esquerda faz o contrário, como uma tesoura.
+        const angle = this.#sweep * this.#swingSide * -side * (twin ? 1.45 : 1.85) + (twin ? side * 0.2 : 0);
+        TIP.set(Math.sin(angle), 0.1 + this.#swingSide * this.#sweep * 0.16, Math.cos(angle));
+        EDGE.set(Math.cos(angle), 0, -Math.sin(angle));
+        this.#point(bone, 60, dt);
+        continue;
+      }
+      const { tip, edge, rate } = this.#carry(pose);
+      TIP.set(tip[0] * -side, tip[1], tip[2]);
+      EDGE.set(edge[0] * -side, edge[1], edge[2]);
+      this.#point(bone, rate, dt);
+    }
+  }
+
+  /** Como a traz quando não está a bater com ela. */
+  #carry({ action }: CharacterPose): { tip: Triple; edge: Triple; rate: number } {
+    const resting = CARRY[this.#form!] ?? CARRY.hand!;
+    if (action === 'raise') return { tip: [0.05, 1, 0.1], edge: [1, 0, 0], rate: 9 };
+    if (action === 'brace') return { tip: [0.45, 0.85, 0.35], edge: [0.8, -0.5, 0.2], rate: 9 };
+    if (action === 'land') return { tip: [-0.85, 0.22, -0.5], edge: [0, 1, 0.3], rate: 26 };
+    if (action === 'dodge') return { tip: [-0.34, 0.1, -1], edge: [0, 1, 0], rate: 40 };
+    if (action === 'dead') return { tip: [-0.9, -0.12, 0.4], edge: [0, 0, 1], rate: 5 };
+    if (this.#castBoth && this.#castLeft > 0.05) return { tip: [-0.25, 0.5, 0.85], edge: [1, 0, 0], rate: 26 };
+    const run = this.#run;
+    const mix = (a: Triple, b: Triple): Triple => [lerp(a[0], b[0], run), lerp(a[1], b[1], run), lerp(a[2], b[2], run)];
+    return { tip: mix(resting.calm, resting.run), edge: mix(resting.edge, [0, 1, -0.2]), rate: 13 };
+  }
+
+  /** Vira o osso para que a lâmina aponte para `TIP`, com o gume para `EDGE`, no espaço do corpo. */
+  #point(bone: Bone, rate: number, dt: number): void {
+    TIP.normalize();
+    FLAT.crossVectors(EDGE, TIP).normalize();
+    EDGE.crossVectors(TIP, FLAT);
+    WANTED.setFromRotationMatrix(BASIS.makeBasis(EDGE, TIP, FLAT));
+    bone.parent!.getWorldQuaternion(HELD).invert().multiply(this.root.getWorldQuaternion(BODY)).multiply(WANTED);
+    bone.quaternion.slerp(HELD, damp(rate, dt));
   }
 
   /** Pestaneja, e o rosto fecha-se quando a cena é grave. */
@@ -376,18 +270,31 @@ export class LuciusRig implements CharacterRig {
     );
 
     const cast = this.#castLeft ** 1.4;
+    const striking = this.#striking;
+    const twin = this.#form === 'hands';
+    const shouldered = this.#form === 'hand' || this.#form === 'pendulum';
     const casting = this.#castArm === 'L' ? 0 : 1;
     const arm = ([0, 1] as const).map((i): [Triple, number] => {
       const side = i === 0 ? 1 : -1;
       if (this.#castLeft > 0.05 && this.#castBoth) return [[-1.75 * Math.min(1, cast * 2.2), side * -0.12, side * 0.42], -0.12];
       if (this.#castLeft > 0.05 && i === casting) return [[-1.62 * Math.min(1, cast * 2.2), 0, side * 0.06], -0.06];
       if (this.#castLeft > 0.05) return [[0.5 * cast - 0.1, 0, side * 0.35], -0.9 * cast - 0.2];
+      if (striking > 0.02) {
+        if (i === 1 || twin) {
+          const across = this.#sweep * this.#swingSide * -side;
+          return [[-1.38, 0, across * 1.25 + side * 0.3], -0.12 - 0.75 * (1 - Math.abs(this.#sweep + 0.15)) * 0.2 - 0.7 * Math.max(0, -this.#sweep)];
+        }
+        return [[0.55, 0, 0.55], -0.65];
+      }
       const swing = Math.sin(this.#stride + (i ? 0 : Math.PI) - 0.45) * pace;
       const sway = 0.015 * breathe;
       // A mão esquerda descansa atrás das costas; a direita acompanha o passo sem pressa.
-      const calm: [Triple, number] = i === 0
-        ? [[0.62, -0.5, 0.2 + sway], -1.15]
-        : [[swing * 0.42 - 0.03, 0, -0.13 - sway], -0.24 - 0.12 * Math.abs(swing)];
+      // Com a lâmina ao ombro, é o antebraço que a segura; com duas, os braços vão soltos.
+      const calm: [Triple, number] = shouldered && i === 1
+        ? [[-0.5 + swing * 0.12, 0.25, -0.34 - sway], -2.05 - swing * 0.05]
+        : i === 0 && !twin
+          ? [[0.62, -0.5, 0.2 + sway], -1.15]
+          : [[swing * 0.42 - 0.03, 0, side * (0.13 + sway + (this.#form ? 0.12 : 0))], -0.24 - 0.12 * Math.abs(swing)];
       const loose: [Triple, number] = [[0.52 + swing * 0.62, 0, side * (0.36 + 0.07 * wave[i])], -0.42 - 0.3 * Math.max(0, -swing)];
       return [
         [lerp(calm[0][0], loose[0][0], run), lerp(calm[0][1], loose[0][1], run), lerp(calm[0][2], loose[0][2], run)],
@@ -407,11 +314,11 @@ export class LuciusRig implements CharacterRig {
         (0.1 + 0.12 * run + kick * (0.62 * walk + 1.6 * run)) * pace + (i ? 0.05 : 0.14) * idle + 0.4 * Math.max(0, this.#brake),
       ];
     });
-    this.#limbs(this.#castLeft > 0.05 ? 42 : 30, dt, arm, leg);
+    this.#limbs(striking > 0.02 ? 62 : this.#castLeft > 0.05 ? 42 : 30, dt, arm, leg);
     reach(
       chest,
       -0.05 * walk,
-      (this.#castBoth ? 0 : casting ? 0.5 : -0.5) * cast - late * (0.13 + 0.25 * run) * speed + 0.12 * idle,
+      (this.#castBoth ? 0 : casting ? 0.5 : -0.5) * cast + 0.62 * striking * this.#sweep * this.#swingSide - late * (0.13 + 0.25 * run) * speed + 0.12 * idle,
       -late * 0.1 * run * speed,
       30, dt,
     );

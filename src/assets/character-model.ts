@@ -60,6 +60,12 @@ export class CharacterBlueprint {
     return (this.#geometry ??= this.#compile());
   }
 
+  /** Quem já não vai usar este molde deita-o fora. Os exemplares vivos voltam a pedi-lo à placa sozinhos. */
+  dispose(): void {
+    this.#geometry?.dispose();
+    this.#geometry = null;
+  }
+
   #compile(): BufferGeometry {
     const names = this.boneNames;
     const compiled = this.#parts.map(({ bone, geometry, blend }) => {

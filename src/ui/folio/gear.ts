@@ -55,33 +55,36 @@ export class Gear implements Tab {
 
   #dial(): HTMLElement {
     const { hero } = this.#desk;
-    const { player, abilities, traits } = outfitOf(hero, baseLucius);
-    const { projectile, cooldown, count } = abilities.temporalBolt;
-    const cls = classOf(hero.weave);
-    const figure = (name: string, value: string) => el('div', '', el('dt', '', name), el('dd', '', value));
     const places = SLOTS.map((slot) => {
       const item = hero.worn[slot] ?? null;
-      const art = plate(item, (slot === 'weapon' ? 'hourglass' : slot) as ArtName);
+      const art = plate(item, (slot === 'weapon' ? 'hand' : slot) as ArtName);
       const name = data.slots[slot].name;
       const place = item ? this.#pick(item, 'place', art, `${name}: ${nameOf(item)}`) : el('div', 'place', art);
       place.title = item ? nameOf(item) : `${name}: empty`;
       place.style.setProperty('--hour', String(HOURS[slot]));
       return place;
     });
+    return el('div', 'dial-set', crown(), el('div', 'glass'), ...places);
+  }
+
+  /** Os números que mais contam, à vista de quem troca de peça. */
+  #figures(): HTMLElement {
+    const { hero } = this.#desk;
+    const { player, abilities, traits } = outfitOf(hero, baseLucius);
+    const { projectile, cut, cooldown, count } = abilities.temporalBolt;
+    const cls = classOf(hero.weave);
+    const figure = (name: string, value: string) => el('div', '', el('dt', '', name), el('dd', '', value));
+    // O que um golpe de perto tira por segundo, com a sorte dos críticos já contada.
+    const blow = projectile.damage * (count + cut.share) * (1 + traits.crit * (traits.critPower - 1));
     return el(
-      'div', 'dial-set', crown(), ...places,
+      'div', 'figures',
+      el('h2', '', cls ? CLASSES[cls].name : 'Time Mage'),
       el(
-        'div', 'self',
-        el('h2', '', cls ? CLASSES[cls].name : 'Time Mage'),
-        el('p', '', `Level ${hero.level}`),
-        el(
-          'dl', '',
-          figure('Health', String(player.maxHealth)),
-          figure('Armor', String(Math.round(traits.armor))),
-          // O que um disparo tira por segundo, com a sorte dos críticos já contada.
-          figure('Damage / s', String(Math.round((projectile.damage * count * (1 + traits.crit * (traits.critPower - 1))) / cooldown))),
-          figure('Critical', `${Math.round(traits.crit * 100)}%`),
-        ),
+        'dl', '',
+        figure('Health', String(player.maxHealth)),
+        figure('Armor', String(Math.round(traits.armor))),
+        figure('Damage / s', String(Math.round(blow / cooldown))),
+        figure('Critical', `${Math.round(traits.crit * 100)}%`),
       ),
     );
   }
@@ -103,6 +106,7 @@ export class Gear implements Tab {
     clear.title = 'Breaks down common pieces that are worse than what you wear.';
     return el(
       'div', 'bag',
+      this.#figures(),
       el('header', '', el('h3', '', 'Bag'), el('small', '', `${hero.bag.length} / ${BAG_SIZE}`)),
       items.length > 0 ? el('div', 'pieces', ...rows) : el('p', 'nothing', 'Nothing yet. Enemies, chests, and your own two hands will fill it.'),
       ...(plain.length > 1 ? [clear] : []),
