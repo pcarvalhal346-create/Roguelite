@@ -174,6 +174,11 @@ export class Sound {
         this.#play('hit', { ...this.#at(enemy.pos), ...(critical ? { pitch: 1.45 } : {}) });
         this.#play('impact', { ...this.#at(enemy.pos), clip: CAST[enemy.config.model]?.hit });
       }),
+      events.on('wardStruck', ({ enemy: { pos }, broke }) => {
+        this.#play('stone', { ...this.#at(pos), pitch: 1.5 });
+        if (broke) this.#play('stasisBroke', this.#at(pos));
+      }),
+      events.on('enemySkipped', ({ to }) => this.#play('blinkIn', { ...this.#at(to), pitch: 1.35 })),
       events.on('enemyDied', ({ enemy }) => this.#gesture(enemy, 'death', { clip: CAST[enemy.config.model]?.death })),
       events.on('zoneCleared', () => this.#play('fracture')),
       events.on('zoneCompleted', () => this.#play('crossed')),

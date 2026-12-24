@@ -43,13 +43,14 @@ export class Journey {
     this.#world = world;
     const level = world.zone.level ?? 1;
     const tier = tierAt(level);
-    world.events.on('enemyDied', ({ enemy: { config, pos } }) => {
+    world.events.on('enemyDied', ({ enemy: { config, pos, gifts } }) => {
       this.learn(xpFor(config.worth ?? 10, level, this.hero.level, config.champion ? 'champion' : config.elite ? 'elite' : null));
       // Os de elite e os guardiões largam sempre melhor; os outros, só com sorte.
       const rich = config.champion ? loot.champion : config.elite ? loot.elite : null;
+      // Quanto mais sabe fazer, mais traz.
       if (config.boss) this.#find(pos, tier, { items: loot.boss.items, rarity: loot.boss.rarity, dust: 12 * tier, materials: 8 }, this.#legend(tier));
       else {
-        const chance = rich ? rich.item : loot.kill.item * this.#luck;
+        const chance = rich ? rich.item + loot.gift * gifts.size : loot.kill.item * this.#luck;
         const items = this.#random() < chance ? 1 : 0;
         const dust = this.#random() < loot.kill.dust || config.elite ? tier * (config.elite ? 4 : 1) : 0;
         const materials = config.elite ? 3 : this.#random() < loot.kill.material ? 1 : 0;

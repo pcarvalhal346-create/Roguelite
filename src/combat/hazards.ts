@@ -43,7 +43,7 @@ export function stepHazards(world: World, dt: number): void {
     hazard.left -= dt * Math.min(world.paceAt(hazard.at), hazard.leap ? owner!.pace : 1);
     if (hazard.left > 0) continue;
     hazard.done = true;
-    const landed = hazardReaches(hazard, world) && world.hurtPlayer(hazard.damage);
+    const landed = hazardReaches(hazard, world) && world.hurtPlayer(hazard.damage, owner);
     if (!landed) world.stats.evaded++;
     world.events.emit('hazardStruck', { hazard });
   }

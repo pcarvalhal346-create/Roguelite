@@ -17,6 +17,8 @@ import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './setti
 import { ColdVoice } from './story/cold-voice.ts';
 import { STORY } from './story/index.ts';
 import { type Script, staged } from './story/script.ts';
+import { writeMemoir } from './memoir.ts';
+import { GIFTS } from './combat/gifts.ts';
 import { conversation, type Direction } from './story/talk.ts';
 import { raising, wholeAgain } from './story/works.ts';
 import { stageOf, STAGES, whole, workOf } from './hero/works.ts';
@@ -233,13 +235,14 @@ export class Game {
     const recalled = above ? 0 : this.#progress.recalled;
     const place = this.#place;
     const { zone, legend } = visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null);
+    const trial = TRIALS[this.#settings.data.difficulty];
     const { rules, luck } = twisted(run?.paradoxes ?? []);
-    this.#spoils = { luck, ...(legend ? { legend } : {}) };
+    this.#spoils = { luck: luck + trial.luck, ...(legend ? { legend } : {}) };
     const hand = handAt(this.#progress.story);
     // O que se juntou num sítio leva-se para o seguinte; quem cai começa de mão vazia.
     const charge = this.world.phase === 'lost' ? 0 : this.world.player.cold.charge;
-    this.world = new World({ ...configFor(rebuilt(zone, hero.works), hero), rules, found: birds, ...(hand ? { hand } : {}) }, recalled, trail);
-    this.world.trial = TRIALS[this.#settings.data.difficulty];
+    this.world = new World({ ...configFor(rebuilt(zone, hero.works), hero), rules: { ...rules, gifts: (rules.gifts ?? 0) + trial.gifts }, found: birds, ...(hand ? { hand } : {}) }, recalled, trail);
+    this.world.trial = trial;
     // A primeira vez já vem cheia: acabou de a aceitar.
     const fresh = hand === 'cold' && !handAt(this.#progress.story - 1);
     if (hand) this.world.player.cold.charge = fresh ? 1 : charge;
@@ -618,6 +621,8 @@ export class Game {
       this.world.player.heal(Infinity);
     };
     journey.attach(this.world);
+    // Da primeira vez que alguém mostra o que sabe fazer, Lucius repara.
+    writeMemoir(this.#progress.memoir, this.world, (gift) => this.#hud.whisper({ text: `${GIFTS[gift].name}. ${GIFTS[gift].text}` }));
     const { events } = this.world;
     events.on('enemyDied', () => this.#hud.showHero(this.hero));
     events.on('gatherStarted', () => this.#sound.cue('gatherNode'));

@@ -1,5 +1,6 @@
 import type { AttackConfig, ChimesAttack, ShotAttack } from '../config/index.ts';
 import { CRASH_PROGRESS } from '../combat/imminence.ts';
+import { GIFTS } from '../combat/gifts.ts';
 import { placeHazard } from '../combat/hazards.ts';
 import { circleInCone } from '../combat/shapes.ts';
 import {
@@ -24,7 +25,8 @@ type Behaviour = (enemy: Enemy, world: World, dt: number) => void;
 /** Um passo da máquina de estados. Os números vêm todos de `enemies.json`. */
 export function thinkEnemy(enemy: Enemy, world: World, dt: number): void {
   enemy.stateTime += dt;
-  for (const [id, left] of enemy.cooldowns) enemy.cooldowns.set(id, Math.max(0, left - dt * world.trial.haste));
+  const pace = enemy.gifts.has('quickened') ? GIFTS.quickened.haste : 1;
+  for (const [id, left] of enemy.cooldowns) enemy.cooldowns.set(id, Math.max(0, left - dt * world.trial.haste * pace));
   behaviours[enemy.state](enemy, world, dt);
 }
 
@@ -118,7 +120,7 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
 
     if (cfg.kind === 'cone') {
       if (circleInCone(enemy.pos, attack.dir, cfg.reach, cfg.angle, player.pos, player.config.radius)) {
-        attack.landed = world.hurtPlayer(cfg.damage);
+        attack.landed = world.hurtPlayer(cfg.damage, enemy);
       }
       beginRecovery(enemy, world);
       return;
@@ -149,7 +151,7 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
     attack.travelled += travel;
     if (!attack.touched && distance(enemy.pos, player.pos) < cfg.width / 2 + player.config.radius) {
       attack.touched = true;
-      attack.landed = world.hurtPlayer(cfg.damage);
+      attack.landed = world.hurtPlayer(cfg.damage, enemy);
     }
     if (progress < CRASH_PROGRESS) {
       if (!attack.landed) world.stats.evaded++;
@@ -321,6 +323,6 @@ function face(enemy: Enemy, dir: Vec2, dt: number): void {
 }
 
 function walk(enemy: Enemy, world: World, dir: Vec2, speed: number, dt: number, lookAt?: Vec2): void {
-  world.terrain.move(enemy.pos, scale(dir, speed * dt), enemy.girth);
+  world.terrain.move(enemy.pos, scale(dir, speed * dt * (enemy.gifts.has('quickened') ? GIFTS.quickened.move : 1)), enemy.girth);
   face(enemy, lookAt ?? dir, dt);
 }

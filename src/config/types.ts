@@ -1,3 +1,4 @@
+import type { Gift } from '../combat/gifts.ts';
 import type { Vec2 } from '../core/math.ts';
 import type { Hour } from '../worldgen/recipe.ts';
 
@@ -128,6 +129,9 @@ export interface Trial {
   crowd: number;
   /** A que ritmo voltam a atacar. */
   haste: number;
+  /** Quantos dons a mais têm os de elite, e quanto melhora o que se encontra, em percentagem. */
+  gifts: number;
+  luck: number;
 }
 
 /** Habilidades que Lucius vai recordando pela campanha. */
@@ -330,6 +334,8 @@ export interface SpawnConfig {
   champion?: string;
   /** Já caiu uma vez e voltou, com menos vida. */
   weakened?: boolean;
+  /** O que sabe fazer a mais, se já estiver decidido. Sem isto, sorteia-se. */
+  gifts?: readonly Gift[];
 }
 
 /** Um grupo que só aparece quando Lucius chega aqui. Com sino, é ele que os chama. */
@@ -372,6 +378,8 @@ export interface Rules {
   mana: number;
   /** Quantos podem atacar a mais, ao mesmo tempo. */
   crowd: number;
+  /** Quantos dons a mais tem cada um dos que se destacam. */
+  gifts: number;
 }
 
 /** Uma memória de Lucius perdida no caminho. Encontrá-la devolve-lhe uma habilidade. */

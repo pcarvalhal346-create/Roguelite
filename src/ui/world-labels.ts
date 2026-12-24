@@ -1,3 +1,4 @@
+import { GIFTS, wardShare } from '../combat/gifts.ts';
 import { distance, type Vec2 } from '../core/math.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import { nameOf, RARITIES } from '../hero/items.ts';
@@ -63,13 +64,17 @@ export class WorldLabels {
       if (clock) replay(clock, 'struck');
     });
     events.on('enemyHurt', ({ enemy, amount, critical }) => {
-      this.#bars.get(enemy)?.style.setProperty('--share', Math.max(0, enemy.health / enemy.config.maxHealth).toFixed(3));
       const landed = this.#landing === enemy;
       this.#landing = null;
       if (!this.showDamage || landed) return;
       const jitter = (Math.random() - 0.5) * 0.7;
       this.#say(String(amount), critical ? 'damage critical' : 'damage', { x: enemy.pos.x + jitter, z: enemy.pos.z - jitter }, enemy.config.height, 0.65);
     });
+    events.on('wardStruck', ({ enemy, amount, broke }) => {
+      if (this.showDamage) this.#say(String(amount), 'damage glass', { x: enemy.pos.x, z: enemy.pos.z }, enemy.config.height, 0.6);
+      if (broke) this.#say('Shattered', 'good', enemy.pos, enemy.config.height + 0.7, 1.2);
+    });
+    events.on('manaDrunk', ({ amount }) => amount > 0 && this.#say(`−${amount}`, 'mana', player.pos, 2.4, 0.9));
     events.on('enemyAlerted', ({ enemy }) => this.#say('!', 'alert', enemy.pos, enemy.config.height + 0.5, 0.7));
     events.on('enemyStunned', ({ enemy }) => this.#say('Stunned', 'good', enemy.pos, enemy.config.height + 0.4, 1.1));
     events.on('playerHurt', ({ amount }) => this.#say(`-${amount}`, 'hurt', player.pos, 2, 0.8));
@@ -145,7 +150,10 @@ export class WorldLabels {
 
   /** Um guardião tem a vida ao alto do ecrã; os outros por cima da cabeça. */
   #addBar(enemy: Enemy): void {
-    const node = el('div', `enemy-bar ${enemy.config.model}`, el('i', 'lag'), el('i', 'held'), el('i', 'fill'));
+    const { model, name, elite } = enemy.config;
+    const node = el('div', `enemy-bar ${model}`, el('i', 'lag'), el('i', 'held'), el('i', 'fill'), el('i', 'glass'));
+    // Quem se destaca diz quem é, e o que sabe fazer.
+    if (elite) node.append(el('div', 'who', el('b', '', name), ...(enemy.gifts.size ? [el('span', '', [...enemy.gifts].map((gift) => GIFTS[gift].name).join(' · '))] : [])));
     this.#bars.set(enemy, node);
     this.root.append(node);
   }
@@ -156,6 +164,10 @@ export class WorldLabels {
       const visible = enemy.solid && enemy.state !== 'turning' && (enemy.engaged || enemy.health < enemy.config.maxHealth);
       node.classList.toggle('on', visible);
       node.classList.toggle('stunned', enemy.state === 'stunned');
+      if (visible) {
+        node.style.setProperty('--share', Math.max(0, enemy.health / enemy.config.maxHealth).toFixed(3));
+        if (enemy.gifts.has('warded')) node.style.setProperty('--glass', wardShare(enemy).toFixed(3));
+      }
       if (visible) this.#place(node, this.#projector.positionOf(enemy), enemy.config.height + 0.25);
     }
     this.#showDebts(world);

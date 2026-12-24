@@ -1,3 +1,4 @@
+import type { Gift } from '../combat/gifts.ts';
 import type { Hazard } from '../combat/hazards.ts';
 import type { AttackConfig, EnemyConfig, SpawnConfig } from '../config/index.ts';
 import { copy, type Vec2, vec } from '../core/math.ts';
@@ -93,9 +94,19 @@ export class Enemy {
   /** Quantas vezes já voltou atrás, e onde estava nos últimos três segundos. */
   rewinds = 0;
   past: { at: number; pos: Vec2; health: number }[] = [];
+  /** O que este sabe fazer a mais; ver `src/combat/gifts.ts`. */
+  readonly gifts: ReadonlySet<Gift>;
+  /** O que resta do vidro à volta dele, e quanto falta para voltar a ter um. */
+  ward = 0;
+  wardRest = 0;
+  /** Há quanto tempo ninguém lhe toca, e se está a sarar por isso. */
+  unhurt = 0;
+  mending = false;
+  called = false;
   #clock = 0;
 
-  constructor(id: number, config: EnemyConfig, spawn: SpawnConfig) {
+  constructor(id: number, config: EnemyConfig, spawn: SpawnConfig, gifts: readonly Gift[] = []) {
+    this.gifts = new Set(gifts);
     this.id = id;
     this.config = config;
     this.spawn = spawn;

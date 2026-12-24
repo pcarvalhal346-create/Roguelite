@@ -1,6 +1,7 @@
 import { ALL_BIRDS, episodesOf, evenfall, type Place, placeOf, story, visit } from './campaign/atlas.ts';
 import { recall, remember } from './core/storage.ts';
 import { type Haul, type Hero, newHaul, newHero } from './hero/hero.ts';
+import { type Memoir, newMemoir, restoredMemoir } from './memoir.ts';
 import { fits } from './world/chart.ts';
 import type { RunStats, Trail } from './world/world.ts';
 
@@ -27,6 +28,8 @@ export interface Progress {
   /** Até onde se ouviu cada habitante; ver `src/campaign/promises.ts`. */
   promises: Record<string, number>;
   run: Run | null;
+  /** O diário. */
+  memoir: Memoir;
   /** Tudo o que se gastou até aqui, tentativas falhadas incluídas. */
   stats: RunStats;
   hero: Hero;
@@ -40,7 +43,7 @@ const FIRST_ZONES = ['fratura', 'bosque', 'adro'];
 export const noStats = (): RunStats => ({ time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0 });
 
 export const newProgress = (): Progress => ({
-  place: story[0]!.id, floor: 0, recalled: 0, trail: null, above: null, story: 0, cleared: {}, birds: [], promises: {}, run: null, stats: noStats(), hero: newHero(),
+  place: story[0]!.id, floor: 0, recalled: 0, trail: null, above: null, story: 0, cleared: {}, birds: [], promises: {}, run: null, memoir: newMemoir(), stats: noStats(), hero: newHero(),
 });
 
 export function sumStats(a: RunStats, b: RunStats): RunStats {
@@ -72,6 +75,7 @@ export function restored(saved: Partial<Progress> & { zone?: number }): Progress
     birds: ALL_BIRDS.filter((id) => saved.birds?.includes(id)),
     promises: Object.fromEntries(Object.entries(saved.promises ?? {}).flatMap(([who, n]) => (episodesOf(who).length && count(n) > 0 ? [[who, count(n, episodesOf(who).length * 3)]] : []))),
     run: place.kind === 'dungeon' ? { paradoxes: saved.run?.paradoxes ?? [], haul: { ...newHaul(), ...saved.run?.haul } } : null,
+    memoir: restoredMemoir(saved.memoir),
     stats: Object.values(stats).every(Number.isFinite) ? stats : fresh.stats,
     hero: hero.worn?.weapon ? hero : fresh.hero,
   };

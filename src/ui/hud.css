@@ -169,6 +169,13 @@
 .enemy-bar .fill, .boss .track .fill { transform: scaleX(max(0, var(--share) - var(--held, 0))); }
 .enemy-bar.stunned .fill { background: linear-gradient(#fff1c9, var(--brass) 55%, #8a5c2b); }
 
+.enemy-bar .glass { background: linear-gradient(#fffaf0, #ffd9b0); transform: scaleX(var(--glass, 0)); }
+/* Quem se destaca: o nome e o que sabe fazer, sempre à vista. */
+.enemy-bar .who { position: absolute; bottom: 9px; left: 0; translate: -50% 0; text-align: center; white-space: nowrap; text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 1px 5px var(--ink); }
+.enemy-bar .who b { display: block; font: 700 15px/1.1 var(--carved); color: #ffe3c4; }
+.enemy-bar .who span { display: block; margin-top: 1px; font: 600 12.5px/1.15 var(--plain, inherit); color: #ffb98a; letter-spacing: 0.02em; }
+
+.label.glass span { color: #fff0dc; font-size: 22px; }
 .label span {
   position: absolute; translate: -50% -100%; white-space: nowrap; font: 700 22px/1 var(--carved); font-variant-numeric: lining-nums;
   -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; animation: rise var(--life) ease-out forwards;

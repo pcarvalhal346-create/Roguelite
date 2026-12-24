@@ -1,0 +1,16 @@
+{
+  "from": 4,
+  "steps": [16, 31],
+  "most": 3,
+  "list": {
+    "warded": { "name": "Warded", "text": "A shell of glass takes the hits first. Break it, and they’re stunned.", "share": 0.22, "rest": 9, "stun": 1.4 },
+    "mending": { "name": "Mending", "text": "Heals when you leave it alone. Don’t.", "wait": 2.5, "rate": 0.03 },
+    "quickened": { "name": "Quickened", "text": "Moves faster, and strikes more often.", "move": 1.25, "haste": 1.5 },
+    "skipping": { "name": "Skipping", "text": "Keep your distance and it skips to your side.", "every": 5.5, "beyond": 4.2, "melee": true },
+    "calling": { "name": "Calling", "text": "Calls two more when it’s hurt.", "at": 0.6, "count": 2 },
+    "sheltering": { "name": "Sheltering", "text": "Everyone in its circle takes half damage. Bring it down first.", "radius": 5.5, "share": 0.5 },
+    "tolling": { "name": "Tolling", "text": "Rings a chime under your feet. Keep moving.", "every": 4.5, "radius": 2.1, "fuse": 1.15, "share": 0.8, "within": 15 },
+    "lastword": { "name": "Last Word", "text": "Leaves a chime where it falls. Step back.", "radius": 2.9, "fuse": 1.25, "share": 1.1 },
+    "thirsty": { "name": "Thirsty", "text": "Its blows drink your mana and close its wounds.", "mana": 22, "heal": 0.06 }
+  }
+}

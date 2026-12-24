@@ -26,6 +26,7 @@ import { TelegraphLayer } from './telegraphs.ts';
 import { PostProcess, RIPPLES } from './post.ts';
 import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { FoeFx } from './foe-fx.ts';
+import { GiftView } from './gift-view.ts';
 import { Coffer, Deposit } from './finds.ts';
 import { CaveMouth, Hourglass, Plea, Rope, Sundial } from './landmarks.ts';
 import { Loot } from './loot.ts';
@@ -65,6 +66,7 @@ export class GameView {
   readonly #effects: Effects;
   readonly #magic: LuciusFx;
   readonly #foes: FoeFx;
+  readonly #gifts: GiftView;
   readonly #shrines = new Map<MemoryConfig, Shrine>();
   #deposits: Deposit[] = [];
   readonly #coffers = new Map<ChestConfig, Coffer>();
@@ -122,6 +124,7 @@ export class GameView {
     this.#effects = new Effects(this.#actors);
     this.#magic = new LuciusFx(this.#effects, () => this.#player.rig.body, () => this.#player.position);
     this.#foes = new FoeFx(this.#effects);
+    this.#gifts = new GiftView(this.#effects, this.#actors);
     this.#telegraphs = new TelegraphLayer(this.#actors);
     this.#projectiles = new ProjectileLayer(this.#actors, (at, dir) => this.#magic.boltTrail(at, dir));
     this.attach(world);
@@ -183,6 +186,7 @@ export class GameView {
     this.#stage(world.zone);
     this.#effects.clear();
     this.#telegraphs.clear();
+    this.#gifts.clear();
     for (const { rig } of this.#enemies.values()) rig.dispose();
     this.#enemies.clear();
     for (const { rig } of this.#folk.values()) rig.dispose();
@@ -441,6 +445,7 @@ export class GameView {
       if (enemy.debt && enemy.solid) this.#magic.owing(enemy, this.positionOf(enemy), enemy.config.height, enemy.pace === 0 ? 0 : worldDt);
       if (character.stepped() && pose.action === 'move' && pose.speed > 0.15) this.onStep(enemy.config.model, enemy.pos, pose.speed);
     }
+    this.#gifts.update(this.#time, worldDt, this.#enemies);
     for (const [resident, character] of this.#folk) {
       // Quem tem Lucius ao pé vira-se para ele.
       const facing = this.#world.near === resident || (scene && distance(resident.at, this.#player.position) < 3) ? angleOf(sub(this.#player.position, resident.at)) : (resident.facing * Math.PI) / 180;
@@ -670,6 +675,16 @@ export class GameView {
       }
       if (enemy.pace === 0 && enemy.alive) magic.hang(enemy.pos, enemy.config.height, dir);
     });
+    events.on('wardStruck', ({ enemy, broke }) => {
+      this.#gifts.strike(enemy);
+      if (!broke) return;
+      this.#gifts.break(enemy.pos, enemy.config.height);
+      this.camera.shake(shake.stun);
+    });
+    events.on('enemySkipped', ({ enemy, from, to }) => {
+      this.#gifts.skip(from, to, enemy.config.height);
+    });
+    events.on('manaDrunk', ({ enemy }) => this.#effects.streak(player.pos, () => enemy.pos, 1.1, { core: PALETTE.timeBright, edge: PALETTE.time, thread: PALETTE.time, width: 0.5, force: 0.9 }, 0.45));
     events.on('enemyStrike', ({ enemy, attack }) => {
       const { dir } = enemy.attack!;
       this.camera.shake(shake.strike);

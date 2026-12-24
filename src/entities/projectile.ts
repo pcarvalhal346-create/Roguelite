@@ -17,6 +17,8 @@ export class Projectile {
   readonly passed = new Set<Enemy>();
   /** Um estilhaço de estilhaço já não se parte. */
   splits = true;
+  /** Quem a disparou, se foi um inimigo. */
+  owner: Enemy | null = null;
   /** O golpe de onde veio, se for de um inimigo: a flecha é a continuação do disparo. */
   readonly blow: ActiveAttack | null;
 
@@ -65,5 +67,7 @@ export function arrowFrom(enemy: Enemy, id: number, blow = enemy.attack!, dir = 
   const { speed, reach, width, damage } = blow.config as ShotAttack;
   const bow = enemy.config.radius;
   const config = { speed, range: reach - bow, radius: width / 2, damage, knockback: 0 };
-  return new Projectile(id, config, 0, add(enemy.pos, scale(dir, bow)), dir, blow);
+  const arrow = new Projectile(id, config, 0, add(enemy.pos, scale(dir, bow)), dir, blow);
+  arrow.owner = enemy;
+  return arrow;
 }

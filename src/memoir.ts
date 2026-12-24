@@ -1,0 +1,50 @@
+import type { Gift } from './combat/gifts.ts';
+import { ALL_GIFTS } from './combat/gifts.ts';
+import { nameOf, RARITIES } from './hero/items.ts';
+import type { World } from './world/world.ts';
+
+/** O que Lucius já viu e fez, sítio a sítio. É disto que se faz o diário. */
+export interface Memoir {
+  /** Quantos de cada inimigo já venceu, e os que tinham nome próprio. */
+  foes: Record<string, number>;
+  champions: string[];
+  /** Dons que já viu nos outros: da primeira vez, diz-se para que servem. */
+  gifts: Gift[];
+  /** As peças lendárias que já lhe passaram pelas mãos, pelo nome. */
+  legends: string[];
+  /** Grutas até ao fundo, e o que lá e noutros sítios alguém deixou. */
+  caves: string[];
+  curios: string[];
+}
+
+export const newMemoir = (): Memoir => ({ foes: {}, champions: [], gifts: [], legends: [], caves: [], curios: [] });
+
+const names = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((name): name is string => typeof name === 'string'))] : []);
+
+/** Uma gravação de antes do diário, ou estragada, começa-o em branco. */
+export function restoredMemoir(saved: Partial<Memoir> | undefined): Memoir {
+  const counts = Object.entries(saved?.foes ?? {}).filter(([, n]) => Number.isFinite(n) && n > 0);
+  return {
+    foes: Object.fromEntries(counts), champions: names(saved?.champions), gifts: ALL_GIFTS.filter((gift) => saved?.gifts?.includes(gift)),
+    legends: names(saved?.legends), caves: names(saved?.caves), curios: names(saved?.curios),
+  };
+}
+
+const note = <T>(list: T[], what: T): boolean => !list.includes(what) && list.push(what) > 0;
+
+/** Vai escrevendo à medida que as coisas acontecem. `onGift`: viu um dom pela primeira vez. */
+export function writeMemoir(memoir: Memoir, world: World, onGift: (gift: Gift) => void = () => {}): void {
+  const { events, zone } = world;
+  events.on('enemyDied', ({ enemy: { spawn, spent } }) => {
+    if (spent) return;
+    memoir.foes[spawn.type] = (memoir.foes[spawn.type] ?? 0) + 1;
+    if (spawn.champion) note(memoir.champions, spawn.champion);
+  });
+  events.on('enemyAlerted', ({ enemy }) => {
+    const fresh = [...enemy.gifts].find((gift) => !memoir.gifts.includes(gift));
+    if (fresh && note(memoir.gifts, fresh)) onGift(fresh);
+  });
+  events.on('dropTaken', ({ drop: { item } }) => item.rarity === RARITIES.length - 1 && note(memoir.legends, nameOf(item)));
+  events.on('keepsakeFound', ({ keepsake: { name } }) => note(memoir.curios, name));
+  events.on('zoneCompleted', () => zone.hollow && note(memoir.caves, zone.name));
+}

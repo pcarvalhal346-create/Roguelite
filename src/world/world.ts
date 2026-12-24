@@ -1,4 +1,5 @@
 import { thinkEnemy } from '../ai/enemy-brain.ts';
+import { drink, giftsFor, lastWord, shelterOf, stepGifts, throughWard } from '../combat/gifts.ts';
 import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, stepFields } from '../combat/skills.ts';
@@ -66,6 +67,13 @@ export interface GameEvents {
   /** Acabou o tempo dele. `taken`: ficou com tão pouca vida que a dívida lha leva toda. */
   debtDue: { enemy: Enemy; amount: number; hits: number; taken: boolean };
   enemyDied: { enemy: Enemy };
+  /** O vidro de quem o tem: ergueu-se, ou levou por ele. `broke`: estalou. */
+  wardRaised: { enemy: Enemy };
+  wardStruck: { enemy: Enemy; amount: number; broke: boolean };
+  /** Saltou para o lado de Lucius. */
+  enemySkipped: { enemy: Enemy; from: Vec2; to: Vec2 };
+  /** Um golpe que também bebe mana. */
+  manaDrunk: { enemy: Enemy; amount: number };
   /** Caiu do ar onde estava o círculo. */
   enemyLanded: { enemy: Enemy };
   hazardPlaced: { hazard: Hazard };
@@ -199,7 +207,7 @@ export const RETURN = { radius: 3.6, fuse: 0.7, share: 1 };
 /** Quieto ao lado dele: há quanto tempo não ataca, para contar. */
 const STILL = 0.7;
 
-export const plainRules: Rules = { health: 1, damage: 1, shadow: false, again: false, bleak: false, mana: 1, crowd: 0 };
+export const plainRules: Rules = { health: 1, damage: 1, shadow: false, again: false, bleak: false, mana: 1, crowd: 0, gifts: 0 };
 /** O que as regras especiais valem. */
 const PERK = { overflow: 1.3, shatterpoint: 1.35, shelter: 0.6, holdTheLine: 0.75, afterglow: 0.06, undertow: 1.4, splinters: 0.4 };
 
@@ -483,7 +491,10 @@ export class World {
 
   /** Dá corpo a um inimigo da zona. */
   #embody(spawn: SpawnConfig): Enemy {
-    return new Enemy(this.#nextEnemyId++, enemyFor(this.#config, this.rules, spawn), spawn);
+    const { zone, rules } = this;
+    const id = this.#nextEnemyId++;
+    const config = enemyFor(this.#config, rules, spawn);
+    return new Enemy(id, config, spawn, giftsFor(spawn, config, zone.level ?? 1, rules.gifts, zone.seed * 13 + spawn.group * 101 + Math.round(spawn.at.x * 7)));
   }
 
   /** Em casa não se luta: conversa-se, e sai-se pelo portão. */
@@ -569,6 +580,23 @@ export class World {
     this.enemies.push(...risen);
     this.events.emit('waveRose', { risen });
     return true;
+  }
+
+  /** Alguém pediu ajuda: levantam-se mais uns ao pé dele, com pouca vida. */
+  call({ spawn, pos }: Enemy, count: number): void {
+    const risen = Array.from({ length: count }, (_, i) => {
+      const at = add(pos, scale(fromAngle((i / count) * Math.PI * 2 + this.random()), 2.2));
+      this.terrain.resolve(at, 0.7);
+      const { type, group, optional } = spawn;
+      const enemy = this.#embody({ type, group, at, patrol: [], weakened: true, ...(optional ? { optional } : {}) });
+      enemy.health = Math.round(enemy.config.maxHealth * AGAIN);
+      enemy.enter('turning');
+      enemy.turnLeft = RISE_TIME;
+      if (!optional) this.enemyTotal++;
+      return enemy;
+    });
+    this.enemies.push(...risen);
+    this.events.emit('waveRose', { risen });
   }
 
   #fillHand(units: number): void {
@@ -676,8 +704,8 @@ export class World {
     this.projectiles.push(arrowFrom(enemy, this.#nextProjectileId++, blow, dir));
   }
 
-  /** Devolve se o golpe fez dano. */
-  hurtPlayer(amount: number): boolean {
+  /** Devolve se o golpe fez dano. `by`: de quem foi. */
+  hurtPlayer(amount: number, by: Enemy | null = null): boolean {
     const { player } = this;
     if (!player.alive) return false;
     const { armor } = player.traits;
@@ -690,6 +718,7 @@ export class World {
     }
     this.stats.damageTaken += amount;
     this.#fillHand(player.config.cold.onHurt);
+    if (by) drink(by, this);
     this.events.emit('playerHurt', { amount });
     if (!player.alive) {
       this.phase = 'lost';
@@ -705,7 +734,7 @@ export class World {
     const { traits } = this.player;
     const crit = traits.crit + (this.boon?.kind === 'keen' ? BOON.keen : 0);
     const critical = crit > 0 && this.random() < crit;
-    amount = Math.round(amount * (critical ? traits.critPower : 1) * (this.player.has('shatterpoint') && this.paceAt(enemy.pos) === 0 ? PERK.shatterpoint : 1));
+    amount = Math.round(amount * (critical ? traits.critPower : 1) * (this.player.has('shatterpoint') && this.paceAt(enemy.pos) === 0 ? PERK.shatterpoint : 1) * shelterOf(enemy, this));
     if (boss?.vigil && this.player.cold.held) {
       // A mão é a dele. Bater-lhe com ela é dar-lhe mais uma razão para não parar.
       enemy.health = Math.min(maxHealth, enemy.health + amount);
@@ -715,7 +744,10 @@ export class World {
     this.#fillHand(amount / this.player.bolt.projectile.damage);
     if (!boss) copy(enemy.push, add(enemy.push, scale(dir, knockback)));
     this.alertGroup(enemy.group);
-    this.#wound(enemy, amount, dir, critical);
+    enemy.unhurt = 0;
+    // O vidro para o golpe, mas o tempo emprestado conta-o inteiro.
+    const through = throughWard(enemy, this, amount);
+    if (through > 0) this.#wound(enemy, through, dir, critical);
     if (enemy.debt && enemy.alive) {
       enemy.debt.owed += amount * this.player.abilities.debt.share;
       enemy.debt.hits++;
@@ -807,6 +839,7 @@ export class World {
   #fall(enemy: Enemy): void {
     const { group, config } = enemy;
     this.#kill(enemy);
+    lastWord(enemy, this);
     // Quem o guardião trouxe de volta só existe enquanto ele existir.
     if (config.boss && !enemy.optional) {
       this.waiting = [];
@@ -919,6 +952,7 @@ export class World {
       // Parado no tempo: os empurrões acumulam-se e só se sentem quando ele volta a andar.
       if (enemy.pace === 0) continue;
       this.#stepDebt(enemy, dt);
+      stepGifts(enemy, this, dt * enemy.pace);
       thinkEnemy(enemy, this, dt * enemy.pace);
       if (length(enemy.push) > 0) {
         this.terrain.move(enemy.pos, enemy.push, enemy.girth);
@@ -987,7 +1021,7 @@ export class World {
     const { player } = this;
     if (!blow || blow.touched || !player.alive || !p.touches(player.pos, player.config.radius)) return false;
     blow.touched = true;
-    blow.landed = this.hurtPlayer(p.config.damage);
+    blow.landed = this.hurtPlayer(p.config.damage, p.owner);
     return blow.landed;
   }
 
