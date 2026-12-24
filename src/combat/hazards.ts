@@ -5,7 +5,8 @@ import type { World } from '../world/world.ts';
 
 /** Círculo no chão que rebenta quando o pavio acaba. */
 export interface Hazard {
-  owner: Enemy;
+  /** `null` quando é a própria zona que ataca. */
+  owner: Enemy | null;
   at: Vec2;
   radius: number;
   damage: number;
@@ -19,7 +20,9 @@ export interface Hazard {
   done: boolean;
 }
 
-export function placeHazard(world: World, owner: Enemy, { kind, radius, damage, fuse }: BlinkAttack | ChimesAttack, at: Vec2, delay = 0): Hazard {
+type Blast = Pick<BlinkAttack | ChimesAttack, 'radius' | 'damage' | 'fuse'> & { kind?: string };
+
+export function placeHazard(world: World, owner: Enemy | null, { kind, radius, damage, fuse }: Blast, at: Vec2, delay = 0): Hazard {
   const hazard: Hazard = {
     owner, at: copy(vec(), at), radius, damage, left: fuse + delay, fuse: fuse + delay, leap: kind === 'blink', outplayed: false, done: false,
   };
@@ -35,9 +38,9 @@ export const hazardReaches = ({ at, radius }: Hazard, { player }: World): boolea
 export function stepHazards(world: World, dt: number): void {
   for (const hazard of world.hazards) {
     const { owner } = hazard;
-    if (!owner.alive) hazard.done = true;
+    if (owner && !owner.alive && !owner.spent) hazard.done = true;
     if (hazard.done) continue;
-    hazard.left -= dt * Math.min(world.paceAt(hazard.at), hazard.leap ? owner.pace : 1);
+    hazard.left -= dt * Math.min(world.paceAt(hazard.at), hazard.leap ? owner!.pace : 1);
     if (hazard.left > 0) continue;
     hazard.done = true;
     const landed = hazardReaches(hazard, world) && world.hurtPlayer(hazard.damage);

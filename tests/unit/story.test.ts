@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { campaign, gameConfig } from '../../src/config/index.ts';
 import audio from '../../src/data/audio.json' with { type: 'json' };
+import { startAttack } from '../../src/entities/enemy.ts';
 import { World } from '../../src/world/world.ts';
 import { STORY } from '../../src/story/index.ts';
 import { actorAt, cameraAt, type CameraView, lineAt, trackAt } from '../../src/story/script.ts';
@@ -76,7 +77,7 @@ test('com o último guarda desaparecem as flechas em voo', () => {
   const world = new World(gameConfig);
   const archer = world.enemies.find((e) => e.config.attacks.some((a) => a.kind === 'shot'))!;
   archer.attack = { config: archer.config.attacks.find((a) => a.kind === 'shot')!, phase: 'strike', time: 0, dir: { x: 0, z: 1 }, travelled: 0 } as never;
-  world.spawnArrow(archer);
+  world.spawnArrow(archer, startAttack(archer.config.attacks[0]!, archer.pos, { x: 0, z: 1 }), { x: 0, z: 1 });
   let cleared = 0;
   world.events.on('zoneCleared', () => cleared++);
   for (const enemy of [...world.enemies]) world.hurtEnemy(enemy, 1e6, { x: 0, z: 1 }, 0);

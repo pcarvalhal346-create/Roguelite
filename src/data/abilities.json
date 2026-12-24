@@ -9,6 +9,7 @@
     "spread": 0,
     "pierce": 0,
     "cut": { "reach": 2.3, "angle": 130, "share": 0.5, "knockback": 0.2 },
+    "finish": { "hits": 3, "window": 0.6, "damage": 1.6, "reach": 1.22, "angle": 1.5, "knockback": 5, "shards": 0, "spread": 0, "stun": 0 },
     "projectile": {
       "speed": 21,
       "range": 11.5,

@@ -61,10 +61,9 @@ export class Projectile {
 }
 
 /** A flecha que o disparo em curso deste inimigo lança. Tem as medidas da linha mostrada no chão. */
-export function arrowFrom(enemy: Enemy, id: number): Projectile {
-  const blow = enemy.attack!;
+export function arrowFrom(enemy: Enemy, id: number, blow = enemy.attack!, dir = blow.dir): Projectile {
   const { speed, reach, width, damage } = blow.config as ShotAttack;
   const bow = enemy.config.radius;
   const config = { speed, range: reach - bow, radius: width / 2, damage, knockback: 0 };
-  return new Projectile(id, config, 0, add(enemy.pos, scale(blow.dir, bow)), blow.dir, blow);
+  return new Projectile(id, config, 0, add(enemy.pos, scale(dir, bow)), dir, blow);
 }

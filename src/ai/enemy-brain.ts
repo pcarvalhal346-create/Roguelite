@@ -1,4 +1,4 @@
-import type { AttackConfig, ChimesAttack } from '../config/index.ts';
+import type { AttackConfig, ChimesAttack, ShotAttack } from '../config/index.ts';
 import { CRASH_PROGRESS } from '../combat/imminence.ts';
 import { placeHazard } from '../combat/hazards.ts';
 import { circleInCone } from '../combat/shapes.ts';
@@ -48,6 +48,8 @@ const behaviours: Record<EnemyState, Behaviour> = {
   chase(enemy, world, dt) {
     const { player } = world;
     if (!player.alive) return enemy.enter('idle');
+    // Alguém ficou ao lado dele: por uma vez, não precisa de voltar.
+    if (enemy.config.boss?.vigil && world.keeping) return face(enemy, normalize(sub(player.pos, enemy.pos)), dt);
 
     const toPlayer = normalize(sub(player.pos, enemy.pos));
     const gap = distance(player.pos, enemy.pos) - player.config.radius;
@@ -57,7 +59,7 @@ const behaviours: Record<EnemyState, Behaviour> = {
     }
 
     // Um guardião não espera pela sua vez.
-    const mayAttack = enemy.config.boss !== undefined || world.attackers < world.zone.maxAttackers;
+    const mayAttack = enemy.config.boss !== undefined || world.attackers < world.maxAttackers;
     const attack = mayAttack && chooseAttack(enemy, world, gap);
     if (attack) return beginAttack(enemy, world, attack, toPlayer);
     if (enemy.config.keepAway !== undefined) return reposition(enemy, world, toPlayer, gap, dt);
@@ -75,6 +77,7 @@ const behaviours: Record<EnemyState, Behaviour> = {
   },
 
   attack(enemy, world, dt) {
+    if (enemy.config.boss?.vigil && world.keeping) return enemy.enter('chase');
     const attack = enemy.attack!;
     attack.time += dt;
     attackPhases[attack.phase](enemy, world, dt);
@@ -122,8 +125,7 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
     }
 
     if (cfg.kind === 'shot') {
-      world.spawnArrow(enemy);
-      return beginRecovery(enemy, world);
+      return shoot(enemy, world, cfg);
     }
 
     if (cfg.kind === 'blink') {
@@ -166,20 +168,69 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
   },
 };
 
+/** Uma salva a cada `every` segundos, a rodar. Uma flecha sozinha é uma salva de uma. */
+function shoot(enemy: Enemy, world: World, cfg: ShotAttack): void {
+  const attack = enemy.attack!;
+  const { volleys = 1, every = 0.3, count = 1, spread = 0, twist = 0 } = cfg;
+  while (attack.placed < volleys && attack.time >= attack.placed * every) {
+    const turned = angleOf(attack.dir) + (attack.placed++ * twist * Math.PI) / 180;
+    // Cada salva é um golpe à parte: levar com uma não livra das outras.
+    const blow = { ...attack };
+    for (const offset of fan(count, spread)) world.spawnArrow(enemy, blow, fromAngle(turned + offset));
+  }
+  if (attack.placed >= volleys) beginRecovery(enemy, world);
+}
+
 /** Uma badalada a cada `every` segundos. No fim, fica exposto. */
 function ringChimes(enemy: Enemy, world: World, cfg: ChimesAttack): void {
   const attack = enemy.attack!;
-  while (attack.placed < cfg.count && (cfg.pattern === 'ring' || attack.time >= attack.placed * cfg.every)) {
-    const hour = attack.placed++;
-    if (cfg.pattern === 'chase') {
+  if (cfg.pattern === 'chase') {
+    while (attack.placed < cfg.count && attack.time >= attack.placed * cfg.every) {
+      attack.placed++;
       placeHazard(world, enemy, cfg, world.player.pos);
-      continue;
     }
-    // O mostrador inteiro aparece de uma vez, e as horas batem por ordem.
-    const angle = enemy.facing - (hour / cfg.count) * Math.PI * 2;
-    placeHazard(world, enemy, cfg, add(enemy.pos, scale(fromAngle(angle), cfg.ring ?? 0)), hour * cfg.every);
+  } else if (attack.placed === 0) {
+    // O desenho inteiro aparece de uma vez, e as horas batem por ordem.
+    attack.placed = cfg.count;
+    for (const { at, hour } of chimesOf(enemy, world, cfg)) placeHazard(world, enemy, cfg, at, hour * cfg.every);
   }
-  if (attack.time >= cfg.count * cfg.every) beginRecovery(enemy, world);
+  if (attack.time < cfg.count * cfg.every + (cfg.spent ? cfg.fuse : 0)) return;
+  if (cfg.spent) return world.spend(enemy);
+  beginRecovery(enemy, world);
+}
+
+/** Onde cai cada badalada, e em que hora. */
+function chimesOf(enemy: Enemy, world: World, { pattern, count, radius, ring = 0, lanes = 1, spread = 0 }: ChimesAttack): { at: Vec2; hour: number }[] {
+  const from = enemy.pos;
+  const hours = Array.from({ length: count }, (_, hour) => hour);
+  if (pattern === 'self') return [{ at: from, hour: 0 }];
+  if (pattern === 'ring') return hours.map((hour) => ({ at: add(from, scale(fromAngle(enemy.facing - (hour / count) * Math.PI * 2), ring)), hour }));
+  if (pattern === 'rain') {
+    // Caem só onde se pode estar: no vazio, um círculo não ameaça ninguém.
+    return hours.map((hour) => {
+      const at = hour === 0 ? copy(vec(), world.player.pos) : add(world.player.pos, scale(fromAngle(world.random() * Math.PI * 2), Math.sqrt(world.random()) * ring));
+      world.terrain.resolve(at, 0.6);
+      return { at, hour };
+    });
+  }
+  const facing = angleOf(enemy.attack!.dir);
+  if (pattern === 'spiral') {
+    const arms = Array.from({ length: lanes }, (_, arm) => facing + (arm / lanes) * Math.PI * 2);
+    return hours.flatMap((hour) => {
+      const reach = enemy.config.radius + radius * 0.6 + (ring * hour) / count;
+      return arms.map((arm) => ({ at: add(from, scale(fromAngle(arm + hour * 0.62), reach)), hour }));
+    });
+  }
+  return fan(lanes, spread).flatMap((offset) => hours.map((hour) => ({
+    at: add(from, scale(fromAngle(facing + offset), enemy.config.radius + radius * 0.8 + hour * radius * 1.35)), hour,
+  })));
+}
+
+/** Ângulos, em radianos, de `count` coisas abertas em `spread` graus. Uma volta inteira não repete a ponta. */
+function fan(count: number, spread: number): number[] {
+  if (count < 2) return [0];
+  const gaps = spread >= 360 ? count : count - 1;
+  return Array.from({ length: count }, (_, i) => ((i / gaps - 0.5) * spread * Math.PI) / 180);
 }
 
 function noticePlayer(enemy: Enemy, world: World): boolean {

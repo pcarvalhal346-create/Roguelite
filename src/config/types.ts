@@ -70,7 +70,27 @@ export interface ProjectileAbility {
   pierce: number;
   /** O golpe da própria arma, antes de o estilhaço sair: apanha quem estiver à frente e perto. */
   cut: CutConfig;
+  /** O golpe que fecha a sequência. */
+  finish: FinishConfig;
   projectile: ProjectileConfig;
+}
+
+/** Golpes seguidos somam: o último da sequência é maior, e cada arma tem o seu. */
+export interface FinishConfig {
+  /** De quantos em quantos golpes. */
+  hits: number;
+  /** Segundos sem atacar até a sequência se perder. */
+  window: number;
+  /** Quanto multiplica o dano, o alcance, a abertura e o empurrão. */
+  damage: number;
+  reach: number;
+  angle: number;
+  knockback: number;
+  /** Estilhaços a mais, e em quantos graus se abrem todos. */
+  shards: number;
+  spread: number;
+  /** Segundos que atordoa quem a lâmina apanha. */
+  stun: number;
 }
 
 /** Habilidades que Lucius vai recordando pela campanha. */
@@ -149,6 +169,13 @@ export interface ShotAttack extends AttackBase {
   width: number;
   /** Velocidade da flecha. O dano é o do ataque. */
   speed: number;
+  /** Quantas de cada vez, abertas em quantos graus. Sem isto, uma só. */
+  count?: number;
+  spread?: number;
+  /** Quantas salvas, de quanto em quanto tempo, e quantos graus roda cada uma. */
+  volleys?: number;
+  every?: number;
+  twist?: number;
 }
 
 /** Desaparece e cai onde Lucius estava. O círculo no chão mostra onde e quando. */
@@ -162,14 +189,23 @@ export interface BlinkAttack extends AttackBase {
 /** Badaladas: círculos que rebentam no chão, uns atrás dos outros. */
 export interface ChimesAttack extends AttackBase {
   kind: 'chimes';
-  /** `chase`: um a um onde Lucius está. `ring`: as horas de um mostrador, à volta de quem ataca. */
-  pattern: 'chase' | 'ring';
+  /**
+   * `chase`: um a um onde Lucius está. `ring`: as horas de um mostrador, à volta de quem ataca.
+   * `line`: em fila, para a frente. `spiral`: a abrir em caracol. `rain`: ao calhas perto de Lucius.
+   * `self`: um só, aos pés de quem o faz.
+   */
+  pattern: 'chase' | 'ring' | 'line' | 'spiral' | 'rain' | 'self';
   count: number;
   every: number;
   fuse: number;
   radius: number;
-  /** Raio do mostrador, no padrão `ring`. */
+  /** Raio do mostrador em `ring`, do caracol em `spiral` e da zona em `rain`. */
   ring?: number;
+  /** Quantas filas em `line`, ou braços em `spiral`, e em quantos graus se abrem as filas. */
+  lanes?: number;
+  spread?: number;
+  /** Quem o faz desaparece com ele. */
+  spent?: boolean;
 }
 
 export type AttackConfig = ConeAttack | ChargeAttack | ShotAttack | BlinkAttack | ChimesAttack;
@@ -182,11 +218,18 @@ export interface BossConfig {
   /** Parte da vida em que muda de fase. */
   turnsAt: number;
   turnTime: number;
+  /** Volta três segundos atrás ao chegar a estas partes da vida, como Lucius. */
+  rewindsAt?: number[];
+  /** Não se vence: volta sempre atrás. Só para quando alguém fica ao lado dele. */
+  vigil?: { radius: number; seconds: number };
 }
 
 export interface EnemyConfig {
   name: string;
   model: string;
+  /** Quanto cresce o modelo, e de que cor se tinge. */
+  scale?: number;
+  tint?: string;
   maxHealth: number;
   radius: number;
   height: number;
@@ -229,6 +272,54 @@ export interface SpawnConfig {
   facing?: number;
   /** Maior, mais forte, e larga melhor. */
   elite?: boolean;
+  /** Só se levanta quando a vaga anterior do mesmo grupo cair. */
+  wave?: number;
+  /** Fora do caminho: a saída abre sem ele. */
+  optional?: boolean;
+  /** Já caiu uma vez e voltou, com menos vida. */
+  weakened?: boolean;
+}
+
+/** Um grupo que só aparece quando Lucius chega aqui. Com sino, é ele que os chama. */
+export interface AmbushConfig {
+  group: number;
+  at: Vec2;
+  radius: number;
+  bell?: boolean;
+}
+
+/** O céu da zona também ataca: círculos que caem perto de Lucius durante o combate. */
+export interface OmenConfig {
+  every: number;
+  count: number;
+  radius: number;
+  fuse: number;
+  /** Até que distância de Lucius podem cair. */
+  spread: number;
+  damage: number;
+}
+
+/** Um pássaro de papel, deixado por alguém que queria ser encontrado. */
+export interface BirdConfig {
+  id: string;
+  at: Vec2;
+}
+
+/** Regras que uma masmorra pode torcer, a pedido de quem lá entra. */
+export interface Rules {
+  /** Quanto multiplicam a vida e o dano dos inimigos. */
+  health: number;
+  damage: number;
+  /** O holograma magoa Lucius se lhe tocar. */
+  shadow: boolean;
+  /** Cada caído levanta-se uma vez. */
+  again: boolean;
+  /** A vida não volta sozinha. */
+  bleak: boolean;
+  /** Que parte da mana volta. */
+  mana: number;
+  /** Quantos podem atacar a mais, ao mesmo tempo. */
+  crowd: number;
 }
 
 /** Uma memória de Lucius perdida no caminho. Encontrá-la devolve-lhe uma habilidade. */
@@ -281,6 +372,11 @@ export interface ZoneConfig {
   level?: number;
   gather?: GatherConfig[];
   chests?: ChestConfig[];
+  ambushes?: AmbushConfig[];
+  omen?: OmenConfig;
+  birds?: BirdConfig[];
+  /** Sítios onde a sala tem Lucius em paz: Evenfall. Não conta como partida. */
+  haven?: boolean;
   scenery: SceneryConfig;
 }
 
@@ -317,4 +413,5 @@ export interface GameConfig {
   traits: Traits;
   enemies: Record<string, EnemyConfig>;
   zone: ZoneConfig;
+  rules?: Partial<Rules>;
 }

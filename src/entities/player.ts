@@ -73,6 +73,10 @@ export class Player {
   dodgeCooldown = 0;
   invulnerableLeft = 0;
   sinceHurt = Infinity;
+  /** Há quanto tempo não ataca, não esquiva nem usa magia. */
+  sinceActed = Infinity;
+  /** Quantos golpes seguidos já deu. */
+  combo = 0;
 
   rewindCooldown = 0;
   /** Tempo que falta de abrigo, depois de um Rewind. */
@@ -85,6 +89,9 @@ export class Player {
   readonly skillCooldowns: Record<SkillId, number> = { shift: 0, stasis: 0, collapse: 0 };
 
   #return: Return | null = null;
+  /** O golpe que está a sair fecha a sequência? */
+  #finishing = false;
+  #comboLeft = 0;
   #skillWish: PlayerIntent['skill'] = null;
   #skillBuffer = 0;
   #dodgeDir = vec(0, 1);
@@ -206,10 +213,13 @@ export class Player {
     this.rewindCooldown = Math.max(0, this.rewindCooldown - dt);
     for (const id of this.skills) this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - dt);
     this.sinceHurt += dt;
-    this.gainMana(this.config.manaRegen * dt);
+    this.sinceActed += dt;
+    this.#comboLeft -= dt;
+    if (this.#comboLeft <= 0) this.combo = 0;
+    this.gainMana(this.config.manaRegen * world.rules.mana * dt);
 
     const { delay, healthPerSecond } = this.config.recovery;
-    if (!world.inCombat && this.sinceHurt > delay) {
+    if (!world.inCombat && !world.rules.bleak && this.sinceHurt > delay) {
       this.health = Math.min(this.config.maxHealth, this.health + healthPerSecond * dt);
     }
   }
@@ -239,6 +249,7 @@ export class Player {
       return false;
     }
     this.mana -= cfg.manaCost;
+    this.sinceActed = 0;
     this.rewindCooldown = cfg.cooldown;
     this.dodgeLeft = this.#dodgeBuffer = this.slowLeft = this.#skillBuffer = 0;
     this.windupLeft = null;
@@ -289,6 +300,7 @@ export class Player {
         world.events.emit('manaDenied', undefined);
       } else {
         this.mana -= cfg.manaCost;
+        this.sinceActed = 0;
         this.dodgeLeft = cfg.duration;
         this.dodgeCooldown = cfg.cooldown;
         this.invulnerableLeft = Math.max(this.invulnerableLeft, cfg.invulnerability);
@@ -327,6 +339,7 @@ export class Player {
       return false;
     }
     this.mana -= manaCost;
+    this.sinceActed = 0;
     // Com dois saltos, o primeiro só começa a recarga; o segundo gasta-a.
     if (wish.id === 'shift' && this.has('doubleShift') && !this.#shiftSpent) this.#shiftSpent = true;
     else {
@@ -354,17 +367,22 @@ export class Player {
       this.windupLeft = this.bolt.windup;
       this.attackCooldown = this.bolt.cooldown;
       this.slowLeft = this.bolt.slow.duration;
-      world.events.emit('playerCast', { dir: normalize(sub(intent.aim, this.pos), fromAngle(this.facing)) });
+      const { hits, window } = this.bolt.finish;
+      this.#finishing = ++this.combo >= hits;
+      this.#comboLeft = this.bolt.cooldown + window;
+      if (this.#finishing) this.combo = 0;
+      world.events.emit('playerCast', { dir: normalize(sub(intent.aim, this.pos), fromAngle(this.facing)), finisher: this.#finishing });
     }
     if (this.windupLeft === null) return;
 
     const dir = normalize(sub(intent.aim, this.pos), fromAngle(this.facing));
     this.facing = angleOf(dir);
+    this.sinceActed = 0;
     this.windupLeft -= dt;
     if (this.windupLeft <= 0) {
       this.windupLeft = null;
-      world.cut(dir);
-      world.spawnBolt(add(this.pos, scale(dir, 0.5)), dir);
+      world.cut(dir, this.#finishing);
+      world.spawnBolt(add(this.pos, scale(dir, 0.5)), dir, 1, this.#finishing);
       if (this.has('echoShots')) this.#shots.push({ at: this.#clock, dir });
     }
   }

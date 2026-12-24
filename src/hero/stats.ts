@@ -1,4 +1,4 @@
-import type { AbilitiesConfig, PlayerConfig, Traits } from '../config/types.ts';
+import type { AbilitiesConfig, FinishConfig, PlayerConfig, Traits } from '../config/types.ts';
 import items from '../data/items.json' with { type: 'json' };
 
 /** Tudo o que o equipamento, a grelha e o nível podem mudar. */
@@ -83,7 +83,7 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
 
   const might = weapon.power * more('power');
   const spells = might * more('skills');
-  const form = items.forms[weapon.form] as { bolt: Partial<Record<string, number>>; cut: Partial<Record<string, number>>; count?: number; spread?: number; pierce?: number };
+  const form = items.forms[weapon.form] as { bolt: Partial<Record<string, number>>; cut: Partial<Record<string, number>>; finish: Partial<FinishConfig>; count?: number; spread?: number; pierce?: number };
   const shaped = (key: string) => form.bolt[key] ?? 1;
   const maxHealth = Math.round((player.maxHealth + get('health')) * Math.max(LEAST_HEALTH, more('healthPct')));
 
@@ -127,6 +127,7 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
           share: bolt.cut.share * (form.cut.share ?? 1),
           knockback: bolt.cut.knockback * (form.cut.knockback ?? 1),
         },
+        finish: { ...bolt.finish, ...form.finish },
         projectile: {
           speed: bolt.projectile.speed * shaped('speed'),
           range: bolt.projectile.range * shaped('range'),

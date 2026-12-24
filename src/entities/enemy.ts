@@ -40,9 +40,13 @@ export function startAttack(config: AttackConfig, origin: Vec2, dir: Vec2): Acti
   };
 }
 
+/** Os mesmos três segundos de Lucius. */
+const REMEMBERS = 3;
+
 export class Enemy {
   readonly id: number;
   readonly config: EnemyConfig;
+  readonly spawn: SpawnConfig;
   readonly group: number;
   readonly patrol: readonly Vec2[];
   readonly pos: Vec2;
@@ -71,10 +75,17 @@ export class Enemy {
   pace = 1;
   /** Fase do combate, para os guardiões. */
   phase = 1;
+  /** Desapareceu por vontade própria. */
+  spent = false;
+  /** Quantas vezes já voltou atrás, e onde estava nos últimos três segundos. */
+  rewinds = 0;
+  past: { at: number; pos: Vec2; health: number }[] = [];
+  #clock = 0;
 
   constructor(id: number, config: EnemyConfig, spawn: SpawnConfig) {
     this.id = id;
     this.config = config;
+    this.spawn = spawn;
     this.group = spawn.group;
     this.patrol = spawn.patrol;
     this.pos = copy(vec(), spawn.at);
@@ -82,6 +93,20 @@ export class Enemy {
     this.orbit = id % 2 === 0 ? 1 : -1;
     this.facing = spawn.facing === undefined ? id * 1.7 : (spawn.facing * Math.PI) / 180;
     this.health = config.maxHealth;
+  }
+
+  get optional(): boolean {
+    return this.spawn.optional ?? false;
+  }
+
+  get weakened(): boolean {
+    return this.spawn.weakened ?? false;
+  }
+
+  remember(dt: number): void {
+    this.#clock += dt;
+    this.past.push({ at: this.#clock, pos: copy(vec(), this.pos), health: this.health });
+    while (this.#clock - this.past[0]!.at > REMEMBERS) this.past.shift();
   }
 
   get alive(): boolean {
