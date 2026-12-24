@@ -143,6 +143,13 @@ export class FlowField {
     return cell >= 0 && this.#cost[cell] !== Infinity;
   }
 
+  /** Metros a andar até ao destino, à volta do que houver pelo meio. */
+  lengthFrom(pos: Vec2): number {
+    this.#spread();
+    const cell = this.#grid.nearestOpen(pos);
+    return cell < 0 ? Infinity : (this.#cost[cell]! / STRAIGHT) * CELL;
+  }
+
   /** Direção a seguir: a direito se der, senão pelo ponto mais distante do caminho que esteja à vista. */
   directionFrom(pos: Vec2, radius: number): Vec2 {
     const { terrain } = this.#grid;

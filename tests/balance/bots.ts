@@ -5,6 +5,7 @@ import { add, distance, fromAngle, length, normalize, scale, sub, type Vec2, vec
 import type { ActiveAttack, Enemy } from '../../src/entities/enemy.ts';
 import type { SkillId } from '../../src/config/index.ts';
 import type { Player, PlayerIntent } from '../../src/entities/player.ts';
+import { FlowField, NavGrid } from '../../src/world/navigation.ts';
 import type { World } from '../../src/world/world.ts';
 
 export type Bot = (world: World, dt: number) => PlayerIntent;
@@ -131,6 +132,16 @@ export function createBot(skill: Skill, random: () => number): Bot {
     return all.filter((t) => t.left < FORESIGHT).sort((a, b) => a.left - b.left);
   };
 
+  let seenPath: { world: World; field: FlowField } | null = null;
+  /** Quem joga com o polegar vê os buracos e as árvores: aponta para onde se passa, e não para onde quer chegar. */
+  const look = (world: World, to: Vec2): Vec2 => {
+    const { pos, config } = world.player;
+    if (seenPath?.world !== world) seenPath = { world, field: new FlowField(new NavGrid(world.terrain)) };
+    const { field } = seenPath;
+    field.setGoal(to);
+    return field.reaches(pos) ? field.directionFrom(pos, config.radius) : normalize(sub(to, pos));
+  };
+
   return (world, dt) => {
     time += dt;
     const { player } = world;
@@ -145,13 +156,14 @@ export function createBot(skill: Skill, random: () => number): Bot {
     };
     /** Com o manípulo não há destinos, só direções. */
     const walk = (to: Vec2) => {
-      if (skill.touch) intent.heading = distance(me, to) < 0.3 ? null : normalize(sub(to, me));
-      else intent.moveTo = to;
+      if (!skill.touch) intent.moveTo = to;
+      else if (distance(me, to) >= 0.3) intent.heading = look(world, to);
     };
 
     // Numa corrida contra o tempo não se para a lutar.
     const racing = world.rushLeft !== null;
-    const awake = racing ? [] : world.enemies.filter((e) => e.alive && (e.engaged || distance(e.pos, me) < 11));
+    // Com o manípulo não se anda para quem está do outro lado de um vão e ainda não nos viu.
+    const awake = racing ? [] : world.enemies.filter((e) => e.alive && (e.engaged || (distance(e.pos, me) < 11 && (!skill.touch || world.paths.reaches(e.pos)))));
     const nearest = awake.sort((a, b) => distance(a.pos, me) - distance(b.pos, me))[0];
 
     if (!nearest && skill.explores && !racing) {

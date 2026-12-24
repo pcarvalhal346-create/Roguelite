@@ -2,7 +2,7 @@ import { ColdHand, unbridled } from '../combat/cold-hand.ts';
 import { releaseGrasp, releaseRewind, skip, useSkill } from '../combat/skills.ts';
 import type { AbilitiesConfig, GameConfig, PlayerConfig, ProjectileAbility, SkillId, Traits } from '../config/index.ts';
 import {
-  add, angleOf, clamp, copy, damp, distance, fromAngle, length, lerp, lerpVec, normalize, scale, sub, type Vec2, vec,
+  add, angleOf, clamp, copy, damp, distance, dot, fromAngle, length, lerp, lerpVec, normalize, scale, sub, type Vec2, vec,
 } from '../core/math.ts';
 import type { FlowField } from '../world/navigation.ts';
 import type { World } from '../world/world.ts';
@@ -53,6 +53,11 @@ const ARRIVE = 0.02;
 const MIN_PAST = 0.5;
 /** Destino tapado por um inimigo ou inalcançável: ao fim deste tempo sem avançar, Lucius para. */
 const STUCK_TIME = 0.25;
+/** Com o manípulo encostado a um obstáculo: a que distância se procura chão do outro lado, e quanto a mais se aceita andar. */
+const BEYOND = [1.6, 2.4, 3.2, 4.2];
+const EXTRA = 7.5;
+/** Segundos que a volta pode demorar, e quanto o manípulo pode rodar sem a cancelar. */
+const DETOUR = { time: 2, sway: 0.85 };
 /** Duração do abrigo depois de um Rewind, e a força dos disparos do holograma. */
 const SHELTER_TIME = 3;
 const ECHO_SHARE = 0.5;
@@ -109,6 +114,8 @@ export class Player {
   /** Direção pedida com o toque que ainda está à espera. */
   #dodgeWish: Vec2 | null = null;
   #stuck = 0;
+  /** A volta que se está a dar a um obstáculo, para continuar na direção do manípulo. */
+  #detour: { dir: Vec2; to: Vec2; left: number } | null = null;
   #clock = 0;
   /** Os últimos segundos de Lucius, do mais antigo para o mais recente. */
   #past: Moment[] = [];
@@ -442,6 +449,28 @@ export class Player {
     }
   }
 
+  /** Para onde se vai com o manípulo nesta direção: a direito, ou à volta do que o travou. */
+  #steer(dir: Vec2, dt: number): Vec2 {
+    const { radius } = this.config;
+    if (this.#detour) {
+      this.#detour.left -= dt;
+      if (this.#detour.left <= 0 || dot(dir, this.#detour.dir) < DETOUR.sway || distance(this.pos, this.#detour.to) < radius) this.#detour = null;
+    }
+    return this.#detour ? this.#path.directionFrom(this.pos, radius) : dir;
+  }
+
+  /** Encravado: se houver chão logo do outro lado, e a volta for curta, dá-a. Contra uma parede ou a borda fica onde está. */
+  #goRound(dir: Vec2, world: World): void {
+    for (const reach of BEYOND) {
+      const to = add(this.pos, scale(dir, reach));
+      if (!world.terrain.isFree(to, this.config.radius)) continue;
+      this.#path.setGoal(to);
+      if (this.#path.lengthFrom(this.pos) > reach + EXTRA) continue;
+      this.#detour = { dir, to, left: DETOUR.time };
+      return;
+    }
+  }
+
   #updateMovement(dt: number, intent: PlayerIntent, world: World): void {
     const stick = intent.heading;
     if (stick) this.moveTarget = null;
@@ -454,6 +483,7 @@ export class Player {
 
     // A direção muda no próprio instante; só o módulo da velocidade é suavizado.
     const topSpeed = this.config.moveSpeed * (this.slowLeft > 0 ? this.bolt.slow.multiplier : 1);
+    if (!stick) this.#detour = null;
     const effort = stick ? Math.min(1, length(stick)) : this.moveTarget ? 1 : 0;
     const pace = lerp(length(this.velocity), topSpeed * effort, damp(this.config.acceleration, dt));
     if (this.moveTarget) {
@@ -463,13 +493,15 @@ export class Player {
       if (gap < ARRIVE) this.moveTarget = null;
     } else {
       // Largar o manípulo trava na direção em que ia.
-      copy(this.velocity, scale(normalize(stick && effort > 0.01 ? stick : this.velocity), pace));
+      copy(this.velocity, scale(stick && effort > 0.01 ? this.#steer(normalize(stick), dt) : normalize(this.velocity), pace));
     }
     if (length(this.velocity) < 0.05) return;
 
     const progress = world.terrain.move(this.pos, scale(this.velocity, dt), this.config.radius);
     this.#stuck = progress < 0.2 ? this.#stuck + dt : 0;
-    if (this.#stuck > STUCK_TIME && !intent.steering) {
+    if (this.#stuck > STUCK_TIME && (stick || !intent.steering)) {
+      this.#detour = null;
+      if (stick) this.#goRound(normalize(stick), world);
       this.moveTarget = null;
       this.#stuck = 0;
     }

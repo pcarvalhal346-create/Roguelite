@@ -75,6 +75,17 @@ test('com o manípulo Lucius desliza nos pilares e nas margens', () => {
   assert.ok(length(edge.player.pos) <= 20 - edge.player.config.radius + 1e-3);
 });
 
+test('com o manípulo, Lucius sai de entre dois obstáculos em vez de lá ficar encravado', () => {
+  const wedge = [{ at: vec(3, -0.95) }, { at: vec(3, 0.95) }];
+  const world = arena({ pillars: wedge });
+  run(world, 3, intent({ heading: vec(1, 0) }));
+  assert.ok(world.player.pos.x > 5, JSON.stringify(world.player.pos));
+
+  const wall = arena({ pillars: Array.from({ length: 25 }, (_, i) => ({ at: vec(3, (i - 12) * 1.6) })) });
+  run(wall, 3, intent({ heading: vec(1, 0) }));
+  assert.ok(wall.player.pos.x < 3 && Math.abs(wall.player.pos.z) < 1, `contra uma parede fica onde está: ${JSON.stringify(wall.player.pos)}`);
+});
+
 test('a esquiva segue `dodgeDir` quando existe, mesmo que o toque fique à espera', () => {
   const world = arena();
   run(world, 0.6, intent({ dodge: true, dodgeDir: vec(1, 0), aim: vec(0, -10) }));
