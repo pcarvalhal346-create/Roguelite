@@ -27,19 +27,19 @@
     ]
   },
   "viii-maren": {
-    "length": 26.97,
+    "length": 38.98,
     "frame": "start",
     "lucius": [
       {"at": 0, "x": 0, "z": -2.4, "facing": 0},
       {"at": 2.6, "x": 0, "z": 0, "facing": 0},
-      {"at": 26.97, "x": 0, "z": 0, "facing": 0}
+      {"at": 38.98, "x": 0, "z": 0, "facing": 0}
     ],
     "tracks": {
       "dark": [[0, 1], [1.1, 0]],
-      "mood": [[0, 0], [3.13, 0], [4.13, 1], [25.37, 1], [26.57, 0]]
+      "mood": [[0, 0], [3.13, 0], [4.13, 1], [37.38, 1], [38.58, 0]]
     },
     "cast": [
-      {"model": "maren", "ghost": true, "from": 2.53, "until": 25.57, "keys": [{"at": 0, "x": -1.3, "z": 2.6, "facing": 152}]}
+      {"model": "maren", "ghost": true, "from": 2.53, "until": 37.58, "keys": [{"at": 0, "x": -1.3, "z": 2.6, "facing": 152}]}
     ],
     "camera": [
       {"at": 0, "x": -0.4, "y": 2.08, "z": 4.8, "yaw": 206, "pitch": 13, "size": 5.120000000000001, "lens": 38},
@@ -49,20 +49,27 @@
       {"at": 6.81, "cut": true, "x": 0.0, "y": 1.72, "z": 0.0, "yaw": 8, "pitch": 1, "size": 0.95, "lens": 30},
       {"at": 11.23, "x": 0.0, "y": 1.74, "z": 0.0, "yaw": 3, "pitch": 0, "size": 0.78, "lens": 30},
       {"at": 11.23, "cut": true, "x": -1.3, "y": 1.5, "z": 2.6, "yaw": 346, "pitch": 2, "size": 1.5, "lens": 30},
-      {"at": 16.75, "x": -1.3, "y": 1.5, "z": 2.6, "yaw": 354, "pitch": 1, "size": 1.2, "lens": 30},
-      {"at": 16.75, "cut": true, "x": -0.05, "y": 1.62, "z": 0.0, "yaw": 336, "pitch": 3, "size": 1.75, "lens": 30},
-      {"at": 20.73, "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 350, "pitch": 0, "size": 1.35, "lens": 30},
-      {"at": 20.73, "cut": true, "x": -0.6, "y": 1.35, "z": 1.3, "yaw": 100, "pitch": 6, "size": 2.5, "lens": 30},
-      {"at": 25.37, "x": -0.6, "y": 1.35, "z": 1.3, "yaw": 88, "pitch": 5, "size": 2.2, "lens": 30},
-      {"at": 26.97, "game": true}
+      {"at": 16.18, "x": -1.3, "y": 1.5, "z": 2.6, "yaw": 354, "pitch": 1, "size": 1.2, "lens": 30},
+      {"at": 16.18, "cut": true, "x": -0.05, "y": 1.62, "z": 0.0, "yaw": 336, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 20.54, "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 350, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 20.54, "cut": true, "x": -1.3, "y": 1.52, "z": 2.6, "yaw": 14, "pitch": 2, "size": 1.25, "lens": 30},
+      {"at": 28.76, "x": -1.3, "y": 1.52, "z": 2.6, "yaw": 8, "pitch": 1, "size": 1.05, "lens": 30},
+      {"at": 28.76, "cut": true, "x": 0.0, "y": 1.72, "z": 0.0, "yaw": 352, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 32.74, "x": 0.0, "y": 1.74, "z": 0.0, "yaw": 357, "pitch": 0, "size": 0.78, "lens": 30},
+      {"at": 32.74, "cut": true, "x": -0.6, "y": 1.35, "z": 1.3, "yaw": 100, "pitch": 6, "size": 2.5, "lens": 30},
+      {"at": 37.38, "x": -0.6, "y": 1.35, "z": 1.3, "yaw": 88, "pitch": 5, "size": 2.2, "lens": 30},
+      {"at": 38.98, "game": true}
     ],
     "lines": [
       {"at": 0.3, "until": 2.6, "text": "One minute to eight."},
       {"at": 3.43, "until": 6.28, "text": "You're late. You always were.", "who": "Woman's Voice"},
       {"at": 7.61, "until": 10.25, "text": "Maren. Your name is Maren.", "who": "Lucius"},
-      {"at": 11.53, "until": 15.97, "text": "She isn't at the end of this, Lucius. You know that.", "who": "Maren"},
-      {"at": 17.65, "until": 19.95, "text": "I know.", "who": "Lucius"},
-      {"at": 21.03, "until": 24.29, "text": "Then count with me, when it's time.", "who": "Maren"}
+      {"at": 11.93, "until": 15.2, "text": "You made me forget my own daughter.", "who": "Maren"},
+      {"at": 17.28, "until": 20.06, "text": "There's no sorry big enough.", "who": "Lucius"},
+      {"at": 21.34, "until": 23.64, "text": "No. There isn't.", "who": "Maren"},
+      {"at": 23.82, "until": 27.98, "text": "And she isn't at the end of this. You know that.", "who": "Maren"},
+      {"at": 29.66, "until": 31.96, "text": "I know.", "who": "Lucius"},
+      {"at": 33.04, "until": 36.3, "text": "Then count with me, when it's time.", "who": "Maren"}
     ]
   },
   "viii-pai": {

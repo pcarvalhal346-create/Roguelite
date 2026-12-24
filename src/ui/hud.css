@@ -183,6 +183,15 @@
   .vignette.hit, .vital, .vital .gauge, .compass svg, .banner .rule { animation: none !important; }
 }
 
+/* O que Lucius pensa pelo caminho ----------------------------------------- */
+.whisper { position: absolute; left: 50%; bottom: calc(var(--bottom) + 118px); translate: -50% 0; width: min(620px, 80vw); text-align: center; opacity: 0; text-shadow: 0 1px 2px #0b0919, 0 0 10px rgb(11 9 25 / 0.9), 0 0 22px rgb(11 9 25 / 0.8); }
+.whisper p { font-size: 21px; line-height: 1.3; font-style: italic; color: #f4eeff; text-wrap: balance; }
+.whisper b { display: block; font: 600 16px/1.3 var(--carved); color: var(--brass-light); }
+.whisper b + p { font-style: normal; }
+.whisper.on { animation: whisper var(--long) linear; }
+@keyframes whisper { 0% { opacity: 0; } 9%, 84% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-height: 479px) { .whisper { bottom: calc(var(--bottom) + 84px); } .whisper p { font-size: 17px; line-height: 1.22; } }
+
 /* Quem voltou a Evenfall, e o que ela escreveu ----------------------------- */
 .talk { position: absolute; left: 0; top: 0; z-index: 1; visibility: hidden; pointer-events: none; }
 .talk.on { visibility: visible; }

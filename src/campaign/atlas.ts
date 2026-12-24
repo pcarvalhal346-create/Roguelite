@@ -1,9 +1,10 @@
 import { bestiary, campaign as crafted } from '../config/index.ts';
-import type { Rules, SkillId, ZoneConfig } from '../config/types.ts';
+import type { Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/campaign.json' with { type: 'json' };
 import scenes from '../data/scenes.json' with { type: 'json' };
+import whispers from '../data/whispers.json' with { type: 'json' };
 import type { Form } from '../hero/stats.ts';
 import type { Family, Slot } from '../hero/items.ts';
 import { generate } from '../worldgen/generate.ts';
@@ -113,6 +114,9 @@ function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, nu
   };
 }
 
+/** O que ele pensa em cada sítio. */
+const thoughtsAt = (id: string): Whisper[] => ((whispers as Record<string, (string | Whisper)[]>)[id] ?? []).map((said) => (typeof said === 'string' ? { text: said } : said));
+
 const lazily = (make: (floor: number) => ZoneConfig): ((floor: number) => ZoneConfig) => {
   const made = new Map<number, ZoneConfig>();
   return (floor) => {
@@ -130,7 +134,8 @@ export const story: Place[] = [];
 export const detours: Place[] = [];
 
 function make(place: Omit<Place, 'zone' | 'opens'>, zone: (floor: number) => ZoneConfig): Place {
-  return { ...place, opens: story.length, zone: lazily(zone) };
+  const thoughts = thoughtsAt(place.id);
+  return { ...place, opens: story.length, zone: lazily((floor) => (thoughts.length ? { ...zone(floor), whispers: thoughts } : zone(floor))) };
 }
 
 const byHand = (zone: ZoneConfig, chapter: number, level: number, more: Partial<Place> = {}): Place =>
@@ -244,7 +249,9 @@ const AGAIN = { lair: 0.3, echo: 0.2 };
 export function visit(place: Place, floor: number, times: number, heroLevel: number, reached = 0): { zone: ZoneConfig; legend?: { slot: Slot; kind?: Form | Family; chance: number } } {
   const drawn = place.zone(floor);
   // O que se recordou não se volta a esquecer, mesmo num sítio de antes disso.
-  const zone = reached >= evenfall.opens && !drawn.hand ? { ...drawn, skills: ALL, memories: [] } : drawn;
+  const known = reached >= evenfall.opens && !drawn.hand ? { ...drawn, skills: ALL, memories: [] } : drawn;
+  // Quem volta a um sítio já lá pensou o que tinha a pensar.
+  const zone = times ? { ...known, whispers: [] } : known;
   if (place.kind === 'haven' || place.kind === 'dungeon') return { zone };
   if (place.legend) return { zone: times ? raised(zone, heroLevel) : zone, legend: { ...place.legend, chance: times ? AGAIN.lair : 1 } };
   const roamer = times > 0 && !place.boss ? roamerOf(place, times) : null;

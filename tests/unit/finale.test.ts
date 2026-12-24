@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { placeOf, places } from '../../src/campaign/atlas.ts';
+import { placeOf, places, visit } from '../../src/campaign/atlas.ts';
 import { bestiary, configFor } from '../../src/config/index.ts';
 import audio from '../../src/data/audio.json' with { type: 'json' };
 import scenes from '../../src/data/scenes.json' with { type: 'json' };
@@ -9,7 +9,7 @@ import { newHero } from '../../src/hero/hero.ts';
 import { STORY } from '../../src/story/index.ts';
 import { actorAt, staged } from '../../src/story/script.ts';
 import { World } from '../../src/world/world.ts';
-import { count, intent, run } from './helpers.ts';
+import { arena, count, intent, run } from './helpers.ts';
 
 const night = () => new World(configFor(placeOf('father')!.zone(1), newHero()));
 
@@ -105,4 +105,33 @@ test('toda a gente tem voz, e todos os sons pedidos estão no banco', () => {
     ...Object.keys(audio.music.loops), ...Object.values(audio.music.looks).flatMap(({ around }) => around.map(([clip]) => clip as string)),
   ];
   for (const clip of new Set(wanted)) assert.ok(bank.has(clip), `falta a gravação ${clip}`);
+});
+
+test('Lucius pensa alto depois de cada combate, por ordem, e nunca duas vezes no mesmo sítio', () => {
+  const { whispers } = placeOf('i-1')!.zone(0);
+  const world = arena({ enemies: [{ x: 14, z: 0 }, { x: -14, z: 0 }, { x: 0, z: 14 }].map((at, i) => ({ at, group: i + 1 })), zone: { whispers: whispers! } });
+  const heard: string[] = [];
+  world.events.on('whispered', ({ text }) => heard.push(text));
+  run(world, 1);
+  for (const enemy of [...world.enemies]) {
+    world.alertGroup(enemy.group);
+    run(world, 0.1);
+    world.hurtEnemy(enemy, 1e6, { x: 0, z: 1 }, 0);
+    run(world, 2.5);
+  }
+  assert.deepEqual(heard, whispers!.map(({ text }) => text));
+  assert.deepEqual(visit(placeOf('i-1')!, 0, 1, 5).zone.whispers, []);
+});
+
+test('há um pensamento em cada etapa, lê-se depressa, e o nome dela só aparece quando ele o descobre', () => {
+  for (const { id, chapter, zone, kind, boss, twist } of places) {
+    if (!twist && kind !== 'wild' && kind !== 'lair') continue;
+    const said = zone(0).whispers ?? [];
+    assert.ok(said.length > 0, `${id} está calado`);
+    for (const { text } of said) {
+      assert.ok(text.length <= 112, `${id}: ${text}`);
+      if (chapter <= 5) assert.doesNotMatch(text, /\bWren\b|daughter/, `${id}: ${text}`);
+      if (chapter <= 4 && !boss) assert.doesNotMatch(text, /little girl|my girl/, `${id}: ${text}`);
+    }
+  }
 });

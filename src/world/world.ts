@@ -2,7 +2,7 @@ import { thinkEnemy } from '../ai/enemy-brain.ts';
 import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, stepFields } from '../combat/skills.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, ChestConfig, GameConfig, GatherConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, ChestConfig, GameConfig, GatherConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
@@ -73,6 +73,7 @@ export interface GameEvents {
   greeted: { resident: ResidentConfig | null };
   gateReached: undefined;
   /** Último inimigo derrotado: a saída abre. */
+  whispered: Whisper;
   zoneCleared: void;
   zoneCompleted: void;
 }
@@ -103,6 +104,8 @@ const GATHER_TIME = 0.9;
 const GATHER_PACE = 1.2;
 const CHEST_REACH = 2;
 const BIRD_REACH = 1.7;
+/** Quanto silêncio é preciso depois de um combate para Lucius pensar alto. */
+const PAUSE = 1.4;
 /** Quanto demora a levantar-se quem chega numa vaga. */
 const RISE_TIME = 1.1;
 /** Ao fim deste tempo sem combate, o jogo aponta para onde ainda há quem lutar. */
@@ -178,6 +181,9 @@ export class World {
   #omenLeft = 0;
   #fallen: number[];
   #met = false;
+  /** Quantos pensamentos já teve, e se houve combate desde o último. */
+  #thoughts = 0;
+  #stirred = false;
   /** Onde se recomeça se correr mal: na última sala que ficou em paz. */
   trail: Trail | null;
   readonly #config: GameConfig;
@@ -204,6 +210,7 @@ export class World {
     this.rules = { ...plainRules, ...config.rules };
     const past = new Set(trail?.groups);
     this.#fallen = [...past];
+    this.#thoughts = past.size;
     this.birds = (config.zone.birds ?? []).filter(({ id }) => !config.found?.includes(id));
     this.nodes = (config.zone.gather ?? []).map((node, i) => ({ config: node, progress: trail?.nodes.includes(i) ? 1 : 0 }));
     this.chests = (config.zone.chests ?? []).filter((chest, i) => (!last || chest.after > last.after) && !trail?.chests.includes(i));
@@ -309,6 +316,7 @@ export class World {
     this.#keepVigil(dt);
     this.last?.step(this, dt);
     this.#spring();
+    this.#think();
     this.#meetBoss();
     this.#findMemory();
     this.#gather(dt);
@@ -405,6 +413,18 @@ export class World {
     this.enemies.push(...risen);
     this.events.emit('waveRose', { risen });
     return true;
+  }
+
+  /** Acabou um combate, e a rua ficou calada: Lucius pensa alto. */
+  #think(): void {
+    const { whispers } = this.zone;
+    if (!whispers || !this.player.alive) return;
+    if (this.inCombat) this.#stirred = true;
+    else if (this.#stirred && this.#quiet > PAUSE) {
+      this.#stirred = false;
+      const thought = whispers[this.#thoughts++];
+      if (thought) this.events.emit('whispered', thought);
+    }
   }
 
   #findBird(): void {

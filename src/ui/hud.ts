@@ -1,4 +1,5 @@
 import type { World } from '../world/world.ts';
+import type { Whisper } from '../config/index.ts';
 import { type Hero, MAX_LEVEL, pointsLeft, xpToNext } from '../hero/hero.ts';
 import { type Material, nameOf, RARITIES } from '../hero/items.ts';
 import type { Find } from '../hero/journey.ts';
@@ -110,6 +111,7 @@ export class Hud {
   readonly #satchel = el('button', 'folio-button', art('satchel'), el('kbd', '', 'I'));
   onSatchel: () => void = () => {};
   readonly #paper = el('div', 'paper');
+  readonly #whisper = el('div', 'whisper');
   /** Salas por acalmar: uma marca por cada. */
   #rooms: number[] = [];
   #left = -1;
@@ -132,6 +134,7 @@ export class Hud {
       this.#lifeLine,
       this.#finds,
       this.#paper,
+      this.#whisper,
       this.#satchel,
     );
   }
@@ -141,6 +144,7 @@ export class Hud {
     this.#rooms = [...new Set([...world.enemies, ...world.waiting].filter(({ optional }) => !optional).map(({ group }) => group))].sort((a, b) => a - b);
     this.#guards.replaceChildren(...(this.#rooms.length ? [indices(this.#rooms.length)] : []));
     this.#paper.classList.remove('on');
+    this.hushed();
     this.#boss.attach(world.boss);
     this.#banner.replaceChildren();
     this.#vignette.classList.remove('hit');
@@ -188,6 +192,17 @@ export class Hud {
   paper(text: string, found: number, total: number): void {
     this.#paper.replaceChildren(el('p', '', text), el('small', '', `${found} of ${total}`));
     replay(this.#paper, 'on');
+  }
+
+  /** O que Lucius pensa enquanto anda. */
+  whisper({ text, who }: Whisper): void {
+    this.#whisper.replaceChildren(...(who ? [el('b', '', who)] : []), el('p', '', text));
+    this.#whisper.style.setProperty('--long', `${(2.2 + text.length / 15).toFixed(1)}s`);
+    replay(this.#whisper, 'on');
+  }
+
+  hushed(): void {
+    this.#whisper.classList.remove('on');
   }
 
   #toast(line: HTMLElement): void {

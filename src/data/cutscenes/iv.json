@@ -42,7 +42,7 @@
       "open": [[0, 1]]
     },
     "cues": [
-      {"at": 13.47, "do": "sound", "name": "chime"}
+      {"at": 13.47, "do": "sound", "name": "littleBell"}
     ],
     "camera": [
       {"at": 0, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
@@ -104,34 +104,35 @@
     "frame": "duel"
   },
   "iv-fim": {
-    "length": 15.97,
+    "length": 17.32,
     "live": true,
     "frame": "duel",
     "cast": [
-      {"model": "halloran", "ghost": true, "size": 0.48, "from": 0.9, "until": 14.47, "keys": [{"at": 0, "x": 0, "z": 0, "facing": 0}]}
+      {"model": "halloran", "ghost": true, "size": 0.48, "from": 0.9, "until": 15.82, "keys": [{"at": 0, "x": 0, "z": 0, "facing": 0}]}
     ],
     "tracks": {
-      "open": [[14.57, 0], [14.62, 1]],
+      "open": [[15.92, 0], [15.97, 1]],
       "mood": [[0, 1]]
     },
     "cues": [
       {"at": 0, "do": "hush", "amount": 1},
       {"at": 0.8, "do": "sound", "name": "rest"},
-      {"at": 14.97, "do": "hush", "amount": 0}
+      {"at": 6.57, "do": "sound", "name": "littleBell"},
+      {"at": 16.32, "do": "hush", "amount": 0}
     ],
     "camera": [
       {"at": 0, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 28, "pitch": 4, "size": 2.3, "lens": 30},
-      {"at": 6.22, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 14, "pitch": 2, "size": 1.75, "lens": 30},
-      {"at": 6.22, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
-      {"at": 10.18, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
-      {"at": 10.18, "cut": true, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 332, "pitch": 4, "size": 2.3, "lens": 30},
-      {"at": 14.37, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 346, "pitch": 2, "size": 1.75, "lens": 30},
-      {"at": 15.97, "game": true}
+      {"at": 6.37, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 14, "pitch": 2, "size": 1.75, "lens": 30},
+      {"at": 6.37, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 11.53, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 11.53, "cut": true, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 332, "pitch": 4, "size": 2.3, "lens": 30},
+      {"at": 15.72, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 346, "pitch": 2, "size": 1.75, "lens": 30},
+      {"at": 17.32, "game": true}
     ],
     "lines": [
       {"at": 1.6, "until": 5.69, "text": "That little bell of yours. Does it sound right?", "who": "Halloran"},
-      {"at": 6.52, "until": 9.65, "text": "It sounds like somebody laughing.", "who": "Lucius"},
-      {"at": 10.48, "until": 13.19, "text": "Then I made one good thing.", "who": "Halloran"}
+      {"at": 7.87, "until": 11.0, "text": "It sounds like somebody laughing.", "who": "Lucius"},
+      {"at": 11.83, "until": 14.54, "text": "Then I made one good thing.", "who": "Halloran"}
     ]
   },
   "iv-sombra": {

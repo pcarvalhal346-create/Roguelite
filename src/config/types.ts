@@ -329,6 +329,12 @@ export interface Rules {
 }
 
 /** Uma memória de Lucius perdida no caminho. Encontrá-la devolve-lhe uma habilidade. */
+export interface Whisper {
+  text: string;
+  /** Quem fala, se não for ele. */
+  who?: string;
+}
+
 export interface MemoryConfig {
   at: Vec2;
   skill: SkillId;
@@ -414,6 +420,8 @@ export interface ZoneConfig {
   ambushes?: AmbushConfig[];
   omen?: OmenConfig;
   birds?: BirdConfig[];
+  /** O que Lucius pensa pelo caminho, uma linha de cada vez que um combate acaba. */
+  whispers?: Whisper[];
   /** Evenfall: aqui ninguém luta. Não conta como partida. */
   haven?: HavenConfig;
   /** O fim: três segundos sem inimigos, e uma mão para dar. */

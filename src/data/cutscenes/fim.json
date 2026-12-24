@@ -59,8 +59,8 @@
       {"at": 9.22, "x": 0.62, "y": 1.02, "z": 0.0, "yaw": 12, "pitch": 1, "size": 0.8, "lens": 30},
       {"at": 9.22, "cut": true, "x": 0.0, "y": 1.72, "z": 0.0, "yaw": 352, "pitch": 1, "size": 0.95, "lens": 30},
       {"at": 13.74, "x": 0.0, "y": 1.74, "z": 0.0, "yaw": 357, "pitch": 0, "size": 0.78, "lens": 30},
-      {"at": 13.74, "cut": true, "x": 0.42, "y": 0.95, "z": 0.04, "yaw": 40, "pitch": 6, "size": 0.85, "lens": 30},
-      {"at": 17.34, "x": 0.42, "y": 1.0, "z": 0.04, "yaw": 24, "pitch": 3, "size": 0.7, "lens": 30},
+      {"at": 13.74, "cut": true, "x": 0.36, "y": 0.9, "z": 0.0, "yaw": 344, "pitch": 6, "size": 0.8, "lens": 30},
+      {"at": 17.34, "x": 0.36, "y": 0.92, "z": 0.0, "yaw": 354, "pitch": 3, "size": 0.62, "lens": 30},
       {"at": 17.34, "cut": true, "x": 0.0, "y": 3.4, "z": 8.0, "yaw": 186, "pitch": 2, "size": 6, "lens": 38},
       {"at": 23.82, "x": 0.0, "y": 8, "z": 15.0, "yaw": 180, "pitch": -9, "size": 5, "lens": 36}
     ],
@@ -116,33 +116,37 @@
     ]
   },
   "fim-rua": {
-    "length": 19,
+    "length": 21.69,
     "frame": "dial",
     "lucius": [
-      {"at": 0, "x": 0, "z": -13.0, "facing": 0, "act": "stand"},
-      {"at": 19, "x": 0, "z": 3.99, "facing": 0, "act": "stand"}
+      {"at": 0, "x": 0, "z": -15.05, "facing": 0, "act": "stand"},
+      {"at": 21.69, "x": 0, "z": 4.34, "facing": 0, "act": "stand"}
     ],
     "cast": [
-      {"model": "lucius", "ghost": true, "from": 5.6, "keys": [{"at": 0, "x": 0, "z": -15.68, "facing": 0, "act": "hold"}, {"at": 19, "x": 0, "z": 1.31, "facing": 0, "act": "hold"}]},
-      {"model": "wren", "ghost": true, "from": 5.6, "keys": [{"at": 0, "x": 0.68, "z": -15.68, "facing": 0, "act": "hold"}, {"at": 19, "x": 0.68, "z": 1.31, "facing": 0, "act": "hold"}]}
+      {"model": "lucius", "ghost": true, "from": 7.89, "keys": [{"at": 0, "x": 0, "z": -17.73, "facing": 0, "act": "hold"}, {"at": 21.69, "x": 0, "z": 1.66, "facing": 0, "act": "hold"}]},
+      {"model": "wren", "ghost": true, "from": 7.89, "keys": [{"at": 0, "x": 0.68, "z": -17.73, "facing": 0, "act": "hold"}, {"at": 21.69, "x": 0.68, "z": 1.66, "facing": 0, "act": "hold"}]}
     ],
-    "whole": {"cast": [{"model": "wren", "ghost": true, "from": 15.2, "keys": [{"at": 0, "x": 1.5, "z": -9, "facing": 0}, {"at": 15, "x": 1.5, "z": -9, "facing": 0, "haste": 1}, {"at": 19, "x": 1.2, "z": 9, "haste": 1}]}], "lines": [{"at": 15.4, "until": 17.8, "text": "Race you home, Papa.", "who": "Wren"}]},
+    "whole": {"cast": [{"model": "wren", "ghost": true, "from": 17.89, "keys": [{"at": 0, "x": 1.5, "z": -9, "facing": 0}, {"at": 17.69, "x": 1.5, "z": -9, "facing": 0, "haste": 1}, {"at": 21.69, "x": 1.2, "z": 9, "haste": 1}]}], "lines": [{"at": 18.09, "until": 20.49, "text": "Race you home, Papa.", "who": "Wren"}]},
     "tracks": {
       "city": [[0, 1]],
       "clock": [[0, 1]],
-      "dark": [[0, 1], [1.4, 0], [17.4, 0], [19, 1]]
+      "dark": [[0, 1], [1.4, 0], [20.09, 0], [21.69, 1]]
     },
     "cues": [
-      {"at": 0, "do": "hush", "amount": 1}
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 0.5, "do": "sound", "name": "littleBell"}
     ],
     "camera": [
-      {"at": 0, "x": 0.2, "y": 1.4, "z": -11.0, "yaw": 34, "pitch": 6, "size": 2.6, "lens": 34},
-      {"at": 6, "x": 0.0, "y": 1.4, "z": -8.8, "yaw": 20, "pitch": 5, "size": 2.5, "lens": 34},
-      {"at": 6, "cut": true, "x": 0.35, "y": 1.1, "z": -10.1, "yaw": 42, "pitch": 5, "size": 2.0, "lens": 34},
-      {"at": 12, "x": 0.35, "y": 1.1, "z": -4.9, "yaw": 30, "pitch": 4, "size": 1.9, "lens": 34},
-      {"at": 12, "cut": true, "x": 0.0, "y": 2.2, "z": -4.0, "yaw": 192, "pitch": 12, "size": 4.6, "lens": 38},
-      {"at": 19, "x": 0.0, "y": 5.4, "z": 4.0, "yaw": 182, "pitch": 9, "size": 8.4, "lens": 38}
+      {"at": 0, "x": 0.1, "y": 1.4, "z": -14.9, "yaw": 26, "pitch": 5, "size": 1.7, "lens": 52},
+      {"at": 8.29, "x": 0.0, "y": 1.45, "z": -7.8, "yaw": 12, "pitch": 4, "size": 1.55, "lens": 52},
+      {"at": 8.29, "cut": true, "x": 0.35, "y": 1.1, "z": -10.1, "yaw": 42, "pitch": 5, "size": 2.0, "lens": 34},
+      {"at": 14.29, "x": 0.35, "y": 1.1, "z": -4.9, "yaw": 30, "pitch": 4, "size": 1.9, "lens": 34},
+      {"at": 14.29, "cut": true, "x": 0.0, "y": 2.2, "z": -4.0, "yaw": 192, "pitch": 12, "size": 4.6, "lens": 38},
+      {"at": 21.69, "x": 0.0, "y": 5.4, "z": 4.0, "yaw": 182, "pitch": 9, "size": 8.4, "lens": 38}
     ],
-    "lines": []
+    "lines": [
+      {"at": 0.9, "until": 4.3, "text": "Halloran hung her bell over our door."},
+      {"at": 4.48, "until": 7.61, "text": "It sounds like somebody laughing."}
+    ]
   }
 }

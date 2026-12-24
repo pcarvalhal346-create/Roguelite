@@ -379,6 +379,20 @@ def voz_calada(i): return mix((voice([1.1, .9][i], [(0, 92), (.5, 100), (1, 70)]
 @sound(-16)
 def doze(_): return mix((ring(146.8, CHURCH, 5.5), 1), (ring(73.4, CHURCH, 6), .8), (instrument(score.BELLS, ['D4', 'A4', 'D5'], 4.5, 110), .7), (instrument(score.CHOIR, ['D3', 'F#3', 'A3', 'D4'], 4, 80), .35, .4), (clip('boom-hit-soft', .8), .5))
 
+# O sininho dos sete anos, que toca com o ritmo do riso dela, e o fogo que assustou os cavalos
+@sound(-20)
+def sininho(_):
+    out, at = [], 0
+    for k in range(6):
+        out += [(ring(1760 * (1 + .012 * np.sin(k * 1.9)), CHURCH, 1.5 - .12 * k), 1 - .11 * k, at)]
+        at += .165 - .008 * k
+    return mix(*out)
+@sound(-17)
+def foguete(_):
+    t = ramp(1)
+    whistle = np.sin(2 * np.pi * np.cumsum(900 + 1300 * t ** .7) / RATE) * np.sin(np.pi * t) ** .6
+    return mix((whistle, .22), (air(1, 1500, 7000, .5), .3), (clip('boom-hit-soft', 1.2), 1, 1), (clip(f'{C}-slam-big', 1.3, 60, 2600, length=1.4), .7, 1), (grains(1.8, 260, 2500, 11000, rise=.9), .5, 1.1))
+
 # Os inimigos dos outros capítulos
 def gurgle(length):
     """Falar debaixo de água: bolhas que sobem de tom."""

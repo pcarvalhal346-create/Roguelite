@@ -57,6 +57,9 @@
   flex-direction: column; align-items: flex-start; gap: 5px;
 }
 .touch .dials { display: none; }
+/* Entre o polegar que anda e o que ataca. */
+.touch .whisper { bottom: calc(var(--bottom) + 18px); width: min(420px, 38vw); }
+@media (orientation: portrait) { .touch .whisper { bottom: calc(var(--bottom) + 250px); width: 86vw; } }
 .touch .vital { width: min(246px, 34vw); }
 .touch .vital.mana { width: min(212px, 29vw); }
 .touch .vital.life .gauge { scale: none; }

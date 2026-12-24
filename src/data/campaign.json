@@ -145,7 +145,7 @@
         {"name": "Ring the Bell", "objective": "Test your strength. Ring them all.", "kind": "bells"},
         {"name": "The Strongman’s Shadow", "objective": "Beat the Strongman’s Shadow.", "kind": "hunt", "champion": ["stilt", "The Strongman’s Shadow"]},
         {"name": "The High Wire", "objective": "No net. Shift across.", "kind": "chasm"},
-        {"name": "Fireworks at Seven", "objective": "They’re coming down, not going up.", "kind": "storm", "bird": "rocket"},
+        {"name": "Fireworks at Eight", "objective": "They’re coming down, not going up.", "kind": "storm", "bird": "rocket"},
         {"name": "Lost and Found", "objective": "Something small was turned in here.", "kind": "ambush"},
         {"name": "The Carousel", "objective": "Hold on until it stops.", "kind": "siege"},
         {"name": "Closing Time", "objective": "Ring for closing. Nobody wants to leave.", "kind": "bells"},

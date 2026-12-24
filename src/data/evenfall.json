@@ -30,7 +30,7 @@
       {"from": 8, "text": "I’ll never sweep that step. You have my word."}]},
     {"model": "june", "name": "June", "trade": "Gardener", "lines": [
       {"from": 5, "text": "The apple finally fell. I planted it by the fountain. Give it time."},
-      {"from": 5, "text": "He wasn’t wrong to love the autumn, you know. He was only wrong to keep it."},
+      {"from": 5, "text": "I wasn’t wrong to love the autumn, you know. I was only wrong to keep it."},
       {"from": 6, "text": "It sprouted! Two leaves. That’s how everything starts."},
       {"from": 7, "text": "Trees don’t get over winter, Lucius. They grow a ring around it."},
       {"from": 8, "text": "Come by in the fall. There’ll be apples. There’ll be too many apples."}]},
@@ -65,7 +65,7 @@
     "weir": "The river stopped so we could walk on it. That was nice of it.",
     "snow": "Step where I step. It’s easier. I went first so you’d know the way.",
     "mirror": "There were a hundred of us in there. A hundred Papas and a hundred me’s, and everybody was holding hands.",
-    "rocket": "I don’t like the bang. I like the part right after, when everybody goes “ohhh.”",
+    "rocket": "I don’t like the bang. The horses don’t either. I like the part right after, when everybody goes “ohhh.”",
     "gatepost": "If we get split up, stay where you are. I’ll come find you. I’m good at it.",
     "chalk": "This is how tall I am today. You have to do it again tomorrow or it doesn’t count.",
     "swing": "You always say “one more.” Then you do one more. Then you say it again. That’s why you’re the best.",

@@ -8,7 +8,7 @@
 
 .caption {
   position: absolute; left: 50%; bottom: calc(var(--bar) + 2.4vh); translate: -50%; width: min(88vw, 27em); display: grid; gap: 2px;
-  font: 500 clamp(23px, 4vh, 36px)/1.16 var(--carved); text-align: center; text-wrap: balance; text-shadow: var(--shade);
+  font: 500 clamp(23px, 4vh, 36px)/1.16 var(--carved); text-align: center; text-wrap: balance; text-shadow: 0 0 3px #0b0919, 0 1px 3px #0b0919, 0 0 14px rgb(11 9 25 / 0.95), 0 0 30px rgb(11 9 25 / 0.9);
   opacity: 0; transition: opacity 0.35s;
 }
 .caption.on { opacity: 1; animation: spoken 0.7s ease-out; }

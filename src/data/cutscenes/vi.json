@@ -28,36 +28,37 @@
     ]
   },
   "vi-bilhete": {
-    "length": 21.95,
+    "length": 25.47,
     "frame": "exit",
     "lucius": [
       {"at": 0, "x": 0, "z": -3.4, "facing": 180, "act": "offer"},
-      {"at": 21.95, "x": 0, "z": -3.4, "facing": 180}
+      {"at": 25.47, "x": 0, "z": -3.4, "facing": 180}
     ],
     "props": [
       {"kind": "ticket", "x": -0.16, "y": 1.42, "z": -4.02, "facing": 192, "size": 1}
     ],
     "tracks": {
-      "dark": [[0, 1], [0.8, 0], [21.05, 0], [21.95, 1]],
-      "mood": [[0, 0.6], [21.95, 1]],
+      "dark": [[0, 1], [0.8, 0], [24.57, 0], [25.47, 1]],
+      "mood": [[0, 0.6], [25.47, 1]],
       "open": [[0, 1]]
     },
     "camera": [
       {"at": 0, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
       {"at": 4.44, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
       {"at": 4.44, "cut": true, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.55, "lens": 30},
-      {"at": 10.53, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.44, "lens": 30},
-      {"at": 10.53, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.42500000000000004, "lens": 30},
-      {"at": 14.0, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.34, "lens": 30},
-      {"at": 14.0, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
-      {"at": 21.95, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
+      {"at": 14.04, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.44, "lens": 30},
+      {"at": 14.04, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.42500000000000004, "lens": 30},
+      {"at": 17.51, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.34, "lens": 30},
+      {"at": 17.51, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 25.47, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
     ],
     "lines": [
       {"at": 0.3, "until": 3.91, "text": "Two tickets. One of them never got torn."},
-      {"at": 4.94, "until": 10.0, "text": "Quarter to eight, the carousel. Ten to eight, candied apples."},
-      {"at": 10.83, "until": 13.47, "text": "Five to eight, the square."},
-      {"at": 14.6, "until": 17.79, "text": "Then nothing. Somebody cut it out."},
-      {"at": 17.97, "until": 20.27, "text": "I cut it out."}
+      {"at": 4.94, "until": 7.93, "text": "Quarter to eight, the carousel."},
+      {"at": 8.11, "until": 13.51, "text": "Ten to eight, candied apples. She fed hers to the carriage horses."},
+      {"at": 14.34, "until": 16.98, "text": "Five to eight, the square."},
+      {"at": 18.11, "until": 21.31, "text": "Then nothing. Somebody cut it out."},
+      {"at": 21.49, "until": 23.79, "text": "I cut it out."}
     ]
   },
   "vi-pregoeiro": {

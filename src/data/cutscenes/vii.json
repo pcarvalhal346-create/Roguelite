@@ -137,39 +137,39 @@
     ]
   },
   "vii-noite": {
-    "length": 45.39,
+    "length": 48.87,
     "frame": "dial",
     "next": "vii-adeus",
     "lucius": [
       {"at": 0, "x": 0, "z": -6.4, "facing": 0, "act": "hold"},
       {"at": 5.48, "x": 0, "z": -3.2, "facing": 0, "act": "hold"},
       {"at": 16.79, "x": 0, "z": -3.2, "facing": 0},
-      {"at": 27.87, "x": 0, "z": -3.2, "facing": 0, "act": "kneel"},
-      {"at": 33.52, "x": 0, "z": -3.2, "facing": 0, "act": "brace"},
-      {"at": 36.65, "x": 0, "z": -3.2, "facing": 0, "act": "raise"},
-      {"at": 39.78, "x": 0, "z": -3.2, "facing": 0, "act": "kneel"},
-      {"at": 45.39, "x": 0, "z": -3.2, "facing": 0}
+      {"at": 31.35, "x": 0, "z": -3.2, "facing": 0, "act": "kneel"},
+      {"at": 37.01, "x": 0, "z": -3.2, "facing": 0, "act": "brace"},
+      {"at": 40.14, "x": 0, "z": -3.2, "facing": 0, "act": "raise"},
+      {"at": 43.27, "x": 0, "z": -3.2, "facing": 0, "act": "kneel"},
+      {"at": 48.87, "x": 0, "z": -3.2, "facing": 0}
     ],
     "cast": [
-      {"model": "wren", "until": 24.47, "keys": [{"at": 0, "x": 0.68, "z": -6.4, "facing": 0, "act": "hold"}, {"at": 5.48, "x": 0.68, "z": -3.2, "facing": 0, "act": "hold"}, {"at": 16.79, "x": 0.68, "z": -3.2, "facing": 0}]}
+      {"model": "wren", "until": 26.17, "keys": [{"at": 0, "x": 0.68, "z": -6.4, "facing": 0, "act": "hold"}, {"at": 5.48, "x": 0.68, "z": -3.2, "facing": 0, "act": "hold"}, {"at": 16.79, "x": 0.68, "z": -3.2, "facing": 0}]}
     ],
     "tracks": {
-      "dark": [[0, 1], [1.2, 0], [24.17, 0], [24.47, 1], [27.07, 1], [27.67, 0], [43.99, 0], [45.39, 1]],
+      "dark": [[0, 1], [1.2, 0], [25.87, 0], [26.17, 1], [30.65, 1], [31.3, 0], [47.47, 0], [48.87, 1]],
       "city": [[0, 1]],
-      "clock": [[0, 1], [24.46, 1], [24.47, 0]],
-      "white": [[33.27, 0], [33.52, 1], [34.02, 0], [36.4, 0], [36.65, 1], [37.15, 0], [39.53, 0], [39.78, 1], [40.38, 0]],
-      "tear": [[36.65, 0], [39.78, 0.4], [45.39, 1]],
+      "clock": [[0, 1], [26.16, 1], [26.17, 0]],
+      "white": [[21.19, 0], [21.29, 0.4], [22.09, 0], [36.76, 0], [37.01, 1], [37.51, 0], [39.89, 0], [40.14, 1], [40.64, 0], [43.02, 0], [43.27, 1], [43.87, 0]],
+      "tear": [[40.14, 0], [43.27, 0.4], [48.87, 1]],
       "mood": [[0, 0], [20.19, 0], [20.69, 1]]
     },
     "cues": [
       {"at": 0, "do": "hush", "amount": 1},
       {"at": 5.98, "do": "sound", "name": "laugh"},
-      {"at": 21.19, "do": "sound", "name": "chime"},
-      {"at": 24.37, "do": "sound", "name": "hammer"},
-      {"at": 24.37, "do": "shake", "amount": 0.8},
-      {"at": 33.42, "do": "sound", "name": "rewind"},
-      {"at": 36.55, "do": "sound", "name": "rewind"},
-      {"at": 39.68, "do": "sound", "name": "rewind"}
+      {"at": 20.29, "do": "sound", "name": "firework"},
+      {"at": 26.07, "do": "sound", "name": "hammer"},
+      {"at": 26.07, "do": "shake", "amount": 0.8},
+      {"at": 36.91, "do": "sound", "name": "rewind"},
+      {"at": 40.04, "do": "sound", "name": "rewind"},
+      {"at": 43.17, "do": "sound", "name": "rewind"}
     ],
     "camera": [
       {"at": 0, "x": 0.0, "y": 2.4, "z": 1.8, "yaw": 204, "pitch": 12, "size": 6.6, "lens": 40},
@@ -180,20 +180,20 @@
       {"at": 12.49, "x": 0.62, "y": 1.02, "z": -3.2, "yaw": 14, "pitch": 1, "size": 0.82, "lens": 30},
       {"at": 12.49, "cut": true, "x": 0.0, "y": 1.66, "z": -3.2, "yaw": 342, "pitch": -3, "size": 1.4, "lens": 30},
       {"at": 15.89, "x": 0.0, "y": 1.72, "z": -3.2, "yaw": 350, "pitch": -8, "size": 1.15, "lens": 30},
-      {"at": 15.89, "cut": true, "x": 0.44, "y": 0.9, "z": -3.16, "yaw": 34, "pitch": 5, "size": 0.66, "lens": 30},
-      {"at": 20.19, "x": 0.44, "y": 0.9, "z": -3.16, "yaw": 26, "pitch": 3, "size": 0.5, "lens": 30},
+      {"at": 15.89, "cut": true, "x": 0.36, "y": 0.86, "z": -3.2, "yaw": 346, "pitch": 6, "size": 0.62, "lens": 30},
+      {"at": 20.19, "x": 0.36, "y": 0.86, "z": -3.2, "yaw": 354, "pitch": 4, "size": 0.48, "lens": 30},
       {"at": 20.19, "cut": true, "x": 0.0, "y": 8.4, "z": 13.8, "yaw": 178, "pitch": -10, "size": 4.4, "lens": 34},
-      {"at": 24.47, "x": 0.0, "y": 8.6, "z": 13.8, "yaw": 180, "pitch": -12, "size": 3.4, "lens": 34},
-      {"at": 24.47, "cut": true, "x": 0.0, "y": 1.6, "z": -3.2, "yaw": 170, "pitch": 6, "size": 3.4, "lens": 36},
-      {"at": 27.87, "x": 0.0, "y": 1.6, "z": -3.2, "yaw": 176, "pitch": 8, "size": 4.2, "lens": 36},
-      {"at": 27.87, "cut": true, "x": 0.0, "y": 1.72, "z": -3.2, "yaw": 8, "pitch": 1, "size": 0.95, "lens": 30},
-      {"at": 33.52, "x": 0.0, "y": 1.74, "z": -3.2, "yaw": 3, "pitch": 0, "size": 0.78, "lens": 30},
-      {"at": 33.52, "cut": true, "x": -0.05, "y": 1.62, "z": -3.2, "yaw": 336, "pitch": 3, "size": 1.75, "lens": 30},
-      {"at": 36.65, "x": 0.0, "y": 1.66, "z": -3.2, "yaw": 350, "pitch": 0, "size": 1.35, "lens": 30},
-      {"at": 36.65, "cut": true, "x": 0.0, "y": 1.35, "z": -3.2, "yaw": 84, "pitch": 6, "size": 2.5, "lens": 30},
-      {"at": 39.78, "x": 0.0, "y": 1.4, "z": -3.1, "yaw": 68, "pitch": 4, "size": 2.1, "lens": 30},
-      {"at": 39.78, "cut": true, "x": 0.0, "y": 1, "z": -3.2, "yaw": 215, "pitch": 34, "size": 5, "lens": 38},
-      {"at": 45.39, "x": 0.0, "y": 1, "z": -3.2, "yaw": 205, "pitch": 48, "size": 9, "lens": 38}
+      {"at": 26.17, "x": 0.0, "y": 8.6, "z": 13.8, "yaw": 180, "pitch": -12, "size": 3.4, "lens": 34},
+      {"at": 26.17, "cut": true, "x": 0.0, "y": 1.6, "z": -3.2, "yaw": 170, "pitch": 6, "size": 3.4, "lens": 36},
+      {"at": 31.35, "x": 0.0, "y": 1.6, "z": -3.2, "yaw": 176, "pitch": 8, "size": 4.2, "lens": 36},
+      {"at": 31.35, "cut": true, "x": 0.0, "y": 1.72, "z": -3.2, "yaw": 8, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 37.01, "x": 0.0, "y": 1.74, "z": -3.2, "yaw": 3, "pitch": 0, "size": 0.78, "lens": 30},
+      {"at": 37.01, "cut": true, "x": -0.05, "y": 1.62, "z": -3.2, "yaw": 336, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 40.14, "x": 0.0, "y": 1.66, "z": -3.2, "yaw": 350, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 40.14, "cut": true, "x": 0.0, "y": 1.35, "z": -3.2, "yaw": 84, "pitch": 6, "size": 2.5, "lens": 30},
+      {"at": 43.27, "x": 0.0, "y": 1.4, "z": -3.1, "yaw": 68, "pitch": 4, "size": 2.1, "lens": 30},
+      {"at": 43.27, "cut": true, "x": 0.0, "y": 1, "z": -3.2, "yaw": 215, "pitch": 34, "size": 5, "lens": 38},
+      {"at": 48.87, "x": 0.0, "y": 1, "z": -3.2, "yaw": 205, "pitch": 48, "size": 9, "lens": 38}
     ],
     "lines": [
       {"at": 1.4, "until": 5.35, "text": "She wanted to see the big clock strike eight."},
@@ -201,11 +201,12 @@
       {"at": 9.66, "until": 11.96, "text": "You're not looking!", "who": "Wren"},
       {"at": 12.79, "until": 15.36, "text": "I'm looking, little bird.", "who": "Lucius"},
       {"at": 16.39, "until": 19.31, "text": "I let go of her hand to point."},
-      {"at": 20.79, "until": 23.09, "text": "Three seconds."},
-      {"at": 28.47, "until": 33.04, "text": "I went back. It only ever took me to the second after."},
-      {"at": 33.82, "until": 36.12, "text": "So I went again."},
-      {"at": 36.95, "until": 39.25, "text": "And again."},
-      {"at": 40.28, "until": 43.41, "text": "Nobody broke time. I wore it out."}
+      {"at": 21.89, "until": 25.29, "text": "The first firework scared the horses."},
+      {"at": 27.67, "until": 29.97, "text": "Three seconds."},
+      {"at": 31.95, "until": 36.53, "text": "I went back. It only ever took me to the second after."},
+      {"at": 37.31, "until": 39.61, "text": "So I went again."},
+      {"at": 40.44, "until": 42.74, "text": "And again."},
+      {"at": 43.77, "until": 46.89, "text": "Nobody broke time. I wore it out."}
     ]
   },
   "vii-adeus": {

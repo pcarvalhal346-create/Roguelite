@@ -375,6 +375,10 @@ export class Game {
       this.#sound.cue('gather');
       this.#hud.paper(birdText(bird.id, chaptersDone(this.#progress.story)), this.#progress.birds.length, ALL_BIRDS.length);
     });
+    events.on('whispered', (thought) => {
+      this.#hud.whisper(thought);
+      this.#sound.speak(thought.who);
+    });
     events.on('gateReached', () => this.#mode === 'playing' && this.#openFolio('atlas'));
     events.on('zoneCompleted', () => this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.end, () => this.#advance()));
   }
