@@ -7,7 +7,7 @@ import { keyOf, tailor, type Wardrobe } from '../assets/lucius-body.ts';
 import { add, angleOf, damp, distance, fromAngle, normalize, scale, sub, type Vec2 } from '../core/math.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
-import type { AmbushConfig, BirdConfig, BoonConfig, ChestConfig, KeepsakeConfig, MemoryConfig, ResidentConfig, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, BirdConfig, BoonConfig, ChestConfig, KeepsakeConfig, MemoryConfig, ResidentConfig, SkillId, ZoneConfig } from '../config/index.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { Script } from '../story/script.ts';
 import { BOON, type Drop, RETURN, swingOf, type World } from '../world/world.ts';
@@ -22,6 +22,7 @@ import { PALETTE } from '../assets/palette.ts';
 import type { Guise } from '../assets/unbound.ts';
 import { CHEST, LuciusFx } from './lucius-fx.ts';
 import { Memory } from './memory.ts';
+import { SkillView } from './skill-view.ts';
 import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
 import { TelegraphLayer } from './telegraphs.ts';
 import { PostProcess, RIPPLES } from './post.ts';
@@ -70,6 +71,7 @@ export class GameView {
   readonly #magic: LuciusFx;
   readonly #foes: FoeFx;
   readonly #gifts: GiftView;
+  readonly #skills: SkillView;
   readonly #shrines = new Map<MemoryConfig, Shrine>();
   #deposits: Deposit[] = [];
   readonly #coffers = new Map<ChestConfig, Coffer>();
@@ -133,7 +135,8 @@ export class GameView {
     this.#foes = new FoeFx(this.#effects);
     this.#gifts = new GiftView(this.#effects, this.#actors);
     this.#telegraphs = new TelegraphLayer(this.#actors);
-    this.#projectiles = new ProjectileLayer(this.#actors, (at, dir) => this.#magic.boltTrail(at, dir));
+    this.#projectiles = new ProjectileLayer(this.#actors, (at, dir, hand) => (hand ? this.#magic.handTrail(at, dir) : this.#magic.boltTrail(at, dir)));
+    this.#skills = new SkillView(this.#effects, this.#magic, this.#actors);
     this.attach(world);
   }
 
@@ -194,6 +197,7 @@ export class GameView {
     this.#effects.clear();
     this.#telegraphs.clear();
     this.#gifts.clear();
+    this.#skills.clear();
     for (const { rig } of this.#enemies.values()) rig.dispose();
     this.#enemies.clear();
     for (const { rig } of this.#folk.values()) rig.dispose();
@@ -466,6 +470,7 @@ export class GameView {
       if (character.stepped() && pose.action === 'move' && pose.speed > 0.15) this.onStep(enemy.config.model, enemy.pos, pose.speed);
     }
     this.#gifts.update(this.#time, worldDt, this.#enemies);
+    this.#skills.update(this.#world, this.#player.position, this.#time, dt, (e) => this.positionOf(e), pose.action === 'move' && pose.speed > 0.3);
     for (const [resident, character] of this.#folk) {
       // Quem tem Lucius ao pé vira-se para ele.
       const facing = this.#world.near === resident || (scene && distance(resident.at, this.#player.position) < 3) ? angleOf(sub(this.#player.position, resident.at)) : (resident.facing * Math.PI) / 180;
@@ -640,14 +645,46 @@ export class GameView {
       magic.rewindBurst(at, player.config.rewind.radius);
       this.camera.shake(struck ? shake.collapse : shake.stun);
     });
-    events.on('skillUsed', ({ id, from, at }) => {
-      const { radius } = player.abilities[id];
-      this.#player.rig.cast?.(true);
-      if (id === 'debt') {
+    const casts: Record<SkillId, (from: Vec2, at: Vec2, radius: number) => void> = {
+      debt: (from, at, radius) => {
         magic.lend(from, at, radius, angleOf(sub(at, from)));
         this.camera.shake(shake.skill);
-      } else if (id === 'stasis') magic.stasis(at, radius, player.abilities.stasis.duration);
-      else magic.collapse(at, radius, player.abilities.collapse.windup);
+      },
+      stasis: (_, at, radius) => magic.stasis(at, radius, player.abilities.stasis.duration),
+      collapse: (_, at, radius) => magic.collapse(at, radius, player.abilities.collapse.windup),
+      hands: (from) => {
+        magic.hands(from, player.abilities.hands.orbit !== undefined);
+        this.camera.shake(shake.skill);
+      },
+      lance: (from) => magic.aim(from, player.abilities.lance.windup),
+      quicken: (from) => magic.quicken(from, player.abilities.quicken.toll > 0),
+      room: (_, at, radius) => magic.room(at, radius),
+      parry: (from, _, radius) => magic.ready(from, player.abilities.parry.pull > 0 ? radius : 0),
+      mend: () => {},
+      double: () => {},
+      tangle: (from, at, radius) => magic.tangle(from, at, radius),
+      autumn: (from, at, radius) => magic.autumn(from, at, radius),
+    };
+    events.on('skillUsed', ({ id, from, at }) => {
+      this.#player.rig.cast?.(true);
+      casts[id](from, at, player.abilities[id].radius);
+    });
+    events.on('lanceFired', ({ from, dir, reach, width, again }) => {
+      magic.lance(from, dir, reach, width, again);
+      this.camera.shake(shake.stun);
+    });
+    events.on('parried', ({ at, radius }) => {
+      magic.parry(at, radius);
+      this.camera.shake(shake.collapse);
+    });
+    events.on('mended', ({ at, radius }) => {
+      magic.mend(at, radius);
+      if (radius > 0) this.camera.shake(shake.stun);
+    });
+    events.on('arrowTurned', ({ at, dir }) => magic.turnArrow(at, dir));
+    events.on('doubleBurst', ({ at, radius }) => {
+      magic.doubleBurst(at, radius);
+      this.camera.shake(shake.stun);
     });
     events.on('handTaken', ({ at }) => {
       this.become(true);
@@ -675,7 +712,11 @@ export class GameView {
     });
     events.on('collapseAgain', ({ at, radius, windup }) => magic.collapseAgain(at, radius, windup));
     events.on('enemySeeped', ({ enemy }) => magic.bite(this.positionOf(enemy), enemy.config.height));
-    events.on('stoodIn', ({ at, seconds }) => magic.standIn(at, seconds, capturePose(this.#player.rig.body)));
+    events.on('stoodIn', ({ at, seconds, bait }) => {
+      // A pose é a de agora, mas pode ser posta noutro sítio.
+      magic.standIn(at, seconds, capturePose(this.#player.rig.body), sub(at, this.#player.position));
+      if (bait) magic.bait(at, bait);
+    });
     events.on('tolled', ({ at, radius }) => magic.ring(at, radius));
     events.on('answered', ({ at, radius }) => magic.answer(at, radius));
     events.on('blowStopped', () => {

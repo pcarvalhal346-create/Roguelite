@@ -57,8 +57,16 @@ const ember = merge([
 ]);
 const emberStreak = streakGeometry(2.4, 5);
 
-type Kind = 'bolt' | 'arrow' | 'ember';
-const kindOf = ({ hostile, blow }: Projectile): Kind => (!hostile ? 'bolt' : blow!.config.id === 'arrow' ? 'arrow' : 'ember');
+/** Um ponteiro de relógio: uma lâmina comprida, com a espiga para trás. */
+const hand = merge([
+  part(new OctahedronGeometry(0.2).scale(0.8, 0.28, 3.4), PALETTE.goldBright, { at: [0, 0, 0.1] }),
+  part(new OctahedronGeometry(0.1).scale(0.7, 0.5, 5.2), PALETTE.timeBright, { at: [0, 0.02, 0.05] }),
+  part(new TorusGeometry(0.12, 0.034, 5, 14), PALETTE.gold, { rotate: [Math.PI / 2, 0, 0], at: [0, 0, -0.62] }),
+]);
+const handStreak = streakGeometry(0.62, 2.6);
+
+type Kind = 'bolt' | 'arrow' | 'ember' | 'hand';
+const kindOf = ({ hostile, blow, hand: his }: Projectile): Kind => (his ? 'hand' : !hostile ? 'bolt' : blow!.config.id === 'arrow' ? 'arrow' : 'ember');
 
 interface Model {
   root: Group;
@@ -79,9 +87,9 @@ export class ProjectileLayer {
   readonly #parent: Group;
   readonly #active = new Map<number, Model>();
   readonly #pool: Model[] = [];
-  readonly #onTrail: (at: Vec2, dir: Vec2) => void;
+  readonly #onTrail: (at: Vec2, dir: Vec2, hand: boolean) => void;
 
-  constructor(parent: Group, onTrail: (at: Vec2, dir: Vec2) => void) {
+  constructor(parent: Group, onTrail: (at: Vec2, dir: Vec2, hand: boolean) => void) {
     this.#parent = parent;
     this.#onTrail = onTrail;
   }
@@ -105,12 +113,16 @@ export class ProjectileLayer {
       model.root.position.set(at.x, BOLT_HEIGHT, at.z);
       model.root.rotation.y = angleOf(p.dir);
       if (model.spin) model.spin.rotation.z = -time * 16;
+      if (p.hand && time >= model.next) {
+        model.next = time + TRAIL_EVERY * 2;
+        this.#onTrail(at, p.dir, true);
+      }
       if (!model.comet) continue;
       model.comet.length = Math.max(0.3, Math.min(BOLT_TRAIL, distance(model.from, at) + 0.4));
       model.comet.update(time);
       if (time < model.next) continue;
       model.next = time + TRAIL_EVERY;
-      this.#onTrail(at, p.dir);
+      this.#onTrail(at, p.dir, false);
     }
     for (const [id, model] of this.#active) {
       if (live.has(id)) continue;
@@ -142,4 +154,10 @@ function createEmber(): Model {
   return { root, kind: 'ember', spin, comet: null, next: 0, from: vec() };
 }
 
-const CREATE: Record<Kind, () => Model> = { bolt: createBolt, arrow: createArrow, ember: createEmber };
+function createHand(): Model {
+  const root = new Group();
+  root.add(new Mesh(hand, solid), streak(handStreak, PALETTE.goldBright, 0.9), glowSprite(PALETTE.gold, 1.2, 0.5));
+  return { root, kind: 'hand', spin: null, comet: null, next: 0, from: vec() };
+}
+
+const CREATE: Record<Kind, () => Model> = { hand: createHand, bolt: createBolt, arrow: createArrow, ember: createEmber };

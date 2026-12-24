@@ -1,6 +1,7 @@
 import type { AbilitiesConfig, ColdConfig } from '../config/index.ts';
 import { add, angleOf, copy, damp, distance, dot, fromAngle, lerpVec, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import type { Enemy } from '../entities/enemy.ts';
+import { eachSkill } from '../hero/stats.ts';
 import type { World } from '../world/world.ts';
 
 /** Quanto do golpe de Lucius vale para encher a mão, no máximo, de uma só vez. */
@@ -122,8 +123,12 @@ export class ColdHand {
 }
 
 /** As mesmas habilidades, com a mão dele por cima da de Lucius. */
-export function unbridled({ temporalBolt: bolt, debt, stasis, collapse }: AbilitiesConfig, { cost }: ColdConfig): AbilitiesConfig {
+export function unbridled({ temporalBolt: bolt, ...skills }: AbilitiesConfig, { cost }: ColdConfig): AbilitiesConfig {
+  const { debt, stasis, collapse, ...others } = eachSkill(skills, (skill) => ({
+    ...skill, manaCost: skill.manaCost * cost, cooldown: skill.cooldown * 0.5, radius: skill.radius * 1.25, ...('damage' in skill ? { damage: skill.damage * 1.4 } : {}),
+  }));
   return {
+    ...others,
     temporalBolt: {
       ...bolt,
       windup: bolt.windup * 0.8,
@@ -131,8 +136,8 @@ export function unbridled({ temporalBolt: bolt, debt, stasis, collapse }: Abilit
       cut: { ...bolt.cut, reach: bolt.cut.reach * 1.2, angle: Math.min(360, bolt.cut.angle * 1.25) },
       finish: { ...bolt.finish, hits: Math.max(2, bolt.finish.hits - 1) },
     },
-    debt: { ...debt, manaCost: debt.manaCost * cost, cooldown: debt.cooldown * 0.5, radius: debt.radius * 1.25, share: debt.share * 1.4 },
-    stasis: { ...stasis, manaCost: stasis.manaCost * cost, cooldown: stasis.cooldown * 0.5, radius: stasis.radius * 1.25, breaks: collapse.damage * 0.6 },
-    collapse: { ...collapse, manaCost: collapse.manaCost * cost, cooldown: collapse.cooldown * 0.5, radius: collapse.radius * 1.3, windup: collapse.windup * 0.6, damage: collapse.damage * 1.4 },
+    debt: { ...debt, share: debt.share * 1.4 },
+    stasis: { ...stasis, breaks: Math.max((stasis.breaks ?? 0) * 1.4, skills.collapse.damage * 0.6) },
+    collapse: { ...collapse, radius: skills.collapse.radius * 1.3, windup: collapse.windup * 0.6 },
   };
 }

@@ -84,8 +84,13 @@ export function skillPoint(world: World, id: SkillId, forward: Vec2 | null): Vec
   const { player, enemies } = world;
   const { range, radius } = player.abilities[id];
   const ahead = add(player.pos, scale(forward ?? fromAngle(player.facing), Math.max(1, range * 0.55)));
-  const near = enemies.filter((e) => e.solid && distance(e.pos, player.pos) <= range + radius * 0.4);
-  const caught = (at: Vec2) => near.filter((e) => distance(e.pos, at) < radius).length;
+  // Numa linha conta quem lá fica atravessado; à volta de Lucius, conta quem está para esse lado.
+  const line = id === 'lance';
+  const near = enemies.filter((e) => e.solid && distance(e.pos, player.pos) <= (line ? range : range || radius) + radius * 0.4);
+  const caught = (at: Vec2) => {
+    const way = normalize(sub(at, player.pos));
+    return near.filter((e) => (line ? dot(sub(e.pos, player.pos), way) > 0 && Math.abs(cross(sub(e.pos, player.pos), way)) < radius + e.config.radius : distance(e.pos, at) < radius)).length;
+  };
   let best = ahead;
   let bestScore = 0;
   for (const enemy of near) {

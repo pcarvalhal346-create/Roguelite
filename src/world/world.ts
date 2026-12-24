@@ -3,9 +3,9 @@ import { thinkEnemy } from '../ai/enemy-brain.ts';
 import { drink, giftsFor, lastWord, shelterOf, stepGifts, throughWard } from '../combat/gifts.ts';
 import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
-import { type Field, stepFields } from '../combat/skills.ts';
+import { type Field, harvest, stepFields } from '../combat/skills.ts';
 import { TRIALS } from '../config/index.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, Capsule, CaveConfig, ChestConfig, ErrandConfig, GameConfig, GatherConfig, HappeningConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, Capsule, CaveConfig, ChestConfig, ErrandConfig, GameConfig, GatherConfig, HappeningConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ProjectileConfig, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import type { Item } from '../hero/items.ts';
 import { EventBus } from '../core/events.ts';
@@ -40,12 +40,25 @@ export interface GameEvents {
   /** Chegou. `struck`: quantos inimigos apanhou o rebentamento. */
   playerRewound: { at: Vec2; healed: number; struck: number };
   /** `at`: onde pousou, ou o centro da área. */
-  skillUsed: { id: SkillId; from: Vec2; at: Vec2 };
+  skillUsed: { id: SkillId; from: Vec2; at: Vec2; dir: Vec2 };
+  /** Uma linha acendeu-se. `again`: é a segunda vez. */
+  lanceFired: { from: Vec2; dir: Vec2; reach: number; width: number; again: boolean };
+  /** Um golpe não chegou a Lucius, e quem estava perto levou a resposta. */
+  parried: { at: Vec2; radius: number; left: number };
+  /** As feridas fecharam-se. `radius`: até onde se sentiu, se alguém o sentiu; `over`: em quantos segundos. */
+  mended: { at: Vec2; radius: number; over: number };
+  autumnTick: { at: Vec2; radius: number };
+  /** Uma flecha deu meia volta. */
+  arrowTurned: { at: Vec2; dir: Vec2 };
+  /** O outro Lucius acabou, e levou quem estava à volta. */
+  doubleBurst: { at: Vec2; radius: number };
+  /** Todos os que estavam marcados pagaram de uma vez. */
+  debtsCalled: void;
   collapseBurst: { at: Vec2 };
   /** O buraco volta a fechar-se no mesmo sítio, dentro de `windup` segundos. */
   collapseAgain: { at: Vec2; radius: number; windup: number };
   /** Ficou alguém no sítio de onde Lucius saltou, durante `seconds`. */
-  stoodIn: { at: Vec2; seconds: number };
+  stoodIn: { at: Vec2; seconds: number; bait?: number };
   /** Dor de quem o verdete rói. Não é um golpe. */
   enemySeeped: { enemy: Enemy; amount: number };
   /** A arma bateu como um sino; ou o casaco respondeu a quem lhe tocou. */
@@ -299,6 +312,8 @@ export class World {
   projectiles: Projectile[] = [];
   hazards: Hazard[] = [];
   fields: Field[] = [];
+  /** Os inimigos atados uns aos outros, e durante quanto tempo mais. */
+  knot: { held: Set<Enemy>; left: number } | null = null;
   /** Peças por apanhar. */
   drops: Drop[];
   readonly chart: Chart;
@@ -488,9 +503,91 @@ export class World {
     return dt - slowed * (1 - this.player.config.dodge.perfect.slowScale);
   }
 
-  /** Que parte do tempo passa neste ponto para quem não é Lucius. */
-  paceAt(pos: Vec2): number {
-    return this.fields.some((f) => f.kind === 'stasis' && distance(f.at, pos) < f.radius) ? 0 : 1;
+  /** Que parte do tempo passa neste ponto para quem não é Lucius. `heavy`: um guardião, que custa mais a abrandar. */
+  paceAt(pos: Vec2, heavy = false): number {
+    let pace = 1;
+    for (const { kind, at, radius } of this.fields) {
+      if ((kind !== 'stasis' && kind !== 'autumn') || distance(at, pos) >= radius) continue;
+      if (kind === 'stasis') return 0;
+      pace = this.player.abilities.autumn[heavy ? 'heavy' : 'pace'];
+    }
+    return pace;
+  }
+
+  /** Lucius está dentro do quarto? */
+  get sheltered(): boolean {
+    return this.fields.some(({ kind, at, radius }) => kind === 'room' && distance(at, this.player.pos) < radius);
+  }
+
+  /** Quem é que este toma por Lucius, se houver um engano por perto. */
+  decoyFor(enemy: Enemy): Vec2 | null {
+    if (enemy.config.boss) return null;
+    return this.relics.standIns.find(({ at, bait }) => bait && distance(at, enemy.pos) < bait.within)?.at ?? null;
+  }
+
+  /** Atira um ponteiro, que volta para Lucius ou fica a andar à volta dele. */
+  throwHand(config: ProjectileConfig, dir: Vec2, orbit: { angle: number; radius: number; speed: number; left: number } | null): void {
+    const { pos } = this.player;
+    const hand = new Projectile(this.#nextProjectileId++, config, 0, add(pos, scale(dir, 0.5)), dir);
+    hand.hand = { back: false, orbit };
+    hand.splits = false;
+    this.projectiles.push(hand);
+  }
+
+  /** Uma flecha dá meia volta e vai ter com quem a mandou. */
+  turnBack(arrow: Projectile, damage: number): void {
+    const dir = arrow.owner?.solid ? normalize(sub(arrow.owner.pos, arrow.pos), scale(arrow.dir, -1)) : scale(arrow.dir, -1);
+    const back = new Projectile(this.#nextProjectileId++, { ...arrow.config, damage, range: 16, radius: Math.min(0.4, arrow.config.radius), knockback: 0.4 }, 0, arrow.pos, dir);
+    arrow.alive = false;
+    if (arrow.blow) arrow.blow.touched = true;
+    this.projectiles.push(back);
+    this.events.emit('arrowTurned', { at: copy(vec(), arrow.pos), dir });
+  }
+
+  /** Cobra já a todos os que estão marcados. Devolve se havia alguém. */
+  callDebts(): boolean {
+    const marked = this.enemies.filter(({ alive, debt }) => alive && debt);
+    if (marked.length === 0) return false;
+    for (const { debt } of marked) debt!.left = 0;
+    this.events.emit('debtsCalled', undefined);
+    return true;
+  }
+
+  /** O golpe que vinha não chega a acontecer. */
+  #parry(): boolean {
+    const { player } = this;
+    if (!player.guard) return false;
+    const { radius, damage, knockback, stun, grace } = player.abilities.parry;
+    if (--player.guard.blows <= 0) player.guard = null;
+    player.invulnerableLeft = Math.max(player.invulnerableLeft, grace);
+    const at = copy(vec(), player.pos);
+    this.events.emit('parried', { at, radius, left: player.guard?.blows ?? 0 });
+    for (const enemy of [...this.enemies]) {
+      if (!enemy.solid || distance(enemy.pos, at) > radius + enemy.config.radius) continue;
+      this.hurtEnemy(enemy, damage, normalize(sub(enemy.pos, at)), knockback);
+      if (enemy.solid && !enemy.config.boss && enemy.state !== 'turning') this.stunEnemy(enemy, stun);
+    }
+    return true;
+  }
+
+  #stepKnot(dt: number): void {
+    const { knot } = this;
+    if (!knot) return;
+    for (const enemy of knot.held) if (!enemy.alive) knot.held.delete(enemy);
+    if ((knot.left -= dt) <= 0 || knot.held.size < 2) this.knot = null;
+  }
+
+  /** O que dói a um dói aos outros. Não passa por vidro nenhum, e conta para o que cada um já deve. */
+  #tug(from: Enemy, amount: number): void {
+    const { knot, player } = this;
+    if (!knot?.held.has(from)) return;
+    const part = Math.round(amount);
+    if (part < 1) return;
+    for (const other of [...knot.held]) {
+      if (other === from || !other.solid || other.state === 'turning') continue;
+      if (other.debt) other.debt.owed += part * player.abilities.debt.share;
+      this.seep(other, part);
+    }
   }
 
   /** Aqui Lucius não levanta a arma. */
@@ -503,6 +600,7 @@ export class World {
     this.relics.step(dt);
     this.player.step(dt, this.peaceful ? { ...intent, attack: false, skill: null, grasp: false } : intent, this);
     stepFields(this, dt);
+    this.#stepKnot(dt);
     const enemyDt = this.enemyTime(dt);
     this.slowLeft = Math.max(0, this.slowLeft - dt);
     this.#stepEnemies(enemyDt);
@@ -754,9 +852,9 @@ export class World {
   hurtPlayer(amount: number, by: Enemy | null = null): boolean {
     const { player } = this;
     if (!player.alive) return false;
-    if (player.exposed && this.relics.stops()) return false;
+    if (player.exposed && (this.#parry() || this.relics.stops())) return false;
     const { armor } = player.traits;
-    const softened = (amount * this.trial.damage * 100) / (100 + armor) * (player.shelterLeft > 0 ? PERK.shelter : 1) * (this.boon?.kind === 'shell' ? BOON.shell : 1) * (player.has('holdTheLine') && this.fields.some((f) => f.kind === 'stasis') ? PERK.holdTheLine : 1);
+    const softened = (amount * this.trial.damage * 100) / (100 + armor) * (player.shelterLeft > 0 ? PERK.shelter : 1) * (this.boon?.kind === 'shell' ? BOON.shell : 1) * (this.sheltered ? player.abilities.room.ease : 1) * (player.has('holdTheLine') && this.fields.some((f) => f.kind === 'stasis') ? PERK.holdTheLine : 1);
     // A armadura nunca chega a zero, e as contas fazem-se em números inteiros, como se veem.
     amount = Math.max(1, Math.round(player.exposed ? this.relics.spare(softened) : softened));
     if (!player.hurt(amount, this)) {
@@ -782,7 +880,7 @@ export class World {
     const { traits } = this.player;
     const crit = traits.crit + (this.boon?.kind === 'keen' ? BOON.keen : 0);
     const critical = this.relics.sure() || (crit > 0 && this.random() < crit);
-    amount = Math.round(amount * this.relics.might * (critical ? traits.critPower : 1) * (this.player.has('shatterpoint') && this.paceAt(enemy.pos) === 0 ? PERK.shatterpoint : 1) * shelterOf(enemy, this));
+    amount = Math.round(amount * this.relics.might * this.player.force * (critical ? traits.critPower : 1) * (this.player.has('shatterpoint') && this.paceAt(enemy.pos) === 0 ? PERK.shatterpoint : 1) * shelterOf(enemy, this));
     if (boss?.vigil && this.player.cold.held) {
       // A mão é a dele. Bater-lhe com ela é dar-lhe mais uma razão para não parar.
       enemy.health = Math.min(maxHealth, enemy.health + amount);
@@ -801,6 +899,7 @@ export class World {
       enemy.debt.hits++;
       this.events.emit('debtGrew', { enemy });
     }
+    this.#tug(enemy, amount * this.player.abilities.tangle.share);
     this.relics.struck(enemy, amount, critical, dir);
     return critical;
   }
@@ -909,7 +1008,13 @@ export class World {
     const { group, config } = enemy;
     this.#kill(enemy);
     lastWord(enemy, this);
-    if (!enemy.spent) this.relics.fell(enemy);
+    if (!enemy.spent) {
+      this.relics.fell(enemy);
+      this.#tug(enemy, config.maxHealth * this.player.abilities.tangle.loss);
+      harvest(this, enemy.pos);
+      const { quicken } = this.player.abilities;
+      if (this.player.quickLeft > 0) this.player.quickLeft = Math.min(quicken.most, this.player.quickLeft + quicken.perKill);
+    }
     // Quem o guardião trouxe de volta só existe enquanto ele existir.
     if (config.boss && !enemy.optional) {
       this.waiting = [];
@@ -962,7 +1067,7 @@ export class World {
     for (const hazard of this.hazards) hazard.done = true;
     this.shatterArrows();
     const { turn } = this.zone;
-    if (turn) this.player.skills.add(turn.skill);
+    if (turn) this.player.recall(turn.skill);
     for (const { type, at } of turn?.summons ?? []) {
       this.enemyTotal++;
       const guard = this.#embody({ type, at, group: enemy.group, patrol: [] });
@@ -1046,7 +1151,7 @@ export class World {
       copy(enemy.prevPos, enemy.pos);
       if (enemy.config.boss?.rewindsAt || enemy.config.boss?.vigil) enemy.remember(dt);
       // Um guardião a virar o relógio dele não para por ninguém.
-      enemy.pace = enemy.alive && enemy.state !== 'turning' ? this.paceAt(enemy.pos) : 1;
+      enemy.pace = enemy.alive && enemy.state !== 'turning' ? this.paceAt(enemy.pos, enemy.config.boss !== undefined) : 1;
       // Parado no tempo: os empurrões acumulam-se e só se sentem quando ele volta a andar.
       if (enemy.pace === 0) continue;
       this.#stepDebt(enemy, dt);
@@ -1082,6 +1187,10 @@ export class World {
   #stepProjectiles(dt: number, enemyDt: number): void {
     for (const p of this.projectiles) {
       if (!p.alive) continue;
+      if (p.hand) {
+        this.#stepHand(p, dt);
+        continue;
+      }
       const pace = p.hostile ? this.paceAt(p.pos) : 1;
       // Suspensa em Stasis, uma flecha não anda nem magoa.
       if (pace === 0) continue;
@@ -1104,6 +1213,18 @@ export class World {
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.alive);
+  }
+
+  /** Um ponteiro não para em nada: corta quem apanha, uma vez à ida e outra à volta. */
+  #stepHand(p: Projectile, dt: number): void {
+    const over = p.wheel(this.player.pos, dt);
+    const { damage, knockback } = p.config;
+    for (const enemy of [...this.enemies]) {
+      if (!enemy.solid || p.passed.has(enemy) || !p.touches(enemy.pos, enemy.config.radius)) continue;
+      p.passed.add(enemy);
+      this.hurtEnemy(enemy, damage, p.dir, knockback);
+    }
+    if (over) p.alive = false;
   }
 
   /** Dois estilhaços seguem para os lados de quem levou o golpe. */
@@ -1147,7 +1268,7 @@ export class World {
     const memory = this.memories[0];
     if (!memory || this.phase !== 'playing' || this.player.rewinding || this.inCombat || distance(this.player.pos, memory.at) > MEMORY_REACH) return;
     this.memories.shift();
-    this.player.skills.add(memory.skill);
+    this.player.recall(memory.skill);
     this.events.emit('memoryFound', { memory });
     if (this.cleared) this.events.emit('zoneCleared', undefined);
   }
@@ -1178,7 +1299,7 @@ export class World {
 
   /** Quanto mais depressa anda Lucius com a ampulheta certa a correr. */
   get swiftness(): number {
-    return this.boon?.kind === 'swift' ? BOON.swift.move : 1;
+    return (this.boon?.kind === 'swift' ? BOON.swift.move : 1) * (this.player.quickLeft > 0 ? this.player.abilities.quicken.move : 1);
   }
 
   /** Tudo o que se pode fazer aqui com a mão livre, a começar pelo que está mais perto. */

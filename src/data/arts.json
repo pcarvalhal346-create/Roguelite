@@ -1,0 +1,319 @@
+{
+  "collapse": {
+    "cls": "chronomancer",
+    "name": "Time Collapse",
+    "tint": "#ffcf6b",
+    "text": "Drags everything to one point, then bursts.",
+    "touch": "Drags in the tightest group, then bursts.",
+    "tip": "Time Collapse drags enemies to one spot. Pin them with Stasis first.",
+    "forms": {
+      "slow": {
+        "name": "Slow Night",
+        "text": "It keeps pulling for two and a half seconds, from farther away. The burst is weaker.",
+        "set": {
+          "windup": 2.5,
+          "radius": 5.8,
+          "pull": 4,
+          "damage": 54
+        }
+      },
+      "white": {
+        "name": "White Night",
+        "text": "No pull and no wait. It goes off at once, hits harder, and throws everyone back.",
+        "set": {
+          "windup": 0.05,
+          "pull": 0,
+          "damage": 92,
+          "knockback": 4.5
+        }
+      }
+    }
+  },
+  "hands": {
+    "cls": "chronomancer",
+    "name": "Twelve Hands",
+    "tint": "#f3b765",
+    "text": "Twelve clock hands fly out from you, then come back. They cut both ways.",
+    "tip": "Twelve Hands cut on the way out and on the way back. Walk away from a crowd, and make them follow you home.",
+    "forms": {
+      "fan": {
+        "name": "Narrow Hour",
+        "text": "All twelve go where you aim, and farther.",
+        "set": {
+          "spread": 64,
+          "radius": 9.2
+        }
+      },
+      "orbit": {
+        "name": "Around the Clock",
+        "text": "Six hands circle you for seven seconds, and cut whoever gets close.",
+        "set": {
+          "count": 6,
+          "radius": 2.2,
+          "orbit": 7,
+          "damage": 12
+        }
+      }
+    }
+  },
+  "lance": {
+    "cls": "chronomancer",
+    "name": "Long Second",
+    "tint": "#fff0bd",
+    "text": "A line of light goes straight through everyone in it.",
+    "tip": "Line them up before you use Long Second. It doesn’t stop at the first one.",
+    "forms": {
+      "prism": {
+        "name": "Three Ways",
+        "text": "It splits into three shorter lines.",
+        "set": {
+          "count": 3,
+          "spread": 44,
+          "range": 9.5,
+          "damage": 38
+        }
+      },
+      "again": {
+        "name": "Said Twice",
+        "text": "The line stays, and goes off again a second later.",
+        "set": {
+          "repeat": 0.7
+        }
+      }
+    }
+  },
+  "quicken": {
+    "cls": "chronomancer",
+    "name": "Quicken",
+    "tint": "#86dcff",
+    "text": "For five seconds you attack much faster, and run faster too.",
+    "tip": "Open with Quicken when you’re already close. Every second you spend walking is one you paid for.",
+    "forms": {
+      "blood": {
+        "name": "Paid in Blood",
+        "text": "It costs health instead of mana. While it lasts, everything you do hits 25% harder.",
+        "set": {
+          "manaCost": 0,
+          "toll": 0.12,
+          "force": 1.25
+        }
+      },
+      "rolling": {
+        "name": "Don’t Stop",
+        "text": "Everyone you defeat makes it last longer.",
+        "set": {
+          "duration": 4.5,
+          "perKill": 1.6
+        }
+      }
+    }
+  },
+  "stasis": {
+    "cls": "keeper",
+    "name": "Stasis",
+    "tint": "#bfe4ff",
+    "text": "Freezes an area. Nothing in it can answer back.",
+    "touch": "Freezes the biggest group. Nothing answers back.",
+    "tip": "Nothing answers back inside Stasis, not even a boss. Spend those seconds hitting.",
+    "forms": {
+      "amber": {
+        "name": "Amber",
+        "text": "Smaller, but it holds much longer.",
+        "set": {
+          "radius": 2.3,
+          "duration": 4.8
+        }
+      },
+      "thin": {
+        "name": "Thin Glass",
+        "text": "Shorter. When it ends the glass breaks, with everyone still inside.",
+        "set": {
+          "duration": 2.2,
+          "breaks": 64
+        }
+      }
+    }
+  },
+  "room": {
+    "cls": "keeper",
+    "name": "Quiet Room",
+    "tint": "#9cc9ff",
+    "text": "A circle of calm. Arrows break at the edge, blows land softer, and you slowly recover.",
+    "tip": "Arrows can’t get into the Quiet Room. Let the archers waste them.",
+    "forms": {
+      "walk": {
+        "name": "Open Door",
+        "text": "The room is smaller, and it walks with you.",
+        "set": {
+          "radius": 2.5,
+          "follows": true
+        }
+      },
+      "mirror": {
+        "name": "Mirror Glass",
+        "text": "Arrows don’t break. They turn around. You don’t recover inside.",
+        "set": {
+          "mirror": 36,
+          "mend": 0
+        }
+      }
+    }
+  },
+  "parry": {
+    "cls": "keeper",
+    "name": "Not Yet",
+    "tint": "#ffdb8f",
+    "text": "The next blow doesn’t land. Everyone close takes it instead.",
+    "tip": "Wait for the red to fill, then say Not Yet.",
+    "forms": {
+      "dare": {
+        "name": "Come Here",
+        "text": "It also pulls everyone close to you, and waits longer for the blow.",
+        "set": {
+          "pull": 13,
+          "radius": 4.6,
+          "window": 2
+        }
+      },
+      "chain": {
+        "name": "And Again",
+        "text": "It stops three blows instead of one. Each answer is weaker.",
+        "set": {
+          "blows": 3,
+          "window": 2.8,
+          "damage": 30
+        }
+      }
+    }
+  },
+  "mend": {
+    "cls": "keeper",
+    "name": "Unhurt",
+    "tint": "#9fe8cf",
+    "text": "Closes every wound from the last six seconds. You stay where you are.",
+    "tip": "Rewind moves you. Unhurt doesn’t. Keep one of them for when the other isn’t ready.",
+    "forms": {
+      "share": {
+        "name": "Take It Back",
+        "text": "You recover half as much. Everyone close takes the rest, and it hurts.",
+        "set": {
+          "share": 0.5,
+          "damage": 120
+        }
+      },
+      "stitch": {
+        "name": "Slow Stitches",
+        "text": "You recover much more, but it takes five seconds.",
+        "set": {
+          "over": 5,
+          "most": 0.7,
+          "least": 0.25,
+          "share": 1.6
+        }
+      }
+    }
+  },
+  "debt": {
+    "cls": "weaver",
+    "name": "Borrowed Time",
+    "tint": "#c7b2ff",
+    "text": "Marks an area. Your hits pile up, then burst. The weak don’t survive it.",
+    "touch": "Marks the biggest group. Your hits pile up, then burst.",
+    "tip": "Mark them with Borrowed Time, then freeze them with Stasis. The clock waits, and your hits keep piling up.",
+    "forms": {
+      "short": {
+        "name": "Short Notice",
+        "text": "Half the time, and it keeps more of every hit.",
+        "set": {
+          "term": 2.4,
+          "share": 0.56,
+          "cooldown": 8
+        }
+      },
+      "call": {
+        "name": "On Demand",
+        "text": "It lasts ten seconds. Use it again to collect at once.",
+        "set": {
+          "term": 10,
+          "cooldown": 12,
+          "call": true
+        }
+      }
+    }
+  },
+  "double": {
+    "cls": "weaver",
+    "name": "Another Me",
+    "tint": "#8fb4ff",
+    "text": "The you from a moment ago stays where you point, and throws shards for six seconds.",
+    "tip": "Another Me doesn’t get tired, and he doesn’t get hit. Leave him on one side and fight on the other.",
+    "forms": {
+      "bait": {
+        "name": "The Wrong One",
+        "text": "He doesn’t throw. Everyone close goes after him instead, and when his time is up, he bursts.",
+        "set": {
+          "bait": 7,
+          "duration": 4.5,
+          "share": 0,
+          "damage": 75
+        }
+      },
+      "crowd": {
+        "name": "Three of Me",
+        "text": "Three of you instead of one. Each one is weaker.",
+        "set": {
+          "count": 3,
+          "share": 0.24
+        }
+      }
+    }
+  },
+  "tangle": {
+    "cls": "weaver",
+    "name": "Tangle",
+    "tint": "#dc9dff",
+    "text": "Ties enemies together. What hurts one of them hurts them all.",
+    "tip": "After Tangle, pick one and hit hard. The rest feel it.",
+    "forms": {
+      "knot": {
+        "name": "Tight Knot",
+        "text": "The thread pulls, and brings them all to one spot.",
+        "set": {
+          "pull": 10
+        }
+      },
+      "loose": {
+        "name": "Loose End",
+        "text": "When one of them falls, the others lose part of that one’s life.",
+        "set": {
+          "loss": 0.2,
+          "share": 0.25
+        }
+      }
+    }
+  },
+  "autumn": {
+    "cls": "weaver",
+    "name": "Autumn",
+    "tint": "#d6bd72",
+    "text": "The ground inside gets old. Everyone in it slows down and withers.",
+    "tip": "Leave Autumn on the ground between you and them, and make them cross it.",
+    "forms": {
+      "drift": {
+        "name": "Falling Leaves",
+        "text": "It follows the nearest enemy.",
+        "set": {
+          "drift": 2.6,
+          "radius": 3.2
+        }
+      },
+      "harvest": {
+        "name": "Harvest",
+        "text": "Everyone who falls in it makes it bigger, and makes it last.",
+        "set": {
+          "grow": 0.45
+        }
+      }
+    }
+  }
+}

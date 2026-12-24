@@ -35,6 +35,7 @@ import type { StallInfo } from './ui/folio/stall.ts';
 import { Prompt } from './ui/prompt.ts';
 import { Talk } from './ui/talk.ts';
 import { Hud } from './ui/hud.ts';
+import { recollect } from './hero/arts.ts';
 import { handHint, Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
 import { type Projector, WorldLabels } from './ui/world-labels.ts';
@@ -212,6 +213,7 @@ export class Game {
   /** Lucius mudou de nível, de equipamento ou de grelha a meio da partida. */
   #retune(): void {
     this.world.player.retune(outfitOf(this.hero, baseLucius));
+    this.world.player.arm(this.hero.arts.slots);
     this.view.dress(this.hero.worn);
     this.#hud.showHero(this.hero);
   }
@@ -531,7 +533,8 @@ export class Game {
     this.#host.classList.toggle('last', this.world.last !== null);
     this.#labels.attach(this.world);
     this.#sound.attach(this.world);
-    this.#screens.known = this.world.player.skills;
+    this.#screens.hero = this.world.player;
+    for (const id of this.world.player.recalled) recollect(this.hero, id);
     this.#screens.handed = this.world.player.cold.known;
     this.#fedAt = 0;
     this.#hud.showHero(this.hero);
@@ -540,7 +543,10 @@ export class Game {
     if (!this.world.peaceful) this.#travel();
     this.#talk.attach(this.world);
     const { story, memories, turn } = this.world.zone;
-    const recalled = (id: SkillId) => () => this.#hud.announce(this.world.player.abilities[id].name, skillHint(id, this.#host.classList.contains('touch')), 'You remember');
+    const recalled = (id: SkillId) => {
+      recollect(this.hero, id);
+      return () => this.#hud.announce(this.world.player.abilities[id].name, skillHint(id, this.world.player.slots.indexOf(id), this.#host.classList.contains('touch')), 'You remember');
+    };
     const freeze = (seconds: number) => () => (this.#freeze = Math.max(this.#freeze, seconds));
     events.on('enemyDied', ({ enemy }) => {
       freeze(view.hitStop.kill)();

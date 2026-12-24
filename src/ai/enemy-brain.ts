@@ -63,6 +63,13 @@ const behaviours: Record<EnemyState, Behaviour> = {
 
     if (losesHim(enemy, world, dt)) return enemy.enter('idle');
 
+    // Tomou outro por Lucius: vai ter com ele, e fica a olhar.
+    const decoy = world.decoyFor(enemy);
+    if (decoy) {
+      const way = normalize(sub(decoy, enemy.pos));
+      return distance(decoy, enemy.pos) > enemy.config.radius + 0.9 ? walk(enemy, world, way, enemy.config.chaseSpeed, dt) : face(enemy, way, dt);
+    }
+
     const toPlayer = normalize(sub(player.pos, enemy.pos));
     const gap = distance(player.pos, enemy.pos) - player.config.radius;
     if (enemy.stateTime < enemy.config.reactionTime) {
@@ -131,6 +138,8 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
     if (cfg.kind === 'cone') {
       if (circleInCone(enemy.pos, attack.dir, cfg.reach, cfg.angle, player.pos, player.config.radius)) {
         attack.landed = world.hurtPlayer(cfg.damage, enemy);
+        // A resposta de Lucius pode tê-lo deixado atordoado, ou pior: já não há golpe nenhum para acabar.
+        if (enemy.attack !== attack) return;
       }
       beginRecovery(enemy, world);
       return;
@@ -162,6 +171,7 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
     if (!attack.touched && distance(enemy.pos, player.pos) < cfg.width / 2 + player.config.radius) {
       attack.touched = true;
       attack.landed = world.hurtPlayer(cfg.damage, enemy);
+      if (enemy.attack !== attack) return;
     }
     if (progress < CRASH_PROGRESS) {
       if (!attack.landed) world.stats.evaded++;

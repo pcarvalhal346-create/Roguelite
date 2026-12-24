@@ -1,7 +1,8 @@
 import relics from '../data/relics.json' with { type: 'json' };
 import { ColdHand, unbridled } from '../combat/cold-hand.ts';
 import { releaseGrasp, releaseRewind, skip, useSkill } from '../combat/skills.ts';
-import type { AbilitiesConfig, GameConfig, PlayerConfig, ProjectileAbility, SkillId, Traits } from '../config/index.ts';
+import type { AbilitiesConfig, GameConfig, Loadout, PlayerConfig, ProjectileAbility, SkillId, Traits } from '../config/index.ts';
+import { RECALLED } from '../hero/arts.ts';
 import {
   add, angleOf, clamp, copy, damp, distance, dot, fromAngle, length, lerp, lerpVec, normalize, scale, sub, type Vec2, vec,
 } from '../core/math.ts';
@@ -100,9 +101,18 @@ export class Player {
   /** O instante a que o Rewind volta agora. `null` enquanto não há passado suficiente. */
   echo: Echo | null = null;
 
-  /** O que já recorda. */
-  readonly skills: Set<SkillId>;
-  readonly skillCooldowns: Record<SkillId, number> = { debt: 0, stasis: 0, collapse: 0 };
+  /** O que está em cada lugar, e o que disso já sabe usar. */
+  slots: Loadout;
+  readonly skills = new Set<SkillId>();
+  /** O que a história já lhe devolveu, mesmo que não o leve. */
+  readonly recalled: Set<SkillId>;
+  readonly skillCooldowns: Record<SkillId, number>;
+  /** Tempo que falta de Quicken. */
+  quickLeft = 0;
+  /** À espera do próximo golpe, para o parar; ver `World.hurtPlayer`. */
+  guard: { left: number; blows: number } | null = null;
+  /** Feridas a fechar devagar: quanto por segundo, e durante quanto tempo. */
+  stitches: { rate: number; left: number } | null = null;
 
   #return: Return | null = null;
   /** O golpe que está a sair fecha a sequência? */
@@ -122,21 +132,40 @@ export class Player {
   #past: Moment[] = [];
   /** O primeiro de dois saltos já foi. */
   #skipSpent = false;
+  /** Quanto perdeu, e quando: é o que se pode ainda desfazer. */
+  #wounds: { at: number; amount: number }[] = [];
   /** Disparos à espera de que o holograma os repita. */
   #shots: { at: number; dir: Vec2 }[] = [];
   readonly #path: FlowField;
 
-  constructor({ player: config, abilities, traits }: Pick<GameConfig, 'player' | 'abilities' | 'traits'>, skills: Iterable<SkillId>, start: Vec2, path: FlowField, grasped = false) {
+  /** `recalled`: quais das três que a história devolve já lhe foram devolvidas. */
+  constructor({ player: config, abilities, traits, loadout = RECALLED }: Pick<GameConfig, 'player' | 'abilities' | 'traits' | 'loadout'>, recalled: Iterable<SkillId>, start: Vec2, path: FlowField, grasped = false) {
     this.#path = path;
     this.config = config;
     this.abilities = this.#own = abilities;
     this.traits = traits;
     this.cold = new ColdHand(grasped);
-    this.skills = new Set(skills);
+    this.skillCooldowns = Object.fromEntries(Object.keys(abilities).map((id) => [id, 0])) as Record<SkillId, number>;
+    this.recalled = new Set(recalled);
+    this.slots = loadout;
+    this.arm(loadout);
     this.pos = copy(vec(), start);
     this.prevPos = copy(vec(), start);
     this.health = config.maxHealth;
     this.mana = config.maxMana;
+  }
+
+  /** Põe estas habilidades nos três lugares. As que a história ainda não devolveu ficam à espera dela. */
+  arm(loadout: Loadout): void {
+    this.slots = loadout;
+    this.skills.clear();
+    for (const id of loadout) if (id && (!RECALLED.includes(id) || this.recalled.has(id))) this.skills.add(id);
+  }
+
+  /** A história devolveu-lhe uma habilidade. */
+  recall(id: SkillId): void {
+    this.recalled.add(id);
+    this.arm(this.slots);
   }
 
   /** Subiu de nível ou mudou de equipamento: a vida e a mana mantêm a proporção. */
@@ -173,7 +202,27 @@ export class Player {
   /** Tira tempo a todas as recargas. */
   hasten(seconds: number): void {
     this.rewindCooldown = Math.max(0, this.rewindCooldown - seconds);
-    for (const id of this.skills) this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - seconds);
+    this.#rest(seconds);
+  }
+
+  #rest(seconds: number): void {
+    for (const id of Object.keys(this.skillCooldowns) as SkillId[]) this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - seconds);
+  }
+
+  /** Quantas vezes mais depressa ataca agora, e quanto mais forte bate. */
+  get haste(): number {
+    return this.quickLeft > 0 ? this.abilities.quicken.haste : 1;
+  }
+
+  get force(): number {
+    return this.quickLeft > 0 ? this.abilities.quicken.force : 1;
+  }
+
+  /** Que parte da vida toda perdeu nos últimos `seconds`. Depois disto, essas feridas já não contam. */
+  heedWounds(seconds: number): number {
+    const lost = this.#wounds.filter(({ at }) => this.#clock - at <= seconds).reduce((sum, { amount }) => sum + amount, 0);
+    this.#wounds = [];
+    return lost / this.config.maxHealth;
   }
 
   get bolt(): ProjectileAbility {
@@ -236,6 +285,7 @@ export class Player {
     // A última oportunidade: o golpe que o matava manda-o para trás.
     if (amount >= this.health && !this.cold.held && this.has('lastSecond') && this.#rewind(world, true)) return true;
     this.health = Math.max(0, this.health - amount);
+    this.#wounds = [...this.#wounds.slice(-30), { at: this.#clock, amount }];
     this.invulnerableLeft = this.config.hitInvulnerability;
     this.sinceHurt = 0;
     return true;
@@ -257,7 +307,13 @@ export class Player {
     this.invulnerableLeft = Math.max(0, this.invulnerableLeft - world.enemyTime(dt));
     this.slowLeft = Math.max(0, this.slowLeft - dt);
     this.rewindCooldown = Math.max(0, this.rewindCooldown - rest);
-    for (const id of this.skills) this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - rest);
+    this.#rest(rest);
+    this.quickLeft = Math.max(0, this.quickLeft - dt);
+    if (this.guard && (this.guard.left -= dt) <= 0) this.guard = null;
+    if (this.stitches) {
+      this.heal(this.stitches.rate * Math.min(dt, this.stitches.left));
+      if ((this.stitches.left -= dt) <= 0) this.stitches = null;
+    }
     this.sinceHurt += dt;
     this.sinceActed += dt;
     this.#comboLeft -= dt;
@@ -306,7 +362,7 @@ export class Player {
     this.windupLeft = null;
     this.attackCooldown = 0;
     this.sinceActed = 0;
-    for (const id of this.skills) this.skillCooldowns[id] = 0;
+    this.#rest(Infinity);
     this.invulnerableLeft = Math.max(this.invulnerableLeft, GRASP_SHELTER);
     world.events.emit('handTaken', { at: copy(vec(), this.pos), struck: releaseGrasp(world) });
   }
@@ -413,7 +469,12 @@ export class Player {
       this.#skillBuffer = this.config.dodge.inputBuffer;
     }
     const wish = this.#skillWish;
-    if (!wish || this.#skillBuffer <= 0 || this.skillCooldowns[wish.id] > 0) return;
+    if (!wish || this.#skillBuffer <= 0) return;
+    if (wish.id === 'debt' && this.abilities.debt.call && world.callDebts()) {
+      this.#skillWish = null;
+      return;
+    }
+    if (this.skillCooldowns[wish.id] > 0) return;
     this.#skillWish = null;
     const { manaCost, cooldown } = this.abilities[wish.id];
     if (this.mana < manaCost) {
@@ -425,17 +486,18 @@ export class Player {
     this.skillCooldowns[wish.id] = cooldown;
     this.windupLeft = null;
     const from = copy(vec(), this.pos);
-    this.facing = angleOf(normalize(sub(wish.at, from), fromAngle(this.facing)));
+    const dir = normalize(sub(wish.at, from), fromAngle(this.facing));
+    this.facing = angleOf(dir);
     this.slowLeft = this.bolt.slow.duration;
-    const at = useSkill(world, wish.id, wish.at);
+    const at = useSkill(world, wish.id, wish.at, dir);
     world.relics.cast();
-    world.events.emit('skillUsed', { id: wish.id, from, at });
+    world.events.emit('skillUsed', { id: wish.id, from, at, dir });
   }
 
   #updateAttack(dt: number, intent: PlayerIntent, world: World): void {
     if (this.windupLeft === null && intent.attack && this.attackCooldown <= 0) {
-      this.windupLeft = this.bolt.windup;
-      this.attackCooldown = this.bolt.cooldown;
+      this.windupLeft = this.bolt.windup / this.haste;
+      this.attackCooldown = this.bolt.cooldown / this.haste;
       this.slowLeft = this.bolt.slow.duration;
       const { hits, window } = this.bolt.finish;
       this.#finishing = ++this.combo >= hits;

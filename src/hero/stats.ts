@@ -1,4 +1,4 @@
-import type { AbilitiesConfig, FinishConfig, PlayerConfig, Traits } from '../config/types.ts';
+import type { AbilitiesConfig, FinishConfig, PlayerConfig, Skills, Traits } from '../config/types.ts';
 import items from '../data/items.json' with { type: 'json' };
 import relics from '../data/relics.json' with { type: 'json' };
 
@@ -91,6 +91,13 @@ export function addMods(into: Mods, from: Mods, times = 1): Mods {
   return into;
 }
 
+/** O que, numa habilidade, é dano. */
+const DEALT = ['damage', 'breaks', 'mirror'];
+
+/** A mesma conta em todas as habilidades. */
+export const eachSkill = (skills: Skills, change: (skill: Skills[keyof Skills]) => object): Skills =>
+  Object.fromEntries(Object.entries(skills).map(([id, skill]) => [id, change(skill)])) as unknown as Skills;
+
 export interface Outfit {
   player: PlayerConfig;
   abilities: AbilitiesConfig;
@@ -100,7 +107,7 @@ export interface Outfit {
 /** Faz o Lucius desta partida: os números de origem, mudados por tudo o que ele tem. */
 export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, weapon: { form: Form; power: number }, perks: Iterable<Perk>): Outfit {
   const { player, abilities } = base;
-  const { temporalBolt: bolt, debt, stasis, collapse } = abilities;
+  const { temporalBolt: bolt, ...skills } = abilities;
   const has = new Set<string>(perks);
   const get = (stat: Stat) => mods[stat] ?? 0;
   const more = (stat: Stat) => 1 + get(stat) / 100;
@@ -108,6 +115,12 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
 
   const might = weapon.power * more('power');
   const spells = might * more('skills');
+  const { debt, stasis, collapse, ...others } = eachSkill(skills, (skill) => ({
+    ...skill,
+    cooldown: skill.cooldown * rest('haste'),
+    // Tudo o que é dano cresce com a arma. O resto fica como está.
+    ...Object.fromEntries(DEALT.flatMap((key) => (key in skill ? [[key, (skill as unknown as Record<string, number>)[key]! * spells]] : []))),
+  }));
   const form = items.forms[weapon.form] as { bolt: Partial<Record<string, number>>; cut: Partial<Record<string, number>>; finish: Partial<FinishConfig>; count?: number; spread?: number; pierce?: number };
   const shaped = (key: string) => form.bolt[key] ?? 1;
   const maxHealth = Math.round((player.maxHealth + get('health')) * Math.max(LEAST_HEALTH, more('healthPct')));
@@ -163,9 +176,10 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
           damage: bolt.projectile.damage * shaped('damage') * might * more('bolt'),
         },
       },
-      debt: { ...debt, cooldown: debt.cooldown * rest('haste'), share: debt.share * spells, spill: has.has('everyonePays') ? 0.5 : debt.spill },
-      stasis: { ...stasis, cooldown: stasis.cooldown * rest('haste'), duration: stasis.duration * more('stasisTime'), radius: stasis.radius * more('stasisSize') },
-      collapse: { ...collapse, cooldown: collapse.cooldown * rest('haste'), radius: collapse.radius * more('collapseSize'), damage: collapse.damage * spells },
+      ...others,
+      debt: { ...debt, share: debt.share * spells, spill: has.has('everyonePays') ? 0.5 : debt.spill },
+      stasis: { ...stasis, duration: stasis.duration * more('stasisTime'), radius: stasis.radius * more('stasisSize') },
+      collapse: { ...collapse, radius: collapse.radius * more('collapseSize') },
     },
     traits: {
       armor: Math.max(0, get('armor')),

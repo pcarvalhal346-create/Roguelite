@@ -1,4 +1,4 @@
-import type { TouchControls, TouchRole } from '../controls/touch.ts';
+import { SLOT_ROLES, type TouchControls, type TouchRole } from '../controls/touch.ts';
 import { STICK_RADIUS } from '../controls/stick.ts';
 import type { World } from '../world/world.ts';
 import { Dial, showDodge, showGrasp, showRewind, showSkill } from './dial.ts';
@@ -25,7 +25,7 @@ export class TouchPad {
   readonly #dodge = new Dial('dodge');
   readonly #rewind = new Dial('rewind');
   readonly #grasp = new Dial('grasp');
-  readonly #skills = { debt: new Dial('debt'), stasis: new Dial('stasis'), collapse: new Dial('collapse') };
+  readonly #skills = SLOT_ROLES.map((role) => new Dial('debt', `skill ${role}`));
   readonly #line = el('div', 'aim-line');
   readonly #mark = el('div', 'target-mark');
 
@@ -43,9 +43,7 @@ export class TouchPad {
       control(this.#dodge.root, 'dodge', 'Time Skip'),
       control(this.#rewind.root, 'rewind', 'Rewind'),
       control(this.#grasp.root, 'grasp', 'The Cold Hand'),
-      control(this.#skills.debt.root, 'debt', 'Borrowed Time'),
-      control(this.#skills.stasis.root, 'stasis', 'Stasis'),
-      control(this.#skills.collapse.root, 'collapse', 'Time Collapse'),
+      ...this.#skills.map((dial, slot) => control(dial.root, SLOT_ROLES[slot]!, 'Skill')),
       control(el('div', 'pause-button', icon('pause')), 'pause', 'Pause'),
     );
   }
@@ -60,10 +58,10 @@ export class TouchPad {
     this.#dodge.root.classList.toggle('held', touch.held('dodge') !== null);
     this.#rewind.root.classList.toggle('held', touch.held('rewind') !== null);
     this.#grasp.root.classList.toggle('held', touch.held('grasp') !== null);
-    for (const id of ['debt', 'stasis', 'collapse'] as const) {
-      showSkill(this.#skills[id], world, id);
-      this.#skills[id].root.classList.toggle('held', touch.held(id) !== null);
-    }
+    this.#skills.forEach((dial, slot) => {
+      showSkill(dial, world, slot);
+      dial.root.classList.toggle('held', touch.held(SLOT_ROLES[slot]!) !== null);
+    });
     this.#showStick(touch);
     this.#showAim(world, touch);
   }

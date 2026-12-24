@@ -1,4 +1,5 @@
 import type { SkillId } from '../config/index.ts';
+import { ARTS } from '../hero/arts.ts';
 import type { World } from '../world/world.ts';
 import { el, replay } from './dom.ts';
 import { medallion } from './engraving.ts';
@@ -14,8 +15,24 @@ export class Dial {
   #shown = '';
   #ready = true;
 
-  constructor(name: 'attack' | 'dodge' | 'rewind' | 'grasp' | SkillId, ...extra: Node[]) {
-    this.root = el('div', `dial ${name}`, medallion(), icon(name as IconName), this.#count, ...extra);
+  #icon: SVGSVGElement;
+  #name: string;
+
+  constructor(name: IconName, place: string = name, ...extra: Node[]) {
+    this.#name = name;
+    this.#icon = icon(name);
+    this.root = el('div', `dial ${place}`, medallion(), this.#icon, this.#count, ...extra);
+  }
+
+  /** Passa a ser o botão de outra habilidade. */
+  become(id: SkillId): void {
+    if (id === this.#name) return;
+    this.#name = id;
+    const next = icon(id);
+    this.#icon.replaceWith(next);
+    this.#icon = next;
+    this.root.style.setProperty('--tint', ARTS[id].tint);
+    this.root.setAttribute('aria-label', ARTS[id].name);
   }
 
   /** `ready` vai de 0 a 1; `left` são os segundos que faltam. */
@@ -60,12 +77,21 @@ export function showGrasp(dial: Dial, { player: { cold } }: World): void {
   dial.set(cold.held ? Math.min(0.999, cold.charge) : cold.charge, true, cold.held ? cold.left : 0);
 }
 
-/** Uma habilidade só aparece depois de Lucius a recordar. */
-export function showSkill(dial: Dial, { player }: World, id: SkillId): void {
-  const known = player.skills.has(id);
+/** Um lugar só aparece depois de lá estar uma habilidade que Lucius já saiba. */
+export function showSkill(dial: Dial, world: World, slot: number): void {
+  const { player } = world;
+  const id = player.slots[slot];
+  const known = id && player.skills.has(id);
   if (known && dial.root.hidden) replay(dial.root, 'learnt');
   dial.root.hidden = !known;
   if (!known) return;
+  dial.become(id);
+  // Há contas que se podem cobrar já: o botão volta a servir antes de a recarga acabar.
+  if (id === 'debt' && player.abilities.debt.call && world.enemies.some(({ alive, debt }) => alive && debt)) {
+    dial.root.classList.add('collect');
+    return dial.set(1, true);
+  }
+  dial.root.classList.remove('collect');
   const { cooldown, manaCost } = player.abilities[id];
   const left = player.skillCooldowns[id];
   dial.set(1 - left / cooldown, player.mana >= manaCost, left);

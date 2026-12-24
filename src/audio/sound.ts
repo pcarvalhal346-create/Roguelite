@@ -1,4 +1,4 @@
-import type { AttackConfig } from '../config/index.ts';
+import type { AttackConfig, SkillId } from '../config/index.ts';
 import { clamp, distance, dot, sub, type Vec2, vec } from '../core/math.ts';
 import data from '../data/audio.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
@@ -25,6 +25,8 @@ const CAST = data.cast as Record<string, Partial<Record<'hit' | 'alert' | 'windu
 /** Uma gravação, e quantos meios-tons acima ou abaixo dela fala esta pessoa. */
 const SPEAKERS = data.speakers as unknown as Record<string, string | [clip: string, tone: number]>;
 /** Os que põem círculos no chão só soam quando o círculo rebenta. */
+/** A mesma gravação noutro tom já é outra coisa. */
+const CAST_PITCH: Partial<Record<SkillId, number>> = { hands: 1.25, lance: 1.45, quicken: 1.35, room: 0.7, mend: 1.4, double: 0.8, tangle: 1.6 };
 const STRIKES: Partial<Record<AttackConfig['kind'], EffectName>> = { cone: 'slash', charge: 'lunge', shot: 'shot' };
 
 /** Metade da largura da calçada. */
@@ -128,8 +130,18 @@ export class Sound {
       events.on('playerRewound', () => this.#play('rewindBurst')),
       events.on('skillUsed', ({ id }) => {
         const { stasis, collapse } = world.player.abilities;
-        this.#play(id, id === 'debt' ? undefined : { duration: id === 'stasis' ? stasis.duration : collapse.windup });
+        const duration = { stasis: stasis.duration, collapse: collapse.windup }[id as string];
+        const pitch = CAST_PITCH[id];
+        this.#play(id, { ...(duration ? { duration } : {}), ...(pitch ? { pitch } : {}) });
       }),
+      events.on('lanceFired', ({ again }) => this.#play('lanceFired', { pitch: again ? 1.5 : 1.25 })),
+      events.on('parried', () => {
+        this.#play('parried', { pitch: 1.3 });
+        this.#play('crash', { pitch: 1.4 });
+      }),
+      events.on('autumnTick', ({ at }) => this.#play('autumnTick', this.#at(at))),
+      events.on('arrowTurned', ({ at }) => this.#play('arrowTurned', { ...this.#at(at), pitch: 1.5 })),
+      events.on('doubleBurst', ({ at }) => this.#play('doubleBurst', { ...this.#at(at), pitch: 0.85 })),
       events.on('skillUsed', () => this.#play('effort')),
       events.on('debtGrew', ({ enemy }) => this.#play('owed', this.#at(enemy.pos))),
       events.on('debtDue', ({ enemy, taken }) => {

@@ -15,7 +15,7 @@ export const TRIALS = difficulty satisfies Record<string, Trial>;
 export type Difficulty = keyof typeof TRIALS;
 
 const ATTACK_KINDS = ['cone', 'charge', 'shot', 'blink', 'chimes'];
-const SKILLS = ['debt', 'stasis', 'collapse'];
+const SKILLS = Object.keys(abilities);
 
 /** Um inimigo pode ser igual a outro em tudo menos no nome, na cor e no que mais disser. */
 type Listed = EnemyConfig | (Partial<EnemyConfig> & { like: string });
@@ -56,6 +56,6 @@ export const baseLucius = { player, abilities };
 
 /** Tudo o que uma partida precisa de saber para se jogar numa zona, com o Lucius dado. */
 export const configFor = (zone: ZoneConfig, lucius: Hero = newHero()): GameConfig =>
-  validate({ ...outfitOf(lucius, baseLucius), enemies: bestiary, zone });
+  validate({ ...outfitOf(lucius, baseLucius), loadout: lucius.arts.slots, enemies: bestiary, zone });
 
 export const gameConfig: GameConfig = configFor(campaign[0]!);

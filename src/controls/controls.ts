@@ -1,5 +1,5 @@
 import { distance, type Vec2, vec } from '../core/math.ts';
-import type { SkillId } from '../config/index.ts';
+import { SLOT_KEYS } from '../hero/arts.ts';
 import type { PlayerIntent } from '../entities/player.ts';
 import type { World } from '../world/world.ts';
 import type { GroundPicker } from './stick.ts';
@@ -14,7 +14,7 @@ const AIM_ASSIST = 0.45;
 /** Um clique dado pouco antes de o ataque estar pronto ainda conta. */
 const ATTACK_BUFFER = 0.18;
 /** Pelo lugar da tecla, e não pela letra: num teclado AZERTY ficam no mesmo sítio. */
-const SKILL_KEYS: Record<string, SkillId> = { KeyQ: 'debt', KeyW: 'stasis', KeyR: 'collapse' };
+const SLOTS = SLOT_KEYS.map((key) => `Key${key}`);
 
 /** Traduz rato, teclado e toque em intenções. É o único sítio que sabe que botão faz o quê. */
 export class Controls {
@@ -34,7 +34,8 @@ export class Controls {
   #rewind = false;
   #grasp = false;
   #open = false;
-  #skill: SkillId | null = null;
+  /** O lugar da habilidade pedida; o que lá está é Lucius quem sabe. */
+  #slot = -1;
 
   constructor(surface: HTMLElement, pad: EventTarget = new EventTarget()) {
     this.touch = new TouchControls(pad);
@@ -73,7 +74,7 @@ export class Controls {
       if (e.code === 'KeyE' && !e.repeat) this.#rewind = true;
       if (e.code === 'KeyT' && !e.repeat) this.#grasp = true;
       if (e.code === 'KeyF' && !e.repeat) this.#open = true;
-      if (!e.repeat) this.#skill = SKILL_KEYS[e.code] ?? this.#skill;
+      if (!e.repeat && SLOTS.includes(e.code)) this.#slot = SLOTS.indexOf(e.code);
       if (e.code !== 'Space') return;
       e.preventDefault();
       if (!e.repeat) this.#dodge = true;
@@ -109,7 +110,7 @@ export class Controls {
     this.touch.release();
     this.#moveHeld = this.#attackHeld = this.#dodge = this.#rewind = this.#grasp = this.#open = false;
     this.#moveClick = null;
-    this.#skill = null;
+    this.#slot = -1;
     this.#attackBuffer = 0;
   }
 
@@ -134,6 +135,7 @@ export class Controls {
   read(picker: GroundPicker, world: World, dt: number): PlayerIntent {
     const dragged = this.#moveHeld ? picker.screenToGround(this.#cursor.x, this.#cursor.z) : null;
     const touch = this.#usingTouch ? this.touch.read(picker, world) : null;
+    const skill = world.player.slots[this.#slot];
     const intent: PlayerIntent = {
       moveTo: this.clickedGround(picker) ?? dragged,
       steering: this.#moveHeld,
@@ -144,13 +146,13 @@ export class Controls {
       rewind: this.#rewind || touch?.rewind === true,
       grasp: this.#grasp || touch?.grasp === true,
       open: this.#open,
-      skill: touch?.skill ?? (this.#skill && { id: this.#skill, at: picker.screenToGround(this.#cursor.x, this.#cursor.z) }),
+      skill: touch?.skill ?? (skill ? { id: skill, at: picker.screenToGround(this.#cursor.x, this.#cursor.z) } : null),
       aim: this.aim(picker, world),
     };
     this.#attackBuffer = Math.max(0, this.#attackBuffer - dt);
     this.#moveClick = null;
     this.#dodge = this.#rewind = this.#grasp = this.#open = false;
-    this.#skill = null;
+    this.#slot = -1;
     return intent;
   }
 

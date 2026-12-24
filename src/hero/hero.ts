@@ -1,4 +1,5 @@
 import data from '../data/hero.json' with { type: 'json' };
+import { type Arts, newArts, shaped } from './arts.ts';
 import { companyOf, type Guest } from './guests.ts';
 import { workOf } from './works.ts';
 import oaths from '../data/promises.json' with { type: 'json' };
@@ -16,6 +17,8 @@ export interface Hero {
   /** Pontos dados pela história, além dos do nível. */
   gifts: number;
   weave: string[];
+  /** As habilidades que aprendeu, e as três que leva; ver `arts.ts`. */
+  arts: Arts;
   worn: Partial<Record<Slot, Item>>;
   bag: Item[];
   /** Quanto há de cada material, por tier: `metal3`. */
@@ -41,7 +44,7 @@ export const MAX_LEVEL = data.maxLevel;
 export const BAG_SIZE = 40;
 
 export function newHero(): Hero {
-  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, guests: {}, stall: { seed: 0, sold: [] }, sift: 1 };
+  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], arts: newArts(), worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, guests: {}, stall: { seed: 0, sold: [] }, sift: 1 };
   hero.worn.weapon = { id: hero.nextId++, slot: 'weapon', kind: data.startingGear as Form, tier: 1, rarity: 0, plus: 0, affixes: [] };
   return hero;
 }
@@ -263,5 +266,5 @@ export function perksOf(hero: Hero): Perk[] {
 /** O Lucius que entra na partida. */
 export function outfitOf(hero: Hero, base: Pick<Outfit, 'player' | 'abilities'>): Outfit {
   const weapon = hero.worn.weapon!;
-  return outfit(base, modsFor(hero), { form: weapon.kind as Form, power: powerOf(weapon) }, perksOf(hero));
+  return outfit({ ...base, abilities: shaped(base.abilities, hero.arts) }, modsFor(hero), { form: weapon.kind as Form, power: powerOf(weapon) }, perksOf(hero));
 }

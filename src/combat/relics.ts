@@ -18,6 +18,14 @@ export interface StandIn {
   facing: number;
   left: number;
   next: number;
+  /** Que parte do dano levam os disparos dele, de quanto em quanto tempo, e até onde vê. */
+  share: number;
+  every: number;
+  sight: number;
+  /** Veio de uma habilidade, e não de um salto. */
+  called?: boolean;
+  /** Não dispara: chama os inimigos até esta distância, e no fim rebenta. */
+  bait?: { within: number; radius: number; damage: number };
 }
 
 const BLESSINGS: readonly BoonKind[] = ['swift', 'keen', 'shell', 'well'];
@@ -53,13 +61,22 @@ export class Relics {
     this.certain = Math.max(0, this.certain - dt);
     if (this.rest > 0 && (this.rest -= dt) <= 0) this.#world.events.emit('guardReady', undefined);
     for (const twin of this.standIns) this.#shootFor(twin, dt);
+    const over = this.standIns.filter(({ left }) => left <= 0);
+    if (over.length === 0) return;
     this.standIns = this.standIns.filter(({ left }) => left > 0);
+    for (const { bait, at } of over) if (bait) this.#burst(at, bait);
+  }
+
+  #burst(at: Vec2, { radius, damage }: NonNullable<StandIn['bait']>): void {
+    const { enemies, events } = this.#world;
+    events.emit('doubleBurst', { at, radius });
+    for (const enemy of [...enemies]) if (enemy.solid && distance(enemy.pos, at) < radius + enemy.config.radius) this.#world.hurtEnemy(enemy, damage, normalize(sub(enemy.pos, at)), 1);
   }
 
   #shootFor(twin: StandIn, dt: number): void {
-    const { every, share, sight } = data.standIn;
+    const { every, share, sight } = twin;
     twin.left -= dt;
-    if ((twin.next -= dt) > 0) return;
+    if (twin.bait || (twin.next -= dt) > 0) return;
     const { enemies, terrain } = this.#world;
     const near = enemies.filter((e) => e.solid && distance(e.pos, twin.at) < sight && terrain.isLineClear(twin.at, e.pos, 0.2)).sort((a, b) => distance(a.pos, twin.at) - distance(b.pos, twin.at))[0];
     if (!near) return;
@@ -73,8 +90,9 @@ export class Relics {
   skipped(from: Vec2, facing: number): void {
     if (this.#has('certainty')) this.certain = data.certainty.seconds;
     if (!this.#has('standIn')) return;
-    const { seconds, most } = data.standIn;
-    this.standIns = [...this.standIns, { at: copy(vec(), from), facing, left: seconds, next: 0.3 }].slice(-most);
+    const { seconds, most, share, every, sight } = data.standIn;
+    const left = this.standIns.filter(({ called }) => !called).slice(1 - most);
+    this.standIns = [...this.standIns.filter(({ called }) => called), ...left, { at: copy(vec(), from), facing, left: seconds, next: 0.3, share, every, sight }];
     this.#world.events.emit('stoodIn', { at: from, seconds });
   }
 

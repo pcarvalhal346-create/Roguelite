@@ -1,4 +1,5 @@
-import type { SkillId } from '../config/index.ts';
+import type { Loadout, SkillId } from '../config/index.ts';
+import { ARTS, SLOT_KEYS } from '../hero/arts.ts';
 import type { Settings } from '../settings.ts';
 import type { RunStats } from '../world/world.ts';
 import { type Item, nameOf, ratingOf } from '../hero/items.ts';
@@ -29,18 +30,10 @@ const TIPS = [
   'The best things in Evenfall aren’t on the road. Check the Atlas for places off it.'
 ];
 
-/** Estas só fazem sentido depois de recordar a habilidade. */
-const SKILL_TIPS: Record<SkillId, string> = {
-  debt: 'Mark them with Borrowed Time, then freeze them with Stasis. The clock waits, and your hits keep piling up.',
-  stasis: 'Nothing answers back inside Stasis, not even a boss. Spend those seconds hitting.',
-  collapse: 'Time Collapse drags enemies to one spot. Pin them with Stasis first.',
-};
-
 const HAND_TIP = 'Let go of the cold hand before it lets go of you, and Rewind comes back at once.';
 
 interface Command {
   name: string;
-  skill?: SkillId;
   /** Só depois de a aceitar. */
   hand?: boolean;
   text: string;
@@ -56,32 +49,33 @@ const COMMANDS: Command[] = [
   { name: 'Attack', text: 'Hurl shards of time at the cursor.', keys: ['mouseLeft'], touch: 'attack' },
   { name: 'Time Skip', text: 'Vanish, and be farther ahead. Even across chasms.', keys: ['Space'], touch: 'dodge' },
   { name: 'Rewind', text: 'Return to your hologram and burst on arrival.', keys: ['E'], touch: 'rewind' },
-  { name: 'Borrowed Time', text: 'Mark an area. Your hits pile up, then burst. The weak don’t survive it.', keys: ['Q'], touch: 'debt', skill: 'debt' },
-  { name: 'Stasis', text: 'Freeze an area. Nothing in it can answer back.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
-  { name: 'Time Collapse', text: 'Drag everything to one point, then burst.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
   { name: 'The Cold Hand', text: 'Fill it by fighting, then take it. Again to let go.', keys: ['T'], touch: 'grasp', hand: true },
   { name: 'Folio', text: 'Gear, skills, workshop, map, and town.', keys: ['I'], touch: 'satchel' },
   { name: 'Pause', text: 'Time stops. Literally.', keys: ['Esc'] },
   { name: 'Sound', text: 'Turn it on or off at any time.', keys: ['M'] },
 ];
+/** As que tem desde o princípio; as habilidades vêm logo a seguir. */
+const OWN = 4;
 const TOUCH_TEXT: Record<string, string> = {
   Move: 'Rest your thumb on the left and drag.',
   Attack: 'Hold, or drag to aim.',
   'Time Skip': 'Vanish where the stick points, even across chasms.',
   Rewind: 'Back to your hologram, with a burst.',
-  'Borrowed Time': 'Marks the biggest group. Your hits pile up, then burst.',
-  Stasis: 'Freezes the biggest group. Nothing answers back.',
-  'Time Collapse': 'Drags in the tightest group, then bursts.',
 };
 
 /** Como se dá a mão, quando ela está pronta. */
 export const handHint = (touch: boolean): string => `${touch ? 'Tap the hand.' : 'Press T.'} Stronger, faster, and no way back until you let go.`;
 
 /** Como se usa uma habilidade acabada de recordar. */
-export function skillHint(id: SkillId, touch: boolean): string {
-  const { name, text, keys } = COMMANDS.find((command) => command.skill === id)!;
-  return touch ? `You have a new button. ${TOUCH_TEXT[name]}` : `Press ${keys[0]}. ${text}`;
+export function skillHint(id: SkillId, slot: number, touch: boolean): string {
+  const { text, touch: thumb = text } = ARTS[id];
+  if (slot < 0) return `Open the folio to use it. ${text}`;
+  return touch ? `You have a new button. ${thumb}` : `Press ${SLOT_KEYS[slot]}. ${text}`;
 }
+
+/** Os comandos das habilidades que leva agora. */
+const skillCommands = (slots: Loadout, known: ReadonlySet<SkillId>): Command[] =>
+  slots.flatMap((id, slot) => (id && known.has(id) ? [{ name: ARTS[id].name, text: ARTS[id].text, keys: [SLOT_KEYS[slot]!], touch: id }] : []));
 
 interface Page {
   kind: string;
@@ -132,8 +126,8 @@ export interface TitleInfo {
 export class Screens {
   readonly root = el('div', 'screens');
   onSound: (name: 'select' | 'click') => void = () => {};
-  /** Habilidades que Lucius já recordou: só essas aparecem nos comandos e nas dicas. */
-  known: ReadonlySet<SkillId> = new Set();
+  /** Lucius: só as habilidades que leva aparecem nos comandos e nas dicas. */
+  hero: { readonly slots: Loadout; readonly skills: ReadonlySet<SkillId> } = { slots: [], skills: new Set() };
   /** Já aceitou a mão fria? */
   handed = false;
   readonly #settings: Settings;
@@ -331,9 +325,11 @@ export class Screens {
 
   #commands(back: () => void): void {
     const touch = this.#touch;
-    const rows = COMMANDS.filter((command) => (!touch || command.touch) && (!command.skill || this.known.has(command.skill)) && (!command.hand || this.handed)).map(({ name, text, keys, touch: glyph }) => {
+    const { slots, skills } = this.hero;
+    const listed = [...COMMANDS.slice(0, OWN), ...skillCommands(slots, skills), ...COMMANDS.slice(OWN)];
+    const rows = listed.filter((command) => (!touch || command.touch) && (!command.hand || this.handed)).map(({ name, text, keys, touch: glyph }) => {
       const marks = touch ? [icon(glyph!)] : keys.map((key) => (ICON_KEYS.has(key) ? icon(key as IconName) : el('kbd', '', key)));
-      return { node: el('div', 'command', el('span', 'keys', ...marks), el('span', 'name', name), el('span', 'text', (touch && TOUCH_TEXT[name]) || text)) };
+      return { node: el('div', 'command', el('span', 'keys', ...marks), el('span', 'name', name), el('span', 'text', (touch && (TOUCH_TEXT[name] ?? (glyph! in ARTS ? ARTS[glyph as SkillId].touch : undefined))) || text)) };
     });
     this.#show({
       kind: 'commands',
@@ -373,7 +369,7 @@ export class Screens {
 
   #nextTip(): string {
     // As das habilidades mais recentes primeiro: são as que ainda ninguém sabe usar.
-    const tips = [...(this.handed ? [HAND_TIP] : []), ...[...this.known].reverse().map((id) => SKILL_TIPS[id]), ...TIPS];
+    const tips = [...(this.handed ? [HAND_TIP] : []), ...[...this.hero.skills].reverse().map((id) => ARTS[id].tip), ...TIPS];
     return tips[this.#tip++ % tips.length]!;
   }
 

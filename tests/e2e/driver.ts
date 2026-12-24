@@ -69,7 +69,7 @@ function mouseAndKeys(game: Game): Hands {
     if (intent.attack || intent.dodge) point(intent.aim, AIM_HEIGHT);
     if (intent.skill) {
       point(intent.skill.at, 0);
-      key({ debt: 'KeyQ', stasis: 'KeyW', collapse: 'KeyR' }[intent.skill.id]);
+      key(['KeyQ', 'KeyW', 'KeyR'][game.world.player.slots.indexOf(intent.skill.id)]!);
     }
     mouse(intent.attack ? 'mousedown' : 'mouseup');
     if (intent.dodge) key('Space');
@@ -114,7 +114,7 @@ function fingers(game: Game): Hands {
       send('pointerdown', THUMB, document.querySelector('.prompt button')!, x + width / 2, y + height / 2);
     } else if (intent.dodge || intent.rewind || intent.grasp || intent.skill) {
       lift(THUMB);
-      press(THUMB, intent.dodge ? 'dodge' : intent.rewind ? 'rewind' : intent.grasp ? 'grasp' : intent.skill!.id);
+      press(THUMB, intent.dodge ? 'dodge' : intent.rewind ? 'rewind' : intent.grasp ? 'grasp' : ['first', 'second', 'third'][game.world.player.slots.indexOf(intent.skill!.id)]!);
       lift(THUMB);
     } else if (intent.attack && !down.has(THUMB)) press(THUMB, 'attack');
     else if (!intent.attack) lift(THUMB);

@@ -135,8 +135,14 @@ export interface Trial {
   luck: number;
 }
 
-/** Habilidades que Lucius vai recordando pela campanha. */
-export type SkillId = 'debt' | 'stasis' | 'collapse';
+/** As três que a história lhe devolve, e as nove que aprende por ele; ver `arts.json` e `src/hero/arts.ts`. */
+export type SkillId =
+  | 'debt' | 'stasis' | 'collapse'
+  | 'hands' | 'lance' | 'quicken'
+  | 'room' | 'parry' | 'mend'
+  | 'double' | 'tangle' | 'autumn';
+/** O que está em cada um dos três lugares: Q, W e R. */
+export type Loadout = readonly (SkillId | null)[];
 
 interface SkillBase {
   name: string;
@@ -159,6 +165,8 @@ export interface DebtSkill extends SkillBase {
   /** Que parte da dívida de cada um pagam os que estão ao pé, e até onde. */
   spill: number;
   spillRadius: number;
+  /** Usar outra vez cobra logo a todos. */
+  call?: boolean;
 }
 
 /** Área onde o tempo dos inimigos não passa, guardiões incluídos. */
@@ -178,11 +186,128 @@ export interface CollapseSkill extends SkillBase {
   stun: number;
 }
 
-export interface AbilitiesConfig {
-  temporalBolt: ProjectileAbility;
+/** Ponteiros que saem de Lucius e voltam. Com `orbit`, ficam esses segundos à volta dele. */
+export interface HandsSkill extends SkillBase {
+  count: number;
+  spread: number;
+  speed: number;
+  size: number;
+  damage: number;
+  knockback: number;
+  orbit?: number;
+}
+
+/** Uma linha de luz, depois de um instante. `repeat`: que parte do dano dá a segunda vez. */
+export interface LanceSkill extends SkillBase {
+  windup: number;
+  count: number;
+  spread: number;
+  damage: number;
+  knockback: number;
+  repeat: number;
+}
+
+/** Lucius fica mais depressa do que o resto. `toll`: que parte da vida custa. */
+export interface QuickenSkill extends SkillBase {
+  duration: number;
+  haste: number;
+  move: number;
+  force: number;
+  toll: number;
+  /** Segundos que cada queda acrescenta, e até quantos. */
+  perKill: number;
+  most: number;
+}
+
+/** Um círculo onde as flechas não entram e os golpes doem menos. */
+export interface RoomSkill extends SkillBase {
+  duration: number;
+  /** Que parte do dano ainda passa, e quanto da vida volta em cada segundo. */
+  ease: number;
+  mend: number;
+  follows: boolean;
+  /** As flechas voltam para quem as mandou, com este dano. */
+  mirror: number;
+}
+
+/** Os próximos golpes não chegam a acontecer, e quem está perto leva a resposta. */
+export interface ParrySkill extends SkillBase {
+  window: number;
+  blows: number;
+  /** Depois de cada golpe parado, nada lhe toca durante este tempo. */
+  grace: number;
+  damage: number;
+  knockback: number;
+  stun: number;
+  /** A que velocidade puxa quem está à volta, logo ao usar. */
+  pull: number;
+}
+
+/** Fecha as feridas recentes. As frações são da vida toda. */
+export interface MendSkill extends SkillBase {
+  window: number;
+  least: number;
+  most: number;
+  share: number;
+  /** Em quantos segundos; 0 é já. */
+  over: number;
+  /** O que levam os que estão perto, se a ferida for a maior que se pode fechar. */
+  damage: number;
+}
+
+/** Outros Lucius, parados a disparar por ele. Com `bait`, chamam os inimigos até essa distância e rebentam no fim. */
+export interface DoubleSkill extends SkillBase {
+  duration: number;
+  count: number;
+  every: number;
+  share: number;
+  sight: number;
+  bait: number;
+  damage: number;
+}
+
+/** Ata os inimigos uns aos outros. */
+export interface TangleSkill extends SkillBase {
+  duration: number;
+  /** Que parte do dano de um sentem os outros, e quantos se podem atar. */
+  share: number;
+  most: number;
+  pull: number;
+  /** Que parte da vida toda de quem cai perdem os outros. */
+  loss: number;
+}
+
+/** Chão onde o tempo passa a mais: abranda e rói. */
+export interface AutumnSkill extends SkillBase {
+  duration: number;
+  /** A que ritmo anda lá dentro quem não é guardião, e quem é. */
+  pace: number;
+  heavy: number;
+  every: number;
+  damage: number;
+  /** A que velocidade vai atrás do inimigo mais perto. */
+  drift: number;
+  /** Metros que ganha com cada um que cai lá dentro. */
+  grow: number;
+}
+
+export interface Skills {
   debt: DebtSkill;
   stasis: StasisSkill;
   collapse: CollapseSkill;
+  hands: HandsSkill;
+  lance: LanceSkill;
+  quicken: QuickenSkill;
+  room: RoomSkill;
+  parry: ParrySkill;
+  mend: MendSkill;
+  double: DoubleSkill;
+  tangle: TangleSkill;
+  autumn: AutumnSkill;
+}
+
+export interface AbilitiesConfig extends Skills {
+  temporalBolt: ProjectileAbility;
 }
 
 interface AttackBase {
@@ -644,6 +769,8 @@ export interface GameConfig {
   traits: Traits;
   enemies: Record<string, EnemyConfig>;
   zone: ZoneConfig;
+  /** As habilidades que leva; sem isto, as três que a história devolve. */
+  loadout?: Loadout;
   rules?: Partial<Rules>;
   /** Pássaros já encontrados noutro dia: não voltam a aparecer. */
   found?: readonly string[];

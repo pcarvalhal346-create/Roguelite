@@ -1,5 +1,6 @@
 import { ALL_BIRDS, episodesOf, evenfall, type Place, placeOf, story, visit } from './campaign/atlas.ts';
 import { recall, remember } from './core/storage.ts';
+import { restoredArts } from './hero/arts.ts';
 import { type Haul, type Hero, newHaul, newHero } from './hero/hero.ts';
 import { type Memoir, newMemoir, restoredMemoir } from './memoir.ts';
 import { fits } from './world/chart.ts';
@@ -61,6 +62,8 @@ export function restored(saved: Partial<Progress> & { zone?: number }): Progress
   const reached = old ? story.findIndex(({ id }) => id === old) : count(saved.story, story.length);
   const place = placeOf(old ?? saved.place ?? '') ?? story[Math.min(reached, story.length - 1)]!;
   const hero = { ...fresh.hero, ...saved.hero };
+  // Quem já tinha vencido guardiões antes de haver lições recebe-as agora.
+  hero.arts = restoredArts(saved.hero?.arts, Object.keys(saved.cleared ?? {}).filter((id) => placeOf(id)?.boss).length);
   const stats = sumStats(fresh.stats, { ...fresh.stats, ...saved.stats });
   const floor = place.kind === 'dungeon' ? count(saved.floor, 99) : 0;
   const memories = place.zone(place.kind === 'haven' ? chaptersDone(reached) : floor).memories.length;
@@ -118,6 +121,8 @@ export function complete(progress: Progress, place: Place): { advanced: boolean;
   const advanced = now?.id === place.id && (place.kind !== 'dungeon' || cleared[place.id]! >= place.floors);
   const done = chaptersDone(progress.story);
   if (advanced) progress.story++;
+  // De um guardião aprende-se sempre alguma coisa, mas só da primeira vez.
+  if (before === 0 && place.boss) hero.arts.lessons++;
   hero.tier = Math.max(hero.tier, story[progress.story]?.chapter ?? hero.tier);
   return { advanced, chapter: chaptersDone(progress.story) > done, first: before === 0 };
 }

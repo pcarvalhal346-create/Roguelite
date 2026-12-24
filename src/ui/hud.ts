@@ -1,4 +1,5 @@
 import type { Whisper } from '../config/index.ts';
+import { SLOT_KEYS } from '../hero/arts.ts';
 import { type Hero, MAX_LEVEL, pointsLeft, xpToNext } from '../hero/hero.ts';
 import { type Material, nameOf, RARITIES } from '../hero/items.ts';
 import type { Find } from '../hero/journey.ts';
@@ -91,8 +92,6 @@ class BossBar {
   }
 }
 
-const SKILLS = ['debt', 'stasis', 'collapse'] as const;
-
 /** Folga entre a borda do ecrã e o ponteiro que indica a saída. */
 const EDGE = 74;
 
@@ -102,10 +101,10 @@ export class Hud {
   readonly #projector: Projector;
   readonly #life = new Gauge('life', 'Health');
   readonly #mana = new Gauge('mana', 'Mana');
-  readonly #dodge = new Dial('dodge', el('kbd', '', 'Space'));
-  readonly #rewind = new Dial('rewind', el('kbd', '', 'E'));
-  readonly #grasp = new Dial('grasp', el('kbd', '', 'T'));
-  readonly #skills = { debt: new Dial('debt', el('kbd', '', 'Q')), stasis: new Dial('stasis', el('kbd', '', 'W')), collapse: new Dial('collapse', el('kbd', '', 'R')) };
+  readonly #dodge = new Dial('dodge', 'dodge', el('kbd', '', 'Space'));
+  readonly #rewind = new Dial('rewind', 'rewind', el('kbd', '', 'E'));
+  readonly #grasp = new Dial('grasp', 'grasp', el('kbd', '', 'T'));
+  readonly #skills = SLOT_KEYS.map((key) => new Dial('debt', 'skill', el('kbd', '', key)));
   readonly #guards = el('div', 'guards');
   readonly #boss = new BossBar();
   readonly #banner = el('div', 'banner');
@@ -159,7 +158,7 @@ export class Hud {
       this.#boss.root,
       this.#banner,
       this.#compass,
-      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills.debt.root, this.#skills.stasis.root, this.#rewind.root, this.#skills.collapse.root, this.#dodge.root, this.#grasp.root), this.#mana.root),
+      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills[0]!.root, this.#skills[1]!.root, this.#rewind.root, this.#skills[2]!.root, this.#dodge.root, this.#grasp.root), this.#mana.root),
       this.#lifeLine,
       this.#finds,
       this.#paper,
@@ -290,7 +289,7 @@ export class Hud {
     showRewind(this.#rewind, world);
     showGrasp(this.#grasp, world);
     this.root.classList.toggle('handed', player.cold.known);
-    for (const id of SKILLS) showSkill(this.#skills[id], world, id);
+    this.#skills.forEach((dial, slot) => showSkill(dial, world, slot));
     this.#boss.update(world);
     if (!world.boss) this.#showGuards(world);
     this.#showRush(world);

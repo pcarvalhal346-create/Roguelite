@@ -1,4 +1,3 @@
-import type { SkillId } from '../config/index.ts';
 import { add, fromAngle, normalize, scale, type Vec2 } from '../core/math.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { World } from '../world/world.ts';
@@ -6,9 +5,10 @@ import { groundDirection, type GroundPicker, type Point, stickHeading, trailBase
 import { assistTarget, chooseTarget, escapeDirection, leadShot, skillPoint } from './targeting.ts';
 
 /** O que cada parte do ecrã faz. A interface marca os elementos com `data-touch`. */
-export type TouchRole = 'stick' | 'attack' | 'dodge' | 'rewind' | 'grasp' | 'pause' | SkillId;
+export type TouchRole = 'stick' | 'attack' | 'dodge' | 'rewind' | 'grasp' | 'pause' | (typeof SLOT_ROLES)[number];
 
-const SKILL_ROLES: readonly TouchRole[] = ['debt', 'stasis', 'collapse'];
+/** Os três lugares das habilidades, por ordem. */
+export const SLOT_ROLES = ['first', 'second', 'third'] as const;
 
 interface Finger {
   role: TouchRole;
@@ -35,7 +35,7 @@ export class TouchControls {
   #dodge = false;
   #rewind = false;
   #grasp = false;
-  #skill: SkillId | null = null;
+  #slot = -1;
 
   constructor(pad: EventTarget) {
     pad.addEventListener('pointerdown', (e) => this.#press(e as PointerEvent));
@@ -56,7 +56,8 @@ export class TouchControls {
   release(): void {
     this.#fingers.clear();
     this.#dodge = this.#rewind = this.#grasp = this.aiming = false;
-    this.target = this.aimPoint = this.#skill = null;
+    this.target = this.aimPoint = null;
+    this.#slot = -1;
   }
 
   heading(picker: GroundPicker): Vec2 | null {
@@ -69,9 +70,10 @@ export class TouchControls {
     const heading = this.heading(picker);
     const forward = heading && normalize(heading);
     const taps = { dodge: this.#dodge, rewind: this.#rewind, grasp: this.#grasp };
-    const skill = this.#skill && { id: this.#skill, at: skillPoint(world, this.#skill, forward) };
+    const id = world.player.slots[this.#slot];
+    const skill = id ? { id, at: skillPoint(world, id, forward) } : null;
     this.#dodge = this.#rewind = this.#grasp = false;
-    this.#skill = null;
+    this.#slot = -1;
 
     const byHand = this.#aimDirection(picker);
     this.target = byHand ? assistTarget(world, byHand) : chooseTarget(world, forward, this.target);
@@ -99,7 +101,8 @@ export class TouchControls {
     if (role === 'dodge') this.#dodge = true;
     if (role === 'rewind') this.#rewind = true;
     if (role === 'grasp') this.#grasp = true;
-    if (SKILL_ROLES.includes(role)) this.#skill = role as SkillId;
+    const slot = SLOT_ROLES.findIndex((each) => each === role);
+    if (slot >= 0) this.#slot = slot;
     if (role === 'attack') this.onAttack();
     if (role === 'pause') this.onPause();
   }

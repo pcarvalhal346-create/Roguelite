@@ -1,5 +1,5 @@
 import type { ProjectileConfig, ShotAttack } from '../config/index.ts';
-import { add, copy, distance, scale, type Vec2, vec } from '../core/math.ts';
+import { add, copy, distance, fromAngle, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import type { Terrain } from '../world/collision.ts';
 import type { ActiveAttack, Enemy } from './enemy.ts';
 
@@ -17,6 +17,8 @@ export class Projectile {
   readonly passed = new Set<Enemy>();
   /** Um estilhaço de estilhaço já não se parte. */
   splits = true;
+  /** Um ponteiro de Lucius: atravessa tudo e todos, e volta para ele, ou anda à volta dele. */
+  hand: { back: boolean; orbit: { angle: number; radius: number; speed: number; left: number } | null } | null = null;
   /** Quem a disparou, se foi um inimigo. */
   owner: Enemy | null = null;
   /** O golpe de onde veio, se for de um inimigo: a flecha é a continuação do disparo. */
@@ -50,6 +52,35 @@ export class Projectile {
     const travel = Math.min(this.config.speed * dt, this.remaining);
     copy(this.pos, add(this.pos, scale(this.dir, travel)));
     this.remaining -= travel;
+  }
+
+  /** Um ponteiro vai, chega ao fim e volta, sem parar em nada. Devolve se já acabou. */
+  wheel(centre: Vec2, dt: number): boolean {
+    const { config } = this;
+    const hand = this.hand!;
+    const { orbit } = hand;
+    copy(this.prevPos, this.pos);
+    if (orbit) {
+      const before = Math.floor(orbit.angle / Math.PI);
+      orbit.angle += (orbit.speed / orbit.radius) * dt;
+      // Abre-se depressa até à volta certa. A cada meia volta pode cortar outra vez os mesmos.
+      if (Math.floor(orbit.angle / Math.PI) !== before) this.passed.clear();
+      const reach = Math.min(orbit.radius, distance(centre, this.pos) + 9 * dt);
+      copy(this.pos, add(centre, scale(fromAngle(orbit.angle), reach)));
+      copy(this.dir, fromAngle(orbit.angle + Math.PI / 2));
+      return (orbit.left -= dt) <= 0;
+    }
+    if (!hand.back) {
+      const travel = Math.min(config.speed * dt, this.remaining);
+      copy(this.pos, add(this.pos, scale(this.dir, travel)));
+      if ((this.remaining -= travel) > 0) return false;
+      hand.back = true;
+      this.passed.clear();
+      return false;
+    }
+    copy(this.dir, normalize(sub(centre, this.pos), this.dir));
+    copy(this.pos, add(this.pos, scale(this.dir, Math.min(distance(centre, this.pos), config.speed * 1.15 * dt))));
+    return distance(centre, this.pos) < 0.5;
   }
 
   touches(body: Vec2, radius: number): boolean {
