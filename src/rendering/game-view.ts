@@ -7,10 +7,10 @@ import { keyOf, type Wardrobe } from '../assets/lucius-body.ts';
 import { add, damp, distance, scale, type Vec2 } from '../core/math.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
-import type { ChestConfig, MemoryConfig, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, BirdConfig, ChestConfig, MemoryConfig, ZoneConfig } from '../config/index.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { Script } from '../story/script.ts';
-import type { World } from '../world/world.ts';
+import { RETURN, swingOf, type World } from '../world/world.ts';
 import { CameraRig } from './camera-rig.ts';
 import { Cutscene } from './cutscene.ts';
 import { CharacterView, enemyPose, playerPose } from './character-view.ts';
@@ -25,6 +25,7 @@ import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { FoeFx } from './foe-fx.ts';
 import { Coffer, Deposit } from './finds.ts';
 import { Shrine } from './shrine.ts';
+import { Belfry, PaperBird } from './tokens.ts';
 import { ZoneView } from './zone-view.ts';
 
 /** Luz baixa, da frente-esquerda do ecrã: ilumina o lado das personagens que a câmara vê. */
@@ -59,6 +60,8 @@ export class GameView {
   readonly #shrines = new Map<MemoryConfig, Shrine>();
   #deposits: Deposit[] = [];
   readonly #coffers = new Map<ChestConfig, Coffer>();
+  readonly #bells = new Map<AmbushConfig, Belfry>();
+  readonly #birds = new Map<BirdConfig, PaperBird>();
   readonly #telegraphs: TelegraphLayer;
   readonly #projectiles: ProjectileLayer;
   readonly #sun = new DirectionalLight();
@@ -149,16 +152,25 @@ export class GameView {
       this.#shrines.set(memory, shrine);
       this.#scene.add(shrine.root);
     }
-    for (const thing of [...this.#deposits, ...this.#coffers.values()]) thing.dispose();
+    for (const thing of this.#tokens) thing.dispose();
+    this.#bells.clear();
+    this.#birds.clear();
+    for (const ambush of world.ambushes) if (ambush.bell) this.#bells.set(ambush, new Belfry(ambush));
+    for (const bird of world.birds) this.#birds.set(bird, new PaperBird(bird));
     this.#deposits = world.nodes.map(({ config }, i) => new Deposit(config, i));
     this.#coffers.clear();
     for (const chest of world.chests) this.#coffers.set(chest, new Coffer(chest));
-    for (const thing of [...this.#deposits, ...this.#coffers.values()]) this.#scene.add(thing.root);
+    for (const thing of this.#tokens) this.#scene.add(thing.root);
     this.#meet();
     this.#zone.reset();
     this.#post.slow = this.#post.grey = 0;
     this.camera.snapTo(world.player.pos);
     this.#listen(world);
+  }
+
+  /** Tudo o que está pousado na zona à espera de Lucius. */
+  get #tokens(): (Deposit | Coffer | Belfry | PaperBird)[] {
+    return [...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values()];
   }
 
   #embody(): void {
@@ -183,7 +195,11 @@ export class GameView {
   /** Dá corpo a quem ainda não o tem: um guardião pode chamar outros a meio do combate. */
   #meet(): void {
     for (const enemy of this.#world.enemies) {
-      if (!this.#enemies.has(enemy)) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing, enemy.config.elite ? ELDER : 1));
+      if (this.#enemies.has(enemy)) continue;
+      const { model, elite, scale: size = 1, tint } = enemy.config;
+      const view = this.#spawn(model, enemy.facing, size * (elite ? ELDER : 1));
+      if (tint) view.rig.tint?.(tint);
+      this.#enemies.set(enemy, view);
     }
   }
 
@@ -274,6 +290,9 @@ export class GameView {
     for (const [memory, shrine] of this.#shrines) shrine.update(this.#time, dt, goal === memory.at);
     this.#deposits.forEach((deposit, i) => deposit.update(this.#time, dt, this.#world.nodes[i]!.progress));
     for (const [chest, coffer] of this.#coffers) coffer.update(this.#time, dt, this.#world.unguarded(chest), !this.#world.chests.includes(chest));
+    const { ambushes, ringing, birds } = this.#world;
+    for (const [ambush, bell] of this.#bells) bell.update(this.#time, dt, ambushes.includes(ambush) ? 'silent' : ringing.includes(ambush) ? 'woken' : 'rung');
+    for (const [bird, paper] of this.#birds) paper.update(this.#time, dt, !birds.includes(bird));
     this.#effects.update(dt);
 
     this.camera.update(this.#player.position, aim, dt);
@@ -324,7 +343,7 @@ export class GameView {
 
   #spawn(model: string, facing: number, size = 1): CharacterView {
     const character = new CharacterView(createCharacter(model, this.#worn), facing);
-    character.rig.root.scale.setScalar(size);
+    character.rig.root.scale.multiplyScalar(size);
     this.#actors.add(character.rig.root);
     if (character.rig.loose) this.#actors.add(character.rig.loose);
     return character;
@@ -341,10 +360,11 @@ export class GameView {
     const [fx, magic] = [this.#effects, this.#magic];
     const { shake } = view;
 
-    events.on('playerCut', ({ dir, struck }) => {
+    events.on('playerCut', ({ dir, struck, finisher }) => {
       const { weapon } = this.#worn;
-      magic.cut(dir, this.#world.player.bolt.cut, this.#swing, struck, weapon?.kind === 'hands');
-      if (struck > 0) this.camera.shake(shake.kill * 0.6);
+      const { bolt } = this.#world.player;
+      magic.cut(dir, swingOf(bolt, finisher), this.#swing, struck, weapon?.kind === 'hands', finisher);
+      if (struck > 0) this.camera.shake(shake.kill * (finisher ? 1.3 : 0.6));
     });
     events.on('playerCast', () => {
       this.#swing = this.#player.rig.strike?.(this.#world.player.bolt.windup) ?? 1;
@@ -416,6 +436,24 @@ export class GameView {
       if (hazard.leap) this.#foes.land(hazard.at, hazard.radius);
       else this.#foes.toll(hazard);
       this.camera.shake(shake.strike);
+    });
+    events.on('waveRose', ({ risen }) => {
+      this.#meet();
+      for (const enemy of risen) this.#foes.rise(enemy.pos, Math.max(0.3, enemy.turnLeft));
+    });
+    events.on('ambushed', () => this.camera.shake(shake.strike));
+    events.on('bellRung', ({ ambush }) => {
+      magic.toll(ambush.at);
+      this.camera.shake(shake.stun);
+    });
+    events.on('birdFound', ({ bird }) => magic.reap(bird.at, 0xffe9b0));
+    events.on('enemyRewound', ({ enemy, from }) => {
+      this.#foes.rewound(from, enemy.pos, RETURN.radius);
+      this.camera.shake(shake.collapse);
+    });
+    events.on('counted', ({ seconds }) => {
+      const { boss } = this.#world;
+      if (boss && seconds > 0) this.#foes.second(boss.pos, seconds, boss.config.boss?.vigil?.seconds ?? 4);
     });
     events.on('bossTurned', ({ enemy }) => {
       this.#meet();

@@ -34,6 +34,8 @@ export interface CharacterRig {
   readonly gait?: number;
   /** Parado no tempo, de 0 a 1. */
   chill?(amount: number): void;
+  /** Tinge o corpo todo: os mesmos moldes servem para mais do que uma gente. */
+  tint?(color: string): void;
   /** Golpe com a arma, que chega a meio ao fim de `windup` segundos. Devolve de que lado vem. */
   strike?(windup: number): 1 | -1;
   /** Gesto instantâneo de magia. */

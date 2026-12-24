@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { merge, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial, windUniforms } from '../assets/materials.ts';
+import '../assets/places.ts';
 import { floorDialGeometry, LAMP_LIGHT, lampGeometry, mushroomGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
 import type { ZoneConfig } from '../config/index.ts';
 import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';

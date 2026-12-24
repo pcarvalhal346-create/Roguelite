@@ -112,6 +112,12 @@ export class FlowField {
     }
   }
 
+  /** Há caminho a pé daqui até ao destino? */
+  reaches(pos: Vec2): boolean {
+    const cell = this.#grid.nearestOpen(pos);
+    return cell >= 0 && this.#cost[cell] !== Infinity;
+  }
+
   /** Direção a seguir: a direito se der, senão pelo ponto mais distante do caminho que esteja à vista. */
   directionFrom(pos: Vec2, radius: number): Vec2 {
     const { terrain } = this.#grid;

@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, type BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial,
-  OctahedronGeometry, PlaneGeometry, TorusGeometry,
+  OctahedronGeometry, PlaneGeometry, SphereGeometry, TorusGeometry,
 } from 'three';
 import { merge, part } from '../assets/geometry.ts';
 import { PALETTE } from '../assets/palette.ts';
@@ -50,9 +50,19 @@ const arrow = merge([
 ]);
 const arrowStreak = streakGeometry(0.5, 3.6);
 
+/** O que não é flecha é uma brasa: um miolo claro dentro de uma casca vermelha. */
+const ember = merge([
+  part(new SphereGeometry(0.62, 10, 8), 0xfff0c8),
+  part(new TorusGeometry(0.86, 0.13, 6, 18), PALETTE.dangerBright, { rotate: [Math.PI / 2, 0, 0] }),
+]);
+const emberStreak = streakGeometry(2.4, 5);
+
+type Kind = 'bolt' | 'arrow' | 'ember';
+const kindOf = ({ hostile, blow }: Projectile): Kind => (!hostile ? 'bolt' : blow!.config.id === 'arrow' ? 'arrow' : 'ember');
+
 interface Model {
   root: Group;
-  hostile: boolean;
+  kind: Kind;
   spin: Mesh | null;
   comet: Comet | null;
   /** Quando deixa a próxima faísca pelo caminho. */
@@ -82,10 +92,12 @@ export class ProjectileLayer {
       live.add(p.id);
       let model = this.#active.get(p.id);
       if (!model) {
-        const spare = this.#pool.findIndex((m) => m.hostile === p.hostile);
-        model = spare >= 0 ? this.#pool.splice(spare, 1)[0]! : p.hostile ? createArrow() : createBolt();
+        const kind = kindOf(p);
+        const spare = this.#pool.findIndex((m) => m.kind === kind);
+        model = spare >= 0 ? this.#pool.splice(spare, 1)[0]! : CREATE[kind]();
         model.from = copy(vec(), p.prevPos);
         model.next = time;
+        if (kind === 'ember') model.root.scale.setScalar(p.config.radius);
         this.#active.set(p.id, model);
         this.#parent.add(model.root);
       }
@@ -114,11 +126,20 @@ function createBolt(): Model {
   const spin = new Mesh(halo, solid);
   const comet = new Comet({ core: PALETTE.timeBright, edge: PALETTE.time, thread: PALETTE.gold, length: 1, width: 0.62 });
   root.add(new Mesh(crystal, solid), spin, comet.mesh, glowSprite(PALETTE.time, 1.7, 0.7));
-  return { root, hostile: false, spin, comet, next: 0, from: vec() };
+  return { root, kind: 'bolt', spin, comet, next: 0, from: vec() };
 }
 
 function createArrow(): Model {
   const root = new Group();
   root.add(new Mesh(arrow, solid), streak(arrowStreak, PALETTE.danger, 1.5), glowSprite(PALETTE.danger, 1.1, 0.7));
-  return { root, hostile: true, spin: null, comet: null, next: 0, from: vec() };
+  return { root, kind: 'arrow', spin: null, comet: null, next: 0, from: vec() };
 }
+
+function createEmber(): Model {
+  const root = new Group();
+  const spin = new Mesh(ember, solid);
+  root.add(spin, streak(emberStreak, PALETTE.danger, 1.5), glowSprite(PALETTE.danger, 4.6, 0.8));
+  return { root, kind: 'ember', spin, comet: null, next: 0, from: vec() };
+}
+
+const CREATE: Record<Kind, () => Model> = { bolt: createBolt, arrow: createArrow, ember: createEmber };

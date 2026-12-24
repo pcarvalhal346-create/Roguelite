@@ -1,0 +1,224 @@
+import { bestiary, campaign as crafted } from '../config/index.ts';
+import type { Rules, SkillId, ZoneConfig } from '../config/types.ts';
+import { createRandom } from '../core/random.ts';
+import data from '../data/campaign.json' with { type: 'json' };
+import type { Form } from '../hero/stats.ts';
+import type { Family, Slot } from '../hero/items.ts';
+import { generate } from '../worldgen/generate.ts';
+import type { Recipe } from '../worldgen/recipe.ts';
+import { birdText, haven } from './evenfall.ts';
+
+export { birdText };
+
+/** `story` é o caminho; `dungeon` desce-se por andares; `wild` e `lair` são para quem se desvia dele. */
+export type PlaceKind = 'story' | 'dungeon' | 'wild' | 'lair' | 'haven';
+export type Twist = 'road' | 'bells' | 'ambush' | 'hunt' | 'siege' | 'storm' | 'chasm';
+
+/** Um sítio do mapa. O mapa todo cabe na memória; as zonas só se fazem quando lá se entra. */
+export interface Place {
+  id: string;
+  /** Posição em `chapters`; 0 é o prólogo. */
+  chapter: number;
+  kind: PlaceKind;
+  name: string;
+  objective: string;
+  look: string;
+  level: number;
+  /** Quantos andares a história pede. Fora das masmorras é 1. */
+  floors: number;
+  twist?: Twist;
+  /** O guardião que lá está, e a peça lendária que ele guarda. */
+  boss?: string;
+  legend?: { slot: Slot; kind?: Form | Family };
+  blurb?: string;
+  /** Pássaros de papel que lá se escondem. */
+  birds: readonly string[];
+  /** Pode-se lá ir quando a história chegar a este ponto. */
+  opens: number;
+  zone(floor: number): ZoneConfig;
+}
+
+interface Stage {
+  name: string;
+  objective: string;
+  kind: string;
+  bird?: string;
+  champion?: string[];
+  look?: string;
+  foes?: Record<string, number>;
+}
+interface Optional { id: string; name: string; objective: string; boss: string; slot: string; kind?: string; look: string; blurb: string }
+interface Chapter {
+  numeral: string;
+  title: string;
+  look: string;
+  blurb: string;
+  foes: Record<string, number>;
+  boss?: string;
+  summons: string[];
+  bossPlace?: string[];
+  stages: Stage[];
+  dungeon?: { name: string; objective: string; champions: string[]; blurb: string };
+  wild?: Optional;
+  lair?: Optional;
+  resident?: string;
+}
+
+const CHAPTERS = data.chapters as unknown as Chapter[];
+/** Cada capítulo ocupa cinco níveis, e abre um tier de equipamento. */
+const SPAN = 5;
+const ALL: SkillId[] = ['shift', 'stasis', 'collapse'];
+/** Depois de quantas etapas do capítulo aparece a masmorra. */
+const DUNGEON_AFTER = 5;
+
+export const chapters: readonly { name: string; title: string; blurb: string; look: string }[] = [
+  { name: 'Prologue', title: 'Clockmakers’ Row', blurb: data.prologue.blurb, look: 'street' },
+  ...CHAPTERS.map(({ numeral, title, blurb, look }) => ({ name: `Chapter ${numeral}`, title, blurb, look })),
+];
+/** Quem volta a Evenfall no fim de cada capítulo. */
+export const residents: readonly (string | null)[] = [null, 'tamsin', ...CHAPTERS.slice(1).map(({ resident }) => resident ?? null)];
+
+/** Um número a partir de um nome, para cada sítio ter sempre a mesma semente. */
+function seedOf(name: string): number {
+  let hash = 2166136261;
+  for (const char of name) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return (hash >>> 0) % 100000;
+}
+
+const label = (chapter: number): string => {
+  const { name, title } = chapters[chapter]!;
+  return chapter ? `${name} · ${title}` : name;
+};
+
+/** Quanto pesa uma sala: a campanha começa com poucos e acaba com a praça cheia. */
+const crowdOf = (level: number) => ({ weight: 3.1 + 0.055 * level, waves: 1.75 + 0.022 * level, maxAttackers: level < 4 ? 2 : level < 16 ? 3 : level < 30 ? 4 : 5 });
+
+function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, more: Partial<Recipe>, level = place.level): Recipe {
+  const twist = place.twist ?? 'road';
+  const crowd = crowdOf(level);
+  const twists: Record<Twist, Partial<Recipe>> = {
+    road: {},
+    bells: { bells: 2 + (level > 15 ? 1 : 0) },
+    ambush: { ambush: 0.75 },
+    hunt: {},
+    siege: { siege: 5 + Math.floor(level / 14) },
+    storm: { omen: { every: 3.4 - 0.03 * level, count: 3 + Math.floor(level / 12), radius: 1.6, fuse: 1.15, spread: 5.5, damage: 12 } },
+    chasm: { gaps: 2 },
+  };
+  return {
+    id: place.id, chapter: label(place.chapter), name: place.name, objective: place.objective, look: place.look, level, seed: seedOf(place.id),
+    skills: place.chapter > 1 ? ALL : ['shift', 'stasis'], story: {}, foes, rooms: data.rooms[twist], sides: 2, ...crowd, ...twists[twist], ...more,
+  };
+}
+
+const lazily = (make: (floor: number) => ZoneConfig): ((floor: number) => ZoneConfig) => {
+  const made = new Map<number, ZoneConfig>();
+  return (floor) => {
+    const zone = made.get(floor) ?? make(floor);
+    // Só fica a última: voltar atrás é raro, e refazer demora milésimos.
+    made.clear();
+    made.set(floor, zone);
+    return zone;
+  };
+};
+
+/** A campanha pela ordem em que se atravessa, com as masmorras de cada capítulo no sítio delas. */
+export const story: Place[] = [];
+/** O que fica fora do caminho. */
+export const detours: Place[] = [];
+
+function make(place: Omit<Place, 'zone' | 'opens'>, zone: (floor: number) => ZoneConfig): Place {
+  return { ...place, opens: story.length, zone: lazily(zone) };
+}
+
+const byHand = (zone: ZoneConfig, chapter: number, level: number, more: Partial<Place> = {}): Place =>
+  make({ id: zone.id, chapter, kind: 'story', name: zone.name, objective: zone.objective, look: zone.look, level, floors: 1, birds: (zone.birds ?? []).map(({ id }) => id), ...more }, () => ({ ...zone, level }));
+
+const [street, woods, churchyard] = crafted as [ZoneConfig, ZoneConfig, ZoneConfig];
+story.push(byHand(street, 0, 1), byHand(woods, 1, 2));
+
+for (const [index, chapter] of CHAPTERS.entries()) {
+  const number = index + 1;
+  const first = index * SPAN + (number === 1 ? 2 : 1);
+  const final = (index + 1) * SPAN;
+  const { stages, foes, dungeon } = chapter;
+  const levelAt = (i: number) => Math.min(final, Math.round(first + ((final - first) * i) / (stages.length + 1)));
+
+  for (const [i, stage] of stages.entries()) {
+    if (i === DUNGEON_AFTER && dungeon) {
+      const base = { id: `${chapter.look}-below`, chapter: number, kind: 'dungeon' as const, name: dungeon.name, objective: dungeon.objective, look: chapter.look, level: levelAt(i), floors: dungeon.champions.length, blurb: dungeon.blurb, birds: [] };
+      story.push(make(base, (floor) => floorOf(base, foes, dungeon.champions, floor)));
+    }
+    const look = stage.look ?? chapter.look;
+    const base = { id: `${chapter.numeral.toLowerCase()}-${i + 1}`, chapter: number, kind: 'story' as const, name: stage.name, objective: stage.objective, look, level: levelAt(i + 0.4), floors: 1, twist: stage.kind as Twist, birds: stage.bird ? [stage.bird] : [] };
+    const { champion } = stage;
+    story.push(make(base, () => generate(recipeFor(base, stage.foes ?? foes, { birds: [...base.birds], ...(champion ? { champion: champion as [string, string] } : {}), story: scenesOf(base.id) }))));
+  }
+
+  if (number === 1) story.push(byHand(churchyard, 1, final, { boss: 'guardian' }));
+  else {
+    const [name, objective] = chapter.bossPlace as [string, string];
+    const base = { id: chapter.boss!, chapter: number, kind: 'story' as const, name, objective, look: chapter.look, level: final, floors: 1, boss: chapter.boss!, birds: [] };
+    const father = chapter.boss === 'father';
+    story.push(make(base, () => generate(recipeFor(base, foes, { rooms: father ? 0 : 1, sides: 0, waves: 2, boss: chapter.boss!, summons: chapter.summons, story: scenesOf(base.id) }))));
+  }
+
+  for (const [kind, optional] of [['wild', chapter.wild], ['lair', chapter.lair]] as const) {
+    if (!optional) continue;
+    const { id, name, objective, boss, slot, kind: form, blurb, look } = optional;
+    const base = { id, chapter: number, kind, name, objective, look, level: final, floors: 1, boss, birds: [], blurb, legend: { slot: slot as Slot, ...(form ? { kind: form as Form } : {}) } };
+    const guests = look === chapter.look ? foes : { ...foes, errant: 2 };
+    // Abre a meio do capítulo; os covis pedem que se siga caminho, as terras bravas que se explore.
+    detours.push({ ...make(base, () => generate(recipeFor(base, guests, { boss, rooms: kind === 'wild' ? 6 : 4, sides: kind === 'wild' ? 5 : 2, gaps: kind === 'wild' ? 1 : 0, elites: 3, story: {} }))), opens: story.length - Math.ceil(stages.length / 2) });
+  }
+}
+
+/** Um andar de masmorra. Depois dos que a história pede continua a haver mais, cada vez mais fundos. */
+function floorOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, champions: readonly string[], floor: number): ZoneConfig {
+  const random = createRandom(seedOf(base.id) + floor * 101);
+  const names = Object.keys(foes);
+  const heavy = names.filter((name) => bestiary[name]!.maxHealth >= 80);
+  const lead = heavy[Math.floor(random() * heavy.length)] ?? names[0]!;
+  const twist = (['road', 'ambush', 'siege', 'storm', 'ambush', 'hunt'] as const)[floor % 6]!;
+  const level = base.level + Math.floor(floor / 2);
+  const champion = [lead, champions[floor % champions.length]!] as const;
+  return {
+    ...generate(recipeFor({ ...base, twist }, foes, { rooms: 4, sides: 1, ambush: 0.5, elites: 2, seed: seedOf(base.id) + floor * 7, champion, ...(floor === 0 ? { story: scenesOf(base.id) } : {}) }, level)),
+    id: `${base.id}-${floor}`, name: `${base.name} · Floor ${floor + 1}`,
+  };
+}
+
+/** As cenas de cada sítio chamam-se pelo sítio: `ii-1.start`, `oriel.meet`. */
+function scenesOf(id: string): ZoneConfig['story'] {
+  const scenes = (data as unknown as { scenes?: Record<string, ZoneConfig['story']> }).scenes?.[id];
+  return scenes ?? {};
+}
+
+export const evenfall: Place = {
+  id: data.haven.id, chapter: 0, kind: 'haven', name: data.haven.name, objective: data.haven.objective, look: 'evening', level: 1, floors: 1, blurb: data.haven.blurb,
+  birds: [], opens: story.findIndex(({ id }) => id === churchyard.id) + 1,
+  // Aqui o andar é quantos capítulos já se acabaram.
+  zone: haven,
+};
+
+export const places: readonly Place[] = [...story, ...detours, evenfall];
+export const placeOf = (id: string): Place | undefined => places.find((place) => place.id === id);
+export const ALL_BIRDS: readonly string[] = story.flatMap(({ birds }) => birds);
+
+/** O que uma masmorra pode ter de torto, a pedido de quem lá entra. Quanto pior, melhor o que se traz. */
+export interface Paradox {
+  id: string;
+  name: string;
+  text: string;
+  rules: Partial<Rules>;
+  /** Quanto junta à sorte do saque, em percentagem. */
+  luck: number;
+}
+export const MAX_PARADOXES = 3;
+export const paradoxes = data.paradoxes as unknown as readonly Paradox[];
+
+/** As regras de uma descida: o que se juntou, multiplicado ou somado. */
+export function twisted(ids: readonly string[]): { rules: Partial<Rules>; luck: number } {
+  const chosen = paradoxes.filter(({ id }) => ids.includes(id));
+  return { rules: Object.assign({}, ...chosen.map(({ rules }) => rules)), luck: chosen.reduce((sum, { luck }) => sum + luck, 0) };
+}

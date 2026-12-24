@@ -15,12 +15,12 @@ const pick = <T>(list: readonly T[], random: Random): T => list[Math.floor(rando
 const jitter = (random: Random, amount: number): number => (random() - 0.5) * amount;
 
 /** Bloco de pedra talhada, com as arestas gastas. */
-function block(size: Triple, random: Random, options: PartOptions = {}, color: number = pick(PALETTE.stone, random)): BufferGeometry {
+export function block(size: Triple, random: Random, options: PartOptions = {}, color: number = pick(PALETTE.stone, random)): BufferGeometry {
   return part(bevelBox(...size, Math.min(0.055, Math.min(...size) * 0.22), 0.016, random), color, options);
 }
 
 /** Rocha facetada. */
-function boulder(radius: number, random: Random, options: PartOptions = {}, color: number = pick(PALETTE.stone, random)): BufferGeometry {
+export function boulder(radius: number, random: Random, options: PartOptions = {}, color: number = pick(PALETTE.stone, random)): BufferGeometry {
   const shift = random() * 9;
   const rough = (a: number, level: number) => 1 + 0.16 * Math.sin(a * 3 + shift + level * 2) + 0.1 * Math.sin(a * 5 - shift * 2 + level);
   return part(
@@ -213,7 +213,7 @@ Object.assign(OBSTACLE_MODELS, {
 });
 
 /** O que ficou agarrado por baixo quando o chão se partiu. */
-function underside(radius: number, depth: number, random: Random, scale: Triple = [1, 1, 1]): BufferGeometry {
+export function underside(radius: number, depth: number, random: Random, scale: Triple = [1, 1, 1]): BufferGeometry {
   const shift = random() * 9;
   const rough = (a: number, level: number) => 1 + 0.14 * Math.sin(a * 3 + shift + level * 1.7) + 0.1 * Math.sin(a * 7 - shift + level * 3);
   const levels = [[0.12, -1], [0.44, -0.72], [0.62, -0.62], [0.72, -0.34], [0.96, -0.26], [1, -0.04], [0.97, 0]] as const;
@@ -224,7 +224,7 @@ function underside(radius: number, depth: number, random: Random, scale: Triple 
   );
 }
 
-const turf = (radius: number, random: Random, scale: Triple): BufferGeometry => {
+export const turf = (radius: number, random: Random, scale: Triple): BufferGeometry => {
   const shift = random() * 9;
   const edge = (a: number) => radius * (1.02 + 0.07 * Math.sin(a * 5 + shift));
   return part(turned([(a) => [edge(a) * 1.02, -0.16 - 0.1 * Math.sin(a * 9)], (a) => [edge(a) * 1.04, 0.02], (a) => [edge(a) * 0.94, 0.09]], 18), PALETTE.grassDeep, { top: PALETTE.grassMid, scale });

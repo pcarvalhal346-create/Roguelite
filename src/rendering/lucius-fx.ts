@@ -49,7 +49,7 @@ export class LuciusFx {
   }
 
   /** O golpe: um crescente com a cor da arma, e o que ele levanta. `side` diz de que mão vem. */
-  cut(dir: Vec2, { reach, angle }: { reach: number; angle: number }, side: 1 | -1, struck: number, both: boolean): void {
+  cut(dir: Vec2, { reach, angle }: { reach: number; angle: number }, side: 1 | -1, struck: number, both: boolean, finisher = false): void {
     const at = this.#where();
     const { particles } = this.#fx;
     const half = Math.min(Math.PI, (angle * Math.PI) / 360) + 0.12;
@@ -60,6 +60,15 @@ export class LuciusFx {
     particles.emit({ at: at3(from, CHEST), shape: 'spark', count: 8, color: WHITE, fade: this.glow, force: 1.5, size: [0.08, 0.15], life: [0.14, 0.28], speed: [6, 13], dir: flatDir(dir), spread: 0.7, drag: 5, flat: 0.4 });
     particles.emit({ at: at3(from, CHEST), shape: 'glow', count: 1, color: this.glow, force: 0.9, size: [0.8, 0.8], grow: 1.5, life: [0.12, 0.12] });
     if (struck > 0) this.#fx.ripple(from, CHEST, 1.6, 0.012, 0.22);
+    if (!finisher) return;
+    // O último da sequência leva o dobro da lâmina, e o chão sente-o.
+    const wide = Math.min(Math.PI, half + 0.35);
+    this.#fx.crescent(at, dir, reach + 0.7, { edge: PALETTE.goldBright, body: GOLD, height: CHEST - 0.25, life: 0.42, from: -wide * side, to: wide * side, tilt: -0.1 * side, thick: 0.4 });
+    this.#fx.sigil(from, { radius: Math.min(2.6, reach * 0.8), life: 0.55, rim: GOLD, core: this.glow, draw: 0.08, fade: 0.7, spin: 7 * side, pool: 0.5 });
+    this.#fx.wave(at, reach + 1, PALETTE.goldBright, this.glow, 0.34, { force: 0.8 });
+    this.#fx.ripple(from, 0.6, reach * 1.6, 0.022, 0.32);
+    this.#fx.light(from, 1.2, GOLD, 5, 7, 0.28);
+    particles.emit({ at: at3(from, 0.4), shape: 'shard', count: 18, color: GOLD, fade: this.glow, force: 1.6, size: [0.09, 0.2], grow: 0.3, life: [0.3, 0.7], speed: [4, 12], dir: flatDir(dir, 0.4), spread: 1, drag: 3, gravity: 9 });
   }
 
   /** O que o projétil deixa pelo caminho. */
@@ -221,6 +230,16 @@ export class LuciusFx {
     this.#fx.burst({ at, height: 0.5, color, count: 12, speed: 4.5, life: 0.5 });
     this.#fx.ripple(at, 0.4, 2.2, 0.012, 0.4);
     particles.emit({ at: at3(this.#where(), CHEST), shape: 'star', count: 9, color: WHITE, fade: color, force: 1.5, size: [0.16, 0.3], life: [0.35, 0.6], gather: [1, 1.9], flat: 0.5, swirl: 1.6, delay: [0, 0.3] });
+  }
+
+  /** Um sino de rua que volta a tocar: a onda leva tudo à volta. */
+  toll(at: Vec2): void {
+    const { particles } = this.#fx;
+    for (let i = 0; i < 3; i++) this.#fx.during(0.01 + i * 0.34, () => {}, () => this.#fx.wave(at, 9 + i * 5, PALETTE.goldBright, i % 2 ? BLUE : GOLD, 1, { force: 0.8 }));
+    this.#fx.sigil(at, { radius: 5, life: 2.2, rim: GOLD, core: BLUE, draw: 0.2, fade: 0.6, spin: 2, pool: 0.6 });
+    this.#fx.ripple(at, 2, 12, 0.03, 0.9);
+    this.#fx.light(at, 2.6, GOLD, 9, 16, 1.4);
+    particles.emit({ at: at3(at, 2), shape: 'spark', count: 50, color: WHITE, fade: GOLD, force: 1.5, size: [0.1, 0.22], life: [0.6, 1.4], radius: 0.8, speed: [2, 9], drag: 2.2, gravity: -1.2 });
   }
 
   /** Uma arca a abrir: a luz sai para cima e o que lá estava vem para ele. */

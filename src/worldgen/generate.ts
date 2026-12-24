@@ -213,7 +213,7 @@ function furnish(recipe: Recipe, { rooms, corridors, road }: Plan, random: Rando
     }
     const deep = spine.indexOf(room) / spine.length;
     const load = (recipe.weight ?? 3) * (kind === 'side' ? 0.8 : 0.85 + 0.35 * deep) * (kind === 'last' ? 1.25 : 1);
-    const waves = kind === 'side' ? 1 : Math.max(kind === 'bell' ? 3 : kind === 'last' ? 2 : 1, Math.round((recipe.waves ?? 1.7) + (random() - 0.5) * 0.9));
+    const waves = kind === 'side' ? 1 : Math.max(kind === 'bell' ? 3 : kind === 'last' ? (recipe.siege ?? 2) : 1, Math.round((recipe.waves ?? 1.7) + (random() - 0.5) * 0.9));
     const sprung = kind === 'ambush' || kind === 'bell';
     if (sprung) ambushes.push({ group, at: round(room.centre), radius: kind === 'bell' ? 2.2 : 4, ...(kind === 'bell' ? { bell: true } : {}) });
     const leads = kind === 'last' || kind === 'side' || (elites > 0 && kind === 'fight' && deep > 0.25 && random() < 0.6);
@@ -223,11 +223,11 @@ function furnish(recipe: Recipe, { rooms, corridors, road }: Plan, random: Rando
         const at = spot(room, BODY + 0.65, sprung ? [0.35, 0.8] : [0.15, 0.75]);
         if (!at) continue;
         const elder = leads && wave === (waves > 1 ? waves - 1 : 0) && i === 0;
-        const named = elder && kind === 'last' && recipe.champion;
+        const named = elder && kind === 'last' ? recipe.champion : undefined;
         const beat = !sprung && wave === 0 && random() < 0.45 ? spot(room, BODY + 0.65, [0.1, 0.7]) : null;
         const patrol = beat && distance(beat, at) < 7 && pathFree(at, beat, ground, obstacles) ? [beat, at] : [];
         enemies.push({
-          type: named || type, group, at, patrol, ...optional, ...(elder && !named ? { elite: true } : {}),
+          type: named?.[0] ?? type, group, at, patrol, ...optional, ...(elder ? { elite: true } : {}), ...(named ? { champion: named[1] } : {}),
           ...(wave + (sprung ? 1 : 0) > 0 ? { wave: wave + (sprung ? 1 : 0) } : {}),
         });
         if (wave === 0) reserve(at, 0.5);

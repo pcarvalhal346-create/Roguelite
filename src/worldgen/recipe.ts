@@ -33,8 +33,10 @@ export interface Recipe {
   boss?: string;
   summons?: string[];
   turnStory?: string;
-  /** Um chefe de sala com nome próprio, no lugar da última. */
-  champion?: string;
+  /** Um chefe de sala com nome próprio, na última. */
+  champion?: readonly [type: string, name: string];
+  /** Quantas vagas tem a última sala, quando é ela que se tem de aguentar. */
+  siege?: number;
   birds?: string[];
 }
 

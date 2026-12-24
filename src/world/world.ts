@@ -64,6 +64,8 @@ export interface GameEvents {
   enemyRewound: { enemy: Enemy; from: Vec2 };
   /** Ficou mais um segundo ao lado dele, sem lhe tocar. 0: recomeça a conta. */
   counted: { seconds: number };
+  /** O guardião e Lucius veem-se pela primeira vez. */
+  bossMet: { enemy: Enemy };
   /** Último inimigo derrotado: a saída abre. */
   zoneCleared: void;
   zoneCompleted: void;
@@ -103,13 +105,23 @@ const LOST_AFTER = 9;
 const AGAIN = 0.4;
 const SHADOW = { reach: 0.85, damage: 0.12 };
 /** O rebentamento à chegada de um guardião que voltou atrás. */
-const RETURN = { radius: 3.6, fuse: 0.7, share: 1 };
+/** A que distância de um guardião começa a conversa. */
+const MEETING = 11.5;
+export const RETURN = { radius: 3.6, fuse: 0.7, share: 1 };
 /** Quieto ao lado dele: há quanto tempo não ataca, para contar. */
 const STILL = 0.7;
 
 export const plainRules: Rules = { health: 1, damage: 1, shadow: false, again: false, bleak: false, mana: 1, crowd: 0 };
 /** O que as regras especiais valem. */
 const PERK = { overflow: 1.3, shatterpoint: 1.35, shelter: 0.6, holdTheLine: 0.75, afterglow: 0.06, undertow: 1.4, splinters: 0.4 };
+
+/** O que já ficou para trás numa zona. Cabe numa gravação. */
+export interface Trail {
+  groups: number[];
+  at: Vec2;
+  nodes: number[];
+  chests: number[];
+}
 
 /** Estado completo de uma tentativa. Não sabe o que é um ecrã. */
 export class World {
@@ -151,11 +163,19 @@ export class World {
   #nextEnemyId = 0;
   #quiet = 0;
   #omenLeft = 0;
+  #fallen: number[];
+  #met = false;
+  /** Onde se recomeça se correr mal: na última sala que ficou em paz. */
+  trail: Trail | null;
   readonly #config: GameConfig;
 
-  /** `recalled`: quantas memórias da zona já foram encontradas. Recomeça-se na última. */
-  constructor(config: GameConfig, recalled = 0) {
+  /**
+   * `recalled`: quantas memórias da zona já foram encontradas. Recomeça-se na última. `trail`: por onde
+   * já se tinha passado; quem lá caiu não se volta a levantar.
+   */
+  constructor(config: GameConfig, recalled = 0, trail: Trail | null = null) {
     this.#config = config;
+    this.trail = trail;
     this.zone = config.zone;
     this.terrain = new Terrain(
       config.zone.ground,
@@ -168,17 +188,19 @@ export class World {
     this.paths = new FlowField(grid);
     this.random = createRandom(config.zone.seed + 7);
     this.rules = { ...plainRules, ...config.rules };
-    this.birds = [...(config.zone.birds ?? [])];
-    this.nodes = (config.zone.gather ?? []).map((node) => ({ config: node, progress: 0 }));
-    this.chests = (config.zone.chests ?? []).filter((chest) => !last || chest.after > last.after);
+    const past = new Set(trail?.groups);
+    this.#fallen = [...past];
+    this.birds = (config.zone.birds ?? []).filter(({ id }) => !config.found?.includes(id));
+    this.nodes = (config.zone.gather ?? []).map((node, i) => ({ config: node, progress: trail?.nodes.includes(i) ? 1 : 0 }));
+    this.chests = (config.zone.chests ?? []).filter((chest, i) => (!last || chest.after > last.after) && !trail?.chests.includes(i));
     this.player = new Player(
       config,
       [...config.zone.skills, ...found.map((m) => m.skill)],
-      last?.at ?? config.zone.playerStart,
+      trail?.at ?? last?.at ?? config.zone.playerStart,
       new FlowField(grid),
     );
-    const foes = config.zone.enemies.filter((spawn) => !last || spawn.group > last.after);
-    this.ambushes = (config.zone.ambushes ?? []).filter(({ group }) => !last || group > last.after);
+    const foes = config.zone.enemies.filter((spawn) => (!last || spawn.group > last.after) && !past.has(spawn.group));
+    this.ambushes = (config.zone.ambushes ?? []).filter(({ group }) => (!last || group > last.after) && !past.has(group));
     this.waiting = foes.filter(({ wave }) => wave);
     this.enemies = foes.filter(({ wave }) => !wave).map((spawn) => this.#embody(spawn));
     this.enemyTotal = foes.filter((spawn) => !spawn.optional).length;
@@ -192,6 +214,26 @@ export class World {
 
   get maxAttackers(): number {
     return this.zone.maxAttackers + this.rules.crowd;
+  }
+
+  /** Uma sala ficou em paz: daqui para trás já não se repete nada. */
+  #leaveBehind(group: number): void {
+    if (this.#fallen.includes(group) || this.guarded((g) => g === group)) return;
+    this.#fallen.push(group);
+    const { zone, nodes, chests, player } = this;
+    this.trail = {
+      groups: [...this.#fallen], at: copy(vec(), player.pos),
+      nodes: nodes.flatMap(({ progress }, i) => (progress >= 1 ? [i] : [])),
+      chests: (zone.chests ?? []).flatMap((chest, i) => (chests.includes(chest) ? [] : [i])),
+    };
+  }
+
+  /** O guardião e Lucius veem-se um ao outro. */
+  #meetBoss(): void {
+    const { boss, player } = this;
+    if (this.#met || !boss?.alive || !player.alive || distance(boss.pos, player.pos) > MEETING) return;
+    this.#met = true;
+    this.events.emit('bossMet', { enemy: boss });
   }
 
   /** Ainda há quem guarde este grupo, de pé ou por levantar? */
@@ -251,6 +293,7 @@ export class World {
     this.#haunt(dt);
     this.#keepVigil(dt);
     this.#spring();
+    this.#meetBoss();
     this.#findMemory();
     this.#gather(dt);
     this.#openChests();
@@ -496,6 +539,7 @@ export class World {
   #settle(group: number): void {
     const at = this.ringing.findIndex((bell) => bell.group === group);
     if (at >= 0) this.events.emit('bellRung', { ambush: this.ringing.splice(at, 1)[0]! });
+    this.#leaveBehind(group);
   }
 
   #kill(enemy: Enemy): void {
@@ -693,15 +737,16 @@ export class World {
 }
 
 /** O inimigo desta zona: o nível multiplica-lhe a vida e o dano, e os de elite são maiores. */
-function enemyFor({ enemies, zone }: GameConfig, rules: Rules, { type, elite }: Pick<SpawnConfig, 'type' | 'elite'>): EnemyConfig {
+function enemyFor({ enemies, zone }: GameConfig, rules: Rules, { type, elite, champion }: Pick<SpawnConfig, 'type' | 'elite' | 'champion'>): EnemyConfig {
   const base = enemies[type]!;
   const level = threatAt(zone.level ?? 1);
   const threat = { health: level.health * rules.health, damage: level.damage * rules.damage };
   if (!elite && threat.health === 1 && threat.damage === 1) return base;
-  const by = elite ? hero.elite : { health: 1, damage: 1, scale: 1 };
+  const by = champion ? hero.champion : elite ? hero.elite : { health: 1, damage: 1, scale: 1 };
   return {
     ...base,
-    name: elite ? `Elder ${base.name.split(' ').at(-1)}` : base.name,
+    ...(champion ? { champion: true } : {}),
+    name: champion ? champion : elite ? `Elder ${base.name.split(' ').at(-1)}` : base.name,
     elite: elite ?? false,
     maxHealth: Math.round(base.maxHealth * threat.health * by.health),
     radius: base.radius * by.scale,

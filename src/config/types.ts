@@ -247,6 +247,8 @@ export interface EnemyConfig {
   keepAway?: number;
   boss?: BossConfig;
   elite?: boolean;
+  /** Nome próprio de um chefe de sala: aparece com o nome por cima. */
+  champion?: boolean;
   attacks: AttackConfig[];
 }
 
@@ -278,6 +280,8 @@ export interface SpawnConfig {
   wave?: number;
   /** Fora do caminho: a saída abre sem ele. */
   optional?: boolean;
+  /** Tem nome próprio: é por ele que a zona existe. */
+  champion?: string;
   /** Já caiu uma vez e voltou, com menos vida. */
   weakened?: boolean;
 }
@@ -345,6 +349,31 @@ export interface SceneryConfig {
   dial: Vec2 & { radius: number };
 }
 
+/** Uma casa que voltou. */
+export interface HomeConfig {
+  at: Vec2;
+  /** Para onde dá a porta, em graus. */
+  facing: number;
+  seed: number;
+}
+
+/** Quem voltou com ela, e o que diz a quem se chega. */
+export interface ResidentConfig {
+  model: string;
+  name: string;
+  trade: string;
+  at: Vec2;
+  facing: number;
+  lines: string[];
+  /** O que se pode fazer ao pé dele. */
+  opens?: 'workshop';
+}
+
+export interface HavenConfig {
+  homes: HomeConfig[];
+  residents: ResidentConfig[];
+}
+
 export interface ZoneConfig {
   id: string;
   chapter: string;
@@ -357,8 +386,8 @@ export interface ZoneConfig {
   memories: MemoryConfig[];
   /** O que acontece quando o guardião muda de fase: recorda uma habilidade e os caídos voltam. */
   turn?: { skill: SkillId; summons: { type: string; at: Vec2 }[] };
-  /** Cutscenes: à chegada, quando a saída abre, a meio do combate e no fim. */
-  story: { start?: string; open?: string; turn?: string; end?: string };
+  /** Cutscenes: à chegada, ao ver o guardião, quando a saída abre, a meio do combate e no fim. */
+  story: { start?: string; meet?: string; open?: string; turn?: string; end?: string };
   seed: number;
   /** Quantos inimigos podem atacar ao mesmo tempo. */
   maxAttackers: number;
@@ -377,8 +406,8 @@ export interface ZoneConfig {
   ambushes?: AmbushConfig[];
   omen?: OmenConfig;
   birds?: BirdConfig[];
-  /** Sítios onde a sala tem Lucius em paz: Evenfall. Não conta como partida. */
-  haven?: boolean;
+  /** Evenfall: aqui ninguém luta. Não conta como partida. */
+  haven?: HavenConfig;
   scenery: SceneryConfig;
 }
 
@@ -416,4 +445,6 @@ export interface GameConfig {
   enemies: Record<string, EnemyConfig>;
   zone: ZoneConfig;
   rules?: Partial<Rules>;
+  /** Pássaros já encontrados noutro dia: não voltam a aparecer. */
+  found?: readonly string[];
 }

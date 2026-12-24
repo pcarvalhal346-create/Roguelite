@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ALL_BIRDS, birdText, detours, evenfall, paradoxes, type Place, places, story, twisted } from '../../src/campaign/atlas.ts';
+import { bestiary, configFor } from '../../src/config/index.ts';
+import type { Vec2 } from '../../src/core/math.ts';
+import { FlowField, NavGrid } from '../../src/world/navigation.ts';
+import { World } from '../../src/world/world.ts';
+
+/** Chega-se a pé, ou só com o Time Shift onde há vãos. */
+function reach({ zone, terrain }: World): (at: Vec2) => boolean {
+  const field = new FlowField(new NavGrid(terrain));
+  field.setGoal(zone.playerStart);
+  return (at) => field.reaches(at);
+}
+
+const FLOORS = 7;
+const visits = places.flatMap((place) => Array.from({ length: place.kind === 'dungeon' ? FLOORS : place.kind === 'haven' ? 9 : 1 }, (_, floor) => [place, floor] as const));
+const part = (n: number) => visits.filter((_, i) => i % 4 === n);
+
+function check(place: Place, floor: number): void {
+  const zone = place.zone(floor);
+  const world = new World(configFor(zone));
+  const { terrain } = world;
+  const label = `${place.id}, andar ${floor}`;
+  assert.ok(terrain.isFree(zone.playerStart, 0.6), `${label}: começa fora do chão`);
+  assert.ok(terrain.isFree(zone.exit, 0.6), `${label}: a saída não se pisa`);
+  const reached = reach(world);
+  const walk = place.twist !== 'chasm' && place.kind !== 'wild' && !['bosque', 'fratura'].includes(place.id);
+  for (const { type, at, optional } of zone.enemies) {
+    assert.ok(bestiary[type], `${label}: "${type}" não existe`);
+    assert.ok(terrain.isFree(at, 0.55), `${label}: ${type} nasce dentro de alguma coisa`);
+    if (walk && !optional) assert.ok(reached(at), `${label}: não se chega a ${type}`);
+  }
+  if (walk) assert.ok(reached(zone.exit), `${label}: não se chega à saída`);
+  for (const { at } of [...(zone.chests ?? []), ...(zone.gather ?? []), ...(zone.birds ?? [])]) assert.ok(terrain.isFree(at, 0.3), `${label}: há uma coisa pousada no vazio`);
+  assert.equal(zone.birds?.length ?? 0, place.kind === 'dungeon' && floor > 0 ? 0 : place.birds.length, `${label}: faltam pássaros`);
+  assert.equal(world.boss?.config.model !== undefined, place.boss !== undefined, `${label}: o guardião não está onde se diz`);
+}
+
+for (let n = 0; n < 4; n++) test(`todas as zonas da campanha se podem atravessar (${n + 1} de 4)`, () => part(n).forEach(([place, floor]) => check(place, floor)));
+
+test('a campanha sobe de nível sem saltos, do 1 ao 40', () => {
+  assert.equal(story[0]!.level, 1);
+  assert.equal(story.at(-1)!.level, 40);
+  story.slice(1).forEach((place, i) => {
+    const step = place.level - story[i]!.level;
+    assert.ok(step >= 0 && step <= 2, `${place.id}: do nível ${story[i]!.level} para o ${place.level}`);
+  });
+  for (const place of detours) assert.ok(story[place.opens], `${place.id} nunca abre`);
+  assert.ok(evenfall.opens > 0);
+});
+
+test('cada sítio tem um nome só dele, e cada peça lendária um só dono', () => {
+  assert.equal(new Set(places.map(({ id }) => id)).size, places.length);
+  assert.equal(new Set(places.map(({ name }) => name)).size, places.length);
+  const legends = detours.map(({ legend }) => `${legend?.slot}/${legend?.kind ?? ''}`);
+  assert.equal(new Set(legends).size, 9);
+});
+
+test('os vinte e um pássaros existem e só se leem depois do porto', () => {
+  assert.equal(new Set(ALL_BIRDS).size, 21);
+  for (const id of ALL_BIRDS) {
+    assert.ok(birdText(id, 8).length > 10, `${id} não diz nada`);
+    assert.notEqual(birdText(id, 1), birdText(id, 8));
+  }
+});
+
+test('os paradoxos juntam regras e sorte', () => {
+  const { rules, luck } = twisted(['heavy', 'crowd']);
+  assert.deepEqual(rules, { health: 1.5, crowd: 2 });
+  assert.equal(luck, 60);
+  assert.equal(paradoxes.length, 6);
+});

@@ -1,0 +1,74 @@
+{
+  "residents": [
+    {"model": "tamsin", "name": "Tamsin", "trade": "Blacksmith", "opens": "workshop", "lines": [
+      {"from": 1, "text": "Fire’s lit. Don’t ask me how. Bring me metal and I’ll make it useful."},
+      {"from": 1, "text": "I woke up with a hammer in my hand and a whole city gone. So I got to work."},
+      {"from": 2, "text": "You walk like a man who’s late for something. Sit. The iron can wait a minute."},
+      {"from": 3, "text": "Found a tiny pair of ice skates in the back. Sharpened and everything. Whose are they?"},
+      {"from": 4, "text": "You met Halloran, didn’t you? He taught me to pour. He used to hum."},
+      {"from": 5, "text": "I remember the skates now. She said, “Make them fast.” I said, “How fast?” She said, “Faster than Papa.”"},
+      {"from": 7, "text": "Whatever you’re going to do up there, Lucius, do it with both hands."},
+      {"from": 8, "text": "I kept the skates. They’re on the wall. That’s where they go now."}]},
+    {"model": "almond", "name": "Mr. Almond", "trade": "Baker", "lines": [
+      {"from": 2, "text": "Bread’s warm! I don’t remember baking it, but I’m not going to argue with bread."},
+      {"from": 2, "text": "Every morning I set one roll aside. Little one, extra sugar. Nobody ever comes for it."},
+      {"from": 4, "text": "Seven candles. Somebody ordered seven candles. I wrote it down and I can’t read the name."},
+      {"from": 5, "text": "Wren. That’s who the roll is for. Oh, Lucius. I’m so sorry. I forgot her."},
+      {"from": 7, "text": "Take one for the road. Take two. You know why."},
+      {"from": 8, "text": "I still set one aside. The birds get it. She’d like that."}]},
+    {"model": "finch", "name": "Finch", "trade": "Lamplighter", "lines": [
+      {"from": 3, "text": "One lamp at a time. That’s how you light a city. That’s how you do anything."},
+      {"from": 3, "text": "Somebody small used to follow me around at dusk. She said she was helping. She was."},
+      {"from": 5, "text": "She’d count the lamps out loud. Always skipped four. Said four was for later."},
+      {"from": 6, "text": "Your window’s the only one I can’t light. I’ve tried every night."},
+      {"from": 8, "text": "Your lamp caught on the first try tonight. I had to sit down."}]},
+    {"model": "pell", "name": "Pell", "trade": "Street sweeper", "lines": [
+      {"from": 4, "text": "I sweep up the paper birds every morning. Every night there’s more. I don’t mind."},
+      {"from": 4, "text": "There’s chalk on your front step. A line for every inch. I sweep around it."},
+      {"from": 5, "text": "The chalk stops at seven. I never asked why. I should have asked."},
+      {"from": 7, "text": "You keep looking behind you. I do too. We all do now."},
+      {"from": 8, "text": "I’ll never sweep that step. You have my word."}]},
+    {"model": "june", "name": "June", "trade": "Gardener", "lines": [
+      {"from": 5, "text": "The apple finally fell. I planted it by the fountain. Give it time."},
+      {"from": 5, "text": "He wasn’t wrong to love the autumn, you know. He was only wrong to keep it."},
+      {"from": 6, "text": "It sprouted! Two leaves. That’s how everything starts."},
+      {"from": 7, "text": "Trees don’t get over winter, Lucius. They grow a ring around it."},
+      {"from": 8, "text": "Come by in the fall. There’ll be apples. There’ll be too many apples."}]},
+    {"model": "tick", "name": "Tick", "trade": "Wren’s best friend", "lines": [
+      {"from": 6, "text": "You’re Wren’s dad! She still owes me a marble. A good one."},
+      {"from": 6, "text": "She said you’re the best clockmaker in the world, but you’re really bad at tag."},
+      {"from": 7, "text": "I know she’s not coming to play. I’m not a baby. I just set up the game anyway."},
+      {"from": 8, "text": "I found the marble. She hid it in my coat the whole time. She won."}]},
+    {"model": "oriole", "name": "Miss Oriole", "trade": "Schoolteacher", "lines": [
+      {"from": 7, "text": "I still call the roll with her name in it. I’d like to keep doing that, if it’s all right with you."},
+      {"from": 7, "text": "She wrote an essay about you. “My Papa fixes time. He is always late.” I gave it an A."},
+      {"from": 8, "text": "The children are folding birds for the square. They asked me what color. I said every color."}]},
+    {"model": "maren", "name": "Maren", "trade": "Clockmaker", "lines": [
+      {"from": 8, "text": "Hey. You’re home."},
+      {"from": 8, "text": "I counted, you know. The whole time. I never got past three without you."},
+      {"from": 8, "text": "Go on, if you have to. Just come back the long way. The way that takes time."}]}
+  ],
+  "birds": {
+    "mill": "The mill goes around and around and it never gets anywhere. It’s still my favorite.",
+    "stones": "I sat on every rock. The third one is the best one. Don’t tell the others.",
+    "gate": "I’m not scared of the churchyard. I just walk fast there.",
+    "desk": "The library lady lets me stamp the books. I stamped my hand too. And my face.",
+    "shelf": "If you pull the red book out, you can see all the way through to the other side. I waved.",
+    "ladder": "You’re not allowed on the ladder. That’s how I know it’s good.",
+    "rope": "Papa, I found out how many steps it is to the sea. It’s a lot. You carried me for the rest.",
+    "stall": "The fish looked at me. I looked at the fish. I won.",
+    "pier": "If you drop a bird off the pier, it goes somewhere. I don’t know where. That’s the good part.",
+    "bellows": "Mr. Halloran let me pour the very last drop. He says that part’s mine forever.",
+    "crane": "From up here you’re really small, Papa. I can cover you with my thumb. Don’t worry, I uncovered you.",
+    "mold": "It’s a secret, but my bell is going to be the smallest one. So it has to be the loudest.",
+    "glass": "June says you can’t rush a tomato. I told it to hurry up anyway. It’s thinking about it.",
+    "weir": "The river stopped so we could walk on it. That was nice of it.",
+    "snow": "Step where I step. It’s easier. I went first so you’d know the way.",
+    "mirror": "There were a hundred of us in there. A hundred Papas and a hundred me’s, and everybody was holding hands.",
+    "rocket": "I don’t like the bang. I like the part right after, when everybody goes “ohhh.”",
+    "gatepost": "If we get split up, stay where you are. I’ll come find you. I’m good at it.",
+    "chalk": "This is how tall I am today. You have to do it again tomorrow or it doesn’t count.",
+    "swing": "You always say “one more.” Then you do one more. Then you say it again. That’s why you’re the best.",
+    "window": "I left a light on for you. You don’t have to hurry."
+  }
+}

@@ -1,4 +1,5 @@
-import { Color, type Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { Color, Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { fan } from '../ai/enemy-brain.ts';
 import type { Hazard } from '../combat/hazards.ts';
 import type { ChargeAttack, ConeAttack, ShotAttack } from '../config/index.ts';
 import type { ActiveAttack, Enemy } from '../entities/enemy.ts';
@@ -17,7 +18,8 @@ const drawn = (config: ActiveAttack['config']): config is Shape => config.kind =
  * As medidas são as do ataque: o que se vê é o que magoa.
  */
 class Telegraph {
-  readonly mesh: Mesh;
+  readonly root = new Group();
+  readonly #geometry: PlaneGeometry;
   readonly #material: ShaderMaterial;
 
   constructor(attack: Shape) {
@@ -65,14 +67,20 @@ class Telegraph {
     const depth = (cone ? attack.reach * 2 : attack.reach) + MARGIN;
     const geometry = new PlaneGeometry(width, depth).rotateX(-Math.PI / 2);
     if (!cone) geometry.translate(0, 0, attack.reach / 2);
-    this.mesh = new Mesh(geometry, this.#material);
-    this.mesh.renderOrder = 2;
+    this.#geometry = geometry;
+    // Um disparo em leque mostra cada linha por onde vai passar alguma coisa.
+    for (const offset of attack.kind === 'shot' ? fan(attack.count ?? 1, attack.spread ?? 0) : [0]) {
+      const mesh = new Mesh(geometry, this.#material);
+      mesh.renderOrder = 2;
+      mesh.rotation.y = offset;
+      this.root.add(mesh);
+    }
   }
 
   update(attack: ActiveAttack, pos: Vec2): void {
     const u = this.#material.uniforms;
-    this.mesh.position.set(pos.x, LEVEL, pos.z);
-    this.mesh.rotation.y = angleOf(attack.dir);
+    this.root.position.set(pos.x, LEVEL, pos.z);
+    this.root.rotation.y = angleOf(attack.dir);
     const preparing = attack.phase === 'windup';
     const progress = preparing ? Math.min(1, attack.time / attack.config.windup) : 1;
     u.uProgress!.value = progress;
@@ -82,9 +90,9 @@ class Telegraph {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose();
+    this.#geometry.dispose();
     this.#material.dispose();
-    this.mesh.removeFromParent();
+    this.root.removeFromParent();
   }
 }
 
@@ -169,7 +177,7 @@ export class TelegraphLayer {
       let telegraph = this.#active.get(attack);
       if (!telegraph) {
         this.#active.set(attack, (telegraph = new Telegraph(attack.config as Shape)));
-        this.#parent.add(telegraph.mesh);
+        this.#parent.add(telegraph.root);
       }
       telegraph.update(attack, attack.phase === 'windup' ? positionOf(enemy) : attack.origin);
     }

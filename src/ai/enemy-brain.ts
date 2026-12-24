@@ -227,7 +227,7 @@ function chimesOf(enemy: Enemy, world: World, { pattern, count, radius, ring = 0
 }
 
 /** Ângulos, em radianos, de `count` coisas abertas em `spread` graus. Uma volta inteira não repete a ponta. */
-function fan(count: number, spread: number): number[] {
+export function fan(count: number, spread: number): number[] {
   if (count < 2) return [0];
   const gaps = spread >= 360 ? count : count - 1;
   return Array.from({ length: count }, (_, i) => ((i / gaps - 0.5) * spread * Math.PI) / 180);

@@ -27,6 +27,14 @@ const FOLIAGE = {
   dusk: { low: 0x173e55, high: 0x2f8088, light: 0x8fd6c0 },
   /** Já sem cor nenhuma: só luz. */
   silver: { low: 0x46518c, high: 0x95a6d6, light: 0xe9f2ff },
+  /** Neve pousada em cima de folhas que não caíram. */
+  frost: { low: 0x5a7fa8, high: 0xc3d9ea, light: 0xffffff },
+  rose: { low: 0x7a4a78, high: 0xd88aa8, light: 0xffd0d8 },
+  /** Fuligem de fundição. */
+  rust: { low: 0x3f2f48, high: 0x8a5348, light: 0xd89a68 },
+  /** Papel recortado, de feira. */
+  paper: { low: 0x6a4a8a, high: 0xe0b060, light: 0xfff0c0 },
+  sea: { low: 0x1a4a62, high: 0x3f96a0, light: 0xa6e6d6 },
 } satisfies Record<string, Foliage>;
 
 /** Triângulos soltos com normal e cor próprias. Fazer cada folha com `part` seria lento. */

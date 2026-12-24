@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Zonas</title>
+<style>body { margin: 0; background: #000; } canvas { display: block; width: 100vw; height: 100vh; }</style>
+<canvas></canvas>
+<script type="module">
+  // Banco de prova das zonas geradas: `show(receita, sala)` desenha a sala dada com o motor do jogo.
+  import { World } from '/src/world/world.ts';
+  import { configFor } from '/src/config/index.ts';
+  import { generate } from '/src/worldgen/generate.ts';
+  import { GameView } from '/src/rendering/game-view.ts';
+  const canvas = document.querySelector('canvas');
+  let view;
+  window.show = (recipe, room, { step = 0, zoom } = {}) => {
+    const zone = recipe.ground ? recipe : generate(recipe);
+    const world = new World(configFor(zone));
+    if (!view) { view = new GameView(canvas, world); view.qualityChoice = 'high'; view.resize(innerWidth, innerHeight, 1); } else view.attach(world);
+    const at = zone.ground.filter((c) => c.radius > 4.4).map(({ a, b }) => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }))[room] ?? zone.exit;
+    for (const e of world.enemies) e.config = { ...e.config, aggroRange: step ? e.config.aggroRange : 0 };
+    Object.assign(world.player.pos, at); Object.assign(world.player.prevPos, at);
+    view.camera.snapTo(at);
+    const none = { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: { x: at.x - 5, z: at.z - 5 } };
+    for (let i = 0; i < 20 + step; i++) { if (step) { world.player.health = 100; world.step(1 / 60, none); } if (i % 3 === 0 || i > 14 + step) view.render(1, 1 / 20, 1 / 20, null); }
+    window.world = world; window.view = view;
+    return { rooms: zone.ground.length, foes: world.enemies.length };
+  };
+</script>

@@ -66,8 +66,12 @@ export function enemyPose(enemy: Enemy): CharacterPose {
   const move = { ...movement(enemy.velocity, enemy.facing, enemy.config.chaseSpeed), phase: enemy.phase };
   const { attack } = enemy;
   if (attack) {
-    const { windup, recover, reach } = attack.config;
-    const tolling = attack.config.kind === 'chimes' ? attack.time / (attack.config.count * attack.config.every) : attack.travelled / reach;
+    const { config } = attack;
+    const { windup, recover, reach } = config;
+    const tolling =
+      config.kind === 'chimes' ? attack.time / (config.count * config.every)
+      : config.kind === 'shot' ? attack.time / Math.max(0.1, (config.volleys ?? 1) * (config.every ?? 0.3))
+      : attack.travelled / reach;
     const progress = {
       windup: attack.time / windup,
       strike: tolling,

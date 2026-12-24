@@ -153,6 +153,7 @@
 .label.hurt span { font-size: 32px; color: #ff9c86; }
 .label.good span { color: var(--brass-light); }
 .label.perfect span { font-size: 30px; color: #cfeaff; }
+.label.count span { font-size: 62px; color: #ffe9a8; animation-name: pop; }
 .label.mana span { color: #a5dcff; }
 .label.alert span { font-size: 46px; color: #ff8a4f; animation-name: pop; }
 @keyframes rise {

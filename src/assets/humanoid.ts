@@ -45,6 +45,10 @@ export abstract class HumanoidRig implements CharacterRig {
     this.model.material.toon.uChill.value = amount;
   }
 
+  tint(color: string): void {
+    this.model.material.color.set(color);
+  }
+
   update(pose: CharacterPose, dt: number, glowDt = dt): void {
     this.time += dt;
     this.#flash.update(glowDt);

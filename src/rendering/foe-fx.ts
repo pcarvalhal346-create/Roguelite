@@ -69,11 +69,30 @@ export class FoeFx {
       this.#fx.wave(boss, 13, HOT, RED, 0.8);
       this.#fx.ripple(boss, 2, 14, 0.04, 0.8);
     });
-    for (const { pos } of risen) this.#raise(pos, time);
+    for (const { pos } of risen) this.rise(pos, time);
+  }
+
+  /** Um guardião fez o que Lucius faz: voltou ao sítio onde estava. */
+  rewound(from: Vec2, to: Vec2, radius: number): void {
+    const { particles } = this.#fx;
+    this.#fx.streak(to, from, 1.2, { core: HOT, edge: RED, thread: EMBER, width: 1.3, force: 1 }, 0.5);
+    this.#fx.wave(from, 3, EMBER, RED, 0.4, { inward: true });
+    for (const [i, size] of [1, 0.7, 0.4].entries()) this.#fx.sigil(to, { radius: radius * size, life: 0.9, height: 0.13 + i * 0.03, rim: HOT, core: EMBER, draw: 0.1, fade: 0.5, spin: -(9 - i * 2) });
+    this.#fx.ripple(to, 1.2, radius * 2, 0.04, 0.6);
+    this.#fx.light(to, 1.8, EMBER, 8, 12, 0.6);
+    particles.emit({ at: at3(to, 1.4), shape: 'shard', count: 50, color: HOT, fade: RED, force: 1.4, size: [0.1, 0.24], life: [0.4, 0.9], gather: [1, 6], flat: 0.5, swirl: -3 });
+  }
+
+  /** Mais um segundo ao lado dele, sem lhe tocar. Aqui não há perigo: a luz é a de Lucius. */
+  second(at: Vec2, count: number, of: number): void {
+    const { gold, goldBright, time } = PALETTE;
+    this.#fx.sigil(at, { radius: 1.6 + count * 0.7, life: 1.6, rim: goldBright, core: time, draw: 0.3, fade: 0.5, spin: 1.4, pool: 0.5 });
+    this.#fx.wave(at, 4 + count * 2, goldBright, gold, 0.9, { force: 0.5 + (0.5 * count) / of });
+    this.#fx.light(at, 2, gold, 5 + count * 2, 12, 1);
   }
 
   /** Um caído volta: a poeira junta-se até fazer corpo. */
-  #raise(at: Vec2, time: number): void {
+  rise(at: Vec2, time: number): void {
     this.#fx.sigil(at, { radius: 1.6, life: time, rim: RED, core: EMBER, draw: 0.4, fade: 0.15, spin: -5, pool: 0.6, force: 0.8 });
     this.#fx.particles.emit({ at: at3(at, 1), shape: 'shard', count: 40, color: EMBER, fade: RED, force: 1.2, size: [0.08, 0.2], life: [0.5, 0.9], gather: [0.6, 3.2], flat: 0.6, swirl: 2.4, delay: [0, time * 0.75] });
   }
