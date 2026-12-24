@@ -28,6 +28,7 @@ A história inteira, com o fim, está em [`docs/HISTORIA.md`](docs/HISTORIA.md).
 | Mecânica | O que quer dizer |
 |---|---|
 | O holograma três segundos atrás, com a mão aberta | Alguém que ele se esqueceu de levar |
+| O fio que o liga ao holograma | O que ainda o prende àquela noite |
 | O Rewind | O que ele fez vezes demais naquela noite |
 | *Count to four* | O segundo que ele nunca deixou passar |
 | A mão fria | A parte dele que nunca largou |
@@ -83,7 +84,7 @@ Pilares:
 | Time Skip | Espaço | A esquiva: um teletransporte curto, que passa por flechas, muros e vãos |
 | Borrowed Time | Q | Marca todos os inimigos de uma área. Parte do dano que sofrem fica guardada no relógio por cima deles e cai de uma vez no fim do prazo. Quem ficar abaixo do limiar de vida morre aí |
 | Stasis | W | Área que para tudo no tempo durante três segundos, guardiões incluídos. O prazo do Borrowed Time também para |
-| Rewind | E | Repõe a posição e a vida de há três segundos; não repõe mana, itens nem cooldowns |
+| Rewind | E | Repõe a posição e a vida de há três segundos; não repõe mana, itens nem cooldowns. Um fio liga Lucius ao holograma pelo caminho que ele fez, azul nele e dourado lá atrás, com uma marca por segundo |
 | Time Collapse | R | Explosão temporal com dano em área |
 
 Todas são configuráveis por dados, sem tocar na lógica principal.

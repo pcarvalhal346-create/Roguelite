@@ -4,6 +4,7 @@ import { hologramMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { clamp, damp, distance, type Vec2, vec } from '../core/math.ts';
 import { Sigil } from './vfx/sigil.ts';
+import { type Knot, Thread } from './vfx/thread.ts';
 
 const SAMPLE_INTERVAL = 1 / 30;
 /** Em cima de Lucius o holograma quase não se vê, para não o tapar. */
@@ -50,6 +51,8 @@ export class EchoTrail {
   readonly #mark = new Sigil().dress({ rim: PALETTE.gold, core: PALETTE.time, force: 0.7, spin: -0.9, pool: 0.5 });
   readonly #reach = new Sigil().dress({ rim: PALETTE.time, core: PALETTE.violet, force: 0.34, spin: -0.35, pool: 0.12 });
   readonly #ticks = new InstancedMesh(tickGeometry(), new MeshBasicMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), TICKS);
+  /** O que o liga a Lucius, pelo caminho que ele fez. */
+  readonly #thread: Thread;
   readonly #radius: number;
   /** Num retrato de Lucius o passado só tapava a vista. */
   hidden = false;
@@ -67,7 +70,8 @@ export class EchoTrail {
     this.#mark.mesh.scale.setScalar(0.95);
     this.#ticks.frustumCulled = false;
     this.#ticks.renderOrder = 2;
-    parent.add(this.#ghost.mesh, this.#mark.mesh, this.#reach.mesh, this.#ticks);
+    this.#thread = new Thread(Math.ceil(seconds / SAMPLE_INTERVAL) + 4, seconds);
+    parent.add(this.#ghost.mesh, this.#mark.mesh, this.#reach.mesh, this.#ticks, this.#thread.mesh);
   }
 
   /** `at` é a posição do eco na simulação, ou `null` se o Rewind não está pronto. */
@@ -78,7 +82,7 @@ export class EchoTrail {
     this.#shown += (wanted - this.#shown) * damp(wanted ? 7 : 16, dt);
     this.#armed += ((armed && able ? 1 : 0) - this.#armed) * damp(9, dt);
     const visible = !this.hidden && this.#shown > 0.01 && past !== undefined;
-    for (const mesh of [this.#ghost.mesh, this.#mark.mesh, this.#reach.mesh, this.#ticks]) mesh.visible = visible;
+    for (const mesh of [this.#ghost.mesh, this.#mark.mesh, this.#reach.mesh, this.#ticks, this.#thread.mesh]) mesh.visible = visible;
     if (!visible) return;
     const { uTime, uShown, uAble } = this.#hologram.uniforms;
     uTime.value = this.#time;
@@ -93,6 +97,10 @@ export class EchoTrail {
       this.#reach.mesh.position.set(at.x, 0.11, at.z);
     }
     this.#layTicks(uAble.value);
+    // Da mais recente para a mais antiga, a sair do sítio onde Lucius se vê agora.
+    const knots: Knot[] = [{ at: player, age: 0 }];
+    for (let i = this.#samples.length - 1; i >= 0; i--) knots.push({ at: placeOf(this.#samples[i]!), age: this.#time - this.#samples[i]!.time });
+    this.#thread.lay(knots, this.#time, this.#shown, uAble.value);
   }
 
   /** As marcas ficam onde ele passou; o holograma vai-as apagando ao passar por elas. */
@@ -136,6 +144,7 @@ export class EchoTrail {
 
   dispose(): void {
     this.#ghost.dispose();
+    this.#thread.dispose();
     this.#hologram.material.dispose();
     this.#mark.dispose();
     this.#reach.dispose();

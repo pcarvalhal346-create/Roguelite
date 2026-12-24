@@ -93,6 +93,7 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Esquivar no último instante abranda o mundo meio segundo e devolve mana | Premeia arriscar em vez de fugir cedo |
 | O Rewind entrou antes das outras habilidades, com um eco visível | É a habilidade que melhor conta quem Lucius é, e o eco torna-a previsível |
 | O Rewind não devolve mana | Senão pagava-se a si próprio |
+| Um fio liga Lucius ao holograma pelo caminho que ele fez (`src/rendering/vfx/thread.ts`) | Vê-se por onde se volta, e os traços de segundo em segundo ensinam os três segundos sem uma palavra |
 | O arqueiro foi o segundo inimigo | Acaba com o conforto de lutar sempre à distância |
 | Com o último guarda desaparecem as flechas em voo | Ninguém morre depois de ganhar |
 | Todo o som é sintetizado | Zero ficheiros para carregar, e cada aviso dura exatamente o que o ataque dura |
@@ -146,7 +147,7 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Contar outra vez usa outra gravação, com as mesmas pessoas e o mesmo Lucius | Ninguém perde a cidade que levou a história inteira a levantar |
 | O diário só lê (`src/memoir.ts`, `src/honors.ts`) | Os feitos medem-se do que já está na gravação; nada precisa de se lembrar de os contar |
 | As gravações têm versão e passos de migração (`STEPS` em `src/progress.ts`) | Uma gravação antiga abre sempre; antes de a mudar guarda-se uma cópia |
-| Se o browser não deixar guardar, joga-se em memória e avisa-se | Numa janela privada também se pode jogar |
+| Se o browser não deixar guardar, a gravação vale só para essa visita (`src/core/storage.ts`) | Dentro de outra página, ou numa janela privada, também se pode jogar |
 
 ### O que foi pedido e onde está
 
@@ -163,7 +164,7 @@ O pedido *Ecos do Abismo* dava nomes de sistemas. Aproveitou-se o que servia ao 
 | Novo Jogo+ | Tell It Again | `campaign/telling.ts` |
 | Desafios do dia e da semana | The Calendar | `campaign/calendar.ts` |
 | Coleções, bestiário, feitos, títulos | The Journal | `memoir.ts`, `honors.ts`, `ui/folio/journal.ts` |
-| Configuração central e proteção contra azar | Tudo em `src/data/`; as lendárias ficam mais prováveis a cada noite sem uma (`prize`) | `data/hours.json` |
+| Configuração central e proteção contra azar | Tudo em `src/data/`; à quarta noite seguida sem uma lendária, há uma (`prize.sure`) | `data/hours.json` |
 | Persistência com versão | `VERSION` e `STEPS` | `progress.ts` |
 
 Ficaram de fora consumíveis, criaturas invocadas, gemas e combinações de equipamento guardadas.
@@ -181,7 +182,7 @@ Problemas que estes testes apanharam e que agora têm teste próprio: guardas pr
 - **Nunca foi jogado por pessoas do princípio ao fim.** As durações e o equilíbrio vêm de jogadores simulados.
 - **O desempenho só foi medido com desenho por software**, sem placa gráfica, e nunca num telemóvel a sério. A qualidade baixa sozinha quando os fotogramas demoram.
 - **O som foi verificado por medição** (níveis, cortes, vozes ao mesmo tempo) e não de ouvido.
-- Em noites muito fundas (20) um jogador simulado competente cai quase sempre; é de propósito, mas o ponto certo só se acerta com gente a jogar.
+- Nas noites mais fundas (20) um jogador simulado competente cai cerca de metade das vezes, e *Hold the Square* continua a ser o género mais fácil. O ponto certo só se acerta com gente a jogar.
 - A gravação vive no browser. Limpar os dados do site apaga-a, e não há cópia noutro lado.
 
 ## Fases originais
