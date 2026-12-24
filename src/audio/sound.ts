@@ -170,8 +170,8 @@ export class Sound {
         if (strike) this.#gesture(enemy, strike, { duration });
       }),
       events.on('enemyStunned', ({ enemy }) => this.#gesture(enemy, 'crash')),
-      events.on('enemyHurt', ({ enemy }) => {
-        this.#play('hit', this.#at(enemy.pos));
+      events.on('enemyHurt', ({ enemy, critical }) => {
+        this.#play('hit', { ...this.#at(enemy.pos), ...(critical ? { pitch: 1.45 } : {}) });
         this.#play('impact', { ...this.#at(enemy.pos), clip: CAST[enemy.config.model]?.hit });
       }),
       events.on('enemyDied', ({ enemy }) => this.#gesture(enemy, 'death', { clip: CAST[enemy.config.model]?.death })),

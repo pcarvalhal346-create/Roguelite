@@ -445,6 +445,15 @@ export class GameView {
     post.grey += (grey - post.grey) * damp(stopped || this.#world.player.alive ? MOOD_SPEED.stop : MOOD_SPEED.grey, dt);
   }
 
+  /** O que se achou voa para Lucius. A luz diz se é coisa rara: `rarity` é -1 quando são só materiais. */
+  gain(at: Vec2, rarity: number): void {
+    this.#magic.loot(at, rarity);
+  }
+
+  grow(): void {
+    this.#magic.grow();
+  }
+
   /** Passa as ondas do mundo para o ecrã, com a câmara que está a filmar. */
   #bend(): void {
     const camera = this.camera.active;
@@ -574,8 +583,14 @@ export class GameView {
       magic.due(enemy.pos, enemy.config.height, hits, taken, enemy.config.boss !== undefined);
       this.camera.shake(taken || hits > 5 ? shake.collapse : shake.stun);
     });
-    events.on('enemyHurt', ({ enemy, dir }) => {
-      this.#enemies.get(enemy)?.rig.flash(0xffffff);
+    events.on('enemyHurt', ({ enemy, dir, critical }) => {
+      const struck = this.#enemies.get(enemy);
+      struck?.rig.flash(0xffffff);
+      struck?.jolt(dir, (critical ? 1.5 : 1) * (enemy.config.boss ? 0.3 : 1));
+      if (critical) {
+        magic.critical(enemy.pos, enemy.config.height, dir);
+        this.camera.shake(shake.kill);
+      }
       if (enemy.pace === 0 && enemy.alive) magic.hang(enemy.pos, enemy.config.height, dir);
     });
     events.on('enemyStrike', ({ enemy, attack }) => {
@@ -643,6 +658,7 @@ export class GameView {
     events.on('enemyDied', ({ enemy }) => {
       if (enemy.config.boss) {
         this.camera.shake(shake.collapse);
+        this.camera.lean(0.14, 1.5);
         this.#foes.fall(enemy.pos);
         return;
       }

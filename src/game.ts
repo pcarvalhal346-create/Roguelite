@@ -1,7 +1,7 @@
 import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
 import { ALL_BIRDS, birdText, chapters, evenfall, handAt, oathOf, type Place, placeOf, residents, story, twisted, visit } from './campaign/atlas.ts';
-import { baseLucius, configFor, gameConfig, type SkillId, type Whisper } from './config/index.ts';
+import { baseLucius, configFor, gameConfig, type SkillId, TRIALS, type Whisper } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
@@ -9,6 +9,7 @@ import { forfeit, type Hero, newHaul, outfitOf, pocket } from './hero/hero.ts';
 import { Journey, type Spoils } from './hero/journey.ts';
 import view from './data/view.json' with { type: 'json' };
 import type { EffectName } from './audio/mixer.ts';
+import type { Enemy } from './entities/enemy.ts';
 import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
 import { bestTime, chaptersDone, complete, isOpen, loadProgress, newProgress, nextPlace, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
@@ -62,6 +63,12 @@ export class Game {
   #mode: Mode = 'title';
   /** Paragem curta nos impactos fortes. */
   #freeze = 0;
+  /** O último golpe de um combate vê-se devagar. */
+  #slow = { left: 0, time: 1, pace: 1 };
+  /** Quantos caíram desde que este combate começou. */
+  #felled = 0;
+  /** Uma cena à espera de que se veja o guardião cair. */
+  #soon: { left: number; run: () => void } | null = null;
   #endDelay = 0;
   #resized = true;
   /** Cutscenes já vistas desde o título: repetir uma tentativa não repete a história. */
@@ -151,11 +158,12 @@ export class Game {
       if (this.#folio.open && this.#folio.page === page) this.#closeFolio();
       else if (this.#folio.open || this.#mode === 'playing') this.#openFolio(page);
     });
-    this.#settings.onChange(({ sound, music, effects, quality, shake, damageNumbers }) => {
+    this.#settings.onChange(({ difficulty, sound, music, effects, quality, shake, damageNumbers }) => {
       this.#sound.configure(!sound, music / VOLUME_STEPS, effects / VOLUME_STEPS);
       this.view.qualityChoice = quality;
       this.view.camera.shakeScale = SHAKE_AMOUNT[shake];
       this.#labels.showDamage = damageNumbers;
+      this.world.trial = TRIALS[difficulty];
     });
     this.#enterTitle();
   }
@@ -223,13 +231,15 @@ export class Game {
     // O que se juntou num sítio leva-se para o seguinte; quem cai começa de mão vazia.
     const charge = this.world.phase === 'lost' ? 0 : this.world.player.cold.charge;
     this.world = new World({ ...configFor(rebuilt(zone, hero.works), hero), rules, found: birds, ...(hand ? { hand } : {}) }, recalled, trail);
+    this.world.trial = TRIALS[this.#settings.data.difficulty];
     // A primeira vez já vem cheia: acabou de a aceitar.
     const fresh = hand === 'cold' && !handAt(this.#progress.story - 1);
     if (hand) this.world.player.cold.charge = fresh ? 1 : charge;
     this.view.warm = hand === 'warm';
     this.view.attach(this.world);
     this.#attach();
-    this.#freeze = 0;
+    this.#freeze = this.#felled = this.#slow.left = 0;
+    this.#soon = null;
     this.#veil();
     this.#screens.close();
     const { story, name, objective, chapter } = this.world.zone;
@@ -317,8 +327,26 @@ export class Game {
     return lost;
   }
 
+  /** O fim de um combate: com vários, o último cai devagar; um guardião, mais ainda. */
+  #linger({ config, group }: Enemy): void {
+    const { slowMotion } = view;
+    this.#felled++;
+    if (config.boss) this.#slowDown(slowMotion.boss);
+    if (this.world.inCombat || this.world.waiting.some((spawn) => spawn.group === group)) return;
+    if (!config.boss && this.#felled >= slowMotion.group.kills) {
+      this.#slowDown(slowMotion.group);
+      this.view.camera.lean(0.06, 0.9);
+    }
+    this.#felled = 0;
+  }
+
+  #slowDown({ pace, time }: { pace: number; time: number }): void {
+    this.#slow = { left: time, time, pace };
+  }
+
   /** Mostra uma cutscene, se houver e ainda não se viu, e só depois segue o jogo. */
   #tell(name: string | undefined, then: () => void): void {
+    this.#soon = null;
     this.#afterStory = then;
     if (!name || this.#told.has(name)) {
       this.#setMode('playing');
@@ -478,7 +506,10 @@ export class Game {
     const { story, memories, turn } = this.world.zone;
     const recalled = (id: SkillId) => () => this.#hud.announce(this.world.player.abilities[id].name, skillHint(id, this.#host.classList.contains('touch')), 'You remember');
     const freeze = (seconds: number) => () => (this.#freeze = Math.max(this.#freeze, seconds));
-    events.on('enemyDied', freeze(view.hitStop.kill));
+    events.on('enemyDied', ({ enemy }) => {
+      freeze(view.hitStop.kill)();
+      this.#linger(enemy);
+    });
     events.on('playerHurt', freeze(view.hitStop.hurt));
     events.on('enemyStunned', freeze(view.hitStop.stun));
     events.on('collapseBurst', freeze(view.hitStop.collapse));
@@ -499,7 +530,12 @@ export class Game {
       this.#hud.paper(text, total - left, total, name);
     });
     events.on('timeRanOut', () => this.#end(DEFEAT_DELAY));
-    events.on('zoneCleared', () => this.#place.whose ? this.#hud.announce('That’s Everything', 'Take it home.') : this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.')));
+    events.on('zoneCleared', () => {
+      const run = () => this.#place.whose ? this.#hud.announce('That’s Everything', 'Take it home.') : this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.'));
+      // Primeiro vê-se o guardião cair.
+      if (this.world.boss && !this.world.boss.alive) this.#soon = { left: view.slowMotion.scene, run };
+      else run();
+    });
     events.on('birdFound', ({ bird }) => {
       this.#progress.birds = ALL_BIRDS.filter((id) => id === bird.id || this.#progress.birds.includes(id));
       this.#save();
@@ -551,6 +587,7 @@ export class Game {
       const best = Math.max(-1, ...find.items.map(({ rarity }) => rarity));
       if (best >= 0) this.#hud.fresh = true;
       this.#sound.cue(best >= 2 ? 'relic' : 'loot');
+      this.view.gain(find.at, best);
       this.#save();
     };
     journey.onLevel = (levels) => {
@@ -571,6 +608,7 @@ export class Game {
     if (this.#grown === 0 || this.#mode !== 'playing' || this.world.inCombat) return;
     this.#hud.announce(`Level ${this.hero.level}`, this.#grown === 1 ? 'One more point for the Weave.' : `${this.#grown} more points for the Weave.`, 'Time moves forward');
     this.#sound.cue('levelUp');
+    this.view.grow();
     this.#grown = 0;
   }
 
@@ -581,6 +619,10 @@ export class Game {
       return;
     }
     if (this.#mode === 'playing') {
+      if (this.#soon && (this.#soon.left -= dt) <= 0) {
+        this.#soon.run();
+        return;
+      }
       const destination = this.#controls.clickedGround(this.view.camera);
       if (destination) this.view.markDestination(destination);
       this.world.step(dt, this.#controls.read(this.view.camera, this.world, dt));
@@ -617,7 +659,11 @@ export class Game {
       this.#resized = false;
     }
     const playing = this.#mode === 'playing';
-    const dt = this.#mode === 'paused' ? 0 : frameDt;
+    const slow = this.#slow;
+    slow.left = Math.max(0, slow.left - frameDt);
+    // Volta ao passo normal aos poucos.
+    this.#loop.pace = playing ? 1 - (1 - slow.pace) * Math.min(1, (slow.left / slow.time) * 2) : 1;
+    const dt = this.#mode === 'paused' ? 0 : frameDt * this.#loop.pace;
     this.view.render(alpha, dt, frameDt, playing ? this.#controls.aim(this.view.camera, this.world) : null, this.#mode === 'paused');
     if (this.#mode === 'story') {
       this.#cinema.update();

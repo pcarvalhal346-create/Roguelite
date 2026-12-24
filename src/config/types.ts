@@ -118,6 +118,17 @@ export interface FinishConfig {
   stun: number;
 }
 
+/** O que a dificuldade muda: só os inimigos. A história, o saque e o fim são os mesmos para todos. */
+export interface Trial {
+  name: string;
+  /** Quanto dói o que acerta em Lucius. */
+  damage: number;
+  /** Quantos a mais, ou a menos, atacam ao mesmo tempo. */
+  crowd: number;
+  /** A que ritmo voltam a atacar. */
+  haste: number;
+}
+
 /** Habilidades que Lucius vai recordando pela campanha. */
 export type SkillId = 'debt' | 'stasis' | 'collapse';
 

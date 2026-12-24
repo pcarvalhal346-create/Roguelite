@@ -25,7 +25,12 @@ async function menus(): Promise<void> {
   // Só com o teclado: definições, tremor desligado, voltar, continuar.
   for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(key);
   const shake = page.getByRole('spinbutton', { name: 'Camera Shake' });
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  const difficulty = page.getByRole('spinbutton', { name: 'Difficulty' });
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await difficulty.getAttribute('aria-valuetext'), 'Merciless');
+  assert.equal(await page.evaluate(() => (window as any).lucius.world.trial.name), 'Merciless', 'a dificuldade muda a meio do jogo');
+  await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowLeft');
   assert.equal(await shake.getAttribute('aria-valuetext'), 'Off');
   assert.equal(await page.evaluate(() => (window as any).lucius.view.camera.shakeScale), 0, 'a definição chega à câmara');

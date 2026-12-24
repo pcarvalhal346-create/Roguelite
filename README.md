@@ -19,7 +19,8 @@ RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, 
 - **Campanha** em oito capítulos e um prólogo, com 100 paragens de história, sete masmorras e oito guardiões.
 - **Masmorras** debaixo de terra, em andares: paredes de rocha, escuridão, lanternas e cristais, eco e pingos de água. Cada uma tem as suas cores e o que lá nasce, e continua a descer depois do que a história pede.
 - **Desvios:** nove sítios fora da história, cada um com um guardião e uma peça lendária.
-- **Lucius:** ataque em cadência, esquiva perfeita, Time Shift, Stasis, Time Collapse, e um Rewind com um holograma que o segue três segundos atrás.
+- **Lucius:** ataque em cadência, Time Skip (que é a esquiva), Borrowed Time, Stasis, Time Collapse, e um Rewind com um holograma que o segue três segundos atrás.
+- **Três dificuldades**, que se trocam a qualquer momento nas definições. Só mudam os inimigos: a história e o final são os mesmos.
 - **A mão fria:** a partir do fim do capítulo V, uma transformação que muda o corpo, as habilidades e as cores do mundo, e que tem um preço.
 - **Progressão:** 40 níveis, uma rede de 66 nós com três classes, quatro armas, oito tiers, cinco raridades, recolha e fabrico.
 - **Evenfall:** uma cidade que volta casa a casa, com 32 promessas aos residentes e 24 obras para a reconstruir.
@@ -38,11 +39,12 @@ npm run dev        # abre o endereço indicado, normalmente http://localhost:517
 |---|---|---|
 | Botão direito | Polegar à esquerda e arrastar | Mover |
 | Botão esquerdo | Botão de ataque (arrastar para mirar) | Atacar; manter premido repete |
-| Espaço | Botão de esquiva | Esquivar; gasta mana. No último instante, abranda o mundo |
+| Espaço | Botão do Time Skip | Saltar no tempo para fugir; gasta mana. No último instante, abranda o mundo |
 | E | Botão de Rewind | Voltar ao lugar e à vida de há três segundos |
-| Q · W · R | Um botão por habilidade | Time Shift, Stasis e Time Collapse, à medida que se recordam |
+| Q · W · R | Um botão por habilidade | Borrowed Time, Stasis e Time Collapse, à medida que se recordam |
 | T | Botão da mão | Dar a mão, e largá-la (do capítulo VI em diante) |
 | I · C · O · N · B | Botão da bolsa | Caderno: equipamento, rede, oficina, mapa e cidade |
+| F | Botão ao pé da arca | Abrir a arca que está à mão |
 | F · G | Botões na conversa | Em Evenfall: ver o que oferecem, ouvir o que pedem |
 | Esc | Botão de pausa | Pausa; numa cutscene, saltar |
 | M | — | Ligar e desligar o som |
@@ -63,7 +65,7 @@ Medido com jogadores simulados que jogam a campanha do princípio ao fim (`npm r
 | `npm test` | Testes unitários (Node, sem browser) |
 | `npm run balance` | Seis perfis de jogador simulado jogam a zona e sai uma tabela de equilíbrio |
 | `npm run journey -- competente 1 --amostra=6` | Um perfil joga a campanha e sai o tempo, as mortes e os níveis por capítulo |
-| `npm run test:e2e` | Joga a build num Chromium verdadeiro. `menus`, `cenas`, `sons`, `partida` ou `toque` corre só esse grupo. Precisa do Playwright (ver `tests/e2e/play.ts`) |
+| `npm run test:e2e` | Joga a build num Chromium verdadeiro. `menus`, `cenas`, `quieto`, `sons`, `partida` ou `toque` corre só esse grupo. Precisa do Playwright (ver `tests/e2e/play.ts`) |
 
 ## Afinar o jogo
 
@@ -72,6 +74,7 @@ Os números e os textos estão em `src/data/` e não obrigam a mexer em código:
 | Ficheiro | Conteúdo |
 |---|---|
 | `player.json` · `abilities.json` | Lucius, a mão fria e as habilidades |
+| `difficulty.json` | Quanto dói, quantos atacam e a que ritmo, em cada dificuldade |
 | `enemies.json` | Atributos e ataques dos 25 inimigos e 17 guardiões |
 | `campaign.json` · `zones/*.json` | Capítulos, paragens, desvios e as zonas feitas à mão |
 | `hero.json` · `weave.json` · `items.json` | Níveis, rede e equipamento |

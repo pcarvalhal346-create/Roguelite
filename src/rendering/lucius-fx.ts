@@ -13,6 +13,8 @@ const TONES: Record<Guise, Tones> = {
   warm: [0xe9e6ff, 0xfffdf6, 0xc4adff, 0xfff0b8, 0xfffaea],
 };
 let [BLUE, WHITE, VIOLET, GOLD, PALE_GOLD] = OWN;
+/** A luz de cada raridade, da comum à lendária. */
+const RARITY_LIGHT = [0xd8d2e8, 0x8fe6a0, 0x7cbcff, 0xc79bff, PALETTE.goldBright] as const;
 /** Altura do peito, de onde sai a magia. */
 export const CHEST = 1.05;
 
@@ -321,6 +323,41 @@ export class LuciusFx {
     particles.emit({ at: at3(at, 1), shape: 'shard', count: 20, color: VIOLET, fade: BLUE, force: 1.5, size: [0.08, 0.2], grow: 0.3, life: [0.7, 1.5], radius: 0.6, speed: [0.4, 1.8], gravity: -4.2, swirl: 3 });
     particles.emit({ at: at3(at, 1), shape: 'smoke', count: 5, color: VIOLET, force: 0.6, size: [0.7, 1.2], grow: 1.6, life: [0.6, 1], radius: 0.5, speed: [0.3, 0.9], gravity: -1.4 });
     particles.emit({ at: at3(at, 1.1), shape: 'spark', count: 12, color: WHITE, fade: VIOLET, force: 1.5, size: [0.09, 0.15], life: [0.22, 0.45], speed: [5, 11], drag: 4 });
+  }
+
+  /** Um golpe que apanhou o sítio certo: uma estrela seca, e as faíscas saem do outro lado. */
+  critical(at: Vec2, height: number, dir: Vec2): void {
+    const { particles } = this.#fx;
+    const point = at3(at, height * 0.6);
+    this.#fx.flash(at, height * 0.6, PALE_GOLD, 1.5, 0.13);
+    this.#fx.ripple(at, height * 0.5, 2.2, 0.014, 0.3);
+    particles.emit({ at: point, shape: 'spark', count: 16, color: PALE_GOLD, fade: GOLD, force: 1.7, size: [0.1, 0.2], life: [0.2, 0.42], speed: [7, 16], dir: flatDir(dir, 0.25), spread: 0.55, drag: 4.5 });
+  }
+
+  /** Saque: uma luz da cor da peça levanta-se de onde estava e vem ter com ele. Materiais são só poeira. */
+  loot(at: Vec2, rarity: number): void {
+    const { particles } = this.#fx;
+    const color = RARITY_LIGHT[Math.max(0, rarity)]!;
+    const precious = rarity >= 2;
+    for (let i = 0; i < (rarity < 0 ? 1 : 1 + rarity); i++) {
+      this.#fx.during(0.12 + i * 0.09, () => {}, () => this.#fx.streak(add(at, scale(fromAngle(Math.random() * 7), 0.4)), this.#where, CHEST * (0.8 + Math.random() * 0.4), { core: WHITE, edge: color, thread: color, width: rarity < 0 ? 0.16 : 0.3, force: 0.9 }, 0.42));
+    }
+    if (rarity < 0) return;
+    this.#fx.light(at, 1.4, color, precious ? 9 : 4, precious ? 8 : 5, 0.7);
+    particles.emit({ at: at3(at, 0.4), shape: 'star', count: precious ? 12 : 5, color: WHITE, fade: color, force: 1.5, size: [0.12, 0.26], life: [0.4, 0.8], speed: [1, 3.5], drag: 2.5, gravity: -2 });
+    if (!precious) return;
+    this.#fx.pillar(at, 0.4 + rarity * 0.08, 4 + rarity * 2, WHITE, color, 1.1, 0.8);
+    this.#fx.wave(at, 2.6 + rarity * 0.4, WHITE, color, 0.6);
+  }
+
+  /** Um nível a mais: o tempo sobe-lhe pelos pés. */
+  grow(): void {
+    const at = this.#where();
+    this.#fx.sigil(at, { radius: 2.3, life: 1.6, rim: PALE_GOLD, core: BLUE, draw: 0.2, fade: 0.55, from: 0.3, spin: 4, pool: 0.7, follow: this.#where });
+    this.#fx.pillar(at, 0.9, 9, WHITE, BLUE, 1.2, 0.75);
+    this.#fx.wave(at, 4.6, WHITE, PALE_GOLD, 0.8, { force: 0.8 });
+    this.#fx.light(at, 2, PALE_GOLD, 9, 11, 1.1);
+    this.#fx.particles.emit({ at: at3(at, 0.2), shape: 'shard', count: 34, color: PALE_GOLD, fade: BLUE, force: 1.5, size: [0.07, 0.18], grow: 0.3, life: [0.9, 1.8], radius: 1, speed: [0.4, 1.6], gravity: -5, swirl: 3.4 });
   }
 
   /** Uma memória volta: o estilhaço desfaz-se e entra-lhe no peito. */

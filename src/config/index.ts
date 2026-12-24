@@ -1,13 +1,18 @@
 import abilities from '../data/abilities.json' with { type: 'json' };
+import difficulty from '../data/difficulty.json' with { type: 'json' };
 import enemies from '../data/enemies.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import adro from '../data/zones/adro.json' with { type: 'json' };
 import bosque from '../data/zones/bosque.json' with { type: 'json' };
 import fratura from '../data/zones/fratura.json' with { type: 'json' };
 import { type Hero, newHero, outfitOf } from '../hero/hero.ts';
-import type { EnemyConfig, GameConfig, ZoneConfig } from './types.ts';
+import type { EnemyConfig, GameConfig, Trial, ZoneConfig } from './types.ts';
 
 export type * from './types.ts';
+
+/** As dificuldades, da mais branda para a mais dura. */
+export const TRIALS = difficulty satisfies Record<string, Trial>;
+export type Difficulty = keyof typeof TRIALS;
 
 const ATTACK_KINDS = ['cone', 'charge', 'shot', 'blink', 'chimes'];
 const SKILLS = ['debt', 'stasis', 'collapse'];

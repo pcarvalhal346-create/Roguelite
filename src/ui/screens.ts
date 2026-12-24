@@ -22,6 +22,7 @@ const TIPS = [
   'Out of combat, your health comes back on its own.',
   'Every third or fourth hit of a combo lands harder. Don’t stop halfway.',
   'If you fall, you start over from the last room you made quiet.',
+  'Stuck? Pick another difficulty in Settings. The story doesn’t change.',
   'Look past the side paths. Somebody small left something there.',
   'The best things in Evenfall aren’t on the road. Check the Atlas for places off it.'
 ];

@@ -110,6 +110,14 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | O outro corpo tem os mesmos ossos que Lucius (`src/assets/unbound.ts`) | Faz todos os gestos, ataques e cenas sem uma animação nova |
 | A cor sai no pós-processamento, menos onde é perigo | A transformação muda o mundo inteiro sem esconder um único aviso |
 | Cada frase da voz fria só se ouve uma vez por sessão | Repetida, deixava de meter medo |
+| A esquiva e o Time Shift passaram a ser uma só, o Time Skip | Pareciam iguais e faziam quase o mesmo. Uma fuga chega, e abriu lugar para outra habilidade |
+| Só o Borrowed Time guarda dano; a Stasis só para | Duas habilidades a guardar dano confundiam-se. Assim uma prepara a outra |
+| O prazo do Borrowed Time não anda dentro da Stasis | É o que faz da combinação uma escolha, e não duas teclas ao calhas |
+| Um guardião só é executado na segunda metade, e com muito menos vida | Ninguém deve perder a mudança de relógio nem o fim da luta |
+| As arcas são sólidas e abrem-se com uma tecla | Pedido do jogador; e abrir passa a ser um gesto, não um acaso |
+| Cantos fechados da grelha de caminhos tapam-se | Uma planta ou uma arca sólida deixava casas isoladas onde nenhum caminho chegava, e o clique para lá não andava |
+| A dificuldade são três números, em `difficulty.json` | Não mexe na vida dos inimigos nem no saque: um combate mais difícil não é um combate mais comprido |
+| O fim de um combate vê-se devagar, no `FixedLoop` | Abranda o relógio do jogo inteiro; a simulação dá os mesmos passos, só mais espaçados |
 | As masmorras usam o mesmo gerador, com `below: true` | Só muda o que se vê e se ouve: as regras e o equilíbrio já estavam medidos |
 | Paredes altas ao fundo e cortadas rente do lado da câmara | Vê-se que é uma caverna, e nunca se perde um inimigo atrás de uma pedra |
 | As lanternas ficam pintadas no mapa do chão; só a de Lucius é uma luz a sério | Podem ser quantas forem precisas sem pesar num telemóvel |

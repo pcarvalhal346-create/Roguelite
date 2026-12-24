@@ -10,11 +10,15 @@ export class CharacterView {
   position: Vec2 = vec();
   #facing: number;
   #feet: number;
+  /** Quanto o corpo cede a um golpe, para que lado do mundo, e a que velocidade. */
+  readonly #lean = vec();
+  readonly #leaning = vec();
 
   constructor(rig: CharacterRig, facing: number) {
     this.rig = rig;
     this.#facing = facing;
     this.#feet = this.#planted;
+    rig.root.rotation.order = 'YXZ';
   }
 
   get #planted(): number {
@@ -27,6 +31,12 @@ export class CharacterView {
     const landed = feet !== this.#feet;
     this.#feet = feet;
     return landed;
+  }
+
+  /** Um golpe que vem de trás de `dir` dobra-o para a frente, e ele endireita-se. */
+  jolt({ x, z }: Vec2, force: number): void {
+    this.#leaning.x += x * force * JOLT;
+    this.#leaning.z += z * force * JOLT;
   }
 
   /** Fora do ecrã não se desenha nem se anima. */
@@ -43,9 +53,24 @@ export class CharacterView {
     this.position = lerpVec(prev, pos, alpha);
     this.#facing = lerpAngle(this.#facing, facing, damp(turnRate, dt));
     this.rig.root.position.set(this.position.x, 0, this.position.z);
-    this.rig.root.rotation.y = this.#facing;
+    this.#sway(dt);
+  }
+
+  #sway(dt: number): void {
+    const [lean, going] = [this.#lean, this.#leaning];
+    for (const axis of ['x', 'z'] as const) {
+      going[axis] += (-lean[axis] * STIFF - going[axis] * DAMPED) * Math.min(dt, 0.03);
+      lean[axis] = clamp(lean[axis] + going[axis] * Math.min(dt, 0.03), -MAX_LEAN, MAX_LEAN);
+    }
+    const ahead = fromAngle(this.#facing);
+    this.rig.root.rotation.set(dot(lean, ahead), this.#facing, lean.x * -ahead.z + lean.z * ahead.x);
   }
 }
+
+/** Rapidez com que cede, e a mola que o endireita. */
+const JOLT = 5.2;
+const [STIFF, DAMPED] = [260, 21];
+const MAX_LEAN = 0.42;
 
 function movement(velocity: Vec2, facing: number, topSpeed: number): Pick<CharacterPose, 'speed' | 'forward'> {
   const speed = length(velocity);

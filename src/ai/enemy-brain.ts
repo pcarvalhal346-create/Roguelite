@@ -24,7 +24,7 @@ type Behaviour = (enemy: Enemy, world: World, dt: number) => void;
 /** Um passo da máquina de estados. Os números vêm todos de `enemies.json`. */
 export function thinkEnemy(enemy: Enemy, world: World, dt: number): void {
   enemy.stateTime += dt;
-  for (const [id, left] of enemy.cooldowns) enemy.cooldowns.set(id, Math.max(0, left - dt));
+  for (const [id, left] of enemy.cooldowns) enemy.cooldowns.set(id, Math.max(0, left - dt * world.trial.haste));
   behaviours[enemy.state](enemy, world, dt);
 }
 

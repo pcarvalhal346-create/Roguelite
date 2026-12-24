@@ -4,7 +4,8 @@ import { build, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 export const SHOTS = 'test-results';
-const PORT = 4199;
+/** Com `PORT` diferente podem correr dois grupos ao mesmo tempo. */
+const PORT = Number(process.env.PORT ?? 4199);
 
 const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'error' });
 const browser = await chromium.launch({

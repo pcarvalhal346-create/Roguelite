@@ -1,12 +1,12 @@
 /**
  * A campanha inteira jogada por jogadores simulados, com níveis, saque, grelha e oficina: `npm run journey [jogador] [semente]`.
- * `--amostra=3` joga uma em cada três etapas parecidas e estima as outras; `--a-direito` não explora; `--tudo` mostra cada sítio.
+ * `--amostra=3` joga uma em cada três etapas parecidas e estima as outras; `--a-direito` não explora; `--dificuldade=merciless` muda a dificuldade; `--tudo` mostra cada sítio.
  * Mede quanto tempo dura a jogar, quantas vezes se morre, e se o nível de Lucius acompanha o da história.
  * Cada fio joga dois capítulos e começa-os com um Lucius a par; se acabar o capítulo a par, as contas batem certo.
  */
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { handAt, story, visit } from '../../src/campaign/atlas.ts';
-import { configFor } from '../../src/config/index.ts';
+import { configFor, type Difficulty, TRIALS } from '../../src/config/index.ts';
 import { STEP } from '../../src/core/loop.ts';
 import { createRandom } from '../../src/core/random.ts';
 import { amount, type Hero } from '../../src/hero/hero.ts';
@@ -22,6 +22,7 @@ const RETRY = 4;
 /** Ao fim destas mortes seguidas, um jogador volta atrás para se fortalecer. */
 const STUCK = 5;
 const LIMIT = 1500;
+const trial = TRIALS[(process.argv.find((arg) => arg.startsWith('--dificuldade='))?.split('=')[1] ?? 'steady') as Difficulty];
 
 interface Stop { id: string; chapter: number; level: number; hero: number; seconds: number; deaths: number; detour: number; stuck: boolean; played: boolean; left: string }
 
@@ -39,6 +40,7 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
       const { zone, legend } = visit(place, floor, times, hero.level, at);
       let [seconds, deaths, recalled] = [0, 0, 0];
       let world = new World({ ...configFor(zone, hero), hand: handAt(at) });
+      world.trial = trial;
       for (;;) {
         const bot = patient(createBot({ ...SKILLS[skill]!, explores: !process.argv.includes('--a-direito') }, random));
         world.events.on('memoryFound', () => recalled++);
@@ -57,6 +59,7 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
         manage(hero, cls, random, family);
         if (deaths >= STUCK || t >= LIMIT) return { seconds, deaths, won: false };
         world = new World({ ...configFor(zone, hero), hand: handAt(at) }, recalled, world.trail);
+        world.trial = trial;
       }
       manage(hero, cls, random, family);
       return { seconds, deaths, won: true };
@@ -111,7 +114,7 @@ if (isMainThread) {
   const sample = Number(process.argv.find((arg) => arg.startsWith('--amostra='))?.split('=')[1] ?? 1);
   const shares = [[0, 1, 8], [2, 7], [3, 6], [4, 5]];
   const all = (await Promise.all(shares.map((chapters) => new Promise<Stop[]>((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { chapters, skill, seed, sample } });
+    const worker = new Worker(new URL(import.meta.url), { workerData: { chapters, skill, seed, sample }, argv: process.argv.slice(2) });
     worker.once('message', resolve);
     worker.once('error', reject);
   })))).flat().sort((a, b) => story.findIndex(({ id }) => id === a.id) - story.findIndex(({ id }) => id === b.id));

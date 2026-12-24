@@ -51,10 +51,11 @@ A história conta-se em cenas curtas feitas com o próprio jogo, com poucas pala
 |---|---|
 | Botão direito | Mover (clicar ou manter premido) |
 | Botão esquerdo | Ataque básico |
-| Espaço | Esquiva |
+| Espaço | Time Skip: a esquiva |
 | Q · W · E · R | Habilidades |
 | T | Dar a mão, e largá-la |
 | I · C · O · N · B | Caderno: equipamento, rede, oficina, mapa e cidade |
+| F | Abrir a arca que está à mão |
 | F · G | Falar com os residentes |
 | Esc | Pausa; numa cutscene, saltar |
 | M | Som |
@@ -77,12 +78,33 @@ Pilares:
 | Habilidade | Tecla | Efeito |
 |---|---|---|
 | Temporal Bolt | Botão esquerdo | Projétil de energia temporal |
-| Time Shift | Q | Teletransporte curto |
-| Stasis | W | Área que imobiliza inimigos; os bosses resistem |
+| Time Skip | Espaço | A esquiva: um teletransporte curto, que passa por flechas, muros e vãos |
+| Borrowed Time | Q | Marca todos os inimigos de uma área. Parte do dano que sofrem fica guardada no relógio por cima deles e cai de uma vez no fim do prazo. Quem ficar abaixo do limiar de vida morre aí |
+| Stasis | W | Área que para tudo no tempo durante três segundos, guardiões incluídos. O prazo do Borrowed Time também para |
 | Rewind | E | Repõe a posição e a vida de há três segundos; não repõe mana, itens nem cooldowns |
 | Time Collapse | R | Explosão temporal com dano em área |
 
 Todas são configuráveis por dados, sem tocar na lógica principal.
+
+O conjunto lê-se numa frase: Espaço foge, Q marca, W para, E volta atrás, R junta e rebenta. A combinação que o jogo ensina é Q, W, bater, e deixar o prazo acabar.
+
+### Dificuldade
+
+| | Dano em Lucius | Quantos atacam ao mesmo tempo | Ritmo dos ataques |
+|---|---|---|---|
+| Gentle | × 0,55 | menos um (nunca zero) | × 0,75 |
+| Steady | × 1 | o da zona | × 1 |
+| Merciless | × 2,2 | mais dois | × 2 |
+
+Medido em 19 sítios (guardiões e algumas etapas) com jogadores simulados:
+
+| | Principiante | Competente | Golpe mais forte |
+|---|---|---|---|
+| Gentle | nunca cai; no pior de cada quatro sítios fica com 48% da vida | nunca cai | 10% da vida |
+| Steady | nunca cai, mas fica por um fio | nunca cai; costuma descer aos 83% | 17% da vida |
+| Merciless | cai em 10 | cai em 1 | 42% da vida |
+
+Muda-se nas definições, mesmo a meio de um combate. **O final não depende dela:** esconder o fim de uma história sobre um pai e uma filha atrás de reflexos castigava quem quer é saber como acaba. O final mais completo é de quem encontra os 21 pássaros de papel, em qualquer dificuldade: ganha-se a procurar, que é o que a história pede.
 
 ### A mão fria
 

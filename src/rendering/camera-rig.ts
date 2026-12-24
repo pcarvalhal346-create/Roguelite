@@ -1,5 +1,5 @@
 import { type Camera, MathUtils, OrthographicCamera, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
-import { clamp, damp, length, scale, sub, type Vec2, vec } from '../core/math.ts';
+import { clamp, damp, length, scale, smoothstep, sub, type Vec2, vec } from '../core/math.ts';
 import view from '../data/view.json' with { type: 'json' };
 import type { CameraView } from '../story/script.ts';
 
@@ -31,6 +31,8 @@ export class CameraRig {
   readonly #plane = new Plane(UP.clone(), 0);
   #lookAhead = vec();
   #shake = 0;
+  /** Quanto se chegou agora, e em quanto tempo se afasta outra vez. */
+  #close = { by: 0, left: 0, span: 1 };
   #posing = false;
   #portrait: Portrait | null = null;
   readonly #film = new PerspectiveCamera();
@@ -143,6 +145,21 @@ export class CameraRig {
     this.#shake = Math.min(0.6, Math.max(this.#shake, amount * this.shakeScale));
   }
 
+  /** Chega-se um pouco, de repente, e afasta-se devagar: só nos golpes que acabam um combate. */
+  lean(by: number, span: number): void {
+    this.#close = { by: by * this.shakeScale, left: span, span };
+  }
+
+  #zoom(dt: number): void {
+    const close = this.#close;
+    if (close.left <= 0) return;
+    close.left = Math.max(0, close.left - dt);
+    const t = 1 - close.left / close.span;
+    // Chega depressa, fica um instante e volta.
+    this.camera.zoom = 1 + close.by * Math.min(1, t / 0.12) * (1 - smoothstep((t - 0.35) / 0.65));
+    this.camera.updateProjectionMatrix();
+  }
+
   update(target: Vec2, aim: Vec2 | null, dt: number): void {
     if (this.#posing) {
       this.#frameTitle(dt);
@@ -157,6 +174,7 @@ export class CameraRig {
       this.camera.updateMatrixWorld();
       return;
     }
+    this.#zoom(dt);
     const { follow, aimLookAhead, maxLookAhead } = view.camera;
     let wanted = vec();
     if (aim) {

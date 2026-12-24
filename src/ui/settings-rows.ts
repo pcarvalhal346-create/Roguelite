@@ -1,3 +1,4 @@
+import { type Difficulty, TRIALS } from '../config/index.ts';
 import type { QualityChoice } from '../rendering/quality.ts';
 import { type Settings, type SettingsData, type Shake, VOLUME_STEPS } from '../settings.ts';
 import { el } from './dom.ts';
@@ -12,6 +13,7 @@ export interface SettingRow extends Stop {
   step(direction: number): void;
 }
 
+const DIFFICULTY = (Object.keys(TRIALS) as Difficulty[]).map((id): [Difficulty, string] => [id, TRIALS[id].name]);
 const ON_OFF: [boolean, string][] = [[true, 'On'], [false, 'Off']];
 const QUALITY: [QualityChoice, string][] = [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']];
 const SHAKE: [Shake, string][] = [['full', 'Normal'], ['soft', 'Reduced'], ['off', 'Off']];
@@ -75,6 +77,7 @@ export function settingRows(settings: Settings, touch: boolean): SettingRow[] {
   const field = <K extends keyof SettingsData>(key: K) =>
     [() => settings.data[key], (value: SettingsData[K]) => settings.set(key, value)] as const;
   const rows = [
+    choice('Difficulty', 'How hard enemies hit, and how often. Change it any time: the story and its ending stay the same.', DIFFICULTY, ...field('difficulty')),
     choice('Sound', 'Turns all sound on or off.', ON_OFF, ...field('sound')),
     gradation('Music', 'Volume of the music and the wind.', ...field('music')),
     gradation('Effects', 'Volume of hits, warnings, and menus.', ...field('effects')),

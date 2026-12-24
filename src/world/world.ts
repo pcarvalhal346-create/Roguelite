@@ -2,7 +2,8 @@ import { thinkEnemy } from '../ai/enemy-brain.ts';
 import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, stepFields } from '../combat/skills.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, Capsule, ChestConfig, GameConfig, GatherConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Whisper, ZoneConfig } from '../config/index.ts';
+import { TRIALS } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, Capsule, ChestConfig, GameConfig, GatherConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
@@ -271,8 +272,12 @@ export class World {
     return this.enemies.reduce((n, e) => n + (e.alive && !e.optional ? 1 : 0), 0) + this.waiting.reduce((n, { optional }) => n + (optional ? 0 : 1), 0);
   }
 
+  /** A dificuldade. Pode mudar a meio de um combate. */
+  trial: Trial = TRIALS.steady;
+
   get maxAttackers(): number {
-    return this.zone.maxAttackers + this.rules.crowd;
+    const usual = this.zone.maxAttackers + this.rules.crowd;
+    return usual > 0 ? Math.max(1, usual + this.trial.crowd) : 0;
   }
 
   /** Uma sala ficou em paz: daqui para trás já não se repete nada. */
@@ -579,7 +584,7 @@ export class World {
     const { player } = this;
     if (!player.alive) return false;
     const { armor } = player.traits;
-    const softened = (amount * 100) / (100 + armor) * (player.shelterLeft > 0 ? PERK.shelter : 1) * (player.has('holdTheLine') && this.fields.some((f) => f.kind === 'stasis') ? PERK.holdTheLine : 1);
+    const softened = (amount * this.trial.damage * 100) / (100 + armor) * (player.shelterLeft > 0 ? PERK.shelter : 1) * (player.has('holdTheLine') && this.fields.some((f) => f.kind === 'stasis') ? PERK.holdTheLine : 1);
     // A armadura nunca chega a zero, e as contas fazem-se em números inteiros, como se veem.
     amount = Math.max(1, Math.round(softened));
     if (!player.hurt(amount, this)) {
@@ -707,6 +712,7 @@ export class World {
     // Quem o guardião trouxe de volta só existe enquanto ele existir.
     if (config.boss && !enemy.optional) {
       this.waiting = [];
+      for (const hazard of this.hazards) hazard.done = true;
       for (const other of this.enemies) if (other.alive) this.#kill(other);
     } else if (this.rules.again && !enemy.weakened && !enemy.spent) {
       this.waiting.push({ ...enemy.spawn, at: copy(vec(), enemy.pos), patrol: [], wave: (enemy.spawn.wave ?? 0) + 0.5, weakened: true });

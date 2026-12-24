@@ -1,9 +1,11 @@
 import { recall, remember } from './core/storage.ts';
+import { type Difficulty, TRIALS } from './config/index.ts';
 import { QUALITY_LEVELS, type QualityChoice } from './rendering/quality.ts';
 
 export type Shake = 'full' | 'soft' | 'off';
 
 export interface SettingsData {
+  difficulty: Difficulty;
   sound: boolean;
   /** Volumes de 0 a `VOLUME_STEPS`. */
   music: number;
@@ -16,10 +18,11 @@ export interface SettingsData {
 export const VOLUME_STEPS = 10;
 export const SHAKE_AMOUNT: Record<Shake, number> = { full: 1, soft: 0.4, off: 0 };
 
-const DEFAULTS: SettingsData = { sound: true, music: 8, effects: 8, quality: 'auto', shake: 'full', damageNumbers: true };
+const DEFAULTS: SettingsData = { difficulty: 'steady', sound: true, music: 8, effects: 8, quality: 'auto', shake: 'full', damageNumbers: true };
 
 const volume = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= VOLUME_STEPS;
 const VALID: { [K in keyof SettingsData]: (value: unknown) => boolean } = {
+  difficulty: (v) => typeof v === 'string' && Object.hasOwn(TRIALS, v),
   sound: (v) => typeof v === 'boolean',
   music: volume,
   effects: volume,
