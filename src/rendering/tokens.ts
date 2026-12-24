@@ -10,14 +10,16 @@ import { inTheAir } from './mist.ts';
 
 const METAL = { metal: 1, top: PALETTE.goldBright } as const;
 
-export function solid(pieces: BufferGeometry[], width = 0.026): { group: Group; waste: { dispose(): void }[] } {
-  const geometry = withOutlineNormals(merge(pieces));
+/** Uma peça com contorno. `drawn` é o que está desenhado nela, e que de perto ficava sujo com um contorno próprio. */
+export function solid(pieces: BufferGeometry[], width = 0.026, drawn: BufferGeometry[] = []): { group: Group; waste: { dispose(): void }[] } {
+  const shape = withOutlineNormals(merge(pieces));
+  const geometry = drawn.length ? merge([...pieces, ...drawn]) : shape;
   const [paint, line] = [inTheAir(toonMaterial({ rimStrength: 0.6 })), inTheAir(outlineMaterial(width))];
   const body = new Mesh(geometry, paint);
   body.castShadow = body.receiveShadow = true;
   const group = new Group();
-  group.add(body, new Mesh(geometry, line));
-  return { group, waste: [geometry, paint, line] };
+  group.add(body, new Mesh(shape, line));
+  return { group, waste: [geometry, shape, paint, line] };
 }
 
 /** Um sino de rua por tocar. Quem chega perto acorda quem o guarda; depois de o guardarem, balança de vez. */

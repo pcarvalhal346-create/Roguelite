@@ -120,14 +120,13 @@ const PROPS: Record<PropKind, () => ReturnType<typeof solid>> = {
   // Uma laje com riscos a contar: quatro e um atravessado, vezes sem conta.
   slate: () => solid([
     part(bevelPrism([[-0.6, 0], [0.62, 0], [0.55, 0.9], [0.2, 1.05], [-0.5, 0.94]], 0.14, 0.03), 0x4a4378, { top: 0x7a70b4 }),
-    ...Array.from({ length: 5 }, (_, row) => Array.from({ length: 7 }, (_, column) => {
+  ], 0.018, Array.from({ length: 5 }, (_, row) => Array.from({ length: 7 }, (_, column) => {
       const [x, y] = [-0.46 + column * 0.135, 0.14 + row * 0.16];
       return [
         ...[0, 1, 2, 3].map((i) => part(bevelBox(0.008, 0.09, 0.008, 0.002), 0xe8e0ff, { at: [x + i * 0.022, y, 0.15], glow: 0.7 })),
         part(bevelBox(0.1, 0.008, 0.008, 0.002), 0xe8e0ff, { at: [x + 0.033, y, 0.154], rotate: [0, 0, 0.6], glow: 0.7 }),
       ];
-    }).flat()).flat(),
-  ], 0.018),
+    }).flat()).flat()),
 };
 
 /** Pássaros de papel largados de uma vez: sobem às voltas e vão-se embora. */
