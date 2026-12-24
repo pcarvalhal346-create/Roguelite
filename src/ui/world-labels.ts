@@ -4,6 +4,7 @@ import type { Enemy } from '../entities/enemy.ts';
 import { type Item, nameOf, RARITIES } from '../hero/items.ts';
 import type { Drop, World } from '../world/world.ts';
 import { el, replay } from './dom.ts';
+import { type Spot, stack } from './stacking.ts';
 
 /** O que a interface precisa da renderização para colar texto ao mundo. */
 export interface Projector {
@@ -132,7 +133,7 @@ export class WorldLabels {
 
   /** O nome de cada peça caída, na cor do que ela vale. */
   #showDrops({ drops, player }: World): void {
-    const taken: { x: number; y: number; half: number }[] = [];
+    const taken: Spot[] = [];
     for (const drop of drops) {
       if (this.#drops.has(drop)) continue;
       const node = el('div', `drop-name ${RARITIES[drop.item.rarity]!.id}`, el('span', '', nameOf(drop.item)));
@@ -151,9 +152,7 @@ export class WorldLabels {
       if (!near) continue;
       const { x, y } = this.#projector.worldToScreen(drop.at, 0.95);
       // Várias peças caem juntas: os nomes empilham-se em vez de se taparem.
-      const spot = { x, y, half: nameOf(drop.item).length * LETTER + 12 };
-      for (let clash; (clash = taken.find((other) => Math.abs(other.y - spot.y) < LINE && Math.abs(other.x - spot.x) < other.half + spot.half)); ) spot.y = clash.y - LINE;
-      taken.push(spot);
+      const spot = stack(taken, { x, y, half: nameOf(drop.item).length * LETTER + 12 }, LINE);
       node.style.transform = `translate(${x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`;
     }
   }

@@ -293,7 +293,9 @@ async function nights(width: number, height: number, touch = false): Promise<voi
     const game = (window as any).lucius;
     game.play({ ...game.progress, place: 'iii-2', trail: null, cleared: { 'iii-2': 1 }, board: { ...game.progress.board, notes: [] } });
     const { world } = game;
-    for (let i = 0; i < 4; i++) for (const enemy of [...world.enemies]) world.hurtEnemy(enemy, 1e9, { x: 0, z: 1 }, 0);
+    // Quem volta atrás levantava-se outra vez: aqui, vão-se todos embora.
+    world.waiting = [];
+    for (const enemy of [...world.enemies]) world.dismiss(enemy);
     const { at } = world.zone.happenings.find(({ kind }: any) => kind === 'door');
     Object.assign(world.player.pos, { x: at.x - 1, z: at.z + 1 });
   });
@@ -303,9 +305,84 @@ async function nights(width: number, height: number, touch = false): Promise<voi
   else await page.keyboard.press('f');
   await page.waitForFunction(() => (window as any).lucius.progress.place === 'unwritten', null, { timeout: 40000 });
   assert.equal((await hours()).now.found, true);
+  await later(page, press, `${width}x${height}`, touch);
   await page.close();
   assert.deepEqual(problems, []);
-  console.log(`✓ ${width}×${height}: noites por acabar — a conversa, entrar, largar, cair, acabar e escolher; o quadro, os anos e uma porta`);
+  console.log(`✓ ${width}×${height}: noites por acabar — a conversa, entrar, largar, cair, acabar e escolher; o quadro, os anos, uma porta, o calendário, o diário e contar outra vez`);
+}
+
+/** O resto do que há depois do fim: a folha de hoje, o diário, e a história contada numa gravação à parte. */
+async function later(page: any, press: (selector: string) => Promise<void>, size: string, touch: boolean): Promise<void> {
+  const progress = () => page.evaluate(() => structuredClone((window as any).lucius.progress));
+  const open = async (tab: string): Promise<void> => {
+    if (!(await page.locator('.folio.open').count())) {
+      if (touch) await page.locator('.folio-button').tap();
+      else await page.keyboard.press('i');
+    }
+    await press(`[data-key="tab-${tab}"]`);
+  };
+  const home = () => page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'evenfall', floor: 0, trail: null, hours: { ...game.progress.hours, now: null } });
+  });
+  await home();
+  // A folha de hoje assina-se ao acabar, e só paga uma vez.
+  for (const paid of [true, false]) {
+    await open('atlas');
+    await press('[data-key="hour-eleventh"]');
+    await page.locator('.month .today').waitFor();
+    if (paid) await page.screenshot({ path: `${SHOTS}/calendario-${size}.png` });
+    await press('.unwritten + .detail .deed.main');
+    assert.equal((await progress()).place, 'unwritten');
+    for (let floor = 0; floor < 3 && (await progress()).place === 'unwritten'; floor++) {
+      await page.evaluate(() => (window as any).lucius.world.events.emit('zoneCompleted', undefined));
+      if ((await state(page)).mode === 'paused' && (await progress()).place === 'unwritten') await press('.lent .way');
+    }
+    await page.locator('.award .stamps').waitFor();
+    assert.equal(await page.locator('.award .way').count(), paid ? 3 : 0);
+    if (paid) await press('.award .way');
+    else await page.getByRole('button', { name: 'Go Home' }).click();
+  }
+  const { calendar, hours } = await progress();
+  assert.deepEqual([calendar.total, calendar.clean, Object.values<any>(calendar.pages)[0].stamps.length], [1, 1, 3]);
+  // Um feito dá-lhe um nome e uma capa, e quem ele conheceu vê-se pela janela.
+  await page.evaluate(() => {
+    const { memoir, honors } = (window as any).lucius.progress;
+    memoir.foes.warrior = 12;
+    honors.push('birds');
+  });
+  await open('journal');
+  await press('[data-key="entry-birds"]');
+  for (const _ of [0, 1]) await press('.honor .deed.main');
+  assert.deepEqual([(await progress()).title, (await progress()).dye], ['birds', 'paper']);
+  await press('[data-key="section-foes"]');
+  await press('[data-key="entry-warrior"]');
+  await page.locator('.rehearsal.exhibit:not([hidden])').waitFor({ timeout: 40000 });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${SHOTS}/diario-${size}.png` });
+  // Contar outra vez começa do princípio, e a vida dele fica onde estava.
+  await open('atlas');
+  await press('[data-key="hour-0"]');
+  await press('[data-key="spot-evenfall-telling"]');
+  await page.screenshot({ path: `${SHOTS}/contar-${size}.png` });
+  await press('.detail .deed.main');
+  for (let i = 0; i < 2; i++) await press('.skip');
+  await page.waitForFunction(() => (window as any).lucius.progress.telling === 1 && (window as any).lucius.mode === 'playing', null, { timeout: 40000 });
+  const told = await progress();
+  assert.deepEqual([told.place, told.story, told.hero.level, told.title], ['fratura', 0, 40, 'birds']);
+  assert.ok(await page.evaluate(() => (window as any).lucius.world.zone.level > 40));
+  await page.reload();
+  await page.getByRole('button', { name: 'The First Time' }).waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/duas-historias-${size}.png` });
+  await page.getByRole('button', { name: 'The First Time' }).click();
+  const life = await progress();
+  assert.deepEqual([life.place, life.telling, life.hours.closed], ['evenfall', 0, hours.closed]);
+  await open('atlas');
+  await press('[data-key="hour-0"]');
+  await press('[data-key="spot-evenfall-telling"]');
+  await press('.detail .deed:not(.main)');
+  assert.deepEqual([(await progress()).telling, (await progress()).place], [1, 'fratura'], 'e volta-se à que se estava a contar');
 }
 
 /** As cutscenes tocam até ao fim, saltam-se, e não se repetem a cada tentativa. */
