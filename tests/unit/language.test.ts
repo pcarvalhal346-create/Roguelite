@@ -8,6 +8,9 @@ const BRITISH = /\b(colour|armour|defence|centre|grey|favourite|honour|travell|r
 const files = (dir: string, ending: string) =>
   readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith(ending)).map((name) => `${dir}/${name}`);
 
+/** Moradas, e o nome de quem fez as letras: ficam como são. */
+const NAMES = /https?:\/\/[^\s)]+|Huerta Tipográfica/g;
+
 /** Campos que chegam ao ecrã. */
 const SHOWN = new Set(['name', 'title', 'chapter', 'objective', 'text', 'who', 'line', 'flavor', 'epigraph', 'ask', 'thanks', 'track', 'clues', 'device', 'fourth', 'lines', 'trade', 'home', 'gone', 'meetings', 'after', 'homebound', 'said', 'label']);
 
@@ -31,6 +34,6 @@ test('tudo o que se lê no jogo está em inglês americano', () => {
     for (const [, text] of code.matchAll(/['`"]((?:[^'`"\\\n]|\\.)*)['`"]/g)) if (/[A-ZÀ-Ú]|\s/.test(text!) && !text!.includes('<')) texts.push([file, text!]);
   }
   assert.ok(texts.length > 150, `só encontrou ${texts.length} textos`);
-  const wrong = texts.filter(([, text]) => PORTUGUESE.test(text) || BRITISH.test(text)).map(([file, text]) => `${file}: ${text}`);
+  const wrong = texts.map(([file, text]) => [file, text.replace(NAMES, '')] as const).filter(([, text]) => PORTUGUESE.test(text) || BRITISH.test(text)).map(([file, text]) => `${file}: ${text}`);
   assert.deepEqual(wrong, []);
 });

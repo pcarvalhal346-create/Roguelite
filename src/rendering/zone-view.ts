@@ -7,6 +7,7 @@ import { outlineMaterial, toonMaterial, windUniforms } from '../assets/materials
 import { LANTERN_FLAME, lanternGeometry } from '../assets/cavern.ts';
 import '../assets/places.ts';
 import '../assets/roadside.ts';
+import '../assets/still-lifes.ts';
 import { townHouse } from '../assets/town.ts';
 import { workPieces } from '../assets/works.ts';
 import { floorDialGeometry, type Ground, LAMP_LIGHT, lampGeometry, mushroomGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';

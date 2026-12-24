@@ -6,6 +6,7 @@ import favors from '../data/favors.json' with { type: 'json' };
 import happenings from '../data/happenings.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import { distanceToCapsule, distanceToUnion, Terrain } from '../world/collision.ts';
+import { adorn } from './adorn.ts';
 import { DRESSING, type Recipe } from './recipe.ts';
 import { APART, between, CORRIDOR, edgeAlong, edgeOf, GAP, gapBetween, INTO, type Kind, pick, type Plan, type Random, type Room, SIZES, toward, UPWARDS } from './rooms.ts';
 import { type SetName, stage } from './sets.ts';
@@ -33,7 +34,7 @@ const round = ({ x, z }: Vec2): Vec2 => vec(Math.round(x * 100) / 100, Math.roun
 export function generate(recipe: Recipe): ZoneConfig {
   for (let attempt = 0; attempt < DRAWINGS; attempt++) {
     const plan = (recipe.wide ? sprawl : layOut)(recipe, createRandom(recipe.seed + attempt * 7919));
-    if (plan) return furnish(recipe, plan, createRandom(recipe.seed * 31 + attempt));
+    if (plan) return adorn(recipe, plan, furnish(recipe, plan, createRandom(recipe.seed * 31 + attempt)));
   }
   throw new Error(`Não coube nenhum desenho para "${recipe.id}"`);
 }

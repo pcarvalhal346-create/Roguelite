@@ -20,6 +20,7 @@ import { Chart, type ChartState } from './chart.ts';
 import { chestBody, closestOnSegment, Terrain } from './collision.ts';
 import { Errands, type Parting, type Spring } from './errands.ts';
 import { Happenings } from './happenings.ts';
+import { Roadside, type Sight, type Trap } from './roadside.ts';
 import { LastSeconds } from './last-seconds.ts';
 import { Strains } from './strains.ts';
 import { BROAD, FlowField, GIRTH, NavGrid } from './navigation.ts';
@@ -112,6 +113,8 @@ export interface GameEvents {
   enemyLanded: { enemy: Enemy };
   hazardPlaced: { hazard: Hazard };
   hazardStruck: { hazard: Hazard };
+  trapSprung: { trap: Trap };
+  sighted: { sight: Sight };
   /** O guardião chegou a meia vida: o combate para e muda. */
   bossTurned: { enemy: Enemy };
   /** Parou ao pé de um veio e está a tirar material. */
@@ -328,6 +331,7 @@ export class World {
   drops: Drop[];
   readonly chart: Chart;
   readonly happenings: Happenings;
+  readonly roadside: Roadside;
   readonly errands: Errands;
   /** O que as peças lendárias e os conjuntos fazem. */
   readonly relics = new Relics(this);
@@ -405,6 +409,7 @@ export class World {
     if (config.zone.wide && !trail) this.#mark();
     this.boss = this.enemies.find((e) => e.config.boss) ?? null;
     this.happenings = new Happenings(this);
+    this.roadside = new Roadside(this);
     this.errands = new Errands(this);
   }
 
@@ -620,6 +625,7 @@ export class World {
     for (const enemy of this.enemies) copy(enemy.velocity, scale(sub(enemy.pos, enemy.prevPos), 1 / dt));
     this.#stepProjectiles(dt, enemyDt);
     stepHazards(this, enemyDt);
+    this.roadside.step(dt, enemyDt);
     this.#quiet = this.inCombat ? 0 : this.#quiet + dt;
     this.#visit();
     this.#haunt(dt);
@@ -925,6 +931,13 @@ export class World {
   /** O verdete tira vida sem ser um golpe: não empurra, não soma à dívida, e passa por baixo do vidro. */
   seep(enemy: Enemy, amount: number): void {
     this.#wound(enemy, amount, vec(), false, true);
+  }
+
+  /** Uma placa do chão rebentou-lhe debaixo dos pés: não conta como golpe de Lucius. */
+  crush(enemy: Enemy, amount: number, dir: Vec2, stun: number): void {
+    this.alertGroup(enemy.group);
+    this.#wound(enemy, amount, dir, false);
+    if (stun > 0 && enemy.solid && enemy.alive) this.stunEnemy(enemy, stun);
   }
 
   /** Um golpe crítico em quem já estava no fim. */

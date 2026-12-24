@@ -2,6 +2,8 @@ import type { HappeningKind } from './config/index.ts';
 import type { Gift } from './combat/gifts.ts';
 import { ALL_GIFTS } from './combat/gifts.ts';
 import { type Item, nameOf, RARITIES, whole } from './hero/items.ts';
+import type { Sight } from './world/roadside.ts';
+import { PLATES } from './world/roadside.ts';
 import type { World } from './world/world.ts';
 
 /** O que Lucius já viu e fez, sítio a sítio. É disto que se faz o diário. */
@@ -40,8 +42,8 @@ const note = <T>(list: T[], what: T): boolean => !list.includes(what) && list.pu
 /** Uma lendária que se teve nas mãos já não se esquece: dá para a voltar a fazer. */
 export const noteLegend = (memoir: Memoir, item: Item): boolean => item.rarity === RARITIES.length - 1 && note(memoir.legends, nameOf(whole(item)));
 
-/** Vai escrevendo à medida que as coisas acontecem. `onGift`: viu um dom pela primeira vez. */
-export function writeMemoir(memoir: Memoir, world: World, onGift: (gift: Gift) => void = () => {}): void {
+/** Vai escrevendo à medida que as coisas acontecem. `onGift` e `onSight`: é a primeira vez que o vê. */
+export function writeMemoir(memoir: Memoir, world: World, onGift: (gift: Gift) => void = () => {}, onSight: (sight: Sight) => void = () => {}): void {
   const { events, zone } = world;
   events.on('enemyDied', ({ enemy: { spawn, spent } }) => {
     if (spent) return;
@@ -54,6 +56,8 @@ export function writeMemoir(memoir: Memoir, world: World, onGift: (gift: Gift) =
   });
   events.on('dropTaken', ({ drop: { item } }) => noteLegend(memoir, item));
   events.on('keepsakeFound', ({ keepsake: { name } }) => note(memoir.curios, name));
+  events.on('sighted', ({ sight }) => note(memoir.curios, sight.name) && onSight(sight));
+  events.on('trapSprung', () => note(memoir.curios, PLATES.name) && onSight(PLATES));
   events.on('taleEnded', ({ tale: { kind }, worth }) => worth >= 0 && (memoir.tales[kind] = (memoir.tales[kind] ?? 0) + 1));
   events.on('zoneCompleted', () => zone.hollow && note(memoir.caves, zone.name));
 }

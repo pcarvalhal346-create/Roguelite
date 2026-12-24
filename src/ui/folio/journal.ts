@@ -5,6 +5,7 @@ import hours from '../../data/hours.json' with { type: 'json' };
 import hollows from '../../data/hollows.json' with { type: 'json' };
 import items from '../../data/items.json' with { type: 'json' };
 import data from '../../data/journal.json' with { type: 'json' };
+import roadside from '../../data/roadside.json' with { type: 'json' };
 import oaths from '../../data/promises.json' with { type: 'json' };
 import { familyCount } from '../../hero/hero.ts';
 import { ALL_LEGENDS, FAMILIES, type Family, type Legend, makeItem, RARITIES, SETS, type Slot, TOP_TIER } from '../../hero/items.ts';
@@ -39,6 +40,7 @@ const BOSSES = [...guardians.map(({ boss }) => boss), 'father'];
 const THINGS = new Map<string, string>([
   ...Object.values(hollows as unknown as Record<string, { find: [string, string] }[]>).flatMap((caves) => caves.map(({ find }) => find)),
   ...Object.values(oaths as unknown as Record<string, { episodes: { finds: [string, string][] }[] }>).flatMap(({ episodes }) => episodes.flatMap(({ finds }) => finds)),
+  ...[...roadside.sights, roadside.trap].map(({ name, text }): [string, string] => [name, text]),
   ...(hours.tried as [string, string][]),
 ]);
 const LEGENDS = [...new Map(ALL_LEGENDS.map((legend) => [legend.name, legend])).values()];

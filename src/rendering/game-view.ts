@@ -30,7 +30,7 @@ import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { FoeFx } from './foe-fx.ts';
 import { GiftView } from './gift-view.ts';
 import { Coffer, Deposit } from './finds.ts';
-import { Campfire, CaveMouth, CursedClock, Hourglass, LeakView, Plea, Rope, Sundial } from './landmarks.ts';
+import { Campfire, CaveMouth, CursedClock, Hourglass, LeakView, Plate, Plea, Rope, Sundial } from './landmarks.ts';
 import happenings from '../data/happenings.json' with { type: 'json' };
 import { Loot } from './loot.ts';
 import { Shrine } from './shrine.ts';
@@ -84,6 +84,7 @@ export class GameView {
   #dials: Sundial[] = [];
   readonly #glasses = new Map<BoonConfig, Hourglass>();
   #rope: Rope | null = null;
+  #plates: Plate[] = [];
   #plea: PleaView | null = null;
   /** O que está a acontecer no mapa, pela ordem da zona, e as fogueiras. */
   #tales: (CursedClock | LeakView | Plea | null)[] = [];
@@ -259,8 +260,8 @@ export class GameView {
   }
 
   /** Tudo o que está pousado na zona à espera de Lucius. */
-  get #tokens(): (Deposit | Coffer | Belfry | PaperBird | Keepsake | CaveMouth | Sundial | Hourglass | Rope | Plea | CursedClock | LeakView | Campfire)[] {
-    return [...this.#fires, ...this.#tales.filter((tale) => tale !== null), ...this.#mouths, ...this.#dials, ...this.#glasses.values(), ...(this.#rope ? [this.#rope] : []), ...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values(), ...this.#keepsakes.values()];
+  get #tokens(): (Plate | Deposit | Coffer | Belfry | PaperBird | Keepsake | CaveMouth | Sundial | Hourglass | Rope | Plea | CursedClock | LeakView | Campfire)[] {
+    return [...this.#plates, ...this.#fires, ...this.#tales.filter((tale) => tale !== null), ...this.#mouths, ...this.#dials, ...this.#glasses.values(), ...(this.#rope ? [this.#rope] : []), ...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values(), ...this.#keepsakes.values()];
   }
 
   #landmarks(): void {
@@ -273,6 +274,7 @@ export class GameView {
     this.#glasses.clear();
     of('hourglass').forEach((o, i) => this.#glasses.set(zone.boons![i]!, new Hourglass(zone.boons![i]!, o)));
     this.#rope = zone.hollow ? new Rope(zone.playerStart) : null;
+    this.#plates = this.#world.roadside.traps.map(({ at }) => new Plate(at));
     this.#fires = of('fire').map((o) => new Campfire(o));
     const clocks = of('cursed');
     this.#traders = [];
@@ -304,6 +306,7 @@ export class GameView {
   #explore(dt: number, alpha: number, scene: boolean): void {
     const { chart: { state }, boon, drops } = this.#world;
     for (const mouth of this.#mouths) mouth.update(this.#time, dt, state.hollow);
+    this.#plates.forEach((plate, i) => plate.update(this.#time, dt, this.#world.roadside.traps[i]!.wait === 0));
     this.#dials.forEach((dial, i) => dial.update(this.#time, dt, state.dials.includes(i)));
     [...this.#glasses.values()].forEach((glass, i) => glass.update(this.#time, dt, state.boons.includes(i), boon && state.boons.at(-1) === i ? boon.left / BOON.seconds : 0));
     this.#plea?.update(this.#time, dt, alpha, this.#player.position, this.camera.visibleRadius + OFFSCREEN);
@@ -794,6 +797,7 @@ export class GameView {
       fx.burst({ at: front, height: 0.8, color: PALETTE.stone[0], count: 22, speed: 8, size: 1.3, life: 0.7 });
       fx.dial(enemy.pos, 2.5, PALETTE.gold, 0.9, enemy.stunLeft);
     });
+    events.on('trapSprung', ({ trap: { at } }) => fx.burst({ at, height: 0.15, color: PALETTE.brass, count: 12, speed: 3, size: 0.8, life: 0.4 }));
     events.on('hazardStruck', ({ hazard }) => {
       if (hazard.leap) this.#foes.land(hazard.at, hazard.radius);
       else this.#foes.toll(hazard);

@@ -5,6 +5,7 @@ import { arcOutline, bevelBox, bevelPrism, lathe, part, taperedTube, type Triple
 import { PALETTE } from '../assets/palette.ts';
 import { boulder } from '../assets/props.ts';
 import { campfirePieces } from '../assets/roadside.ts';
+import { platePieces } from '../assets/still-lifes.ts';
 import { Rift } from './rift.ts';
 import type { BoonConfig, BoonKind, ObstacleConfig } from '../config/index.ts';
 import { angleOf, clamp, damp, distance, sub, type Vec2 } from '../core/math.ts';
@@ -228,6 +229,26 @@ export class Rope extends Landmark {
     // Um pouco para trás, para não ficar em cima de quem chega.
     ladder.position.z = -0.9;
     this.root.add(ladder);
+  }
+}
+
+/** Uma placa no chão: brilha devagar enquanto espera, e fica em baixo e apagada até se voltar a armar. */
+export class Plate extends Landmark {
+  readonly #face: Group;
+  readonly #ember: Sprite;
+  #up = 1;
+
+  constructor(at: Vec2) {
+    super(at, Math.PI / 4);
+    this.#face = this.build(platePieces(), 0.02);
+    this.#ember = this.glow(PALETTE.danger, 2.5, 0.2, 0.25);
+    this.root.add(this.#face, this.#ember);
+  }
+
+  update(time: number, dt: number, armed: boolean): void {
+    this.#up += ((armed ? 1 : 0) - this.#up) * damp(armed ? 3 : 30, dt);
+    this.#face.position.y = (this.#up - 1) * 0.055;
+    this.#ember.material.opacity = this.#up * (0.2 + 0.09 * Math.sin(time * 2.6 + this.root.position.x));
   }
 }
 

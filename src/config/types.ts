@@ -646,6 +646,9 @@ export interface ZoneConfig {
   /** Os caminhos que não são o da saída. */
   paths?: Vec2[][];
   caves?: CaveConfig[];
+  /** O que alguém deixou a meio, e as placas que não se devem pisar; ver `data/roadside.json`. */
+  sights?: SightConfig[];
+  traps?: Vec2[];
   /** Uma gruta: sai-se por onde se entrou, ou pelo fundo. */
   hollow?: boolean;
   /** Relógios de sol: a sombra deles aponta para a Fratura. */
@@ -695,6 +698,11 @@ export interface ClearingConfig {
 }
 
 /** A boca de uma gruta. `at` é onde se para antes de descer. */
+export interface SightConfig {
+  id: string;
+  at: Vec2;
+}
+
 export interface CaveConfig {
   at: Vec2;
   name: string;

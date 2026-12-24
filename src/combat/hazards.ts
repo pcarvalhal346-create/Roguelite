@@ -1,6 +1,7 @@
 import type { BlinkAttack, ChimesAttack } from '../config/index.ts';
 import { copy, distance, type Vec2, vec } from '../core/math.ts';
 import type { Enemy } from '../entities/enemy.ts';
+import { crush } from '../world/roadside.ts';
 import type { World } from '../world/world.ts';
 
 /** Círculo no chão que rebenta quando o pavio acaba. */
@@ -18,6 +19,8 @@ export interface Hazard {
   /** Já rendeu uma esquiva perfeita? */
   outplayed: boolean;
   done: boolean;
+  /** Uma placa que alguém pisou: também apanha os inimigos. */
+  trap?: boolean;
 }
 
 type Blast = Pick<BlinkAttack | ChimesAttack, 'radius' | 'damage' | 'fuse'> & { kind?: string };
@@ -44,7 +47,8 @@ export function stepHazards(world: World, dt: number): void {
     if (hazard.left > 0) continue;
     hazard.done = true;
     const landed = hazardReaches(hazard, world) && world.hurtPlayer(hazard.damage, owner);
-    if (!landed) world.stats.evaded++;
+    if (hazard.trap) crush(world, hazard);
+    else if (!landed) world.stats.evaded++;
     world.events.emit('hazardStruck', { hazard });
   }
   world.hazards = world.hazards.filter((h) => !h.done);

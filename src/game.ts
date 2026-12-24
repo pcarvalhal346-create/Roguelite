@@ -859,7 +859,11 @@ export class Game {
     journey.attach(this.world);
     // Da primeira vez que alguém mostra o que sabe fazer, Lucius repara.
     if (this.#progress.hours.told) watchBoard(this.#progress.board, this.world, (note) => this.#noted(note));
-    writeMemoir(this.#progress.memoir, this.world, (gift) => this.#hud.whisper({ text: `${GIFTS[gift].name}. ${GIFTS[gift].text}` }));
+    writeMemoir(this.#progress.memoir, this.world, (gift) => this.#hud.whisper({ text: `${GIFTS[gift].name}. ${GIFTS[gift].text}` }), ({ text }) => {
+      this.#sound.cue('page');
+      this.#hud.whisper({ text });
+      this.#save();
+    });
     const { events } = this.world;
     events.on('enemyDied', () => this.#hud.showHero(this.hero));
     events.on('gatherStarted', () => this.#sound.cue('gatherNode'));

@@ -150,6 +150,7 @@ export class Sound {
       }),
       events.on('collapseBurst', ({ at }) => this.#play('collapseBurst', { ...this.#at(at), volume: 1 })),
       events.on('hazardStruck', ({ hazard }) => this.#play(hazard.leap ? 'blinkIn' : 'chime', this.#at(hazard.at))),
+      events.on('trapSprung', ({ trap }) => this.#play('tock', { ...this.#at(trap.at), pitch: 1.6, volume: 1 })),
       events.on('handReady', () => this.#play('handReady')),
       events.on('handTaken', () => this.#play('handTaken')),
       events.on('handLet', () => this.#play('handLet')),
