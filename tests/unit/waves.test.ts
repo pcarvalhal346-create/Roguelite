@@ -136,7 +136,7 @@ test('um guardião que sabe voltar atrás recupera o que perdeu há pouco, e só
   const world = bossArena({ rewindsAt: [0.5] });
   const boss = world.boss!;
   const seen = count(world, 'enemyRewound');
-  world.hurtEnemy(boss, 100, vec(0, 1), 0);
+  world.hurtEnemy(boss, boss.config.maxHealth * 0.06, vec(0, 1), 0);
   run(world, 1);
   world.hurtEnemy(boss, boss.config.maxHealth * 0.55, vec(0, 1), 0);
   assert.equal(seen.enemyRewound, 1);

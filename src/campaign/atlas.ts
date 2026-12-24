@@ -93,10 +93,20 @@ const label = (chapter: number): string => {
   return chapter ? `${name} · ${title}` : name;
 };
 
+/** A partir deste nível, uma etapa junta duas coisas: um cerco com tempestade, sinos com emboscadas. */
+const TWICE = 11;
+const SECOND = ['ambush', 'storm', 'chasm', 'bells'] as const;
+/** O que a etapa traz para além do que é. As duas primeiras de cada capítulo são mais simples: mostram gente nova. */
+function alsoAt(place: Omit<Place, 'zone' | 'opens'>, stage: number): Twist | null {
+  if (place.level < TWICE || stage < 2) return null;
+  const others = SECOND.filter((twist) => twist !== place.twist);
+  return others[(seedOf(place.id) + stage) % others.length]!;
+}
+
 /** Quanto pesa uma sala: a campanha começa com poucos e acaba com a praça cheia. */
 const crowdOf = (level: number) => ({ weight: 3.1 + 0.055 * level, waves: 1.75 + 0.022 * level, maxAttackers: level < 4 ? 2 : level < 16 ? 3 : level < 30 ? 4 : 5 });
 
-function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, more: Partial<Recipe>, level = place.level): Recipe {
+function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, more: Partial<Recipe>, level = place.level, also: Twist | null = null): Recipe {
   const twist = place.twist ?? 'road';
   const crowd = crowdOf(level);
   const twists: Record<Twist, Partial<Recipe>> = {
@@ -110,7 +120,7 @@ function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, nu
   };
   return {
     id: place.id, chapter: label(place.chapter), name: place.name, objective: place.objective, look: place.look, level, seed: seedOf(place.id),
-    skills: place.chapter > 1 ? ALL : ['shift', 'stasis'], story: {}, foes, rooms: data.rooms[twist], sides: 2, ...crowd, ...twists[twist], ...more,
+    skills: place.chapter > 1 ? ALL : ['shift', 'stasis'], story: {}, foes, rooms: data.rooms[twist], sides: 3, ...crowd, ...(also ? twists[also] : {}), ...twists[twist], ...more,
   };
 }
 
@@ -159,7 +169,7 @@ for (const [index, chapter] of CHAPTERS.entries()) {
     const look = stage.look ?? chapter.look;
     const base = { id: `${chapter.numeral.toLowerCase()}-${i + 1}`, chapter: number, kind: 'story' as const, name: stage.name, objective: stage.objective, look, level: levelAt(i + 0.4), floors: 1, twist: stage.kind as Twist, birds: stage.bird ? [stage.bird] : [] };
     const { champion } = stage;
-    story.push(make(base, () => generate(recipeFor(base, stage.foes ?? foes, { birds: [...base.birds], ...(champion ? { champion: champion as [string, string] } : {}), story: scenesOf(base.id) }))));
+    story.push(make(base, () => generate(recipeFor(base, stage.foes ?? foes, { birds: [...base.birds], ...(champion ? { champion: champion as [string, string] } : {}), story: scenesOf(base.id) }, base.level, alsoAt(base, i)))));
   }
 
   if (number === 1) story.push(byHand(churchyard, 1, final, { boss: 'guardian' }));
@@ -176,7 +186,7 @@ for (const [index, chapter] of CHAPTERS.entries()) {
     const base = { id, chapter: number, kind, name, objective, look, level: final, floors: 1, boss, birds: [], blurb, legend: { slot: slot as Slot, ...(form ? { kind: form as Form } : {}) } };
     const guests = look === chapter.look ? foes : { ...foes, errant: 2 };
     // Abre a meio do capítulo; os covis pedem que se siga caminho, as terras bravas que se explore.
-    detours.push({ ...make(base, () => generate(recipeFor(base, guests, { boss, rooms: kind === 'wild' ? 6 : 4, sides: kind === 'wild' ? 5 : 2, gaps: kind === 'wild' ? 1 : 0, elites: 3, story: {} }))), opens: story.length - Math.ceil(stages.length / 2) });
+    detours.push({ ...make(base, () => generate(recipeFor(base, guests, { boss, rooms: kind === 'wild' ? 8 : 5, sides: kind === 'wild' ? 5 : 2, gaps: kind === 'wild' ? 1 : 0, elites: 3, story: {} }))), opens: story.length - Math.ceil(stages.length / 2) });
   }
 }
 
@@ -205,7 +215,7 @@ function floorOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, numbe
   const level = base.level + Math.floor(floor / 2);
   const champion = [lead, champions[floor % champions.length]!] as const;
   return {
-    ...generate(recipeFor({ ...base, twist }, foes, { rooms: 4, sides: 1, ambush: 0.5, elites: 2, seed: seedOf(base.id) + floor * 7, champion, ...(floor === base.floors - 1 ? { story: scenesOf(base.id) } : {}) }, level)),
+    ...generate(recipeFor({ ...base, twist }, foes, { rooms: data.rooms.dungeon, sides: 1, ambush: 0.5, elites: 2, seed: seedOf(base.id) + floor * 7, champion, ...(floor === base.floors - 1 ? { story: scenesOf(base.id) } : {}) }, level)),
     id: `${base.id}-${floor}`, name: `${base.name} · Floor ${floor + 1}`,
   };
 }

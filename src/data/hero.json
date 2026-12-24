@@ -2,10 +2,11 @@
   "maxLevel": 40,
   "levelsPerTier": 5,
   "perLevel": {"health": 7, "power": 1.5, "mana": 0.5},
-  "xp": {"growth": 0.12, "first": 12, "last": 120, "curve": 0.8},
+  "xp": {"growth": 0.12, "first": 10, "last": 560, "curve": 0.5, "zone": 0.08, "behind": 0.12},
   "threat": {"health": 1.072, "damage": 1.058},
   "elite": {"health": 2.6, "damage": 1.25, "xp": 4, "scale": 1.18},
   "champion": {"health": 7, "damage": 1.35, "xp": 9, "scale": 1.42},
+  "guardian": {"health": 2.3},
   "startingGear": "hand",
   "loot": {"kill": {"item": 0.05, "dust": 0.6, "material": 0.3}, "elite": {"item": 0.55, "rarity": 1}, "champion": {"item": 1, "rarity": 2}, "boss": {"items": 2, "rarity": 2}, "gather": [2, 4], "chest": [{"items": 1, "rarity": 0, "materials": 5}, {"items": 2, "rarity": 1, "materials": 9}, {"items": 3, "rarity": 2, "materials": 14}]}
 }

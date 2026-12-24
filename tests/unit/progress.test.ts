@@ -28,10 +28,8 @@ test('a história anda um passo de cada vez, e as masmorras pedem os andares tod
   const progress = newProgress();
   const dungeon = placeOf('woods-below')!;
   progress.story = at('woods-below');
-  assert.ok(!complete(progress, dungeon).advanced);
-  progress.floor = 1;
-  assert.ok(!complete(progress, dungeon).advanced);
-  progress.floor = 2;
+  assert.equal(dungeon.floors, 5);
+  for (; progress.floor < dungeon.floors - 1; progress.floor++) assert.ok(!complete(progress, dungeon).advanced);
   assert.deepEqual(complete(progress, dungeon), { advanced: true, chapter: false, first: false });
   assert.equal(complete(progress, placeOf('fratura')!).advanced, false, 'repetir não faz andar');
   assert.ok(isOpen(dungeon, progress));

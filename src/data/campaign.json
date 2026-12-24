@@ -2,7 +2,7 @@
   "prologue": {"title": "Prologue", "blurb": "Yesterday there was a city here."},
   "haven": {"id": "evenfall", "name": "Evenfall", "objective": "What came back of it.", "blurb": "Whatever you bring back, comes back here."},
   "paradoxes": [{"id": "heavy", "name": "Heavier Hours", "text": "Enemies have half again as much health.", "rules": {"health": 1.5}, "luck": 25}, {"id": "sharp", "name": "Sharper Seconds", "text": "Enemies hit a third harder.", "rules": {"damage": 1.35}, "luck": 30}, {"id": "twice", "name": "Everything Twice", "text": "The fallen get back up once.", "rules": {"again": true}, "luck": 45}, {"id": "shadow", "name": "Your Own Shadow", "text": "Your hologram hurts you if it catches you.", "rules": {"shadow": true}, "luck": 35}, {"id": "bleak", "name": "No Quiet", "text": "Your health never comes back on its own.", "rules": {"bleak": true}, "luck": 30}, {"id": "crowd", "name": "All at Once", "text": "Two more enemies can attack at the same time.", "rules": {"crowd": 2}, "luck": 35}],
-  "rooms": {"road": 6, "bells": 6, "ambush": 6, "hunt": 6, "siege": 5, "storm": 6, "chasm": 6},
+  "rooms": {"road": 8, "bells": 8, "ambush": 8, "hunt": 8, "siege": 7, "storm": 8, "chasm": 8, "dungeon": 5},
   "chapters": [
     {
       "numeral": "I",
@@ -22,7 +22,7 @@
         {"name": "Lantern Row", "objective": "Somebody used to light these every night. Go on.", "kind": "road"},
         {"name": "The Churchyard Gate", "objective": "Break the last watch before the churchyard.", "kind": "siege", "bird": "gate"}
       ],
-      "dungeon": {"name": "The Root Cellar", "objective": "Go down. Everything the woods forgot ended up here.", "champions": ["The Rooted Guard", "The Hollow Piper", "The Cellar King"], "blurb": "Three floors under the old mill, where the roots grew around everything nobody came back for."},
+      "dungeon": {"name": "The Root Cellar", "objective": "Go down. Everything the woods forgot ended up here.", "champions": ["The Rooted Guard", "The Hollow Piper", "The Moss Bride", "The Buried Page", "The Cellar King"], "blurb": "Five floors under the old mill, where the roots grew around everything nobody came back for."},
       "wild": {"id": "crooked-mile", "name": "The Crooked Mile", "objective": "Catch the Runner.", "boss": "runner", "slot": "boots", "blurb": "A trail that loops for miles. Someone is still running it.", "look": "woods"}
     },
     {
@@ -47,7 +47,7 @@
         {"name": "The Locked Wing", "objective": "Find out what they kept from you.", "kind": "bells", "bird": "ladder"},
         {"name": "The Last Shelf", "objective": "Reach the scriptorium.", "kind": "siege"}
       ],
-      "dungeon": {"name": "The Under-Archive", "objective": "Go down to the books nobody was meant to open.", "champions": ["The Index", "The Redactor", "The First Draft"], "blurb": "Where the Keepers put the memories people asked them to lose."},
+      "dungeon": {"name": "The Under-Archive", "objective": "Go down to the books nobody was meant to open.", "champions": ["The Index", "The Redactor", "The Footnote", "The Torn Appendix", "The First Draft"], "blurb": "Where the Keepers put the memories people asked them to lose."},
       "lair": {"id": "playhouse", "name": "The Empty Playhouse", "objective": "Face the Understudy.", "boss": "understudy", "slot": "weapon", "blurb": "The play closed years ago. One actor never left the stage.", "look": "carnival", "kind": "hand"},
       "resident": "almond"
     },
@@ -73,7 +73,7 @@
         {"name": "Widow’s Pier", "objective": "Ring for the ones still out there.", "kind": "bells", "bird": "pier"},
         {"name": "The Breakwater", "objective": "Clear the way to the ferry.", "kind": "siege"}
       ],
-      "dungeon": {"name": "The Dry Dock", "objective": "Go down into the hulls.", "champions": ["The Bilge Warden", "The Lamplighter", "The Harbor Master"], "blurb": "Ships stacked on ships, all of them still waiting to leave."},
+      "dungeon": {"name": "The Dry Dock", "objective": "Go down into the hulls.", "champions": ["The Bilge Warden", "The Lamplighter", "The Drowned Purser", "The Last Stowaway", "The Harbor Master"], "blurb": "Ships stacked on ships, all of them still waiting to leave."},
       "wild": {"id": "long-pier", "name": "The Long Pier", "objective": "Interrupt the Counter.", "boss": "counter", "slot": "ring", "blurb": "A pier that goes on past the fog. Somebody out there is counting.", "look": "harbor"},
       "resident": "finch"
     },
@@ -99,7 +99,7 @@
         {"name": "The Mold Room", "objective": "Find the mold he hid.", "kind": "bells", "bird": "mold"},
         {"name": "The Long Chimney", "objective": "Reach the casting pit.", "kind": "siege"}
       ],
-      "dungeon": {"name": "The Deep Furnace", "objective": "Go down to the fire that never went out.", "champions": ["The Stoker’s Shadow", "The Cracked Apprentice", "The Furnace Heart"], "blurb": "Halloran dug it himself, the winter after the fever."},
+      "dungeon": {"name": "The Deep Furnace", "objective": "Go down to the fire that never went out.", "champions": ["The Stoker’s Shadow", "The Cracked Apprentice", "The Slag Twin", "The Cold Hammer", "The Furnace Heart"], "blurb": "Halloran dug it himself, the winter after the fever."},
       "lair": {"id": "eighth-floor", "name": "The Eighth Floor", "objective": "Be on time for Mister Eight.", "boss": "eight", "slot": "weapon", "blurb": "A boarding house with seven floors. He pays rent on the eighth.", "look": "street", "kind": "hands"},
       "resident": "pell"
     },
@@ -125,7 +125,7 @@
         {"name": "Footprints", "objective": "Someone was here first. She always was.", "kind": "bells", "bird": "snow"},
         {"name": "The Last Row of Trees", "objective": "Reach the tree at the end.", "kind": "siege"}
       ],
-      "dungeon": {"name": "The Ice House", "objective": "Go down where they kept the winter.", "champions": ["The Ice Cutter", "The Frost Widow", "Mother Rime"], "blurb": "They used to store ice here for the summer parties."},
+      "dungeon": {"name": "The Ice House", "objective": "Go down where they kept the winter.", "champions": ["The Ice Cutter", "The Frost Widow", "The Snowed-In", "The Long Night", "Mother Rime"], "blurb": "They used to store ice here for the summer parties."},
       "wild": {"id": "hedge-maze", "name": "The Tailor’s Maze", "objective": "Find the Tailor.", "boss": "tailor", "slot": "coat", "blurb": "The hedges were cut to somebody’s measurements.", "look": "winter"},
       "resident": "june"
     },
@@ -151,7 +151,7 @@
         {"name": "Closing Time", "objective": "Ring for closing. Nobody wants to leave.", "kind": "bells"},
         {"name": "The Long Way Around", "objective": "Reach the main stage.", "kind": "siege", "bird": "gatepost"}
       ],
-      "dungeon": {"name": "Under the Big Top", "objective": "Go down through the trapdoor.", "champions": ["The Ringmaster’s Glove", "The Tall Sister", "The Closing Act"], "blurb": "Below the stage there’s another stage. Below that, another."},
+      "dungeon": {"name": "Under the Big Top", "objective": "Go down through the trapdoor.", "champions": ["The Ringmaster’s Glove", "The Tall Sister", "The Paper Strongman", "The Empty Seat", "The Closing Act"], "blurb": "Below the stage there’s another stage. Below that, another."},
       "wild": {"id": "fever-ward", "name": "The Night Ward", "objective": "Sit with the Patient.", "boss": "patient", "slot": "amulet", "blurb": "The hospital ran all night, that week. One light is still on.", "look": "sanctuary"},
       "lair": {"id": "observatory", "name": "The Drowned Observatory", "objective": "Disturb the Astronomer.", "boss": "astronomer", "slot": "weapon", "blurb": "She pointed the big telescope down instead of up.", "look": "paradox", "kind": "astrolabe"},
       "resident": "tick"
@@ -178,7 +178,7 @@
         {"name": "The House With One Light", "objective": "Somebody left it on for you.", "kind": "siege", "bird": "window"},
         {"name": "The Door You Closed", "objective": "Open it.", "kind": "storm"}
       ],
-      "dungeon": {"name": "The Unmade Stair", "objective": "Go down. Every step is one you took back.", "champions": ["The Second Thought", "The Third Time", "The Thousandth"], "blurb": "It’s built out of all the times you went back."},
+      "dungeon": {"name": "The Unmade Stair", "objective": "Go down. Every step is one you took back.", "champions": ["The Second Thought", "The Third Time", "The Almost", "The Never Mind", "The Thousandth"], "blurb": "It’s built out of all the times you went back."},
       "wild": {"id": "quiet-tower", "name": "The Quiet Tower", "objective": "Take the rope from the Ringer.", "boss": "quiet", "slot": "hood", "blurb": "A bell tower with no sound in it. Not even yours.", "look": "court"},
       "lair": {"id": "cooling-hall", "name": "The Cooling Hall", "objective": "Silence the Uncast Bell.", "boss": "uncast", "slot": "weapon", "blurb": "The biggest bell Halloran ever poured. He never let it ring.", "look": "foundry", "kind": "pendulum"},
       "resident": "oriole"

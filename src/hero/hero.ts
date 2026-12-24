@@ -51,9 +51,10 @@ export function xpToNext(level: number): number {
   return Math.round(kills * 10 * growth(level));
 }
 
-/** Quanto vale um inimigo. Abaixo do nível de Lucius rende cada vez menos: não compensa ficar para trás a moer. */
+/** Quanto vale um inimigo. Abaixo do nível de Lucius rende cada vez menos: não compensa ficar para trás a moer. Acima, rende mais: quem se atrasa apanha a história. */
 export function xpFor(worth: number, zoneLevel: number, heroLevel: number, rank: 'elite' | 'champion' | null = null): number {
-  const stale = Math.max(0.1, Math.min(1, 1 - 0.18 * (heroLevel - zoneLevel - 2)));
+  const ahead = heroLevel - zoneLevel;
+  const stale = ahead < 0 ? 1 - data.xp.behind * Math.max(-5, ahead) : Math.max(0.1, Math.min(1, 1 - 0.18 * (ahead - 2)));
   return Math.max(1, Math.round(worth * growth(zoneLevel) * (rank ? data[rank].xp : 1) * stale));
 }
 

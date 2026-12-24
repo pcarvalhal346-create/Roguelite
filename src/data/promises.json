@@ -1,0 +1,266 @@
+{
+  "tamsin": {
+    "heirloom": {"name": "Bram’s Hammer", "text": "The grip is worn down on the wrong side. It fits your hand anyway.", "mods": {"power": 5}},
+    "episodes": [
+      {
+        "from": 1, "name": "Cold Iron",
+        "ask": ["Tamsin: You going back out to those woods? Good. I need my tools.", "Lucius: They’re in the woods?", "Tamsin: Everything’s in the woods. My tongs are up a tree. Don’t ask how I know that.", "Tamsin: A smith with one hammer is just a woman hitting things.", "Lucius: I’ll look."],
+        "place": {"name": "The Scattered Forge", "objective": "Find what blew out of Tamsin’s forge.", "look": "woods", "twist": "ambush"},
+        "finds": [["Tongs", "Up a tree, like she said. The handles are still warm."], ["A box of nails", "Every nail is sorted by size. The labels are in two different handwritings."], ["An apron", "Leather, burned at the hem. Way too big for Tamsin."], ["Another apron", "This one’s hers. They were hanging on the same hook."]],
+        "kept": ["Tamsin: Tongs. Nails. My apron, thank you… Whose is this other one?", "Lucius: I figured you’d know. They were on the same hook.", "Tamsin: I work alone.", "Tamsin: …I think I work alone.", "Lucius: The labels on the nails are in two handwritings.", "Tamsin: Leave it on the bench. Don’t fold it."]
+      },
+      {
+        "from": 1, "name": "Two Aprons",
+        "ask": ["Tamsin: This hammer’s bothering me.", "Lucius: Is it broken?", "Tamsin: It’s worn down on the left. Look. Years and years of somebody’s thumb.", "Tamsin: I’m right-handed, Lucius.", "Tamsin: We used to leave deliveries at the old mill. If there’s a ledger, that’s where it is."],
+        "place": {"name": "The Mill Ledger", "objective": "Find the pages of the forge’s ledger.", "look": "woods", "twist": "bells"},
+        "finds": [["Ledger, first page", "“One plow blade. Two hinges. Paid in eggs.”"], ["Ledger, a page later", "“B. says we can’t keep taking eggs. We are keeping the eggs.”"], ["Ledger, back cover", "“Property of Bram and Tamsin. Mostly Tamsin. — B.”"]],
+        "kept": ["Lucius: It’s signed. “Property of Bram and Tamsin.”", "Tamsin: Bram.", "Tamsin: He hummed. All day long. One song, and he only knew half of it.", "Lucius: Who was he?", "Tamsin: He was my brother. Oh, that big dumb… He was my brother.", "Tamsin: I set out two cups this morning. I thought I was just thirsty."]
+      },
+      {
+        "from": 2, "name": "Left-Handed",
+        "ask": ["Tamsin: If I’m here, he should be here. That’s how it works, isn’t it? You clear the way, and people come home?", "Lucius: Some of them.", "Tamsin: The Keepers wrote down everybody. Go look him up for me.", "Lucius: Tamsin. You might not like what it says.", "Tamsin: I hit hot metal for a living. Go look him up."],
+        "place": {"name": "The Reading Room", "objective": "Find what the Keepers wrote down about Bram.", "look": "sanctuary", "twist": "storm"},
+        "finds": [["Record of births", "“A boy, Bram. Eleven pounds. The midwife asked to sit down.”"], ["Record of trades", "“Left-handed. Burns easily. Best rivets in the city.”"], ["Record of the fever winter", "“The smith’s brother carried soup to forty houses. He got sick at the forty-first.”"]],
+        "kept": ["Tamsin: Well?", "Lucius: He carried soup. The winter of the fever. Forty houses.", "Tamsin: Forty-one. He went to forty-one.", "Tamsin: So it was already over. Before the sky, before any of it. He was already gone.", "Lucius: I’m sorry. I made you lose him twice.", "Tamsin: No. You don’t get it. For one whole week, I got to have him back."]
+      },
+      {
+        "from": 3, "name": "The Last Rivet",
+        "ask": ["Tamsin: He was working on something, that winter. At night, so I wouldn’t see.", "Tamsin: He said it was for a customer. He was a terrible liar. His ears went red.", "Lucius: Where would he hide it?", "Tamsin: Down at the docks. We had a locker for the salt iron.", "Tamsin: Whatever it is, I want to finish it."],
+        "place": {"name": "Locker Nine", "objective": "Find what Bram never got to finish.", "look": "harbor", "twist": "siege"},
+        "finds": [["A locker key", "Tied to a string, tied to a note: “TAMSIN DO NOT.”"], ["A drawing", "A shoe with a blade under it. In the corner: “Smaller! She’s only five!”"], ["A tiny buckle", "It’s the size of a fingernail. He would have needed tweezers."], ["A bundle in oilcloth", "One pair of ice skates. Child’s size. One rivet missing."]],
+        "kept": ["Tamsin: Skates.", "Tamsin: He was making some little kid a pair of skates.", "Lucius: One rivet’s missing.", "Tamsin: Not anymore.", "Lucius: That was a good rivet.", "Tamsin: It was a left-handed one. I wanted to see how it felt. Take his hammer, Lucius. I’ve got mine."]
+      }
+    ]
+  },
+  "almond": {
+    "heirloom": {"name": "The Extra Roll", "text": "Small, with extra sugar. It never goes stale.", "mods": {"healthPct": 6}},
+    "episodes": [
+      {
+        "from": 2, "name": "The Starter",
+        "ask": ["Mr. Almond: Lucius! Tragedy! I’ve lost my mother.", "Lucius: Your… I’m so sorry.", "Mr. Almond: My sourdough mother! The starter! She’s a hundred and six years old!", "Lucius: You’re telling me it’s a jar.", "Mr. Almond: She is NOT a jar. She’s in a jar. The Keepers let me use their cellar. It’s nice and cool.", "Mr. Almond: Please hurry. She gets hungry."],
+        "place": {"name": "The Cool Shelf", "objective": "Rescue a hundred-and-six-year-old jar of dough.", "look": "sanctuary", "twist": "ambush"},
+        "finds": [["A feeding schedule", "“Flour at six. Water at seven. Say something nice at eight.”"], ["A lid", "It’s been pushed off from the inside."], ["The starter", "It’s bubbling. You feel like you should say something nice."]],
+        "kept": ["Mr. Almond: There she is! Oh, look at you. Look at you! Did he talk to you?", "Lucius: I said she looked well.", "Mr. Almond: She does! She does look well.", "Mr. Almond: My grandmother started her the week the war ended. She said, “Make something that has to be fed every day. Then you have to get up.”", "Lucius: Smart woman.", "Mr. Almond: I’ve gotten up every day since."]
+      },
+      {
+        "from": 2, "name": "The Sunday Route",
+        "ask": ["Mr. Almond: I found a list in my apron. It has seven addresses and no names.", "Mr. Almond: I think I owe these people money.", "Lucius: You think?", "Mr. Almond: Why else would a baker have a secret list?", "Mr. Almond: Would you go knock? I’m a coward about these things."],
+        "place": {"name": "Seven Doors", "objective": "Find out what Mr. Almond owes.", "look": "woods", "twist": "road"},
+        "finds": [["A note under a door", "“To whoever leaves the bread: my kids think you’re a ghost. I didn’t correct them.”"], ["A note in a mailbox", "“You don’t have to knock. But you could. There’s coffee.”"], ["A drawing", "A round man with wings, throwing loaves out of the sky."], ["A coin in an envelope", "“I got the job. This is for the next person.”"]],
+        "kept": ["Mr. Almond: How bad is it? How much do I owe?", "Lucius: Read this one.", "Mr. Almond: “My kids think you’re a ghost…” I don’t follow.", "Lucius: You left them bread. Every Sunday. You never told anybody.", "Mr. Almond: That doesn’t sound like me. I’m very bad with money.", "Lucius: Yeah. I think that’s why."]
+      },
+      {
+        "from": 3, "name": "Seven Candles",
+        "ask": ["Mr. Almond: Somebody ordered a cake. Seven candles. They paid ahead, and they never came.", "Mr. Almond: I can’t stop thinking about it. You don’t order a cake for nobody.", "Lucius: Is there a name?", "Mr. Almond: The slip’s torn. The boy who ran deliveries lost half of it, down by the water.", "Lucius: I’ll find it."],
+        "place": {"name": "The Delivery Boy’s Shortcut", "objective": "Find the other half of the order.", "look": "harbor", "twist": "chasm"},
+        "finds": [["A cake box", "Crushed flat. There’s one sugar star left, stuck to the lid."], ["A bag of candles", "Seven, and one extra. “For luck,” it says. “Or for eating.”"], ["Half an order slip", "“Chocolate. She’ll say she wants lemon. She doesn’t want lemon.” You know this handwriting. It’s yours."]],
+        "kept": ["Mr. Almond: Did you find it? Whose was it?", "Lucius: …It was wet. I couldn’t read it.", "Mr. Almond: Oh. That’s a shame.", "Mr. Almond: I hope she got her cake somewhere.", "Lucius: Hey. What kind was it?", "Mr. Almond: Chocolate, I think. Funny. I remember somebody arguing with me about lemon."]
+      },
+      {
+        "from": 5, "name": "Chocolate, Not Lemon",
+        "ask": ["Mr. Almond: You read that slip. That day. You read it just fine.", "Lucius: Yeah.", "Mr. Almond: You had her name in your hand, and you told me it was wet.", "Lucius: I didn’t have her name. I just knew I was supposed to.", "Mr. Almond: Well. I took an order, and I’m a man of my word. I need sugar, I need cocoa, and I need the good vanilla. It’s all up at the ice house."],
+        "place": {"name": "The Ice House Pantry", "objective": "Get what a birthday cake needs.", "look": "winter", "twist": "bells"},
+        "finds": [["Sugar", "Frozen in one big block. She would have licked it."], ["Cocoa", "The tin says “Not for Tick.” Somebody drew a sad face under it."], ["Vanilla", "Mr. Almond hid it behind the turnips. Nobody ever looks behind the turnips."], ["A birthday hat", "Paper, pointed, and very, very small."]],
+        "kept": ["Mr. Almond: There. Chocolate. Seven candles.", "Lucius: It leans a little.", "Mr. Almond: She’d like that it leans.", "Mr. Almond: Do you want to blow them out? Somebody should.", "Lucius: No. Let them burn all the way down. Let them finish.", "Mr. Almond: Then we’ll wait. I’ll cut you a piece. We’ll just sit here and wait."]
+      }
+    ]
+  },
+  "finch": {
+    "heirloom": {"name": "The Fourth Wick", "text": "It’s never been lit. It’s for later.", "mods": {"luck": 12}},
+    "episodes": [
+      {
+        "from": 3, "name": "Wicks",
+        "ask": ["Finch: Evening. You got a minute? I’ve got nine lamps and no wicks.", "Lucius: What happened to the wicks?", "Finch: Crabs, I think.", "Lucius: Crabs.", "Finch: I don’t judge. My spares are out past the breakwater. Watch your ankles."],
+        "place": {"name": "Past the Breakwater", "objective": "Bring Finch his spare wicks.", "look": "harbor", "twist": "storm"},
+        "finds": [["A coil of wick", "Dry, somehow. It’s wrapped in a page of sheet music."], ["A tin of matches", "Forty matches and a dead beetle. The beetle has a tiny blanket."], ["Another coil", "Chewed at one end. Okay. It was the crabs."]],
+        "kept": ["Finch: That’ll do it. Thank you. Watch this.", "Lucius: It’s just a lamp.", "Finch: It’s never just a lamp. Look down the street. See that lady? She was walking fast. Now she isn’t.", "Lucius: Huh.", "Finch: That’s the whole job. You make somebody slow down."]
+      },
+      {
+        "from": 3, "name": "My Mother’s Pole",
+        "ask": ["Finch: You ever notice my pole’s too short? I’ve got to stand on my toes.", "Lucius: I figured it was a style.", "Finch: It’s a kid’s pole. My mother cut it down for me when I was nine.", "Finch: She had the real one. She kept the harbor light. Eleven years, and it never went out once.", "Finch: I’d like to know where hers got to."],
+        "place": {"name": "The Keeper’s Stairs", "objective": "Look for the harbor keeper’s pole.", "look": "harbor", "twist": "ambush"},
+        "finds": [["A keeper’s log", "“Lit at dusk. No ships.” It says that every night for eleven years."], ["A man’s coat", "Still on the peg. It’s been brushed, over and over, until the wool wore thin."], ["The long pole", "Seven feet of ash wood. There’s a row of marks on it. She used it to measure him."]],
+        "kept": ["Finch: That’s it. That’s hers.", "Lucius: There’s a coat, too. A man’s coat.", "Finch: My dad’s. He shipped out when I was four. She said she’d keep the light on till he got back.", "Lucius: Did he?", "Finch: No. And she never took one night off. Not for my birthday. Not when I was sick.", "Finch: I used to hate that light."]
+      },
+      {
+        "from": 4, "name": "The Harbor Light",
+        "ask": ["Finch: It’s dark out there. The harbor light. Did you see?", "Lucius: I saw.", "Finch: I told myself I wouldn’t. I said, let it stay out. Nobody’s coming.", "Finch: Then I thought about that lady, walking slow.", "Finch: The glass is broken, and the oil’s froze up. They used to make both at the foundry. Would you?"],
+        "place": {"name": "Glass and Oil", "objective": "Bring back what the harbor light needs.", "look": "foundry", "twist": "chasm"},
+        "finds": [["A lens", "Thick as your arm. Hold it up, and the whole room is upside down."], ["A drum of oil", "“For the light, no charge,” somebody painted on the side. “We can see it from here.”"], ["A letter, never mailed", "“Dear Harbor Light: my boat got turned around in the fog, and I saw you. I have a little girl now. — A stranger”"]],
+        "kept": ["Finch: “My boat got turned around in the fog, and I saw you.”", "Finch: Eleven years, I thought she was waiting for him.", "Lucius: Maybe she was. At first.", "Finch: No ships. She wrote “no ships,” and there was one. There was probably a hundred.", "Finch: It’s lit. You can see it from here now. Look at that.", "Lucius: You’re crying on your matches.", "Finch: I’ve got forty."]
+      },
+      {
+        "from": 6, "name": "Four Was for Later",
+        "ask": ["Finch: She used to count the lamps with me. Your girl. One, two, three, five.", "Lucius: She skipped four.", "Finch: Every time. I said, “You missed one, kid.” She said, “No I didn’t. Four’s for later.”", "Finch: So I never lit it. It’s been out since the fair. It’s still out there, up by the big top.", "Finch: It’s later, isn’t it?"],
+        "place": {"name": "The Fourth Lamp", "objective": "Find the lamp she always skipped.", "look": "carnival", "twist": "hunt", "champion": "The Snuffer"},
+        "finds": [["The first lamp", "Scratched into the post, knee-high: “1.”"], ["The second lamp", "“2.” There’s a gum wrapper stuck to it."], ["The third lamp", "“3.” The last leg of the 3 is backward."], ["The fourth lamp", "No number. There’s a paper bird folded up inside the glass, where the flame would go. “DON’T LIGHT THIS ONE FINCH. I LIVE HERE.”"]],
+        "kept": ["Finch: She lives there. She says she lives there.", "Lucius: I can see why you’d never have guessed.", "Finch: If I’d lit it, I’d have burned it up. I’d never have known.", "Lucius: So what do we do?", "Finch: One, two, three, five. Same as always.", "Finch: You hang on to the wick, though. In case it’s ever later."]
+      }
+    ]
+  },
+  "pell": {
+    "heirloom": {"name": "Pell’s Pocket Broom", "text": "He says you’d be surprised what people drop.", "mods": {"yield": 25}},
+    "episodes": [
+      {
+        "from": 4, "name": "Lost and Found",
+        "ask": ["Pell: Excuse me. Sorry. Do you have a second? I can come back.", "Lucius: I’ve got a second.", "Pell: I sweep up what people drop. I keep it, in case they come looking. I had a cart.", "Pell: The cart rolled down the foundry hill. With everything in it.", "Pell: It’s mostly buttons. But they’re people’s buttons."],
+        "place": {"name": "The Runaway Cart", "objective": "Pick up what rolled out of Pell’s cart.", "look": "foundry", "twist": "ambush"},
+        "finds": [["Eleven buttons", "He tagged every one. “Blue coat, Tuesday.” “Lady who sneezed.”"], ["One glove", "Left hand. “Same man loses one every year. He never comes for it. He has a system, I think.”"], ["A baby tooth", "“Found by the fountain. Sorry, Tooth Fairy.”"], ["A ring", "A wedding band. There’s no tag on this one."]],
+        "kept": ["Pell: You found the tooth! Oh, good. I was sick about the tooth.", "Lucius: There’s a ring, too. You didn’t tag it.", "Pell: Didn’t I?", "Pell: Huh. I tag everything.", "Lucius: Whose is it?", "Pell: I don’t know. My hands are shaking, though. Look at that."]
+      },
+      {
+        "from": 4, "name": "The Ring with No Tag",
+        "ask": ["Pell: I asked everybody. Nobody lost a ring.", "Lucius: Maybe nobody lost it.", "Pell: There’s a jeweler’s stamp inside. He had a stall, on the harbor side. He’d have a receipt.", "Pell: I just want to give it back. Somebody’s got to be missing it."],
+        "place": {"name": "The Jeweler’s Stall", "objective": "Find out who bought the ring.", "look": "harbor", "twist": "bells"},
+        "finds": [["A tray of rings", "Every slot is full but one."], ["A payment book", "“Two coins. Two coins. Two coins.” Every Friday, for three years."], ["The receipt", "“Sold to: Pell, the street sweeper. Good luck, buddy.”"]],
+        "kept": ["Lucius: You bought it, Pell. It took you three years.", "Pell: Me? No. Who would I even…", "Pell: Oh.", "Pell: Oh, no.", "Lucius: What?", "Pell: She teaches school. She says good morning to me. Every single morning, she says it first."]
+      },
+      {
+        "from": 5, "name": "Things I Swept Up",
+        "ask": ["Pell: I wrote her letters. I remember that part now.", "Lucius: Did you send them?", "Pell: I’d write one at night, and by morning it looked stupid. So I’d drop it in the street.", "Pell: And then I’d sweep it up. That’s my job.", "Pell: There’s a snowbank where I dump the cart. I’d like to read them. Before somebody else does."],
+        "place": {"name": "The Snowbank", "objective": "Dig Pell’s letters out of the snow.", "look": "winter", "twist": "storm"},
+        "finds": [["First letter", "“Dear Miss Oriole: Good morning.” That’s all it says."], ["Ninth letter", "“You dropped your chalk today. I said, ‘You dropped your chalk.’ I practiced it after you left.”"], ["Fortieth letter", "“I sweep your side of the street twice. I hope that’s okay.”"], ["Last letter", "“I’m going to ask her at the fair.”"]],
+        "kept": ["Pell: I was going to ask her at the fair.", "Lucius: Did you?", "Pell: I was standing right there. I had it in my hand. I thought, I’ll wait until after the fireworks.", "Lucius: …Yeah.", "Pell: Everybody always thinks there’s an after.", "Lucius: She isn’t back yet, Pell. But she’s going to be."]
+      },
+      {
+        "from": 7, "name": "Good Morning",
+        "ask": ["Pell: She’s back. She’s right over there. She said good morning.", "Lucius: What did you say?", "Pell: I said, “You dropped your chalk.” She wasn’t holding any chalk.", "Pell: I need the ring box. I lost it at the fair, that night. I can’t just hand her a ring out of a dustpan.", "Lucius: I think she’d take it out of a dustpan."],
+        "place": {"name": "After the Fireworks", "objective": "Find Pell’s ring box where he dropped it.", "look": "carnival", "twist": "siege"},
+        "finds": [["A dropped program", "“8:00, Fireworks.” He circled it. Then he crossed it out. Then he circled it again."], ["A bench", "He carved “P + O” on it. Then he sanded it off. You can still feel it."], ["The ring box", "Empty. Somebody small wrote inside the lid: “ASK HER ALREADY. — W.”"]],
+        "kept": ["Pell: She wrote in my box.", "Lucius: She must have picked it up. She picked up everything.", "Pell: “Ask her already.”", "Lucius: That’s two of us telling you.", "Pell: Okay. Okay. Hold my broom.", "Pell: …Miss Oriole? Good morning. I said it first."]
+      }
+    ]
+  },
+  "june": {
+    "heirloom": {"name": "A Pocketful of Seeds", "text": "You can hear them rattle. They sound impatient.", "mods": {"regenPct": 12, "recovery": 30}},
+    "episodes": [
+      {
+        "from": 5, "name": "Seeds",
+        "ask": ["June: I kept seeds. Forty years’ worth, all in little envelopes.", "June: And then I locked them up so nothing would ever have to grow.", "Lucius: Where are they?", "June: Under the orchard. I froze the door myself. I’m not proud of it.", "June: It’s warm enough now. Would you let them out?"],
+        "place": {"name": "The Seed Vault", "objective": "Let June’s seeds out.", "look": "winter", "twist": "road"},
+        "finds": [["An envelope", "“Sweet peas. From my mother’s fence. Do not thin.”"], ["Another envelope", "“Pumpkin, very big. Third place. We were robbed.”"], ["A child’s envelope", "Crayon. “MYSTERY SEEDS.” It’s gravel."], ["The oldest envelope", "“Apple. From the tree at the old house. In case we ever have to start over.”"]],
+        "kept": ["June: You found the apple. Oh, my goodness.", "Lucius: There’s also some gravel.", "June: That’s Wren’s. I planted a row of it with her. She came by every day to check.", "Lucius: Did anything come up?", "June: I put a radish there. She never let me forget it. “I grew that from a rock.”"]
+      },
+      {
+        "from": 5, "name": "The Wall",
+        "ask": ["June: I built a wall that fall. All the way around the orchard. By hand.", "Lucius: To keep the snow out?", "June: To keep the fall in. I was going to have one season that stayed.", "June: It has to come down. A garden can’t breathe behind a wall. Go ring the frost bells. They’ll shake it loose."],
+        "place": {"name": "The Orchard Wall", "objective": "Shake the wall loose.", "look": "winter", "twist": "bells"},
+        "finds": [["A cornerstone", "“To Walter,” it says. “Who hated fences.”"], ["A pair of gardening gloves", "A big pair and a small pair, tucked together like they’re holding hands."], ["A last stone", "She ran out of stones. She used the bench they used to sit on."]],
+        "kept": ["June: Did it fall?", "Lucius: Most of it. I left the bench standing.", "June: Walter made that bench. Thirty-one years, we sat on it and argued about tomatoes.", "June: He died in October. Such a pretty October. I thought, if it just never turns into November.", "Lucius: I know what that’s like.", "June: I know you do, honey. Sit down a minute. It’s November. It’s not so bad."]
+      },
+      {
+        "from": 6, "name": "Graft",
+        "ask": ["June: My sprout’s got two leaves, and it wants a friend. An apple can’t make apples all by itself.", "Lucius: I didn’t know that.", "June: Nobody does. They think a tree’s just standing there.", "June: There’s an old apple tree left, out behind the fairgrounds. Cut me one good branch. And Lucius? Ask first."],
+        "place": {"name": "Behind the Fairgrounds", "objective": "Cut one good branch. Ask first.", "look": "carnival", "twist": "ambush"},
+        "finds": [["A rope swing", "Two loops of rope, worn flat. It’s hung low, for short legs."], ["Carved bark", "Forty pairs of initials. Everybody who ever got kissed under it."], ["One good branch", "You asked first. You feel silly. Then an apple falls and hits you on the head."]],
+        "kept": ["June: Did you ask?", "Lucius: I asked.", "June: And?", "Lucius: It hit me on the head.", "June: That’s a yes. Now watch. You cut it, you hold the two hurt places together, and you wrap it up tight.", "Lucius: And then what?", "June: Then you leave it alone and trust it. That’s the hard part."]
+      },
+      {
+        "from": 7, "name": "Biscuit",
+        "ask": ["June: There’s a horse, Lucius.", "Lucius: What horse?", "June: You know what horse.", "June: Biscuit. She pulled the carriage for the fair. I used to give her the bruised apples. She’s still out there. She’s been running since that night.", "June: You don’t have to. I’d go myself, but my knees are done.", "Lucius: …I’ll go."],
+        "place": {"name": "Still Running", "objective": "Find the horse that never stopped.", "look": "paradox", "twist": "storm"},
+        "finds": [["A horseshoe", "Thrown at a full gallop. It’s bent almost straight."], ["A blue ribbon", "Braided into a broken strap. A kid tied this. You know that knot."], ["An apple core", "Little teeth marks on one side. Great big ones on the other. They shared it."], ["Hoofprints", "They go around and around and around. Then they stop, right behind you. Something warm breathes on your neck."]],
+        "kept": ["June: She’s eating out of my hand. Look at her. Skin and bones.", "Lucius: Wren gave her the apple. That night. They split it.", "June: She loved that horse.", "June: She was just scared, Lucius. There was a noise, and she got scared. That’s all it ever was.", "Lucius: I know. I’ve been running, too.", "June: Go on and pet her. She’s not going anywhere. …There you go. There you both go."]
+      }
+    ]
+  },
+  "tick": {
+    "heirloom": {"name": "The Good Marble", "text": "Blue, with a little white cloud inside. On loan.", "mods": {"speed": 5}},
+    "episodes": [
+      {
+        "from": 6, "name": "Tag",
+        "ask": ["Tick: She said you’re bad at tag.", "Lucius: I’m not that bad.", "Tick: She said you run like a coat rack.", "Lucius: She said that?", "Tick: Prove it! From the ticket booth to the gate, before the song’s over. And no stopping to beat people up. That’s cheating."],
+        "place": {"name": "Tag", "objective": "Get to the gate before the song ends.", "look": "carnival", "twist": "race"},
+        "finds": [],
+        "kept": ["Tick: Whoa.", "Lucius: Coat rack, huh?", "Tick: You’re okay. She’s faster.", "Lucius: Yeah. She always was.", "Tick: She used to slow down at the end so I could catch up. She thought I didn’t know."]
+      },
+      {
+        "from": 6, "name": "The Marble Map",
+        "ask": ["Tick: We made a map. Me and Wren. It’s got treasure and everything.", "Lucius: Real treasure?", "Tick: It’s real if you bury it.", "Tick: But it’s in three pieces, ’cause we had a fight. And then we made up, and we forgot where the pieces were.", "Tick: You have to say “Captain.” It’s a rule."],
+        "place": {"name": "X Marks the Spot", "objective": "Find the treasure. Captain’s orders.", "look": "woods", "twist": "chasm"},
+        "finds": [["Map, one third", "“Start at the big tree. NOT that one.”"], ["Map, two thirds", "“Go forty steps. (Papa steps, 20.)”"], ["Map, the last third", "“X = HERE. Tick you are standing on it.”"], ["The treasure", "A cookie tin. Three marbles, a nice feather, and a note: “I’m sorry I said your nose was dumb. It’s a regular nose.”"]],
+        "kept": ["Tick: She said it was a regular nose?", "Lucius: It’s in writing.", "Tick: I never told her I was sorry back.", "Lucius: What did you do?", "Tick: I said her birds looked like chickens.", "Lucius: Some of them do look like chickens.", "Tick: …Yeah. They do. Permission to laugh, Captain?"]
+      },
+      {
+        "from": 7, "name": "Fort Regular Nose",
+        "ask": ["Tick: We had a fort. It’s stuck in that weird place now. Where everything’s upside down.", "Lucius: What’s in it?", "Tick: Provisions. A flag. The rules.", "Tick: If nobody goes there, it’s just some boards. It has to have somebody in it.", "Lucius: Then somebody should go sit in it."],
+        "place": {"name": "The Fort", "objective": "Hold the fort.", "look": "paradox", "twist": "siege"},
+        "finds": [["The flag", "One pillowcase, one handprint. No, two handprints. Hers is on top."], ["Provisions", "Crackers. They’ve gone soft. You eat one. It’s the rules."], ["The rules", "“1. No grownups. 2. Papa is okay. 3. If you’re sad you can come here even if it isn’t your turn.”"]],
+        "kept": ["Tick: Did you hold it?", "Lucius: I held it.", "Tick: Did you eat a cracker?", "Lucius: I ate a cracker.", "Tick: What’s rule three?", "Lucius: “If you’re sad, you can come here, even if it isn’t your turn.”", "Tick: Can it be my turn?"]
+      },
+      {
+        "from": 7, "name": "You’re It",
+        "ask": ["Tick: Mr. Lucius? If I tell you something, will you get mad?", "Lucius: No.", "Tick: You have to promise.", "Lucius: I promise.", "Tick: I was there. Across the street. I had the good marble, and I waved it at her. So she’d come over.", "Tick: That’s why she ran. She ran ’cause I waved.", "Lucius: …Tick. Come here."],
+        "place": {"name": "Across the Street", "objective": "Go where Tick was standing. Get there in time.", "look": "evening", "twist": "race"},
+        "finds": [],
+        "kept": ["Lucius: I went and stood where you were standing.", "Tick: …And?", "Lucius: You can see everything from there. You can see her face. You were the best thing she saw all night.", "Tick: But if I didn’t wave…", "Lucius: And if I didn’t let go. And if nobody lit a match. I tried them all, Tick. I tried all of them.", "Lucius: She ran because she was happy to see you. That’s the only reason she ever ran anywhere.", "Tick: …Tag. You’re it."]
+      }
+    ]
+  },
+  "oriole": {
+    "heirloom": {"name": "The Slow Watch", "text": "Three seconds behind. You’ve never had the heart to fix it.", "mods": {"haste": 5}},
+    "episodes": [
+      {
+        "from": 7, "name": "Roll Call",
+        "ask": ["Miss Oriole: Mr. Lucius. You’re late.", "Lucius: School’s out, Miss Oriole.", "Miss Oriole: You’re still late. I have twenty-two desks and nineteen children, and I’d like that explained.", "Lucius: Who’s missing?", "Miss Oriole: Two of them are hiding. They heard it was a spelling day. Their slates are out where the street comes apart."],
+        "place": {"name": "Twenty-Two Desks", "objective": "Find the missing slates, and whoever’s hiding behind them.", "look": "paradox", "twist": "ambush"},
+        "finds": [["A slate", "“Necessary. Neccessary. Nesessary. I QUIT.”"], ["Another slate", "A very good drawing of Miss Oriole as a bird. She looks furious."], ["A third slate", "Clean. The name on the corner is “Wren.” Somebody has wiped it, every day, and put it back."]],
+        "kept": ["Miss Oriole: Two found. Thank you. They’ll be writing “necessary” until spring.", "Lucius: That’s two. You said three.", "Miss Oriole: I said twenty-two desks. I know perfectly well where the third one is.", "Miss Oriole: I call her name every morning, and I wait three seconds. Then I go on to the next.", "Lucius: Somebody wipes her slate.", "Miss Oriole: Dust is terrible for slate, Mr. Lucius. I won’t have it."]
+      },
+      {
+        "from": 7, "name": "My Papa Fixes Time",
+        "ask": ["Miss Oriole: I assigned an essay, the week before the fair. “Somebody I Know.”", "Miss Oriole: The wind got them. They’re all over that dreadful carnival.", "Lucius: You want me to go chase homework.", "Miss Oriole: I want to finish grading it. I don’t leave things half graded.", "Miss Oriole: One of them’s about you."],
+        "place": {"name": "Homework", "objective": "Catch the essays.", "look": "carnival", "twist": "bells"},
+        "finds": [["Tick’s essay", "“My friend Wren is the fastest person. The end.” Below it, in red: “Longer, please.”"], ["Somebody’s essay", "“Mr. Pell sweeps the street. He likes our teacher. Everybody knows but her.”"], ["Another essay", "“My grandma June talks to plants. She says they talk back. I think it’s just her.”"], ["Wren’s essay", "“My Papa fixes time. He is always late. He says sorry and then he picks me up and I can see everything.”"]],
+        "kept": ["Miss Oriole: “…and then he picks me up, and I can see everything.”", "Lucius: What did she get?", "Miss Oriole: She misspelled “everything.”", "Miss Oriole: She got an A.", "Lucius: There’s one about you, too.", "Miss Oriole: Is there? “Mr. Pell sweeps the…” Oh. Oh, my. Would you excuse me?"]
+      },
+      {
+        "from": 7, "name": "Show and Tell",
+        "ask": ["Miss Oriole: I have a confession. I confiscated something from your daughter, and I never gave it back.", "Lucius: What was it?", "Miss Oriole: A pocket watch. In pieces. She told the class she was going to fix it before you noticed.", "Lucius: I looked for that watch for a month.", "Miss Oriole: It was in my desk. My desk is, I’m sorry to say, in the foundry. Everything ends up somewhere."],
+        "place": {"name": "The Teacher’s Desk", "objective": "Get the watch back, and all its pieces.", "look": "foundry", "twist": "hunt", "champion": "The Hall Monitor"},
+        "finds": [["A drawer", "Nine slingshots, one frog (paper), one frog (not paper, long gone), and a watch case."], ["A mainspring", "Bent, and then bent back. She used her teeth."], ["The gears", "In a matchbox, in order, each one labeled: “wheel,” “other wheel,” “pointy.”"], ["The watch hands", "She polished them. You can see yourself."]],
+        "kept": ["Lucius: It runs. She got it all back together. It actually runs.", "Miss Oriole: Of course it does. She’s your daughter.", "Lucius: It’s three seconds slow.", "Miss Oriole: Can you fix it?", "Lucius: Sure. Takes about a minute.", "Lucius: …I’m not going to, though."]
+      },
+      {
+        "from": 8, "name": "Field Trip",
+        "ask": ["Miss Oriole: I promised the children a field trip. The sea. We were supposed to go the Monday after the fair.", "Miss Oriole: They’ve got their permission slips. All twenty-two.", "Lucius: Twenty-two?", "Miss Oriole: You signed hers. I have it right here. I’d like to honor it.", "Miss Oriole: But I need the road clear. I’m not walking a class through that."],
+        "place": {"name": "The Road to the Sea", "objective": "Clear the way for a field trip.", "look": "harbor", "twist": "siege"},
+        "finds": [["A lost mitten", "Not hers. Just some kid’s. It’s nice to find one that somebody’s going to come back for."], ["A good flat stone", "Perfect for skipping. You put it in your pocket. Somebody ought to have it."], ["The end of the pier", "You can hear them already, way back up the road. Twenty-one kids and one very tired teacher, singing."]],
+        "kept": ["Miss Oriole: Twenty-one sandwiches, one bee sting, and Tick fell in. I’d call that a success.", "Lucius: And Pell carried the lunches.", "Miss Oriole: My fiancé carried the lunches. Yes.", "Miss Oriole: I called the roll at the end of the pier. I waited my three seconds.", "Miss Oriole: And one of the little ones said, “She’s here, Miss Oriole.” So I marked it down.", "Lucius: …Thank you."]
+      }
+    ]
+  },
+  "maren": {
+    "heirloom": {"name": "Maren’s Fourth Second", "text": "She counts it with you, wherever you are.", "mods": {"rewindRest": 10, "healthPct": 4}},
+    "episodes": [
+      {
+        "from": 8, "name": "The Door at the End of the Hall",
+        "ask": ["Maren: I can’t get into her room.", "Lucius: It’s locked?", "Maren: It isn’t locked. I just can’t.", "Maren: I had a key. I threw it, that night. Off the churchyard wall, as far as I could.", "Lucius: You just said it isn’t locked.", "Maren: I know what I said. Go get my key, Lucius."],
+        "place": {"name": "Off the Churchyard Wall", "objective": "Find the key to a door that isn’t locked.", "look": "woods", "twist": "hunt", "champion": "The Night She Threw It"},
+        "finds": [["A hair comb", "Hers. She was still dressed for the fair."], ["A torn sleeve", "She climbed over the wall to go look for it herself. More than once."], ["The key", "It has a paper tag. “WREN’S ROOM. KNOCK.” She put that on herself."]],
+        "kept": ["Maren: You found it.", "Lucius: It says “knock.”", "Maren: Then knock.", "Lucius: …Nobody’s going to answer.", "Maren: I know. Knock anyway.", "Maren: …Okay. Okay. I’m going to open it now. Stay right there. Don’t you go anywhere."]
+      },
+      {
+        "from": 8, "name": "What I Would’ve Said",
+        "ask": ["Maren: I’m still mad at you.", "Lucius: I know.", "Maren: No, you say “I know,” and then you go off and fight something. You don’t get to know. You didn’t have to be inside it.", "Maren: I was in there for all of it. I wrote it down so I wouldn’t lose it. Every day, on whatever I could find.", "Maren: Go read it. Then come back here and stand still."],
+        "place": {"name": "Everything She Wrote Down", "objective": "Read all of it.", "look": "paradox", "twist": "road"},
+        "finds": [["On a wall", "“Day 1. I know I’m missing something. I keep checking my pockets.”"], ["On a tablecloth", "“Day 30. I made three plates. I sat and looked at the third one until it got cold.”"], ["On the back of a clock", "“Day 112. I found a red mitten. I don’t know whose it is. I slept with it.”"], ["On the floor, very large", "“HOW COULD YOU DECIDE THIS WITHOUT ME.”"], ["On a paper bird", "“Last day. I can hear him counting. He’s stuck on three. Somebody’s got to help that idiot.”"]],
+        "kept": ["Lucius: I read it. All of it.", "Maren: And?", "Lucius: I decided it without you. I couldn’t stand it, so I took it away from you, too. That wasn’t mine to take.", "Maren: No. It wasn’t.", "Lucius: I’m not going to ask you to forgive me.", "Maren: Good. Don’t. Ask me in the spring. …You can come sit down now."]
+      },
+      {
+        "from": 8, "name": "The Smallest Bell",
+        "ask": ["Maren: Halloran’s bell. The little one. You still have it?", "Lucius: Yeah.", "Maren: I want it up in her window. So it rings when there’s a wind.", "Lucius: That’ll be every night.", "Maren: That’s the idea. We need a bracket and a good clapper. Tamsin says there’s one left in the furnace. Bring her a warm coat. She’s coming with us to hang it."],
+        "place": {"name": "The Last Casting", "objective": "Get what the smallest bell needs.", "look": "foundry", "twist": "chasm"},
+        "finds": [["A bell bracket", "Wrought iron, shaped like a branch. There’s room on it for one bird."], ["A clapper", "The size of an acorn. Halloran wrapped it in his own scarf."], ["A note from Halloran", "“It’s the smallest one I ever made, so I made it the loudest. Her orders.”"]],
+        "kept": ["Maren: A little higher. No, your left. Your other left.", "Lucius: There. Now we wait for the wind.", "Maren: We could just ring it.", "Lucius: We could.", "Maren: …Listen to that. That’s her laugh. That’s exactly her laugh. How did he do that?", "Lucius: She told him how. She made him do it eleven times."]
+      },
+      {
+        "from": 8, "name": "The Long Way",
+        "ask": ["Maren: She folded so many birds. They’re in the drawers. They’re in my shoes.", "Lucius: I don’t want to throw them out.", "Maren: Neither do I. But I don’t think she made them so we’d keep them.", "Maren: “If you drop a bird off the pier, it goes somewhere.” She told me that.", "Maren: Walk down there with me. No shortcuts. None of your blinking around. The long way."],
+        "place": {"name": "The Long Way", "objective": "Walk down to the water. Take your time.", "look": "evening", "twist": "quiet"},
+        "finds": [["The front step", "Chalk marks, all the way up to seven. Pell never swept it."], ["The bakery window", "One small roll, on its own little plate. A sparrow’s eating it."], ["The fourth lamp", "It’s dark. It’s supposed to be."], ["The fountain", "A sapling, about as high as your knee. Somebody hung a sign on it: “THIS IS A TREE. GIVE IT TIME.”"], ["The end of the street", "You can smell the sea from here. She always ran this part."]],
+        "kept": ["Maren: Count of three?", "Lucius: Four.", "Maren: …Four.", "Maren: Look at them go. Oh, look at them. Some of them really do look like chickens.", "Lucius: Where do you think they’re going?", "Maren: Somewhere. That’s the good part.", "Lucius: Come on. I’ll race you home.", "Maren: You run like a coat rack."]
+      }
+    ]
+  }
+}

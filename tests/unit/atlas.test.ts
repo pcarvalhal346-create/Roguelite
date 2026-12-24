@@ -2,15 +2,31 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALL_BIRDS, birdText, detours, evenfall, paradoxes, type Place, places, story, twisted } from '../../src/campaign/atlas.ts';
 import { bestiary, configFor } from '../../src/config/index.ts';
-import type { Vec2 } from '../../src/core/math.ts';
+import { distance, type Vec2 } from '../../src/core/math.ts';
 import { FlowField, NavGrid } from '../../src/world/navigation.ts';
 import { World } from '../../src/world/world.ts';
 
-/** Chega-se a pé, ou só com o Time Shift onde há vãos. */
-function reach({ zone, terrain }: World): (at: Vec2) => boolean {
-  const field = new FlowField(new NavGrid(terrain));
-  field.setGoal(zone.playerStart);
-  return (at) => field.reaches(at);
+/** Chega-se a pé; onde a rua tem um vão, tem de caber num Time Shift. */
+function reach({ zone, terrain, player }: World, label: string): (at: Vec2) => boolean {
+  const grid = new NavGrid(terrain);
+  const banks: FlowField[] = [];
+  const land = (at: Vec2) => {
+    const field = new FlowField(grid);
+    field.setGoal(at);
+    banks.push(field);
+  };
+  const reached = (at: Vec2) => banks.some((field) => field.reaches(at));
+  land(zone.playerStart);
+  zone.road.slice(1).forEach((to, i) => {
+    const from = zone.road[i]!;
+    if (!reached(from) || reached(to)) return;
+    // A rua para a 0,9 m da borda; um corpo chega a 0,5.
+    const gap = distance(from, to) - 0.8;
+    assert.ok(gap <= player.abilities.shift.range - 0.5, `${label}: um vão de ${gap.toFixed(1)} m não se salta`);
+    assert.ok(terrain.isFree(to, 0.55), `${label}: salta-se para dentro de alguma coisa`);
+    land(to);
+  });
+  return reached;
 }
 
 const FLOORS = 7;
@@ -24,14 +40,13 @@ function check(place: Place, floor: number): void {
   const label = `${place.id}, andar ${floor}`;
   assert.ok(terrain.isFree(zone.playerStart, 0.6), `${label}: começa fora do chão`);
   assert.ok(terrain.isFree(zone.exit, 0.6), `${label}: a saída não se pisa`);
-  const reached = reach(world);
-  const walk = place.twist !== 'chasm' && place.kind !== 'wild' && !['bosque', 'fratura'].includes(place.id);
+  const reached = reach(world, label);
   for (const { type, at, optional } of zone.enemies) {
     assert.ok(bestiary[type], `${label}: "${type}" não existe`);
     assert.ok(terrain.isFree(at, 0.55), `${label}: ${type} nasce dentro de alguma coisa`);
-    if (walk && !optional) assert.ok(reached(at), `${label}: não se chega a ${type}`);
+    if (!optional) assert.ok(reached(at), `${label}: não se chega a ${type}`);
   }
-  if (walk) assert.ok(reached(zone.exit), `${label}: não se chega à saída`);
+  assert.ok(reached(zone.exit), `${label}: não se chega à saída`);
   for (const { at } of [...(zone.chests ?? []), ...(zone.gather ?? []), ...(zone.birds ?? [])]) assert.ok(terrain.isFree(at, 0.3), `${label}: há uma coisa pousada no vazio`);
   assert.equal(zone.birds?.length ?? 0, place.kind === 'dungeon' && floor > 0 ? 0 : place.birds.length, `${label}: faltam pássaros`);
   assert.equal(world.boss?.config.model !== undefined, place.boss !== undefined, `${label}: o guardião não está onde se diz`);

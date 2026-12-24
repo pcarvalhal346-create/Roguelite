@@ -67,7 +67,7 @@ export class Journey {
       this.#find(chest.at, tier, { items, rarity, dust: 5 * tier * (chest.worth + 1), materials });
     });
     // Uma parte certa por chegar ao fim: a história também ensina.
-    world.events.on('zoneCompleted', () => this.learn(xpToNext(level) * 0.2));
+    world.events.on('zoneCompleted', () => this.learn(xpToNext(level) * data.xp.zone));
   }
 
   learn(amount: number): void {

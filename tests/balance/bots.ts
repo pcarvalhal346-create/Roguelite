@@ -80,12 +80,13 @@ const PATIENCE = 14;
 const CURIOSITY = 27;
 
 /** O que ainda há para apanhar à volta, do mais perto para o mais longe. */
-function treasures({ chests, nodes, birds, player }: World, tired: WeakSet<object>): { what: object; at: Vec2 }[] {
+function treasures({ chests, nodes, birds, memories, paths, player }: World, tired: WeakSet<object>): { what: object; at: Vec2 }[] {
   return [
     ...chests.map((chest) => ({ what: chest as object, at: chest.at })),
     ...nodes.filter(({ progress }) => progress < 1).map((node) => ({ what: node.config as object, at: node.config.at })),
     ...birds.map((bird) => ({ what: bird as object, at: bird.at })),
-  ].filter(({ what, at }) => !tired.has(what) && distance(at, player.pos) < CURIOSITY).sort((a, b) => distance(a.at, player.pos) - distance(b.at, player.pos));
+    ...memories.slice(0, 1).map((memory) => ({ what: memory as object, at: memory.at })),
+  ].filter(({ what, at }) => !tired.has(what) && distance(at, player.pos) < CURIOSITY && paths.reaches(at)).sort((a, b) => distance(a.at, player.pos) - distance(b.at, player.pos));
 }
 
 export function createBot(skill: Skill, random: () => number): Bot {
@@ -133,7 +134,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
     const { player } = world;
     const me = player.pos;
     // O percurso até à saída é a linha do caminho; quem recomeça a meio apanha-a no ponto mais perto.
-    if (route.length === 0 || (waypoint < route.length && distance(me, route[waypoint]!) > 17)) {
+    if (route.length === 0 || (waypoint < route.length && Math.min(distance(me, route[waypoint]!), distance(me, route[Math.max(0, waypoint - 1)]!)) > 17)) {
       route = world.zone.road;
       waypoint = route.reduce((best, p, i) => (distance(p, me) < distance(route[best]!, me) ? i : best), 0);
     }
@@ -168,12 +169,21 @@ export function createBot(skill: Skill, random: () => number): Bot {
     if (!nearest || !skill.attacks) {
       // No fim do caminho, se ainda faltar alguém, segue para onde o jogo aponta.
       const goal = route[waypoint] ?? world.goal ?? world.ambushes[0]?.at ?? world.zone.exit;
-      if (distance(me, goal) < 1.2 && waypoint < route.length && !world.ambushes.some(({ at }) => distance(at, me) < 9)) waypoint++;
-      else if (distance(me, goal) < 1.2 && waypoint < route.length) {
-        // Um sino por tocar ou uma emboscada por saltar: vai-se lá.
-        walk(world.ambushes.reduce((a, b) => (distance(a.at, me) < distance(b.at, me) ? a : b)).at);
+      // Ficou alguém para trás, do outro lado de um vão: volta pela mesma rua.
+      if (waypoint >= route.length && !world.paths.reaches(goal)) {
+        const back = distance(goal, world.zone.road[0]!) < distance(me, world.zone.road[0]!);
+        route = back ? [...world.zone.road].reverse() : world.zone.road;
+        waypoint = route.reduce((best, p, i) => (distance(p, me) < distance(route[best]!, me) ? i : best), 0);
+        walk(route[waypoint]!);
         return intent;
       }
+      // Um sino por tocar ou uma emboscada por saltar: vai-se lá.
+      const trap = world.ambushes.filter(({ at }) => distance(at, me) < 9 && world.paths.reaches(at)).sort((a, b) => distance(a.at, me) - distance(b.at, me))[0];
+      if (trap) {
+        walk(trap.at);
+        return intent;
+      }
+      if (distance(me, goal) < 1.2 && waypoint < route.length) waypoint++;
       // Um vão só se passa com o Time Shift.
       const { shift } = player.abilities;
       const gap = player.skills.has('shift') && distance(me, goal) <= shift.range && !world.terrain.isPathFree(me, goal, player.config.radius);

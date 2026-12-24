@@ -812,8 +812,9 @@ function enemyFor({ enemies, zone }: GameConfig, rules: Rules, { type, elite, ch
   const base = enemies[type]!;
   const level = threatAt(zone.level ?? 1);
   const threat = { health: level.health * rules.health, damage: level.damage * rules.damage };
-  if (!elite && threat.health === 1 && threat.damage === 1) return base;
-  const by = champion ? hero.champion : elite ? hero.elite : { health: 1, damage: 1, scale: 1 };
+  if (!elite && !base.boss && threat.health === 1 && threat.damage === 1) return base;
+  // Um guardião aguenta uns minutos; quem se vence ficando ao lado dele, não precisa.
+  const by = champion ? hero.champion : elite ? hero.elite : { health: base.boss && !base.boss.vigil ? hero.guardian.health : 1, damage: 1, scale: 1 };
   return {
     ...base,
     ...(champion ? { champion: true } : {}),
