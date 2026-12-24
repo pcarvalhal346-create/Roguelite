@@ -7,6 +7,7 @@ import { type Field, harvest, stepFields } from '../combat/skills.ts';
 import { TRIALS } from '../config/index.ts';
 import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, Capsule, CaveConfig, ChestConfig, ErrandConfig, GameConfig, GatherConfig, HappeningConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ProjectileConfig, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
+import notes from '../data/notes.json' with { type: 'json' };
 import type { Item } from '../hero/items.ts';
 import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
@@ -1432,16 +1433,17 @@ export class World {
   }
 }
 
+const loose = notes.stray;
 /** O inimigo desta zona: o nível multiplica-lhe a vida e o dano, e os de elite são maiores. */
-function enemyFor({ enemies, zone }: GameConfig, rules: Rules, { type, elite, champion }: Pick<SpawnConfig, 'type' | 'elite' | 'champion'>): EnemyConfig {
+function enemyFor({ enemies, zone }: GameConfig, rules: Rules, { type, elite, champion, stray }: Pick<SpawnConfig, 'type' | 'elite' | 'champion' | 'stray'>): EnemyConfig {
   const base = enemies[type]!;
   const level = threatAt(zone.level ?? 1);
   const threat = { health: level.health * rules.health, damage: level.damage * rules.damage };
   if (!elite && !base.boss && threat.health === 1 && threat.damage === 1) return base;
   // Um guardião aguenta uns minutos; quem se vence ficando ao lado dele, não precisa.
-  const by = champion ? hero.champion : elite ? hero.elite : { health: base.boss && !base.boss.vigil ? hero.guardian.health : 1, damage: 1, scale: 1 };
+  const by = stray ? { ...loose, health: hero.guardian.health * loose.health } : champion ? hero.champion : elite ? hero.elite : { health: base.boss && !base.boss.vigil ? hero.guardian.health : 1, damage: 1, scale: 1 };
   // Mais fundo, até quem não sabia voltar atrás já aprendeu.
-  const returns = base.boss && !base.boss.rewindsAt && !base.boss.vigil && rules.returns ? { boss: { ...base.boss, rewindsAt: rules.returns > 1 ? [0.68, 0.3] : [0.3] } } : {};
+  const returns = stray && base.boss && !base.boss.vigil ? { boss: { ...base.boss, rewindsAt: loose.returns } } : base.boss && !base.boss.rewindsAt && !base.boss.vigil && rules.returns ? { boss: { ...base.boss, rewindsAt: rules.returns > 1 ? [0.68, 0.3] : [0.3] } } : {};
   return {
     ...base, ...returns,
     ...(champion ? { champion: true } : {}),

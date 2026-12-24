@@ -47,7 +47,7 @@
     "cloth": { "name": "Coats, hoods, and boots", "slots": ["coat", "hood", "boots"] },
     "glass": { "name": "Rings and amulets", "slots": ["ring", "amulet"] }
   },
-  "prize": { "pieces": 3, "legend": [0.05, 0.014], "sure": 4, "bonus": 0.06, "xp": 0.12, "dust": [160, 30], "materials": 5 },
+  "prize": { "pieces": 3, "legend": [0.05, 0.014], "sure": 4, "bonus": 0.06, "found": 0.08, "xp": 0.12, "dust": [160, 30], "materials": 5 },
   "nights": [40, 9],
   "spare": [2, 0.7, 2],
   "borrowed": [

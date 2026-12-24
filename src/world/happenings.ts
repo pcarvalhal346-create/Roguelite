@@ -4,7 +4,7 @@ import data from '../data/happenings.json' with { type: 'json' };
 import type { Reach, World } from './world.ts';
 
 /** A que distância se mexe num relógio amaldiçoado ou numa fenda, e se fala com quem vende. */
-const REACH = { altar: 2.3, leak: 2.4, caravan: 2.6 } as const;
+const REACH = { altar: 2.3, leak: 2.4, caravan: 2.6, door: 2.4 } as const;
 /** Os que saem da fenda levantam-se à volta dela. */
 const AROUND = [3.2, 6.4] as const;
 
@@ -77,6 +77,7 @@ export class Happenings {
     if (tale.kind === 'caravan') return world.events.emit('traded', { tale });
     this.#start(index);
     if (tale.kind === 'altar') world.raise(tale.group);
+    if (tale.kind === 'door') this.#end(index, 0);
     if (tale.kind === 'leak') this.leak = { index, left: data.leak.seconds, next: 0, felled: 0 };
   }
 

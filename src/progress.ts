@@ -1,4 +1,5 @@
 import { ALL_BIRDS, episodesOf, evenfall, type Place, placeOf, story, unwritten, visit } from './campaign/atlas.ts';
+import { type Board, looseAt, newBoard, pin, restoredBoard } from './campaign/notes.ts';
 import { floorsOf, type Hours, hourZone, newHours, restoredHours } from './campaign/hours.ts';
 import { recall, remember } from './core/storage.ts';
 import { restoredArts } from './hero/arts.ts';
@@ -40,6 +41,8 @@ export interface Progress {
   hero: Hero;
   /** O que há para fazer depois do fim. */
   hours: Hours;
+  /** O quadro da praça: o que há para fazer depois do fim. */
+  board: Board;
 }
 
 const KEY = 'campanha';
@@ -80,7 +83,7 @@ export function migrated(saved: Saved): Saved {
 export const noStats = (): RunStats => ({ time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0, rewinds: 0 });
 
 export const newProgress = (): Progress => ({
-  version: VERSION, place: story[0]!.id, floor: 0, recalled: 0, trail: null, above: null, story: 0, cleared: {}, birds: [], promises: {}, run: null, memoir: newMemoir(), stats: noStats(), hero: newHero(), hours: newHours(),
+  version: VERSION, place: story[0]!.id, floor: 0, recalled: 0, trail: null, above: null, story: 0, cleared: {}, birds: [], promises: {}, run: null, memoir: newMemoir(), stats: noStats(), hero: newHero(), hours: newHours(), board: newBoard(),
 });
 
 export function sumStats(a: RunStats, b: RunStats): RunStats {
@@ -97,6 +100,8 @@ export function restored(raw: Saved): Progress | null {
   const fresh = newProgress();
   const reached = count(saved.story, story.length);
   const hours = restoredHours(saved.hours);
+  const board = restoredBoard(saved.board);
+  if (hours.told) pin(board);
   const named = placeOf(saved.place ?? '');
   // Uma hora de que não ficou nada não se retoma: volta-se a casa.
   const place = named === unwritten && !hours.now ? evenfall : named ?? story[Math.min(reached, story.length - 1)]!;
@@ -111,7 +116,7 @@ export function restored(raw: Saved): Progress | null {
   const floor = place.kind === 'dungeon' || inside ? count(saved.floor, inside ? floorsOf(hours.now!) - 1 : 99) : 0;
   const memories = inside ? 0 : place.zone(place.kind === 'haven' ? chaptersDone(reached) : floor).memories.length;
   // Um rasto só serve no mapa onde foi feito.
-  const mapOf = (below: boolean) => (inside ? hourZone(hours.now!, floor) : visit(place, place.kind === 'haven' ? chaptersDone(reached) : floor, count(saved.cleared?.[place.id]), 1, reached, below, hero.guests).zone);
+  const mapOf = (below: boolean) => (inside ? hourZone(hours.now!, floor) : visit(place, place.kind === 'haven' ? chaptersDone(reached) : floor, count(saved.cleared?.[place.id]), 1, reached, below, hero.guests, looseAt(board, place.id, hours.depth)).zone);
   const usable = (trail: Trail | null | undefined, below: boolean): Trail | null =>
     trail && Array.isArray(trail.groups) && Number.isFinite(trail.at?.x) && fits(trail, mapOf(below)) ? trail : null;
   const above = place.cave ? usable(saved.above, false) : null;
@@ -125,7 +130,7 @@ export function restored(raw: Saved): Progress | null {
     memoir: restoredMemoir(saved.memoir),
     stats: Object.values(stats).every(Number.isFinite) ? stats : fresh.stats,
     hero: hero.worn?.weapon ? hero : fresh.hero,
-    hours,
+    hours, board,
   };
   const untouched = progress.story === 0 && !progress.recalled && !progress.trail && progress.hero.level === 1;
   return untouched ? null : progress;

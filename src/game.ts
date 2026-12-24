@@ -1,7 +1,7 @@
 import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
 import { ALL_BIRDS, birdText, chapters, evenfall, handAt, oathOf, type Place, placeOf, residents, story, twisted, unwritten, visit } from './campaign/atlas.ts';
-import { type Closing, closeHour, dropHour, floorsOf, type Hour, hourRules, hourZone, lentAt } from './campaign/hours.ts';
+import { type Closing, closeHour, dropHour, floorsOf, type Hour, hourRules, doorHour, hourZone, lentAt } from './campaign/hours.ts';
 import { baseLucius, configFor, type ErrandConfig, gameConfig, type SkillId, TRIALS, type Whisper } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
@@ -22,6 +22,7 @@ import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './setti
 import { ColdVoice } from './story/cold-voice.ts';
 import { STORY } from './story/index.ts';
 import { recounted, type Script, staged } from './story/script.ts';
+import { looseAt, type Note, pin, tally, trackOf, watchBoard } from './campaign/notes.ts';
 import { noteLegend, writeMemoir } from './memoir.ts';
 import { GIFTS } from './combat/gifts.ts';
 import { conversation, type Direction } from './story/talk.ts';
@@ -289,7 +290,7 @@ export class Game {
     const recalled = above ? 0 : this.#progress.recalled;
     const place = this.#place;
     const hour = this.#hour;
-    const { zone, legend } = hour ? { zone: hourZone(hour, floor), legend: undefined } : visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null, hero.guests);
+    const { zone, legend } = hour ? { zone: hourZone(hour, floor), legend: undefined } : visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null, hero.guests, looseAt(this.#progress.board, place.id, this.#progress.hours.depth));
     const trial = TRIALS[this.#settings.data.difficulty];
     const { rules, luck } = hour ? hourRules(hour) : twisted(run?.paradoxes ?? []);
     this.#spoils = { luck: luck + trial.luck, ...(legend ? { legend } : {}), ...(hour ? { deep: true, crack: crackChance(hour.depth) } : {}) };
@@ -388,12 +389,13 @@ export class Game {
     const closing = closeHour(hours, this.hero);
     this.#grown += closing.levels;
     this.#older += closing.years;
+    const noted = tally(this.#progress.board, 'nights');
     this.#goTo(evenfall);
-    this.#award(closing);
+    this.#award(closing, () => noted.forEach((note) => this.#noted(note)));
   }
 
   /** O que ficou de uma noite: escolhe-se uma coisa só. Quem fechar o jogo a meio encontra tudo na mesma. */
-  #award(closing: Closing | null): void {
+  #award(closing: Closing | null, then: () => void = () => {}): void {
     const { hours, stats } = this.#progress;
     this.#setMode('paused');
     this.#screens.award(hours.prize, closing, { hours, rewinds: stats.rewinds, worn: this.hero.worn }, (item) => {
@@ -407,7 +409,24 @@ export class Game {
       this.#hud.found({ at: this.world.player.pos, tier: item.tier, items: [item], gain: {} });
       this.#sound.cue('relic');
       this.view.gain(this.world.player.pos, item.rarity);
+      then();
     });
+  }
+
+  /** Está feito o que um papel do quadro pedia. */
+  #noted(note: Note): void {
+    this.#save();
+    this.#sound.cue('page');
+    this.#hud.announce('That’s One Off the Board', `${trackOf(note)}.`, 'The tenth hour of the Atlas');
+  }
+
+  /** Uma porta que alguém deixou aberta num mapa: dá para uma noite que não se escolhe. */
+  #stepIn(place: string): void {
+    const { hours } = this.#progress;
+    const enter = () => this.#enterHour(doorHour(hours, place));
+    // Primeiro leva-se o que ficou da última.
+    if (hours.prize.length > 0) this.#award(null, enter);
+    else enter();
   }
 
   /** Caiu numa noite por acabar: do que ele tinha para trazer, perde-se uma parte. */
@@ -428,6 +447,7 @@ export class Game {
     const { hours } = this.#progress;
     this.#converse('maren', hourly.waking, { kind: 'kept', theme: true }, () => {
       hours.told = true;
+      pin(this.#progress.board);
       this.#save();
       this.#hud.announce(hourly.name, 'Open the Atlas. They’re at the ninth hour.', 'After the end');
       this.#sound.cue('littleBell');
@@ -776,6 +796,7 @@ export class Game {
     };
     journey.attach(this.world);
     // Da primeira vez que alguém mostra o que sabe fazer, Lucius repara.
+    if (this.#progress.hours.told) watchBoard(this.#progress.board, this.world, (note) => this.#noted(note));
     writeMemoir(this.#progress.memoir, this.world, (gift) => this.#hud.whisper({ text: `${GIFTS[gift].name}. ${GIFTS[gift].text}` }));
     const { events } = this.world;
     events.on('enemyDied', () => this.#hud.showHero(this.hero));
@@ -873,6 +894,7 @@ export class Game {
     });
     events.on('taleEnded', ({ tale: { kind, at }, worth }) => {
       if (kind === 'caravan') return this.#hud.talk(caravan.name, this.#nell());
+      if (kind === 'door') return this.#stepIn(this.#place.id);
       if (kind === 'leak') {
         this.view.gain(at, worth);
         this.#sound.cue(worth < 0 ? 'fizzle' : 'chest');

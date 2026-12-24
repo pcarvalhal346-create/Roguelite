@@ -28,7 +28,7 @@ export interface Spoils {
   /** Sorte a mais, em percentagem: os paradoxos pagam-se bem. */
   luck?: number;
   /** A peça lendária que o guardião deste sítio tem, e a sorte de a largar. */
-  legend?: { slot: Slot; kind?: Form | Family; chance: number };
+  legend?: { slot: Slot; kind?: Form | Family; chance: number; deep?: boolean };
   /** Aqui também há as lendárias que não há em mais lado nenhum. */
   deep?: boolean;
   /** A sorte de uma peça vir rachada. */
@@ -137,8 +137,11 @@ export class Journey {
   #legend(tier: number): Item[] {
     const { legend } = this.#spoils;
     if (!legend || this.#random() >= legend.chance) return [];
-    const { slot, kind } = legend;
-    return [makeItem({ id: this.hero.nextId++, tier, rarity: LEGENDARY, slot, ...(kind ? { kind } : {}), legend: legendsFor(slot, kind)[0]!.perk }, this.#random)];
+    const { slot, kind, deep } = legend;
+    const all = legendsFor(slot, kind);
+    // Quem anda à solta traz o que só há no fundo das noites.
+    const { perk } = (deep && all.find((one) => one.deep)) || all[0]!;
+    return [makeItem({ id: this.hero.nextId++, tier, rarity: LEGENDARY, slot, ...(kind ? { kind } : {}), legend: perk }, this.#random)];
   }
 
   #find(at: Vec2, tier: number, { items, rarity, dust, materials }: { items: number; rarity: number; dust: number; materials: number }, sure: Item[] = []): void {

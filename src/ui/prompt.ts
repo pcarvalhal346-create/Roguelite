@@ -20,6 +20,7 @@ export const GLASSES: Record<BoonKind, readonly [name: string, gives: string]> =
 function taleWording({ kind, curse }: HappeningConfig): readonly [act: string, what: string] {
   if (kind === 'altar') return ['Wind the Cursed Clock', `Three waves. Their curse: ${GIFTS[curse!].name}`];
   if (kind === 'leak') return ['Hold It Open', `${happenings.leak.seconds} seconds. The more that fall, the more it leaves`];
+  if (kind === 'door') return ['Step In', 'A night somebody left open'];
   return ['See What She’s Got', happenings.caravan.name];
 }
 

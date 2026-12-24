@@ -472,6 +472,8 @@ export interface SpawnConfig {
   thin?: boolean;
   /** Anda atrás de Lucius: nunca o perde de vista nem volta para trás. */
   hunts?: boolean;
+  /** Um guardião à solta depois do fim: mais forte do que era em casa dele. */
+  stray?: boolean;
 }
 
 /** Um grupo que só aparece quando Lucius chega aqui. Com sino, é ele que os chama. */
@@ -756,7 +758,7 @@ export interface PartingConfig {
 }
 
 /** O que pode estar a acontecer num mapa quando Lucius lá passa; ver `src/world/happenings.ts`. */
-export type HappeningKind = 'thief' | 'altar' | 'caravan' | 'camp' | 'leak';
+export type HappeningKind = 'thief' | 'altar' | 'caravan' | 'camp' | 'leak' | 'door';
 export interface HappeningConfig {
   kind: HappeningKind;
   at: Vec2;

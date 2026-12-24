@@ -76,6 +76,7 @@ export class HoursPage {
       el('h3', '', name), el('p', 'kind', `${titleOf(look)} · Level ${levelOf(depth)} · ${hourName(hour)}`),
       el('p', 'said', text),
       ...(boss ? [el('p', 'perk', `${bestiary[boss]!.name} is waiting at the end.`)] : []),
+      ...(hour.found ? [el('p', 'perk', 'You found this one yourself. There’s more in it.')] : []),
       ...(par ? [el('p', 'why', `Under ${clock(par)} for the better prize.`)] : []),
       el('div', 'twists set', ...twists.map(({ name: called, text: does, luck }) => el('div', 'twist', el('b', '', called), el('small', '', does), el('i', '', `+${luck}%`)))),
       el(

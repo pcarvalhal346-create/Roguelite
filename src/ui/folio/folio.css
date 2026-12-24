@@ -193,6 +193,17 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .lines.draft { font-size: 22px; color: #fffaf0; }
 .plate .crack { fill: none; stroke: #0b0919; stroke-width: 3.4; stroke-linejoin: bevel; }
 
+.spot.ready { color: #fffaf0; } .spot.ready small { color: var(--brass-light); } .spot.ready .sign { fill: var(--brass-light); }
+.hour.calls::after { content: ''; position: absolute; top: -2px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--time); }
+/* Um papel do quadro, preso com um prego de latão. */
+.pinned { position: relative; margin: 14px 0 12px; padding: 20px 20px 15px; background: linear-gradient(170deg, #f3e9d2, #dccfb0); color: #2a2140; rotate: -0.7deg; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 18px) 100%, 0 100%); }
+.pinned::before { content: ''; position: absolute; top: 7px; left: 50%; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1c9, #a87234 60%, #6a4622); }
+.pinned p { font-size: 19px; line-height: 1.34; text-wrap: pretty; }
+.pinned cite, .thanked cite { display: block; margin-top: 7px; font: 500 18px/1 var(--carved); }
+.pinned cite { color: #6a4622; }
+.thanked { margin-top: 12px; padding-top: 11px; border-top: 1px solid rgb(214 178 110 / 0.28); font-style: italic; line-height: 1.3; text-wrap: pretty; }
+.thanked cite { color: var(--brass-light); font-style: normal; }
+
 /* As habilidades: três correntes de quatro, e uma janela onde se veem a acontecer. */
 .arts { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1.06fr) minmax(0, 0.9fr); gap: clamp(12px, 2.8vw, 46px); min-height: 0; }
 .arts > * { min-width: 0; min-height: 0; }
@@ -422,6 +433,7 @@ button:is(.place, .piece):hover { scale: 1.06; }
   .folio .deed.quiet { font-size: 16px; }
   .points { font-size: 16px; } .points b { font-size: 26px; }
   .virtues { gap: 4px 10px; } .years-dial { width: min(100%, 25vh); } .virtue b { font-size: 16px; } .virtue small { font-size: 13.5px; }
+  .pinned { margin: 6px 0; padding: 15px 12px 10px; } .pinned p { font-size: 15.5px; line-height: 1.24; } .pinned cite, .thanked cite { font-size: 15px; margin-top: 4px; }
   .verses { gap: 0; } .folio .verse { padding-block: 0; }
   .folio .page-of { font-size: 18px; min-height: 40px; } .folio .verse { font-size: 15.5px; } .verse b { font-size: 16px; }
   .panel { gap: 4px; justify-content: flex-start; }

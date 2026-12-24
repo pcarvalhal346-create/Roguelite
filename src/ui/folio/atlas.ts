@@ -1,10 +1,12 @@
 import { birdText, chapters, detours, evenfall, MAX_PARADOXES, paradoxes, type Place, placeOf, roamerOf, story, unwritten } from '../../campaign/atlas.ts';
 import { bestiary } from '../../config/index.ts';
 import { legendsFor } from '../../hero/items.ts';
+import { BOARD, isDone } from '../../campaign/notes.ts';
 import { chaptersDone, isOpen, isOver, type Progress } from '../../progress.ts';
 import { el } from '../dom.ts';
 import { engrave, rosette, ticks } from '../engraving.ts';
 import { ROMAN } from './art.ts';
+import { BOARD_PLACE, BoardPage } from './board.ts';
 import { HoursPage } from './hours.ts';
 import { deed, type Desk, type Tab } from './shared.ts';
 
@@ -25,6 +27,7 @@ const signOf = (place: Place): string => (place.kind === 'haven' ? 'home' : plac
 const BIRDS = 'birds';
 /** A hora do mostrador onde ficam as noites por acabar: a seguir à última da história. */
 const NINTH = chapters.length;
+const TENTH = NINTH + 1;
 
 /** O mapa: um relógio com os capítulos nas horas, e o que há em cada um. A noite parou às oito. */
 export class Atlas implements Tab {
@@ -36,6 +39,7 @@ export class Atlas implements Tab {
   #at = '';
   #desk!: Desk;
   readonly #hours = new HoursPage();
+  readonly #board = new BoardPage();
 
   render(desk: Desk): void {
     this.#desk = desk;
@@ -44,16 +48,20 @@ export class Atlas implements Tab {
     const key = `${progress.place} ${progress.story}`;
     if (key !== this.#at) {
       this.#at = key;
+      this.#board.forget();
       // Depois do fim, o mapa abre nas noites que faltam.
-      if (isOver(progress) && progress.hours.told && (progress.place === evenfall.id || progress.place === unwritten.id)) [this.#chapter, this.#chosen] = [NINTH, unwritten.id];
+      if (isOver(progress) && progress.hours.told && (progress.place === evenfall.id || progress.place === unwritten.id)) [this.#chapter, this.#chosen] = progress.board.notes.some(isDone) ? [TENTH, BOARD_PLACE] : [NINTH, unwritten.id];
       else this.#choose(progress.place === evenfall.id ? (story[progress.story] ?? evenfall) : placeOf(progress.place)!);
     }
-    const ninth = this.#chosen === unwritten.id;
-    this.root.replaceChildren(this.#dial(progress), ninth ? this.#hours.list(progress, (change) => this.#set(change)) : this.#list(progress), ninth ? this.#hours.detail(progress, desk) : this.#detail(progress));
+    const set = (change: () => void) => this.#set(change);
+    const pages = this.#chosen === unwritten.id
+      ? [this.#hours.list(progress, set), this.#hours.detail(progress, desk)]
+      : this.#chosen === BOARD_PLACE ? [this.#board.list(progress, set), this.#board.detail(progress, desk, set)] : [this.#list(progress), this.#detail(progress)];
+    this.root.replaceChildren(this.#dial(progress), ...pages);
   }
 
   #choose(place: Place): void {
-    this.#chapter = place.kind === 'haven' ? Math.max(this.#chapter === NINTH ? NINTH - 1 : this.#chapter, 0) : place.chapter;
+    this.#chapter = place.kind === 'haven' ? Math.max(Math.min(this.#chapter, NINTH - 1), 0) : place.chapter;
     this.#chosen = place.id;
     this.#floor = -1;
   }
@@ -94,13 +102,17 @@ export class Atlas implements Tab {
     });
     // Só depois de Maren lhe falar delas.
     if (isOver(progress) && progress.hours.told) {
-      const ninth = el('button', `hour ninth ${this.#chosen === unwritten.id ? 'chosen' : ''}`.trim(), ROMAN[NINTH - 1]!);
-      ninth.type = 'button';
-      ninth.dataset.key = 'hour-ninth';
-      ninth.setAttribute('aria-label', unwritten.name);
-      ninth.style.setProperty('--hour', String(NINTH));
-      ninth.addEventListener('click', () => this.#set(() => ([this.#chapter, this.#chosen] = [NINTH, unwritten.id])));
-      hours.push(ninth);
+      const later = (hour: number, id: string, name: string, key: string, calls = false) => {
+        const button = el('button', `hour ninth ${this.#chosen === id ? 'chosen' : ''} ${calls ? 'calls' : ''}`.trim(), ROMAN[hour - 1]!);
+        button.type = 'button';
+        button.dataset.key = `hour-${key}`;
+        button.setAttribute('aria-label', name);
+        button.style.setProperty('--hour', String(hour));
+        button.addEventListener('click', () => this.#set(() => ([this.#chapter, this.#chosen] = [hour, id])));
+        hours.push(button);
+      };
+      later(NINTH, unwritten.id, unwritten.name, 'ninth');
+      later(TENTH, BOARD_PLACE, BOARD.name, 'tenth', progress.board.notes.some(isDone));
     }
     const home = el('button', `home ${this.#chosen === evenfall.id ? 'chosen' : ''}`.trim(), sign('home'), el('span', '', 'Evenfall'));
     home.type = 'button';

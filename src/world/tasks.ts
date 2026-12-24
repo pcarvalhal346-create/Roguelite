@@ -47,6 +47,9 @@ export function tasksOf(world: World): Task[] {
     );
   }
   for (const { name, at } of zone.caves ?? []) if (state.hollow || world.chart.sees(at)) side(name, state.hollow);
+  // Quem anda à solta já se sabe que lá está: foi por ele que se veio.
+  const stray = world.enemies.find(({ spawn }) => spawn.stray);
+  if (stray) side(`Put ${lowered(stray.config.name)} to rest`, !stray.alive);
   // O que acontece só se escreve depois de se ver; um ladrão, só depois de ele fugir.
   world.happenings.all.forEach(({ kind, at }, i) => {
     if (kind === 'thief' ? state.begun.includes(i) : world.chart.sees(at)) side(happenings[kind].track, state.ended.includes(i));

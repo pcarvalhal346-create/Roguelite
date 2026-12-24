@@ -260,9 +260,52 @@ async function nights(width: number, height: number, touch = false): Promise<voi
   const before = await bag();
   await press('.award .way');
   assert.deepEqual([await bag(), (await hours()).prize.length, (await hours()).depth, (await state(page)).mode], [before + 1, 0, 2, 'playing']);
+
+  // O quadro da praça: um papel feito paga-se, e o boato leva a quem anda à solta.
+  const board = () => page.evaluate(() => structuredClone((window as any).lucius.progress.board));
+  await page.evaluate(() => {
+    const { notes } = (window as any).lucius.progress.board;
+    notes[1].have = notes[1].need;
+  });
+  await atlas();
+  await press('[data-key="hour-tenth"]');
+  await press('[data-key="note-1"]');
+  await page.screenshot({ path: `${SHOTS}/quadro-${width}x${height}.png` });
+  await press('.detail .deed.main');
+  await page.locator('.thanked').waitFor();
+  const { done, notes } = await board();
+  assert.deepEqual([done, notes.length], [1, 3]);
+  // Os anos: depois do último nível há uma segunda página na grelha.
+  await page.evaluate(() => ((window as any).lucius.hero.years.lived = 3));
+  await press('[data-key="tab-weave"]');
+  await press('[data-key="weave-years"]');
+  await press('[data-key="virtue-study"]');
+  await press('.about .deed.main');
+  assert.deepEqual(await page.evaluate(() => (window as any).lucius.hero.years.spent), { study: 1 });
+  await page.screenshot({ path: `${SHOTS}/anos-${width}x${height}.png` });
+  await press('[data-key="tab-atlas"]');
+  await press('[data-key="note-0"]');
+  await press('.detail .deed.main');
+  assert.equal(await place(), notes[0].place);
+  assert.equal(await page.evaluate(() => (window as any).lucius.world.enemies.filter((enemy: any) => enemy.spawn.stray).length), 1, 'quem se viu está lá');
+  // Uma porta num mapa de quem já lá esteve dá para uma noite que não se escolheu.
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'iii-2', trail: null, cleared: { 'iii-2': 1 }, board: { ...game.progress.board, notes: [] } });
+    const { world } = game;
+    for (let i = 0; i < 4; i++) for (const enemy of [...world.enemies]) world.hurtEnemy(enemy, 1e9, { x: 0, z: 1 }, 0);
+    const { at } = world.zone.happenings.find(({ kind }: any) => kind === 'door');
+    Object.assign(world.player.pos, { x: at.x - 1, z: at.z + 1 });
+  });
+  await page.locator('.prompt.on').getByText('Step In').waitFor({ timeout: 40000 });
+  await page.screenshot({ path: `${SHOTS}/porta-${width}x${height}.png` });
+  if (touch) await page.locator('.prompt button').tap();
+  else await page.keyboard.press('f');
+  await page.waitForFunction(() => (window as any).lucius.progress.place === 'unwritten', null, { timeout: 40000 });
+  assert.equal((await hours()).now.found, true);
   await page.close();
   assert.deepEqual(problems, []);
-  console.log(`✓ ${width}×${height}: noites por acabar — a conversa, entrar, largar, cair, acabar e escolher`);
+  console.log(`✓ ${width}×${height}: noites por acabar — a conversa, entrar, largar, cair, acabar e escolher; o quadro, os anos e uma porta`);
 }
 
 /** As cutscenes tocam até ao fim, saltam-se, e não se repetem a cada tentativa. */

@@ -71,6 +71,8 @@ export interface Hour {
   falls: number;
   time: number;
   rewinds: number;
+  /** Deu com ela num mapa, em vez de a escolher: há mais lá dentro. */
+  found?: boolean;
 }
 
 /** O que se guarda de uma hora acabada. */
@@ -148,6 +150,9 @@ export function hourFrom(seed: number, depth: number, { mode, look, focus }: Par
     focus: focus ?? draw(Object.keys(FOCUS) as Focus[], random), seed, falls: 0, time: 0, rewinds: 0,
   };
 }
+
+/** A que está por trás de uma porta aberta num mapa: não se sabe qual é, e é à profundidade a que já se vai. */
+export const doorHour = ({ turn, depth }: Pick<Hours, 'turn' | 'depth'>, place: string): Hour => ({ ...hourFrom(seedOf(`door ${place} ${turn}`), depth), found: true });
 
 /** As que estão ao alcance a esta profundidade: três noites diferentes umas das outras, e três géneros de prémio. */
 export function offersAt({ turn }: Pick<Hours, 'turn'>, depth: number): Hour[] {
@@ -247,7 +252,7 @@ export interface Closing {
 export const piecesFor = ({ falls }: Pick<Hour, 'falls'>): number => Math.max(1, data.prize.pieces - falls);
 
 /** A sorte de cada peça ser lendária. */
-export const legendChance = (hour: Hour): number => data.prize.legend[0]! + data.prize.legend[1]! * hour.depth + (inTime(hour) ? data.prize.bonus : 0);
+export const legendChance = (hour: Hour): number => data.prize.legend[0]! + data.prize.legend[1]! * hour.depth + (inTime(hour) ? data.prize.bonus : 0) + (hour.found ? data.prize.found : 0);
 
 function prizesFor(hero: Hero, hours: Hours, hour: Hour): Item[] {
   // Sai da semente: voltar a abrir o jogo não muda o que lá está.
@@ -314,6 +319,7 @@ export function restoredHour(saved: Partial<Hour> | null | undefined): Hour | nu
     guests: realms.some(({ look }) => look === saved.guests) ? saved.guests! : again.guests,
     modifiers: modifiers.map(({ id }) => id).filter((id) => saved.modifiers?.includes(id)),
     boss: again.boss && guardians.some(({ boss }) => boss === saved.boss) ? saved.boss! : again.boss,
+    ...(saved.found === true ? { found: true } : {}),
   };
 }
 

@@ -4,6 +4,7 @@
   "thief": { "name": "The Minute Thief", "track": "Stop the Minute Thief", "run": 1.9, "rest": 0.9, "items": 2, "rarity": 1, "dust": 14, "materials": 6, "spill": 2 },
   "camp": { "name": "A Sleeping Camp", "track": "Clear the sleeping camp", "weight": 1.5, "elites": 2, "worth": 2, "ears": 0.42 },
   "leak": { "name": "The Leak", "track": "Hold the leak open", "seconds": 40, "every": 0.95, "crowd": [5, 0.12], "steps": [9, 18, 28], "leash": 15, "health": 0.45 },
+  "door": { "name": "An Open Door", "track": "Somebody left a door open" },
   "caravan": {
     "name": "Nell Quarter", "track": "Help the stranded peddler", "weight": 1.15, "model": "nell",
     "prices": [6, 16, 40, 120, 400], "sealed": 30,

@@ -278,7 +278,7 @@ export class GameView {
     this.#traders = [];
     this.#tales = (zone.happenings ?? []).map(({ kind, at }, index) => {
       if (kind === 'altar') return new CursedClock(clocks.shift()!);
-      if (kind === 'leak') return new LeakView(at, happenings.leak.leash);
+      if (kind === 'leak' || kind === 'door') return new LeakView(at, happenings.leak.leash);
       if (kind !== 'caravan') return null;
       const view = this.#spawn(happenings.caravan.model, Math.PI / 4);
       this.#traders.push({ view, at, index });
