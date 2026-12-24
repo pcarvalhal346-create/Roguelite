@@ -6,10 +6,11 @@ import { icon } from '../icons.ts';
 import { Atlas } from './atlas.ts';
 import { Gear } from './gear.ts';
 import type { FolioSound, Tab } from './shared.ts';
+import { Town } from './town.ts';
 import { WeaveTab } from './weave.ts';
 import { Workshop } from './workshop.ts';
 
-export type FolioPage = 'gear' | 'weave' | 'workshop' | 'atlas';
+export type FolioPage = 'gear' | 'weave' | 'workshop' | 'atlas' | 'town';
 
 /** O que o caderno precisa de saber ao abrir. */
 export interface FolioView {
@@ -17,7 +18,7 @@ export interface FolioView {
   settled: boolean;
 }
 
-const PAGES: [FolioPage, string][] = [['gear', 'Gear'], ['weave', 'The Weave'], ['workshop', 'Workshop'], ['atlas', 'Atlas']];
+const PAGES: [FolioPage, string][] = [['gear', 'Gear'], ['weave', 'The Weave'], ['workshop', 'Workshop'], ['atlas', 'Atlas'], ['town', 'Evenfall']];
 
 /** O caderno de Lucius: equipamento, grelha, oficina e mapa. Cobre o jogo, que fica parado por trás. */
 export class Folio {
@@ -25,12 +26,15 @@ export class Folio {
   /** Mudou alguma coisa em Lucius: há que o refazer e guardar. */
   onChange: () => void = () => {};
   onClose: () => void = () => {};
+  /** Reconstruiu-se mais um pedaço da cidade. */
+  onWorks: (who: string) => void = () => {};
   onTravel: (place: Place, floor: number, paradoxes: string[]) => void = () => {};
   onSound: (name: FolioSound) => void = () => {};
   /** Onde se vê Lucius nesta página, em píxeis do ecrã, ou `null` se não se vê. */
   onPortrait: (at: { x: number; y: number; size: number } | null) => void = () => {};
   readonly #gear = new Gear();
-  readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), workshop: new Workshop(), atlas: new Atlas() };
+  readonly #town = new Town();
+  readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), workshop: new Workshop(), atlas: new Atlas(), town: this.#town };
   #page: FolioPage = 'gear';
   #view: FolioView | null = null;
 
@@ -50,10 +54,12 @@ export class Folio {
     return this.#page;
   }
 
-  show(view: FolioView, page: FolioPage = this.#page, item: number | null = null): void {
+  /** `item` escolhe uma peça da mala; `who`, a casa de alguém. */
+  show(view: FolioView, page: FolioPage = this.#page, item: number | null = null, who: string | null = null): void {
     this.#view = view;
     this.#page = page;
     if (item !== null) this.#gear.choose(item);
+    if (who !== null) this.#town.choose(who);
     this.root.inert = false;
     this.root.classList.add('open');
     this.onSound('page');
@@ -119,6 +125,7 @@ export class Folio {
         this.onSound('page');
         this.onTravel(place, floor, paradoxes);
       },
+      works: (who) => this.onWorks(who),
       changed: (sound) => {
         this.onSound(sound);
         this.onChange();
@@ -136,7 +143,7 @@ export class Folio {
   #key(e: KeyboardEvent): void {
     if (!this.#view || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Tab' || e.code === 'Escape') return;
-    const digit = { Digit1: 'gear', Digit2: 'weave', Digit3: 'workshop', Digit4: 'atlas' }[e.code] as FolioPage | undefined;
+    const digit = { Digit1: 'gear', Digit2: 'weave', Digit3: 'workshop', Digit4: 'atlas', Digit5: 'town' }[e.code] as FolioPage | undefined;
     if (digit) this.#turn(digit);
     else if (!(e.code === 'Enter' && document.activeElement?.matches('button')) && this.#tabs[this.#page].key?.(e.code)) this.onSound('select');
     else if (!this.#walk(e.code)) return;

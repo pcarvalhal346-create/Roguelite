@@ -1,6 +1,10 @@
 {
   "residents": [
-    {"model": "tamsin", "name": "Tamsin", "trade": "Blacksmith", "opens": "workshop", "lines": [
+    {"model": "tamsin", "name": "Tamsin", "trade": "Blacksmith", "opens": "workshop", "work": {"name": "The Forge", "main": "metal", "mods": {"power": 2}, "stages": [
+      {"name": "Clear the Forge", "line": "The anvil was under there the whole time. I’ve been hammering on a doorstep."},
+      {"name": "Light the Fire", "line": "Caught on the first strike. I’m going to pretend that’s normal."},
+      {"name": "Two Hooks", "line": "That hook’s his. Nobody use it. …You can use it. If yours breaks."}
+    ]}, "lines": [
       {"from": 1, "text": "Fire’s lit. Don’t ask me how. Bring me metal and I’ll make it useful."},
       {"from": 1, "text": "I woke up with a hammer in my hand and a whole city gone. So I got to work."},
       {"from": 2, "text": "You walk like a man who’s late for something. Sit. The iron can wait a minute."},
@@ -9,41 +13,69 @@
       {"from": 5, "text": "I remember the skates now. She said, “Make them fast.” I said, “How fast?” She said, “Faster than Papa.”"},
       {"from": 7, "text": "Whatever you’re going to do up there, Lucius, do it with both hands."},
       {"from": 8, "text": "I kept the skates. They’re on the wall. That’s where they go now."}]},
-    {"model": "almond", "name": "Mr. Almond", "trade": "Baker", "lines": [
+    {"model": "almond", "name": "Mr. Almond", "trade": "Baker", "work": {"name": "The Bakery", "main": "cloth", "mods": {"healthPct": 3}, "stages": [
+      {"name": "Fix the Oven", "line": "It was one brick, Lucius. One loose brick. I’ve been blaming the yeast for a year."},
+      {"name": "Open the Window", "line": "Smell that? That’s cinnamon. That’s the whole street’s problem now."},
+      {"name": "A Table Outside", "line": "Eight chairs, and one little one. Don’t count them out loud. I know what I did."}
+    ]}, "lines": [
       {"from": 2, "text": "Bread’s warm! I don’t remember baking it, but I’m not going to argue with bread."},
       {"from": 2, "text": "Every morning I set one roll aside. Little one, extra sugar. Nobody ever comes for it."},
       {"from": 4, "text": "Seven candles. Somebody ordered seven candles. I wrote it down and I can’t read the name."},
       {"from": 5, "text": "Wren. That’s who the roll is for. Oh, Lucius. I’m so sorry. I forgot her."},
       {"from": 7, "text": "Take one for the road. Take two. You know why."},
       {"from": 8, "text": "I still set one aside. The birds get it. She’d like that."}]},
-    {"model": "finch", "name": "Finch", "trade": "Lamplighter", "lines": [
+    {"model": "finch", "name": "Finch", "trade": "Lamplighter", "work": {"name": "The Lamps", "main": "glass", "mods": {"luck": 5}, "stages": [
+      {"name": "Two by the Door", "line": "One to come home by. One for whoever’s with you."},
+      {"name": "The Tall Lamp", "line": "My mother kept one like it. You could see it from anywhere you’d gotten lost."},
+      {"name": "Leave One On", "line": "The one in the window stays lit. I don’t have a reason. Don’t ask me for a reason."}
+    ]}, "lines": [
       {"from": 3, "text": "One lamp at a time. That’s how you light a city. That’s how you do anything."},
       {"from": 3, "text": "Somebody small used to follow me around at dusk. She said she was helping. She was."},
       {"from": 5, "text": "She’d count the lamps out loud. Always skipped four. Said four was for later."},
       {"from": 6, "text": "Your window’s the only one I can’t light. I’ve tried every night."},
       {"from": 8, "text": "Your lamp caught on the first try tonight. I had to sit down."}]},
-    {"model": "pell", "name": "Pell", "trade": "Street sweeper", "lines": [
+    {"model": "pell", "name": "Pell", "trade": "Street sweeper", "work": {"name": "The Street", "main": "metal", "mods": {"yield": 10}, "stages": [
+      {"name": "Scrub the Step", "line": "There was a step under there! A whole step!"},
+      {"name": "Flower Boxes", "line": "They’re for the street. They just… happen to face the school."},
+      {"name": "Set the Stones", "line": "I put every one back by hand. Nobody’s tripping on my street."}
+    ]}, "lines": [
       {"from": 4, "text": "I sweep up the paper birds every morning. Every night there’s more. I don’t mind."},
       {"from": 4, "text": "There’s chalk on your front step. A line for every inch. I sweep around it."},
       {"from": 5, "text": "The chalk stops at seven. I never asked why. I should have asked."},
       {"from": 7, "text": "You keep looking behind you. I do too. We all do now."},
       {"from": 8, "text": "I’ll never sweep that step. You have my word."}]},
-    {"model": "june", "name": "June", "trade": "Gardener", "lines": [
+    {"model": "june", "name": "June", "trade": "Gardener", "work": {"name": "The Garden", "main": "cloth", "mods": {"recovery": 10}, "stages": [
+      {"name": "Turn the Soil", "line": "Say hello to the worms. They’ve been doing all the work."},
+      {"name": "Open the Envelopes", "line": "Forty years in the dark, and up they come. Like they were only being polite."},
+      {"name": "The Apple Tree", "line": "I picked the one with the low branches. Somebody’s going to want to climb it."}
+    ]}, "lines": [
       {"from": 5, "text": "The apple finally fell. I planted it by the fountain. Give it time."},
       {"from": 5, "text": "I wasn’t wrong to love the autumn, you know. I was only wrong to keep it."},
       {"from": 6, "text": "It sprouted! Two leaves. That’s how everything starts."},
       {"from": 7, "text": "Trees don’t get over winter, Lucius. They grow a ring around it."},
       {"from": 8, "text": "Come by in the fall. There’ll be apples. There’ll be too many apples."}]},
-    {"model": "tick", "name": "Tick", "trade": "Wren’s best friend", "lines": [
+    {"model": "tick", "name": "Tick", "trade": "Wren’s best friend", "work": {"name": "The Playground", "main": "cloth", "mods": {"speed": 1.5}, "stages": [
+      {"name": "The Treasure Crate", "line": "That’s not junk. That’s a rope, a ball, and a kite that almost works."},
+      {"name": "Hang the Swing", "line": "It’s a one-person swing. But you take turns. That’s how it’s for two."},
+      {"name": "Draw the Squares", "line": "I only drew seven. When you run out, you just hop back the other way."}
+    ]}, "lines": [
       {"from": 6, "text": "You’re Wren’s dad! She still owes me a marble. A good one."},
       {"from": 6, "text": "She said you’re the best clockmaker in the world, but you’re really bad at tag."},
       {"from": 7, "text": "I know she’s not coming to play. I’m not a baby. I just set up the game anyway."},
       {"from": 8, "text": "I found the marble. She hid it in my coat the whole time. She won."}]},
-    {"model": "oriole", "name": "Miss Oriole", "trade": "Schoolteacher", "lines": [
+    {"model": "oriole", "name": "Miss Oriole", "trade": "Schoolteacher", "work": {"name": "The Schoolhouse", "main": "metal", "mods": {"haste": 2}, "stages": [
+      {"name": "Hang the Blackboard", "line": "“Welcome back.” I’ve been waiting a long time to write that."},
+      {"name": "Hang the Bell", "line": "Listen to that. Every child in the square just ran. Toward it."},
+      {"name": "Set Out the Desks", "line": "Yes, there’s one extra. I know how to count, Mr. Lucius."}
+    ]}, "lines": [
       {"from": 7, "text": "I still call the roll with her name in it. I’d like to keep doing that, if it’s all right with you."},
       {"from": 7, "text": "She wrote an essay about you. “My Papa fixes time. He is always late.” I gave it an A."},
       {"from": 8, "text": "The children are folding birds for the square. They asked me what color. I said every color."}]},
-    {"model": "maren", "name": "Maren", "trade": "Clockmaker", "lines": [
+    {"model": "maren", "name": "Maren", "trade": "Clockmaker", "work": {"name": "The Clock Shop", "main": "glass", "mods": {"rewindRest": 3}, "stages": [
+      {"name": "Open the Shutters", "line": "There. Now the light gets all the way to the back. I’d forgotten the back."},
+      {"name": "Wind the Clocks", "line": "They’re all a little off. Leave them. It sounds like a conversation."},
+      {"name": "String the Birds", "line": "Twenty-one of them, roof to roof. Now she’s got the whole square."}
+    ]}, "lines": [
       {"from": 8, "text": "Hey. You’re home."},
       {"from": 8, "text": "I counted, you know. The whole time. I never got past three without you."},
       {"from": 8, "text": "Go on, if you have to. Just come back the long way. The way that takes time."}]}

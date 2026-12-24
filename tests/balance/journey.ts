@@ -10,8 +10,8 @@ import { configFor } from '../../src/config/index.ts';
 import { STEP } from '../../src/core/loop.ts';
 import { distance } from '../../src/core/math.ts';
 import { createRandom } from '../../src/core/random.ts';
-import { canTake, craft, equip, gainXp, type Hero, newHero, pointsLeft, salvage, stow, take, tierAt, upgrade, xpToNext } from '../../src/hero/hero.ts';
-import { FAMILIES, FORMS, makeItem, ratingOf, SLOTS } from '../../src/hero/items.ts';
+import { amount, canTake, craft, equip, gainXp, type Hero, newHero, pointsLeft, salvage, stow, take, tierAt, upgrade, xpToNext } from '../../src/hero/hero.ts';
+import { FAMILIES, FORMS, makeItem, MATERIALS, ratingOf, SLOTS } from '../../src/hero/items.ts';
 import { Journey } from '../../src/hero/journey.ts';
 import { type HeroClass, NODES } from '../../src/hero/weave.ts';
 import type { PlayerIntent } from '../../src/entities/player.ts';
@@ -24,7 +24,7 @@ const RETRY = 4;
 const STUCK = 5;
 const LIMIT = 1500;
 
-interface Stop { id: string; chapter: number; level: number; hero: number; seconds: number; deaths: number; detour: number; stuck: boolean; played: boolean }
+interface Stop { id: string; chapter: number; level: number; hero: number; seconds: number; deaths: number; detour: number; stuck: boolean; played: boolean; left: string }
 
 /** Gasta o que houver: veste o melhor, desfaz o resto, melhora e fabrica o que ficou para trás. */
 function manage(hero: Hero, cls: HeroClass, random: () => number): void {
@@ -108,7 +108,7 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
     for (let at = from; at < story.length && story[at]!.chapter === chapter; at++) {
       const place = story[at]!;
       hero.tier = Math.max(hero.tier, place.chapter);
-      const stop: Stop = { id: place.id, chapter, level: place.level, hero: hero.level, seconds: 0, deaths: 0, detour: 0, stuck: false, played: true };
+      const stop: Stop = { id: place.id, chapter, level: place.level, hero: hero.level, seconds: 0, deaths: 0, detour: 0, stuck: false, played: true, left: '' };
       // Por amostra: as etapas parecidas umas com as outras contam-se sem se jogarem, mas o que dão, dão.
       if (sample > 1 && place.kind === 'story' && !place.boss && at > 1 && (at - from) % sample !== 1) {
         const world = new World(configFor(visit(place, 0, 0, hero.level, at).zone, hero));
@@ -140,6 +140,8 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
       }
       stops.push(stop);
     }
+    // O que sobrou do material deste capítulo, depois de vestido: é com isto que se reconstrói a cidade.
+    stops.at(-1)!.left = [...MATERIALS, 'dust' as const].map((name) => amount(hero, name, hero.tier)).join(' ');
     lastHero = hero;
   }
   return stops;
@@ -167,7 +169,7 @@ if (isMainThread) {
     const sum = (pick: (s: Stop) => number) => stops.reduce((n, s) => n + pick(s), 0);
     return [chapter, {
       paragens: stops.length, 'minutos': +(sum((s) => s.seconds) / 60).toFixed(1), 'por paragem': +(sum((s) => s.seconds) / 60 / stops.length).toFixed(1), 'a treinar': +(sum((s) => s.detour) / 60).toFixed(1),
-      mortes: sum((s) => s.deaths), 'nível': `${stops[0]!.hero} → ${stops.at(-1)!.hero}`, pedido: `${stops[0]!.level} → ${stops.at(-1)!.level}`, presos: stops.filter((s) => s.stuck).map((s) => s.id).join(' '),
+      mortes: sum((s) => s.deaths), 'nível': `${stops[0]!.hero} → ${stops.at(-1)!.hero}`, pedido: `${stops[0]!.level} → ${stops.at(-1)!.level}`, presos: stops.filter((s) => s.stuck).map((s) => s.id).join(' '), 'metal fio vidro pó': stops.at(-1)!.left,
     }] as const;
   });
   console.table(Object.fromEntries(rows));

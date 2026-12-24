@@ -2,6 +2,7 @@ import { type BufferGeometry, CylinderGeometry, Group, Mesh, SphereGeometry, typ
 import { bevelBox, bevelPrism, lathe, merge, part, taperedTube, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
+import { birdPieces } from '../assets/paper-bird.ts';
 import type { AmbushConfig, BirdConfig, KeepsakeConfig } from '../config/index.ts';
 import { damp } from '../core/math.ts';
 import { glowSprite } from './glow.ts';
@@ -71,16 +72,6 @@ export class Belfry {
     for (const thing of this.#waste) thing.dispose();
   }
 }
-
-const [PAPER, FOLD] = [0xfff4dc, 0xe2cfae];
-
-/** As dobras de um pássaro de papel, a olhar para +z. */
-export const birdPieces = (): BufferGeometry[] => [
-  part(bevelPrism([[-0.34, 0], [0.1, 0.12], [0.44, 0.05], [0.1, -0.1]], 0.1, 0.02), PAPER, { rotate: [0, -Math.PI / 2, 0], at: [0.05, 0, 0], glow: 0.22 }),
-  ...[-1, 1].map((side) => part(bevelPrism([[0, -0.16], [0, 0.14], [0.62, 0.3], [0.5, 0.02]], 0.012, 0.003), side > 0 ? PAPER : FOLD, { rotate: [-Math.PI / 2, side > 0 ? 0.42 : Math.PI - 0.42, 0], at: [0, 0.05, 0], glow: 0.22 })),
-  part(bevelPrism([[0, 0], [0.2, 0.26], [0.26, 0.2], [0.1, -0.04]], 0.04, 0.008), FOLD, { rotate: [0, -Math.PI / 2, 0], at: [0.02, 0.04, 0.24] }),
-  part(bevelPrism([[0, 0], [-0.3, 0.2], [-0.24, -0.04]], 0.03, 0.006), FOLD, { rotate: [0, -Math.PI / 2, 0], at: [0.015, 0.02, -0.24] }),
-];
 
 /** Pássaro dobrado em papel, a pairar onde alguém o escondeu. */
 export class PaperBird {

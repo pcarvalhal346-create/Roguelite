@@ -4,7 +4,7 @@ import { ALL_BIRDS, birdText, chapters, evenfall, oathOf, type Place, placeOf, r
 import { baseLucius, configFor, gameConfig, type SkillId } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
-import { add, angleOf, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
+import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
 import { forfeit, type Hero, newHaul, outfitOf, pocket } from './hero/hero.ts';
 import { Journey, type Spoils } from './hero/journey.ts';
 import view from './data/view.json' with { type: 'json' };
@@ -16,6 +16,9 @@ import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './setti
 import { STORY } from './story/index.ts';
 import { type Script, staged } from './story/script.ts';
 import { conversation, type Direction } from './story/talk.ts';
+import { raising, wholeAgain } from './story/works.ts';
+import { stageOf, STAGES, whole, workOf } from './hero/works.ts';
+import { rebuilt } from './campaign/evenfall.ts';
 import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
@@ -35,7 +38,7 @@ const DEFEAT_DELAY = 1.1;
 const ASIDE = 6.5;
 const VICTORY_DELAY = 0.35;
 /** Teclas do caderno. */
-const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyO: 'workshop', KeyN: 'atlas' };
+const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyO: 'workshop', KeyN: 'atlas', KeyB: 'town' };
 
 /** Junta simulação, desenho, controlos e interface, e decide em que modo o jogo está. */
 export class Game {
@@ -84,13 +87,14 @@ export class Game {
     this.#labels = new WorldLabels(projector);
     this.#pad = new TouchPad(projector);
     this.#talk = new Talk(projector);
-    this.#talk.onOpen = (page) => this.#openFolio(page);
+    this.#talk.onOpen = (page, who) => this.#openFolio(page, who);
     this.#talk.errandOf = (who) => {
       const { stage, place } = standingOf(this.#progress, who);
       const label = { new: 'Hear Them Out', road: `Set Out: ${place?.name}`, found: 'Show What You Found', waiting: '', over: '' }[stage];
       return label ? { label, calls: calls(this.#progress, who) } : null;
     };
     this.#talk.onErrand = (who) => this.#attend(who);
+    this.#talk.isWhole = (who) => stageOf(this.#progress.hero, who) >= STAGES;
     host.append(materials(), this.#labels.root, this.#talk.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root, this.#folio.root);
 
     this.#controls = new Controls(canvas, this.#pad.root);
@@ -107,6 +111,7 @@ export class Game {
       this.#retune();
       this.#save();
     };
+    this.#folio.onWorks = (who) => this.#raise(who);
     this.#folio.onTravel = (place, floor, paradoxes) => {
       this.#folio.close();
       this.#goTo(place, floor, paradoxes);
@@ -179,11 +184,11 @@ export class Game {
     this.#hud.showHero(this.hero);
   }
 
-  #openFolio(page?: FolioPage): void {
+  #openFolio(page?: FolioPage, who?: string): void {
     if (this.#mode !== 'playing' && !this.#folio.open) return;
     if (this.#mode === 'playing') this.#setMode('paused');
     this.#hud.fresh = false;
-    this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon' }, page);
+    this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon' }, page, null, who);
   }
 
   #closeFolio(): void {
@@ -204,7 +209,7 @@ export class Game {
     const { zone, legend } = visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story);
     const { rules, luck } = twisted(run?.paradoxes ?? []);
     this.#spoils = { luck, ...(legend ? { legend } : {}) };
-    this.world = new World({ ...configFor(zone, hero), rules, found: birds }, recalled, trail);
+    this.world = new World({ ...configFor(rebuilt(zone, hero.works), hero), rules, found: birds }, recalled, trail);
     this.view.attach(this.world);
     this.#attach();
     this.#freeze = 0;
@@ -349,6 +354,26 @@ export class Game {
       const { name, text } = oathOf(who)!.heirloom;
       if (heirloom) this.#hud.announce(name, text, 'Yours now, for good');
       else this.#hud.announce(episode!.name, 'Promise kept.', '');
+    });
+  }
+
+  /** A cidade ganha mais um pedaço, e quem lá mora diz o que tem a dizer. */
+  #raise(who: string): void {
+    const { hero } = this.#progress;
+    const { homes, residents } = this.world.zone.haven!;
+    const home = homes.find((one) => one.who === who)!;
+    const { name, at } = residents.find(({ model }) => model === who)!;
+    const heading = (home.facing * Math.PI) / 180;
+    const step = workOf(who)!.stages[stageOf(hero, who) - 1]!;
+    this.#retune();
+    this.#save();
+    this.#closeFolio();
+    const x = dot(sub(at, home.at), fromAngle(heading + Math.PI / 2));
+    this.#show(staged(raising({ who, name, eyes: this.view.eyesOf(who), x }, step.line), home.at, heading), () => {
+      this.view.settleWorks(hero.works);
+      this.#talk.refresh();
+      this.#hud.announce(workOf(who)!.name, step.name, 'Evenfall');
+      if (whole(hero)) this.#show(wholeAgain, () => this.#hud.announce('Evenfall', 'Every light is on.', 'Home'));
     });
   }
 

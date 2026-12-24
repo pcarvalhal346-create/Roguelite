@@ -131,8 +131,10 @@ export class GameView {
 
   /** Constrói o cenário, se a zona não for a que já lá está. */
   #stage(zone: ZoneConfig): void {
-    if (zone.id === this.#shownZone) return;
-    this.#shownZone = zone.id;
+    // A mesma cidade com mais uma obra já não é a mesma.
+    const key = [zone.id, ...(zone.haven?.homes ?? []).map(({ stage }) => stage)].join(' ');
+    if (key === this.#shownZone) return;
+    this.#shownZone = key;
     this.#zone?.dispose();
     this.#zone = new ZoneView(zone);
     this.#zone.density = view.quality[this.quality.level].grass;
@@ -374,6 +376,12 @@ export class GameView {
   }
 
   /** A que altura tem os olhos esta pessoa: é para aí que se aponta a câmara. */
+  /** O que se pagou fica feito, mesmo a quem saltou a cena. */
+  settleWorks(works: Readonly<Record<string, number>>): void {
+    for (const { who, stage } of this.#world.zone.haven?.homes ?? []) if (stage < (works[who] ?? 0)) this.#zone.raise(who);
+  }
+
+  /** Altura dos olhos de alguém que está em cena. */
   eyesOf(model: string): number {
     const view = [...this.#folk].find(([resident]) => resident.model === model)?.[1] ?? this.#company?.view;
     const { root, body } = view?.rig ?? this.#player.rig;

@@ -1,5 +1,6 @@
 import type { ResidentConfig } from '../config/index.ts';
 import type { World } from '../world/world.ts';
+import { workOf } from '../hero/works.ts';
 import { el, replay } from './dom.ts';
 import { engrave } from './engraving.ts';
 import type { FolioPage } from './folio/folio.ts';
@@ -10,7 +11,7 @@ const ABOVE = 2.35;
 const SIGN = 2.55;
 /** Folga até à borda do ecrã. */
 const EDGE = 10;
-const OPENS = { workshop: 'Open the Workshop' } as const;
+const labelFor = (opens: FolioPage, model: string): string => (opens === 'workshop' ? 'Open the Workshop' : `Rebuild ${workOf(model)!.name.replace(/^The/, 'the')}`);
 
 /** O que se pode fazer com esta pessoa, além de a ouvir. */
 export interface Errand {
@@ -22,10 +23,12 @@ export interface Errand {
 /** O que se ouve de quem voltou a Evenfall, ao pé dele. Cada visita ouve-se mais um bocado. */
 export class Talk {
   readonly root = el('div', 'talk');
-  onOpen: (page: FolioPage) => void = () => {};
+  onOpen: (page: FolioPage, who: string) => void = () => {};
   /** O que cada pessoa quer agora de Lucius. */
   errandOf: (model: string) => Errand | null = () => null;
   onErrand: (model: string) => void = () => {};
+  /** Nesta casa já não há nada para fazer. */
+  isWhole: (model: string) => boolean = () => false;
   readonly #projector: Projector;
   readonly #heard = new Map<string, number>();
   readonly #place = el('div', 'said-by');
@@ -41,7 +44,7 @@ export class Talk {
     window.addEventListener('keydown', (e) => {
       if (e.repeat || !this.#with || !this.root.closest('.playing')) return;
       const { opens, model } = this.#with;
-      if (e.code === 'KeyF' && opens) this.onOpen(opens);
+      if (e.code === 'KeyF' && opens) this.onOpen(opens, model);
       else if (e.code === 'KeyG' && this.errandOf(model)) this.onErrand(model);
       else return;
       e.preventDefault();
@@ -100,7 +103,7 @@ export class Talk {
     this.#place.replaceChildren(el(
       'div', 'bubble', el('p', 'who', name, el('small', '', trade)), el('p', 'said', lines[at % lines.length]!),
       ...(errand ? [this.#act('G', errand.label, () => this.onErrand(model), 'errand')] : []),
-      ...(opens ? [this.#act('F', OPENS[opens], () => this.onOpen(opens))] : []),
+      ...(opens && !(opens === 'town' && this.isWhole(model)) ? [this.#act('F', labelFor(opens, model), () => this.onOpen(opens, model))] : []),
     ));
     const bubble = this.#place.firstElementChild as HTMLElement;
     [this.#width, this.#height] = [bubble.offsetWidth, bubble.offsetHeight];

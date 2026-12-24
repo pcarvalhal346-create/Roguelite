@@ -14,7 +14,7 @@ const STOREY = 2.1;
 const pick = <T>(list: readonly T[], random: Random): T => list[Math.floor(random() * list.length)]!;
 
 /** Casa alta e estreita de relojoeiro, com a fachada virada para +Z. */
-export function townHouse(random: Random): BufferGeometry {
+export function townHouse(random: Random, dark = false): BufferGeometry {
   const width = 3.3 + random() * 0.9;
   const depth = 3.4;
   const floors = random() < 0.5 ? 3 : 2;
@@ -23,7 +23,7 @@ export function townHouse(random: Random): BufferGeometry {
   const beam = (size: Triple, at: Triple, lean = 0) => part(new BoxGeometry(...size), PALETTE.timber, { at, rotate: [0, 0, lean] });
   const pieces = [part(bevelBox(width + 0.16, 0.5, depth + 0.16, 0.06), PALETTE.stoneDark, { at: [0, 0.25, 0] })];
   const pane = (x: number, y: number, z: number, w: number, h: number) => {
-    const lit = random() < 0.74;
+    const lit = random() < 0.74 && !dark;
     pieces.push(
       part(new BoxGeometry(w, h, 0.06), lit ? LIT : UNLIT, { at: [x, y, z], glow: lit ? 0.85 : 0.1, top: lit ? 0xffe2a0 : UNLIT }),
       beam([w + 0.2, 0.09, 0.12], [x, y - h / 2, z + 0.03]),

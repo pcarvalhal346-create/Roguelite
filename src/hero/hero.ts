@@ -1,4 +1,5 @@
 import data from '../data/hero.json' with { type: 'json' };
+import { workOf } from './works.ts';
 import oaths from '../data/promises.json' with { type: 'json' };
 import {
   type Cost, craftCost, type Item, makeItem, type Material, MAX_UPGRADE, modsOf, type Order, perkOf, powerOf, reforgeCost,
@@ -24,6 +25,8 @@ export interface Hero {
   nextId: number;
   /** O que lhe deram os habitantes de Evenfall: não se veste, anda sempre com ele. */
   heirlooms: string[];
+  /** Até onde se reconstruiu cada casa de Evenfall; ver `works.ts`. */
+  works: Record<string, number>;
 }
 
 export const MAX_LEVEL = data.maxLevel;
@@ -31,7 +34,7 @@ export const MAX_LEVEL = data.maxLevel;
 export const BAG_SIZE = 40;
 
 export function newHero(): Hero {
-  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [] };
+  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {} };
   hero.worn.weapon = { id: hero.nextId++, slot: 'weapon', kind: data.startingGear as Form, tier: 1, rarity: 0, plus: 0, affixes: [] };
   return hero;
 }
@@ -105,7 +108,7 @@ export function earn(hero: Hero, gain: Cost, tier = 1, times = 1): void {
   }
 }
 
-function pay(hero: Hero, cost: Cost, tier = 1): boolean {
+export function pay(hero: Hero, cost: Cost, tier = 1): boolean {
   if (!affords(hero, cost, tier)) return false;
   earn(hero, cost, tier, -1);
   return true;
@@ -214,6 +217,7 @@ export function modsFor(hero: Hero): Mods {
   const mods = addMods({}, data.perLevel, hero.level - 1);
   for (const id of hero.weave) addMods(mods, nodeOf(id)?.mods ?? {});
   for (const who of hero.heirlooms) addMods(mods, (oaths as Record<string, { heirloom: { mods: Mods } }>)[who]?.heirloom.mods ?? {});
+  for (const [who, stage] of Object.entries(hero.works)) addMods(mods, workOf(who)?.mods ?? {}, stage);
   for (const item of Object.values(hero.worn)) {
     const { own, extra } = modsOf(item);
     addMods(addMods(mods, own), extra);

@@ -249,7 +249,7 @@
       },
       {
         "from": 8, "name": "The Smallest Bell",
-        "ask": ["Maren: Halloran’s bell. The little one. You still have it?", "Lucius: Yeah.", "Maren: I want it up in her window. So it rings when there’s a wind.", "Lucius: That’ll be every night.", "Maren: That’s the idea. We need a bracket and a good clapper. Tamsin says there’s one left in the furnace. Bring her a warm coat. She’s coming with us to hang it."],
+        "ask": ["Maren: Halloran’s bell. The little one. You still have it?", "Lucius: Yeah.", "Maren: I want it up in her window. So it rings when there’s a wind.", "Lucius: That’ll be every night.", "Maren: That’s the idea. We need a bracket, and a good clapper. Tamsin says there’s one left in the furnace.", "Maren: Bring her a warm coat. She’s coming with us to hang it."],
         "place": {"name": "The Last Casting", "objective": "Get what the smallest bell needs.", "look": "foundry", "twist": "chasm"},
         "finds": [["A bell bracket", "Wrought iron, shaped like a branch. There’s room on it for one bird."], ["A clapper", "The size of an acorn. Halloran wrapped it in his own scarf."], ["A note from Halloran", "“It’s the smallest one I ever made, so I made it the loudest. Her orders.”"]],
         "kept": ["Maren: A little higher. No, your left. Your other left.", "Lucius: There. Now we wait for the wind.", "Maren: We could just ring it.", "Lucius: We could.", "Maren: …Listen to that. That’s her laugh. That’s exactly her laugh. How did he do that?", "Lucius: She told him how. She made him do it eleven times."]

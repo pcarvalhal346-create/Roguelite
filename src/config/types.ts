@@ -361,6 +361,9 @@ export interface HomeConfig {
   /** Para onde dá a porta, em graus. */
   facing: number;
   seed: number;
+  /** De quem é, e até onde já se reconstruiu. */
+  who: string;
+  stage: number;
 }
 
 /** Quem voltou com ela, e o que diz a quem se chega. */
@@ -372,7 +375,7 @@ export interface ResidentConfig {
   facing: number;
   lines: string[];
   /** O que se pode fazer ao pé dele. */
-  opens?: 'workshop';
+  opens: 'workshop' | 'town';
 }
 
 export interface HandConfig {

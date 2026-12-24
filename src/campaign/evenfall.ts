@@ -19,6 +19,10 @@ export const birdText = (id: string, chaptersDone: number): string =>
 
 const tidy = ({ x, z }: Vec2): Vec2 => vec(Math.round(x * 100) / 100, Math.round(z * 100) / 100);
 
+/** A mesma cidade, com as obras até onde chegaram. */
+export const rebuilt = (zone: ZoneConfig, works: Readonly<Record<string, number>>): ZoneConfig =>
+  zone.haven ? { ...zone, haven: { ...zone.haven, homes: zone.haven.homes.map((home) => ({ ...home, stage: works[home.who] ?? 0 })) } } : zone;
+
 /** Evenfall, com o que já voltou: uma casa e uma pessoa por cada capítulo acabado. */
 export function haven(done: number): ZoneConfig {
   const residents: ResidentConfig[] = [];
@@ -33,7 +37,7 @@ export function haven(done: number): ZoneConfig {
     const back = i + 1 <= done;
     // O chão estende-se até à porta, e a casa fecha-o.
     ground.push({ a: tidy(scale(out, SQUARE - 3)), b: tidy(scale(out, DOORSTEP)), radius: 3.6 });
-    if (back) homes.push({ at: tidy(add(at, scale(out, 1.1))), facing: Math.round(((angle + Math.PI) * 180) / Math.PI), seed: 11 + i * 17 });
+    if (back) homes.push({ at: tidy(add(at, scale(out, 1.1))), facing: Math.round(((angle + Math.PI) * 180) / Math.PI), seed: 11 + i * 17, who: data.residents[i]!.model, stage: 0 });
     obstacles.push({ model: back ? 'home' : 'wall', a: tidy(add(at, scale(side, -1.7))), b: tidy(add(at, scale(side, 1.7))), radius: back ? 1.7 : 0.45, height: 0.9 });
     const { model, name, trade, lines, opens } = data.residents[i]!;
     const said = lines.filter(({ from }) => from <= done).reverse();
@@ -43,7 +47,7 @@ export function haven(done: number): ZoneConfig {
     residents.push({
       model, name, trade, at: tidy(stand), facing: Math.round(((angle + Math.PI) * 180) / Math.PI),
       // O mais recente primeiro: é o que ainda não se ouviu.
-      lines: said.map(({ text }) => text), ...(opens ? { opens: 'workshop' as const } : {}),
+      lines: said.map(({ text }) => text), opens: opens ? ('workshop' as const) : ('town' as const),
     });
   });
   const gate = scale(fromAngle(UPWARDS), 14.5);

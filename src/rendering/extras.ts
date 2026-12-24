@@ -8,7 +8,8 @@ import type { CharacterRig } from '../assets/rig.ts';
 import { damp, lerpAngle } from '../core/math.ts';
 import { actorAt, type ExtraConfig, type PropConfig, type PropKind, type Script } from '../story/script.ts';
 import { glowSprite } from './glow.ts';
-import { birdPieces, solid } from './tokens.ts';
+import { birdPieces } from '../assets/paper-bird.ts';
+import { solid } from './tokens.ts';
 
 /** Quanto tempo leva um eco a aparecer e a desaparecer. */
 const FADE = 0.7;

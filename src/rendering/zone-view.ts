@@ -6,6 +6,7 @@ import { merge, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial, windUniforms } from '../assets/materials.ts';
 import '../assets/places.ts';
 import { townHouse } from '../assets/town.ts';
+import { workPieces } from '../assets/works.ts';
 import { floorDialGeometry, type Ground, LAMP_LIGHT, lampGeometry, mushroomGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
 import type { ZoneConfig } from '../config/index.ts';
 import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';
@@ -21,6 +22,8 @@ import { contactsOf, plantGroves, Vegetation } from './vegetation.ts';
 const OUTLINE = 0.03;
 /** Fiadas de lajes por metro de rua, e lajes por fiada. */
 const ROW = 0.86;
+/** Segundos que uma obra demora a sair do chão. */
+const RISE = 0.95;
 const LANES = 4;
 const SLAB_KINDS = 3;
 /** Até onde chegam os anéis de laje de um adro, para lá do mostrador. */
@@ -41,6 +44,9 @@ export class ZoneView {
   readonly #vegetation: Vegetation;
   readonly #monument: Monument;
   /** Pedra e madeira pousadas no chão, e a dos destroços que flutuam. */
+  /** As casas de Evenfall, e a obra que se está a levantar. */
+  #homes: Mesh[] | null = null;
+  #rising: { who: string; age: number; pieces: Mesh[] } | null = null;
   readonly #grounded = inTheAir(toonMaterial(), { painted: true, grounded: true });
   readonly #floating = inTheAir(toonMaterial(), { painted: true });
 
@@ -87,6 +93,7 @@ export class ZoneView {
     this.#motes.update(time, focus.x, focus.z);
     this.#leaves?.update(dt, focus.x, focus.z, this.#monument.open);
     this.#monument.update(time, dt, exitOpen);
+    this.#grow(dt);
     this.#land.uniforms.uFracture.value.z = this.#monument.open;
   }
 
@@ -107,11 +114,13 @@ export class ZoneView {
   }
 
   /** Uma malha com contorno para muitas peças que nunca se mexem. */
-  #addSolid(pieces: BufferGeometry[], floating = false): void {
+  #addSolid(pieces: BufferGeometry[], floating = false): Mesh[] {
     const geometry = withOutlineNormals(merge(pieces));
     const mesh = new Mesh(geometry, floating ? this.#floating : this.#grounded);
     mesh.castShadow = mesh.receiveShadow = true;
-    this.present.add(mesh, new Mesh(geometry, inTheAir(outlineMaterial(OUTLINE))));
+    const meshes = [mesh, new Mesh(geometry, inTheAir(outlineMaterial(OUTLINE)))];
+    this.present.add(...meshes);
+    return meshes;
   }
 
   /** O que se pisa: uma rua, um trilho ou um adro, e o mostrador no meio. */
@@ -191,7 +200,52 @@ export class ZoneView {
   #addHomes(): void {
     const { haven } = this.#zone;
     if (!haven?.homes.length) return;
-    this.#addSolid(haven.homes.map(({ at, facing, seed }) => townHouse(createRandom(seed)).rotateY(MathUtils.degToRad(facing)).translate(at.x, 0, at.z)));
+    this.#homes = this.#addSolid(haven.homes.flatMap(({ at, facing, seed, who, stage }) =>
+      [townHouse(createRandom(seed), stage === 0), ...(stage ? Array.from({ length: stage }, (_, i) => i + 1) : [0]).filter((n) => !(this.#rising?.who === who && n === stage)).map((n) => workPieces(who, n))]
+        .map((piece) => piece.rotateY(MathUtils.degToRad(facing)).translate(at.x, 0, at.z))));
+  }
+
+  /** Mais um degrau na casa de alguém, a levantar-se diante de quem vê. Devolve onde fica. */
+  raise(who: string): Vec2 | null {
+    const { haven } = this.#zone;
+    const home = haven?.homes.find((one) => one.who === who);
+    if (!home || !this.#homes) return null;
+    this.#settle();
+    home.stage++;
+    this.#rising = { who, age: 0, pieces: [] };
+    for (const mesh of this.#homes) this.#drop(mesh);
+    this.#addHomes();
+    const pieces = this.#addSolid([workPieces(who, home.stage)]);
+    for (const mesh of pieces) {
+      mesh.position.set(home.at.x, 0, home.at.z);
+      mesh.rotation.y = MathUtils.degToRad(home.facing);
+    }
+    this.#rising.pieces = pieces;
+    this.#grow(0);
+    return home.at;
+  }
+
+  /** O que se levantou por último passa a fazer parte da casa. */
+  #settle(): void {
+    if (!this.#rising) return;
+    for (const mesh of this.#rising.pieces) this.#drop(mesh);
+    this.#rising = null;
+  }
+
+  #drop(mesh: Mesh): void {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    if (mesh.material !== this.#grounded) (mesh.material as Material).dispose();
+  }
+
+  /** Cresce do chão, passa um pouco da altura, e assenta. */
+  #grow(dt: number): void {
+    const rising = this.#rising;
+    if (!rising) return;
+    rising.age += dt;
+    const t = Math.min(1, rising.age / RISE);
+    const tall = 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+    for (const mesh of rising.pieces) mesh.scale.set(0.8 + 0.2 * t, Math.max(0.001, tall), 0.8 + 0.2 * t);
   }
 
   #addObstacles(): void {

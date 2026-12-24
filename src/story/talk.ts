@@ -38,7 +38,7 @@ const SHOTS: Record<Exclude<Shot, 'wide'>, { size: [number, number]; yaw: [numbe
 };
 
 const round = (n: number): number => Math.round(n * 100) / 100;
-const spoken = (text: string): number => Math.max(1.9, text.length / READING + NOTICE);
+export const spoken = (text: string): number => Math.max(1.9, text.length / READING + NOTICE);
 
 /** `Tamsin: Cold iron.` → quem, e o quê. */
 export function parted(line: string): { who: string; text: string } {

@@ -244,6 +244,16 @@ export class Cutscene {
       fx.ripple(from, 2, 13 * amount, 0.04, 0.9);
       camera.shake(0.4 * amount);
     }
+    if (action === 'build') {
+      const home = this.#crew.zone.raise(name);
+      if (home) {
+        fx.pillar(home, 2.6, 9, PALETTE.timeBright, PALETTE.time, 1.5, 0.7);
+        fx.wave(home, 8, PALETTE.goldBright, PALETTE.time, 1.1, { force: 0.8 });
+        fx.light(home, 3, PALETTE.gold, 9, 15, 1.6);
+        // As peças vêm de toda a parte para o sítio delas: é o tempo a andar para trás.
+        fx.particles.emit({ at: { x: home.x, y: 1.4, z: home.z }, shape: 'shard', count: 60, color: PALETTE.goldBright, fade: PALETTE.time, force: 1.4, size: [0.1, 0.26], life: [0.5, 1], gather: [2.5, 6], flat: 0.8, swirl: 2, delay: [0, 0.35] });
+      }
+    }
     if (action === 'depart') this.#scatter(1);
     if (action === 'arrive') this.#scatter(-1);
   }
