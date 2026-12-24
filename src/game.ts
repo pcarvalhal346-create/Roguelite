@@ -54,7 +54,7 @@ export class Game {
   #resized = true;
   /** Cutscenes já vistas desde o título: repetir uma tentativa não repete a história. */
   readonly #told = new Set<string>();
-  #afterStory: () => void = () => {};
+  #afterStory: (skipped: boolean) => void = () => {};
   #progress: Progress = newProgress();
   /** O que este sítio larga a mais. */
   #spoils: Spoils = {};
@@ -232,6 +232,8 @@ export class Game {
     const place = this.#place;
     this.#progress.stats = this.#spent;
     Object.assign(this.world.stats, noStats());
+    // Há um sítio com um segundo andar que não é uma descida.
+    if (place.kind === 'story' && this.#progress.floor + 1 < place.floors) return this.#goTo(place, this.#progress.floor + 1);
     const { advanced, chapter } = complete(this.#progress, place);
     if (place.kind === 'dungeon') return this.#landing(place, advanced);
     if (advanced && this.#progress.story === story.length) {
@@ -279,7 +281,11 @@ export class Game {
       return;
     }
     this.#told.add(name);
-    this.view.play(STORY[name]!);
+    const script = STORY[name]!;
+    this.view.whole = ALL_BIRDS.every((id) => this.#progress.birds.includes(id));
+    this.view.play(script);
+    // Uma cena que continua noutra; quem salta a primeira salta tudo.
+    if (script.next) this.#afterStory = (skipped) => (skipped ? then() : this.#tell(script.next, then));
     this.#setMode('story');
     this.#cinema.open(this.view.cutscene!);
   }
@@ -293,7 +299,7 @@ export class Game {
     this.view.cut();
     this.#cinema.close();
     this.#setMode('playing');
-    this.#afterStory();
+    this.#afterStory(skipped);
   }
 
   /** A imagem do título é a própria zona: Lucius à espera diante do relógio partido. */
@@ -360,7 +366,7 @@ export class Game {
       this.#save();
       this.#tell(memory.story, recalled(memory.skill));
     });
-    events.on('bossTurned', () => turn && this.#tell(story.turn, recalled(turn.skill)));
+    events.on('bossTurned', () => (turn || !this.#progress.cleared[this.#place.id]) && this.#tell(story.turn, turn ? recalled(turn.skill) : () => {}));
     events.on('bossMet', ({ enemy }) => !enemy.optional && !this.#progress.cleared[this.#place.id] && this.#tell(story.meet, () => {}));
     events.on('zoneCleared', () => this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.')));
     events.on('birdFound', ({ bird }) => {

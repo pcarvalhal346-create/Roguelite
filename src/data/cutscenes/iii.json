@@ -1,0 +1,174 @@
+{
+  "iii-chegada": {
+    "length": 17.19,
+    "frame": "start",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -2.4, "facing": 0},
+      {"at": 2.6, "x": 0, "z": 0, "facing": 0},
+      {"at": 17.19, "x": 0, "z": 0, "facing": 0}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [1.1, 0]],
+      "mood": [[0, 0], [5.4, 0], [6.4, 1], [15.59, 1], [16.79, 0]]
+    },
+    "camera": [
+      {"at": 0, "x": -0.4, "y": 2.6, "z": 6.0, "yaw": 206, "pitch": 13, "size": 6.4, "lens": 38},
+      {"at": 5.4, "x": 0.0, "y": 2.9, "z": 7.0, "yaw": 190, "pitch": 10, "size": 5.7, "lens": 38},
+      {"at": 5.4, "cut": true, "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 276, "pitch": 6, "size": 2.5, "lens": 30},
+      {"at": 11.36, "x": 0.0, "y": 1.4, "z": 0.1, "yaw": 292, "pitch": 4, "size": 2.1, "lens": 30},
+      {"at": 11.36, "cut": true, "x": -0.05, "y": 1.62, "z": 0.0, "yaw": 336, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 15.59, "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 350, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 17.19, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.87, "text": "The tide stopped halfway out. The boats never noticed."},
+      {"at": 5.7, "until": 10.83, "text": "I used to come here Sundays, with somebody up on my shoulders."},
+      {"at": 11.66, "until": 15.06, "text": "Somebody who laughed at the seagulls."}
+    ]
+  },
+  "iii-passaro": {
+    "length": 17.76,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -3.4, "facing": 180, "act": "offer"},
+      {"at": 17.76, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "props": [
+      {"kind": "bird", "x": -0.16, "y": 1.47, "z": -4.02, "facing": 242, "size": 0.5}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [0.8, 0], [16.86, 0], [17.76, 1]],
+      "mood": [[0, 0.6], [17.76, 1]],
+      "open": [[0, 1]]
+    },
+    "camera": [
+      {"at": 0, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 4.16, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 4.16, "cut": true, "x": -0.16, "y": 1.45, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.625, "lens": 30},
+      {"at": 8.56, "x": -0.16, "y": 1.45, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.5, "lens": 30},
+      {"at": 8.56, "x": -0.16, "y": 1.45, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.44999999999999996, "lens": 30},
+      {"at": 12.44, "x": -0.16, "y": 1.45, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.36, "lens": 30},
+      {"at": 12.44, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 17.76, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 3.63, "text": "A paper bird. Folded by small hands."},
+      {"at": 4.66, "until": 7.58, "text": "There's a word under the wing."},
+      {"at": 9.06, "until": 11.36, "text": "“Papa.”", "who": "Small Voice"},
+      {"at": 13.64, "until": 16.08, "text": "I don't have any… Do I?"}
+    ]
+  },
+  "iii-barqueiro": {
+    "length": 15.48,
+    "frame": "duel",
+    "gesture": "cast-tide",
+    "tracks": {
+      "mood": [[0, 1]],
+      "raise": [[12.08, 0], [13.78, 1], [14.08, 1], [14.1, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 13.98, "do": "toll"},
+      {"at": 13.98, "do": "sound", "name": "hammer"},
+      {"at": 14.48, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.5879999999999996, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.484, "lens": 32},
+      {"at": 5.27, "on": "boss", "x": 0.0, "y": 3.8639999999999994, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.9779999999999998, "lens": 32},
+      {"at": 5.27, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 9.57, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 9.57, "cut": true, "on": "boss", "x": -0.3, "y": 3.5879999999999996, "z": 0.0, "yaw": 332, "pitch": -5, "size": 2.484, "lens": 32},
+      {"at": 13.88, "on": "boss", "x": 0.0, "y": 3.8639999999999994, "z": 0.0, "yaw": 345, "pitch": -8, "size": 1.9779999999999998, "lens": 32},
+      {"at": 15.48, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.74, "text": "No landing today. If we land, somebody has to leave.", "who": "The Ferryman"},
+      {"at": 5.57, "until": 9.04, "text": "They've been on your boat a long time.", "who": "Lucius"},
+      {"at": 9.87, "until": 12.3, "text": "Then nobody's late yet.", "who": "The Ferryman"}
+    ]
+  },
+  "iii-vira": {
+    "length": 4.27,
+    "live": true,
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.5879999999999996, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.484, "lens": 32},
+      {"at": 3.57, "on": "boss", "x": 0.0, "y": 3.8639999999999994, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.9779999999999998, "lens": 32},
+      {"at": 4.27, "game": true}
+    ],
+    "lines": [
+      {"at": 0.1, "until": 3.29, "text": "Then we sail! All of us! For good!", "who": "The Ferryman"}
+    ],
+    "frame": "duel"
+  },
+  "iii-fim": {
+    "length": 12.43,
+    "live": true,
+    "frame": "duel",
+    "cast": [
+      {"model": "ferryman", "ghost": true, "size": 0.5, "from": 0.9, "until": 10.93, "keys": [{"at": 0, "x": 0, "z": 0, "facing": 0}]}
+    ],
+    "tracks": {
+      "open": [[11.03, 0], [11.08, 1]],
+      "mood": [[0, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 0.8, "do": "sound", "name": "rest"},
+      {"at": 11.43, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 332, "pitch": 4, "size": 2.3, "lens": 30},
+      {"at": 6.19, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 346, "pitch": 2, "size": 1.75, "lens": 30},
+      {"at": 6.19, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 10.83, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 12.43, "game": true}
+    ],
+    "lines": [
+      {"at": 1.6, "until": 5.21, "text": "End of the line, folks. Watch your step.", "who": "The Ferryman"},
+      {"at": 6.49, "until": 10.3, "text": "They went ashore one by one. Nobody pushed."}
+    ]
+  },
+  "iii-sombra": {
+    "length": 22.16,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -6.2, "facing": 0},
+      {"at": 2.2, "x": 0, "z": -3.4, "facing": 0},
+      {"at": 5.54, "x": 0, "z": -3.4, "facing": 0},
+      {"at": 6.64, "x": 0, "z": -3.4, "facing": 180},
+      {"at": 22.16, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "visitor": {"x": 0.6, "z": -9.4, "facing": 0},
+    "cast": [],
+    "tracks": {
+      "dark": [[0, 1], [0.8, 0], [20.86, 0], [22.06, 1]],
+      "open": [[0, 1]],
+      "mood": [[0, 0], [5.54, 0.4], [6.54, 1]],
+      "visitor": [[4.64, 0], [5.94, 1], [16.48, 1], [17.68, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 4.94, "do": "sound", "name": "fallen"},
+      {"at": 16.48, "do": "sound", "name": "erase"}
+    ],
+    "camera": [
+      {"at": 0, "x": -0.2, "y": 1.6, "z": -2.2, "yaw": 212, "pitch": 9, "size": 2.9, "lens": 34},
+      {"at": 5.54, "x": 0.0, "y": 1.7, "z": -1.8, "yaw": 198, "pitch": 7, "size": 2.6, "lens": 34},
+      {"at": 5.54, "cut": true, "x": 0.4, "y": 1.9, "z": -7.2, "yaw": 202, "pitch": 4, "size": 2.7, "lens": 40},
+      {"at": 9.08, "x": 0.6, "y": 1.9, "z": -6.8, "yaw": 192, "pitch": 3, "size": 2.4, "lens": 40},
+      {"at": 9.08, "cut": true, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 12.21, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 12.21, "cut": true, "x": 0.6, "y": 1.75, "z": -9.4, "yaw": 340, "pitch": -3, "size": 1.75, "lens": 30},
+      {"at": 16.48, "x": 0.6, "y": 1.85, "z": -9.4, "yaw": 350, "pitch": -5, "size": 1.3, "lens": 30},
+      {"at": 16.48, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 22.16, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 5.01, "text": "He just needed somebody to tell him it was okay to stop."},
+      {"at": 5.84, "until": 8.55, "text": "You found one of her birds.", "who": "Stranger"},
+      {"at": 9.38, "until": 11.68, "text": "Whose birds?", "who": "Lucius"},
+      {"at": 12.91, "until": 15.7, "text": "Put it down, Lucius. Please.", "who": "Stranger"},
+      {"at": 16.78, "until": 20.18, "text": "I've never heard an enemy say please."}
+    ]
+  }
+}

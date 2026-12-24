@@ -18,6 +18,7 @@ import { EchoTrail } from './echo.ts';
 import { Effects } from './effects.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { CHEST, LuciusFx } from './lucius-fx.ts';
+import { Memory } from './memory.ts';
 import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
 import { TelegraphLayer } from './telegraphs.ts';
 import { PostProcess, RIPPLES } from './post.ts';
@@ -68,8 +69,11 @@ export class GameView {
   readonly #sky = new HemisphereLight();
   onSound: (name: string) => void = () => {};
   onHush: (on: boolean) => void = () => {};
+  /** Já se encontraram todos os pássaros de papel: o fim mostra mais. */
+  whole = false;
   onStep: (model: string, pos: Vec2, effort: number) => void = () => {};
   #cutscene: Cutscene | null = null;
+  #memory: Memory | null = null;
   readonly #enemies = new Map<Enemy, CharacterView>();
   /** Quem voltou a Evenfall. */
   readonly #folk = new Map<ResidentConfig, CharacterView>();
@@ -108,7 +112,7 @@ export class GameView {
     this.cut();
     this.#cutscene = new Cutscene(script, {
       world: this.#world, scene: this.#scene, zone: this.#zone, camera: this.camera, effects: this.#effects, post: this.#post,
-      sun: this.#sun, sky: this.#sky, lucius: this.#player,
+      sun: this.#sun, sky: this.#sky, lucius: this.#player, whole: this.whole,
       onSound: (name) => this.onSound(name),
       onHush: (on) => this.onHush(on),
     });
@@ -149,6 +153,8 @@ export class GameView {
     for (const { rig } of this.#folk.values()) rig.dispose();
     this.#folk.clear();
     for (const resident of world.zone.haven?.residents ?? []) this.#folk.set(resident, this.#spawn(resident.model, (resident.facing * Math.PI) / 180));
+    this.#memory?.dispose();
+    this.#memory = world.last && new Memory(this.#scene, world, () => this.onSound('tock'));
     this.#embody();
     for (const shrine of this.#shrines.values()) shrine.dispose();
     this.#shrines.clear();
@@ -252,6 +258,17 @@ export class GameView {
     const { player } = this.#world;
     const scene = this.#cutscene;
     scene?.update(dt);
+    if (this.#memory) {
+      // A cena que traz a sua própria cidade não precisa desta.
+      const shown = !scene?.script.tracks?.city;
+      this.#memory.visible = shown;
+      this.#zone.present.visible = false;
+      if (shown) {
+        if (!scene) this.#memory.light(this.#sun, this.#sky);
+        this.#memory.update(dt);
+      }
+    }
+    if (!scene) this.#post.white = Math.max(0, this.#post.white - dt * 2.4);
     // Num guião com Lucius em cena, o combate ainda não começou: os guardas não existem.
     const staged = scene?.script.lucius !== undefined && !scene.script.foes;
     if (this.camera.portrait) {
@@ -259,7 +276,7 @@ export class GameView {
       this.#player.place(player.pos, player.pos, 1, PORTRAIT_FACING, 14, frameDt);
       this.#player.rig.update({ action: 'move', progress: 0, speed: 0, forward: 1 }, frameDt);
     } else this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
-    const pose = scene?.pose(playerPose(player)) ?? playerPose(player);
+    const pose = scene?.pose(playerPose(player)) ?? { ...playerPose(player), hand: this.#world.last?.holding ? 1 : 0 };
     if (!this.camera.portrait) this.#player.rig.update(pose, dt);
     if (this.#player.stepped() && pose.action === 'move' && pose.speed > 0.12) this.onStep('lucius', this.#player.position, pose.speed);
     if (player.dodging) this.#magic.dodging(dt);
@@ -466,6 +483,13 @@ export class GameView {
     events.on('counted', ({ seconds }) => {
       const { boss } = this.#world;
       if (boss && seconds > 0) this.#foes.second(boss.pos, seconds, boss.config.boss?.vigil?.seconds ?? 4);
+      const { last } = this.#world;
+      if (last && seconds > 0) this.#foes.second(last.config.at, seconds, last.config.seconds);
+    });
+    events.on('looped', () => {
+      this.#post.white = 1;
+      this.onSound('rewind');
+      this.#echo.unwind(0);
     });
     events.on('bossTurned', ({ enemy }) => {
       this.#meet();

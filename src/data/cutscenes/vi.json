@@ -1,0 +1,176 @@
+{
+  "vi-chegada": {
+    "length": 16.36,
+    "frame": "start",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -2.4, "facing": 0},
+      {"at": 2.6, "x": 0, "z": 0, "facing": 0},
+      {"at": 10.64, "x": 0, "z": 0, "facing": 0, "act": "offer"},
+      {"at": 14.96, "x": 0, "z": 0, "facing": 0}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [1.1, 0]],
+      "mood": [[0, 0], [5.27, 0], [6.27, 1], [14.76, 1], [15.96, 0]]
+    },
+    "camera": [
+      {"at": 0, "x": 0.4, "y": 2.6, "z": 6.0, "yaw": 154, "pitch": 13, "size": 6.4, "lens": 38},
+      {"at": 5.27, "x": 0.0, "y": 2.9, "z": 7.0, "yaw": 170, "pitch": 10, "size": 5.7, "lens": 38},
+      {"at": 5.27, "cut": true, "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 84, "pitch": 6, "size": 2.5, "lens": 30},
+      {"at": 10.74, "x": 0.0, "y": 1.4, "z": 0.1, "yaw": 68, "pitch": 4, "size": 2.1, "lens": 30},
+      {"at": 10.74, "cut": true, "x": 0.1, "y": 1.4, "z": 0.2, "yaw": 24, "pitch": 6, "size": 1.35, "lens": 30},
+      {"at": 14.76, "x": 0.15, "y": 1.36, "z": 0.3, "yaw": 12, "pitch": 8, "size": 1.0, "lens": 30},
+      {"at": 16.36, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.74, "text": "The Founders' Fair. The last night there was a city."},
+      {"at": 5.57, "until": 10.21, "text": "Wren picked out my coat. She said I looked like a king."},
+      {"at": 11.04, "until": 13.68, "text": "She was holding this hand."}
+    ]
+  },
+  "vi-bilhete": {
+    "length": 21.95,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -3.4, "facing": 180, "act": "offer"},
+      {"at": 21.95, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "props": [
+      {"kind": "ticket", "x": -0.16, "y": 1.42, "z": -4.02, "facing": 192, "size": 1}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [0.8, 0], [21.05, 0], [21.95, 1]],
+      "mood": [[0, 0.6], [21.95, 1]],
+      "open": [[0, 1]]
+    },
+    "camera": [
+      {"at": 0, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 4.44, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 4.44, "cut": true, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.55, "lens": 30},
+      {"at": 10.53, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.44, "lens": 30},
+      {"at": 10.53, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.42500000000000004, "lens": 30},
+      {"at": 14.0, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.34, "lens": 30},
+      {"at": 14.0, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 21.95, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 3.91, "text": "Two tickets. One of them never got torn."},
+      {"at": 4.94, "until": 10.0, "text": "Quarter to eight, the carousel. Ten to eight, candied apples."},
+      {"at": 10.83, "until": 13.47, "text": "Five to eight, the square."},
+      {"at": 14.6, "until": 17.79, "text": "Then nothing. Somebody cut it out."},
+      {"at": 17.97, "until": 20.27, "text": "I cut it out."}
+    ]
+  },
+  "vi-pregoeiro": {
+    "length": 16.11,
+    "frame": "duel",
+    "gesture": "cast-fireworks",
+    "tracks": {
+      "mood": [[0, 1]],
+      "raise": [[12.71, 0], [14.41, 1], [14.71, 1], [14.73, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 14.61, "do": "toll"},
+      {"at": 14.61, "do": "sound", "name": "hammer"},
+      {"at": 15.11, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.4320000000000004, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.3760000000000003, "lens": 32},
+      {"at": 5.47, "on": "boss", "x": 0.0, "y": 3.696, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.8920000000000001, "lens": 32},
+      {"at": 5.47, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 9.02, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 9.02, "cut": true, "on": "boss", "x": -0.3, "y": 3.4320000000000004, "z": 0.0, "yaw": 332, "pitch": -5, "size": 2.3760000000000003, "lens": 32},
+      {"at": 14.51, "on": "boss", "x": 0.0, "y": 3.696, "z": 0.0, "yaw": 345, "pitch": -8, "size": 1.8920000000000001, "lens": 32},
+      {"at": 16.11, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.94, "text": "Step right up! One more hour! Who'll buy one more hour?", "who": "The Barker"},
+      {"at": 5.77, "until": 8.49, "text": "I would have paid anything.", "who": "Lucius"},
+      {"at": 9.32, "until": 13.13, "text": "You did, friend! You bought every last one!", "who": "The Barker"}
+    ]
+  },
+  "vi-vira": {
+    "length": 4.34,
+    "live": true,
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.4320000000000004, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.3760000000000003, "lens": 32},
+      {"at": 3.64, "on": "boss", "x": 0.0, "y": 3.696, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.8920000000000001, "lens": 32},
+      {"at": 4.34, "game": true}
+    ],
+    "lines": [
+      {"at": 0.1, "until": 3.36, "text": "Nobody leaves before the fireworks!", "who": "The Barker"}
+    ],
+    "frame": "duel"
+  },
+  "vi-fim": {
+    "length": 15.69,
+    "live": true,
+    "frame": "duel",
+    "cast": [
+      {"model": "barker", "ghost": true, "size": 0.52, "from": 0.9, "until": 14.19, "keys": [{"at": 0, "x": 0, "z": 0, "facing": 0}]}
+    ],
+    "tracks": {
+      "open": [[14.29, 0], [14.34, 1]],
+      "mood": [[0, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 0.8, "do": "sound", "name": "rest"},
+      {"at": 14.69, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 332, "pitch": 4, "size": 2.3, "lens": 30},
+      {"at": 6.08, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 346, "pitch": 2, "size": 1.75, "lens": 30},
+      {"at": 6.08, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 9.21, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 9.21, "cut": true, "on": "lucius", "x": 0.0, "y": 1.72, "z": 0.0, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 14.09, "on": "lucius", "x": 0.0, "y": 1.74, "z": 0.0, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30},
+      {"at": 15.69, "game": true}
+    ],
+    "lines": [
+      {"at": 1.6, "until": 5.55, "text": "Is it over? I never got to see the fireworks.", "who": "The Barker"},
+      {"at": 6.38, "until": 8.68, "text": "They were beautiful.", "who": "Lucius"},
+      {"at": 10.21, "until": 12.51, "text": "I was looking up.", "who": "Lucius"}
+    ]
+  },
+  "vi-sombra": {
+    "length": 18.25,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -6.2, "facing": 0},
+      {"at": 2.2, "x": 0, "z": -3.4, "facing": 0},
+      {"at": 4.23, "x": 0, "z": -3.4, "facing": 0},
+      {"at": 5.33, "x": 0, "z": -3.4, "facing": 180},
+      {"at": 18.25, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "visitor": {"x": 0.6, "z": -9.4, "facing": 0},
+    "cast": [],
+    "tracks": {
+      "dark": [[0, 1], [0.8, 0], [16.95, 0], [18.15, 1]],
+      "open": [[0, 1]],
+      "mood": [[0, 0], [4.23, 0.4], [5.23, 1]],
+      "visitor": [[3.33, 0], [4.63, 1], [16.05, 1], [17.25, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 3.63, "do": "sound", "name": "fallen"},
+      {"at": 16.05, "do": "sound", "name": "erase"}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.2, "y": 1.6, "z": -2.2, "yaw": 148, "pitch": 9, "size": 2.9, "lens": 34},
+      {"at": 4.23, "x": 0.0, "y": 1.7, "z": -1.8, "yaw": 162, "pitch": 7, "size": 2.6, "lens": 34},
+      {"at": 4.23, "cut": true, "x": 0.8, "y": 1.9, "z": -7.2, "yaw": 158, "pitch": 4, "size": 2.7, "lens": 40},
+      {"at": 9.01, "x": 0.6, "y": 1.9, "z": -6.8, "yaw": 168, "pitch": 3, "size": 2.4, "lens": 40},
+      {"at": 9.01, "cut": true, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 12.35, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 12.35, "cut": true, "x": 0.6, "y": 1.75, "z": -9.4, "yaw": 20, "pitch": -3, "size": 1.75, "lens": 30},
+      {"at": 18.25, "x": 0.6, "y": 1.85, "z": -9.4, "yaw": 10, "pitch": -5, "size": 1.3, "lens": 30}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 3.15, "text": "I was looking up. She wasn't."},
+      {"at": 4.53, "until": 8.48, "text": "That's enough. You don't want the rest of it.", "who": "Stranger"},
+      {"at": 9.31, "until": 11.82, "text": "It's mine. Give it back.", "who": "Lucius"},
+      {"at": 12.95, "until": 15.87, "text": "Then come and take it from me.", "who": "Stranger"}
+    ]
+  }
+}

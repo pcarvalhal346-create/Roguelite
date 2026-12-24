@@ -369,6 +369,14 @@ export interface ResidentConfig {
   opens?: 'workshop';
 }
 
+export interface HandConfig {
+  /** Onde Wren está, e para onde olha, em graus. */
+  at: Vec2;
+  facing: number;
+  radius: number;
+  seconds: number;
+}
+
 export interface HavenConfig {
   homes: HomeConfig[];
   residents: ResidentConfig[];
@@ -408,6 +416,8 @@ export interface ZoneConfig {
   birds?: BirdConfig[];
   /** Evenfall: aqui ninguém luta. Não conta como partida. */
   haven?: HavenConfig;
+  /** O fim: três segundos sem inimigos, e uma mão para dar. */
+  hand?: HandConfig;
   scenery: SceneryConfig;
 }
 

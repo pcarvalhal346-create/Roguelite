@@ -34,7 +34,7 @@ test('a câmara herda da chave anterior, corta quando deve e acaba na câmara do
 
 test('quem anda numa cena anda a passo constante, e um corte não é andar', () => {
   const keys = [{ at: 0, x: 0, z: 0 }, { at: 2, x: 4, z: 0 }, { at: 3, cut: true, x: 50, z: 0, act: 'raise' as const }];
-  assert.deepEqual(actorAt(keys, 0.5), { x: 1, z: 0, facing: null, vx: 2, vz: 0, act: 'stand' });
+  assert.deepEqual(actorAt(keys, 0.5), { x: 1, z: 0, facing: null, vx: 2, vz: 0, act: 'stand', haste: 0 });
   assert.equal(actorAt(keys, 2.5).vx, 0);
   assert.deepEqual([actorAt(keys, 3).x, actorAt(keys, 3).act], [50, 'raise']);
 });

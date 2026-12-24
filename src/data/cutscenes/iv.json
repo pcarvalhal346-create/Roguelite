@@ -1,0 +1,179 @@
+{
+  "iv-chegada": {
+    "length": 15.61,
+    "frame": "start",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -2.4, "facing": 0},
+      {"at": 2.6, "x": 0, "z": 0, "facing": 0},
+      {"at": 15.61, "x": 0, "z": 0, "facing": 0}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [1.1, 0]],
+      "mood": [[0, 0], [4.23, 0], [5.23, 1], [14.01, 1], [15.21, 0]]
+    },
+    "camera": [
+      {"at": 0, "x": 0.4, "y": 2.6, "z": 6.0, "yaw": 154, "pitch": 13, "size": 6.4, "lens": 38},
+      {"at": 4.23, "x": 0.0, "y": 2.9, "z": 7.0, "yaw": 170, "pitch": 10, "size": 5.7, "lens": 38},
+      {"at": 4.23, "cut": true, "x": 0.2, "y": 1.6, "z": 1.2, "yaw": 148, "pitch": 9, "size": 2.9, "lens": 34},
+      {"at": 8.6, "x": 0.0, "y": 1.7, "z": 1.6, "yaw": 162, "pitch": 7, "size": 2.6, "lens": 34},
+      {"at": 8.6, "cut": true, "x": 0.05, "y": 1.62, "z": 0.0, "yaw": 24, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 14.01, "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 10, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 15.61, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 3.7, "text": "Every bell in Evenfall was born here."},
+      {"at": 4.53, "until": 8.07, "text": "Now he's melting them down, one by one."},
+      {"at": 8.9, "until": 13.48, "text": "I ordered one, once. I can't remember what it was for."}
+    ]
+  },
+  "iv-sino": {
+    "length": 18.36,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -3.4, "facing": 180, "act": "offer"},
+      {"at": 18.36, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "props": [
+      {"kind": "bell", "x": -0.16, "y": 1.24, "z": -4.02, "facing": 192, "size": 0.95}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [0.8, 0], [17.46, 0], [18.36, 1]],
+      "mood": [[0, 0.6], [18.36, 1]],
+      "open": [[0, 1]]
+    },
+    "cues": [
+      {"at": 13.47, "do": "sound", "name": "chime"}
+    ],
+    "camera": [
+      {"at": 0, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 5.47, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 5.47, "cut": true, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.5750000000000001, "lens": 30},
+      {"at": 10.04, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.46, "lens": 30},
+      {"at": 10.04, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.42500000000000004, "lens": 30},
+      {"at": 13.17, "x": -0.16, "y": 1.42, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.34, "lens": 30},
+      {"at": 13.17, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 18.36, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.94, "text": "A little bell, still on the shelf. Nobody picked it up."},
+      {"at": 5.97, "until": 9.51, "text": "Seven candles on the rim. Paid in full."},
+      {"at": 10.34, "until": 12.64, "text": "Signed with an L."},
+      {"at": 13.97, "until": 16.68, "text": "Somebody was turning seven."}
+    ]
+  },
+  "iv-halloran": {
+    "length": 16.94,
+    "frame": "duel",
+    "gesture": "smash-mold",
+    "tracks": {
+      "mood": [[0, 1]],
+      "raise": [[13.54, 0], [15.24, 1], [15.54, 1], [15.56, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 15.44, "do": "toll"},
+      {"at": 15.44, "do": "sound", "name": "hammer"},
+      {"at": 15.94, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.5879999999999996, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.484, "lens": 32},
+      {"at": 5.89, "on": "boss", "x": 0.0, "y": 3.8639999999999994, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.9779999999999998, "lens": 32},
+      {"at": 5.89, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 9.64, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 9.64, "cut": true, "on": "boss", "x": -0.3, "y": 3.5879999999999996, "z": 0.0, "yaw": 332, "pitch": -5, "size": 2.484, "lens": 32},
+      {"at": 15.34, "on": "boss", "x": 0.0, "y": 3.8639999999999994, "z": 0.0, "yaw": 345, "pitch": -8, "size": 1.9779999999999998, "lens": 32},
+      {"at": 16.94, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 5.36, "text": "I made three hundred bells. Not one ever called my boys home.", "who": "Halloran"},
+      {"at": 6.19, "until": 9.11, "text": "This one isn't yours to break.", "who": "Lucius"},
+      {"at": 9.94, "until": 13.96, "text": "If it never rings, it never rings for anybody.", "who": "Halloran"}
+    ]
+  },
+  "iv-vira": {
+    "length": 3.59,
+    "live": true,
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.5879999999999996, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.484, "lens": 32},
+      {"at": 2.89, "on": "boss", "x": 0.0, "y": 3.8639999999999994, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.9779999999999998, "lens": 32},
+      {"at": 3.59, "game": true}
+    ],
+    "lines": [
+      {"at": 0.1, "until": 2.61, "text": "Let it all be ore again!", "who": "Halloran"}
+    ],
+    "frame": "duel"
+  },
+  "iv-fim": {
+    "length": 15.97,
+    "live": true,
+    "frame": "duel",
+    "cast": [
+      {"model": "halloran", "ghost": true, "size": 0.48, "from": 0.9, "until": 14.47, "keys": [{"at": 0, "x": 0, "z": 0, "facing": 0}]}
+    ],
+    "tracks": {
+      "open": [[14.57, 0], [14.62, 1]],
+      "mood": [[0, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 0.8, "do": "sound", "name": "rest"},
+      {"at": 14.97, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 28, "pitch": 4, "size": 2.3, "lens": 30},
+      {"at": 6.22, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 14, "pitch": 2, "size": 1.75, "lens": 30},
+      {"at": 6.22, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 10.18, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 10.18, "cut": true, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 332, "pitch": 4, "size": 2.3, "lens": 30},
+      {"at": 14.37, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 346, "pitch": 2, "size": 1.75, "lens": 30},
+      {"at": 15.97, "game": true}
+    ],
+    "lines": [
+      {"at": 1.6, "until": 5.69, "text": "That little bell of yours. Does it sound right?", "who": "Halloran"},
+      {"at": 6.52, "until": 9.65, "text": "It sounds like somebody laughing.", "who": "Lucius"},
+      {"at": 10.48, "until": 13.19, "text": "Then I made one good thing.", "who": "Halloran"}
+    ]
+  },
+  "iv-sombra": {
+    "length": 21.34,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -6.2, "facing": 0},
+      {"at": 2.2, "x": 0, "z": -3.4, "facing": 0},
+      {"at": 4.44, "x": 0, "z": -3.4, "facing": 0},
+      {"at": 5.54, "x": 0, "z": -3.4, "facing": 180},
+      {"at": 21.34, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "visitor": {"x": 0.6, "z": -9.4, "facing": 0},
+    "cast": [],
+    "tracks": {
+      "dark": [[0, 1], [0.8, 0], [20.04, 0], [21.24, 1]],
+      "open": [[0, 1]],
+      "mood": [[0, 0], [4.44, 0.4], [5.44, 1]],
+      "visitor": [[3.54, 0], [4.84, 1], [14.66, 1], [15.86, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 3.84, "do": "sound", "name": "fallen"},
+      {"at": 14.66, "do": "sound", "name": "erase"}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.2, "y": 1.6, "z": -2.2, "yaw": 148, "pitch": 9, "size": 2.9, "lens": 34},
+      {"at": 4.44, "x": 0.0, "y": 1.7, "z": -1.8, "yaw": 162, "pitch": 7, "size": 2.6, "lens": 34},
+      {"at": 4.44, "cut": true, "x": 0.8, "y": 1.9, "z": -7.2, "yaw": 158, "pitch": 4, "size": 2.7, "lens": 40},
+      {"at": 9.02, "x": 0.6, "y": 1.9, "z": -6.8, "yaw": 168, "pitch": 3, "size": 2.4, "lens": 40},
+      {"at": 9.02, "cut": true, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 12.86, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 12.86, "cut": true, "x": 0.6, "y": 1.75, "z": -9.4, "yaw": 20, "pitch": -3, "size": 1.75, "lens": 30},
+      {"at": 16.06, "x": 0.6, "y": 1.85, "z": -9.4, "yaw": 10, "pitch": -5, "size": 1.3, "lens": 30},
+      {"at": 16.06, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 21.34, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 3.91, "text": "Seven candles. Small hands. Paper birds."},
+      {"at": 4.74, "until": 8.49, "text": "You're close now. I'd stop you if I could.", "who": "Stranger"},
+      {"at": 9.32, "until": 11.68, "text": "Who was turning seven?", "who": "Lucius"},
+      {"at": 16.86, "until": 19.16, "text": "Tell me her name.", "who": "Lucius"}
+    ]
+  }
+}

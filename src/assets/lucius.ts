@@ -25,7 +25,7 @@ const [WANTED, HELD, BODY, BASIS] = [new Quaternion(), new Quaternion(), new Qua
 export class LuciusRig implements CharacterRig {
   readonly root;
   readonly body: SkinnedMesh;
-  readonly #model: CharacterModel;
+  protected readonly model: CharacterModel;
   readonly #flash: HitFlash;
   readonly #cape: Cape;
   readonly #b: Record<string, Bone>;
@@ -58,13 +58,13 @@ export class LuciusRig implements CharacterRig {
 
   constructor(worn: Wardrobe = {}) {
     const blueprint = tailor(worn);
-    this.#model = new CharacterModel(blueprint, { outline: 0.011, silhouette: 0x8fb8ff });
-    this.#flash = new HitFlash(this.#model.material);
+    this.model = new CharacterModel(blueprint, { outline: 0.011, silhouette: 0x8fb8ff });
+    this.#flash = new HitFlash(this.model.material);
     this.#form = worn.weapon?.kind ?? null;
-    this.root = this.#model.root;
-    this.body = this.#model.mesh;
+    this.root = this.model.root;
+    this.body = this.model.mesh;
     this.root.scale.setScalar(SCALE);
-    this.#b = Object.fromEntries(blueprint.boneNames.map((n) => [n, this.#model.bone(n)]));
+    this.#b = Object.fromEntries(blueprint.boneNames.map((n) => [n, this.model.bone(n)]));
     this.#cape = new Cape({
       anchor: this.#b.chest!,
       offset: new Vector3(0, 0.2, -0.015),
@@ -101,8 +101,19 @@ export class LuciusRig implements CharacterRig {
     this.#flash.start(color);
   }
 
+  tint(color: string): void {
+    this.model.material.color.set(color);
+    this.#cape.tint(color);
+  }
+
+  /** Desfaz-se dos pés à cabeça: 0 inteiro, 1 já cá não está. */
+  protected fade(gone: number): void {
+    this.model.dissolve(Math.max(0.001, gone));
+    this.#cape.dissolve(gone);
+  }
+
   dispose(): void {
-    this.#model.dispose();
+    this.model.dispose();
     this.#cape.dispose();
   }
 
@@ -125,6 +136,8 @@ export class LuciusRig implements CharacterRig {
     else if (pose.action === 'raise') this.#animateRaise(dt);
     else if (pose.action === 'brace') this.#animateBrace(dt);
     else if (pose.action === 'land') this.#animateLanding(dt);
+    else if (pose.action === 'kneel') this.#animateKneel(dt);
+    else if (pose.action === 'offer') this.#animateOffer(dt);
     else this.#animateMove(pose, dt);
     const moving = pose.action === 'move' ? pose.speed : 0;
     const height = plantFeet((name) => this.#b[name]!, LEGS, 1 - 0.45 * this.#run) + this.#float(moving);
@@ -143,8 +156,8 @@ export class LuciusRig implements CharacterRig {
     this.#express(pose.mood ?? 0, dt);
     skirt.rotation.x = 0.06 + (0.12 + 0.24 * this.#run) * pose.speed * pose.forward + 0.05 * Math.sin(this.#stride * 2) * pose.speed;
     hips.updateMatrixWorld();
-    this.#cape.update(dt, SCALE);
-    const { emissive, emissiveIntensity } = this.#model.material;
+    this.#cape.update(dt, this.root.scale.x);
+    const { emissive, emissiveIntensity } = this.model.material;
     this.#cape.flash(emissive, emissiveIntensity);
   }
 
@@ -244,7 +257,7 @@ export class LuciusRig implements CharacterRig {
    * Dois andares próprios. A passear vai direito e sereno, com uma mão atrás das costas. A correr
    * solta-se: tronco para a frente, ombros a gingar e braços baixos, a ficarem para trás.
    */
-  #animateMove({ speed, forward }: CharacterPose, dt: number): void {
+  #animateMove({ speed, forward, hand = 0 }: CharacterPose, dt: number): void {
     const { hips, chest } = this.#b as Record<'hips' | 'chest', Bone>;
     this.#feelMotion(speed, dt);
     const run = this.#run;
@@ -287,6 +300,8 @@ export class LuciusRig implements CharacterRig {
         return [[0.55, 0, 0.55], -0.65];
       }
       const swing = Math.sin(this.#stride + (i ? 0 : Math.PI) - 0.45) * pace;
+      // De mão dada, o braço esquerdo só acompanha.
+      if (i === 0 && hand > 0) return [[swing * 0.12 - 0.12, 0, 0.3], -0.08];
       const sway = 0.015 * breathe;
       // A mão esquerda descansa atrás das costas; a direita acompanha o passo sem pressa.
       // Com a lâmina ao ombro, é o antebraço que a segura; com duas, os braços vão soltos.
@@ -376,6 +391,28 @@ export class LuciusRig implements CharacterRig {
     reach(chest, 0.2, 0.3, 0, 22, dt);
     reach(head, -0.35, 0, 0, 12, dt);
     this.#limbs(22, dt, [[[0.75, 0, 0.75], -0.25], [[-1.05, 0, -0.12], -0.1]], [[[-1.75, 0.1, 0.12], 1.9], [[-0.35, 0, -0.1], 1.95]]);
+  }
+
+  /** Um joelho no chão e o tronco direito: à altura de uma criança. */
+  #animateKneel(dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    const breathe = Math.sin(this.#time * 1.9) * 0.02;
+    reach(hips, 0.06, 0, 0, 7, dt);
+    reach(spine, 0.14 + breathe, 0, 0, 7, dt);
+    reach(chest, 0.1, 0, 0, 7, dt);
+    reach(head, 0.12, 0, 0, 7, dt);
+    this.#limbs(7, dt, [[[-0.72, 0, 0.1], -0.75], [[-0.3, 0, -0.24], -0.5]], [[[-1.5, 0.08, 0.08], 1.52], [[-0.02, 0, -0.06], 1.62]]);
+  }
+
+  /** De pé, a olhar para o que tem na mão esquerda. */
+  #animateOffer(dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    const breathe = Math.sin(this.#time * 1.9) * 0.02;
+    reach(hips, 0, 0, 0, 7, dt);
+    reach(spine, 0.05 + breathe, 0, 0, 7, dt);
+    reach(chest, 0.02, -0.12, 0, 7, dt);
+    reach(head, 0.24, 0.16, 0, 7, dt);
+    this.#limbs(7, dt, [[[-0.72, -0.1, 0.02], -0.92], [[0.02, 0, -0.2], -0.25]], [[[-0.08, 0.14, 0.05], 0.1], [[0.04, -0.14, -0.05], 0.06]]);
   }
 
   #animateDeath(dt: number): void {

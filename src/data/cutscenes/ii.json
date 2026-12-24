@@ -1,0 +1,174 @@
+{
+  "ii-chegada": {
+    "length": 15.88,
+    "frame": "start",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -2.4, "facing": 0},
+      {"at": 2.6, "x": 0, "z": 0, "facing": 0},
+      {"at": 15.88, "x": 0, "z": 0, "facing": 0}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [1.1, 0]],
+      "mood": [[0, 0], [4.92, 0], [5.92, 1], [14.28, 1], [15.48, 0]]
+    },
+    "camera": [
+      {"at": 0, "x": 0.4, "y": 2.6, "z": 6.0, "yaw": 154, "pitch": 13, "size": 6.4, "lens": 38},
+      {"at": 4.92, "x": 0.0, "y": 2.9, "z": 7.0, "yaw": 170, "pitch": 10, "size": 5.7, "lens": 38},
+      {"at": 4.92, "cut": true, "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 84, "pitch": 6, "size": 2.5, "lens": 30},
+      {"at": 9.22, "x": 0.0, "y": 1.4, "z": 0.1, "yaw": 68, "pitch": 4, "size": 2.1, "lens": 30},
+      {"at": 9.22, "cut": true, "x": 0.05, "y": 1.62, "z": 0.0, "yaw": 24, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 14.28, "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 10, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 15.88, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.39, "text": "The Keepers wrote down every hour of this city."},
+      {"at": 5.22, "until": 8.69, "text": "If anybody remembers us, it's in here."},
+      {"at": 9.52, "until": 13.75, "text": "So why did nobody write down why my hand is cold?"}
+    ]
+  },
+  "ii-pagina": {
+    "length": 17.88,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -3.4, "facing": 180, "act": "offer"},
+      {"at": 17.88, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "props": [
+      {"kind": "page", "x": -0.16, "y": 1.36, "z": -4.02, "facing": 192, "size": 1}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [0.8, 0], [16.98, 0], [17.88, 1]],
+      "mood": [[0, 0.6], [17.88, 1]],
+      "open": [[0, 1]]
+    },
+    "camera": [
+      {"at": 0, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 5.13, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 5.13, "cut": true, "x": -0.16, "y": 1.36, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.625, "lens": 30},
+      {"at": 9.01, "x": -0.16, "y": 1.36, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.5, "lens": 30},
+      {"at": 9.01, "x": -0.16, "y": 1.36, "z": -3.92, "yaw": 206, "pitch": 10, "size": 0.44999999999999996, "lens": 30},
+      {"at": 13.03, "x": -0.16, "y": 1.36, "z": -3.92, "yaw": 192, "pitch": 7, "size": 0.36, "lens": 30},
+      {"at": 13.03, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 17.88, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.6, "text": "One page is missing. Torn out neat, along a ruler."},
+      {"at": 5.63, "until": 8.48, "text": "There's a note in the margin."},
+      {"at": 9.31, "until": 12.5, "text": "“Please don't let me look for it.”", "who": "The Note"},
+      {"at": 13.93, "until": 16.3, "text": "That's my handwriting."}
+    ]
+  },
+  "ii-oriel": {
+    "length": 17.63,
+    "frame": "duel",
+    "gesture": "cast-psalm",
+    "tracks": {
+      "mood": [[0, 1]],
+      "raise": [[14.23, 0], [15.93, 1], [16.23, 1], [16.25, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 16.13, "do": "toll"},
+      {"at": 16.13, "do": "sound", "name": "hammer"},
+      {"at": 16.63, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.5879999999999996, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.484, "lens": 32},
+      {"at": 5.13, "on": "boss", "x": 0.0, "y": 3.8639999999999994, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.9779999999999998, "lens": 32},
+      {"at": 5.13, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 10.33, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 10.33, "cut": true, "on": "boss", "x": -0.3, "y": 3.5879999999999996, "z": 0.0, "yaw": 332, "pitch": -5, "size": 2.484, "lens": 32},
+      {"at": 16.03, "on": "boss", "x": 0.0, "y": 3.8639999999999994, "z": 0.0, "yaw": 345, "pitch": -8, "size": 1.9779999999999998, "lens": 32},
+      {"at": 17.63, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.6, "text": "Quiet, please. Somebody is still being remembered.", "who": "Sister Oriel"},
+      {"at": 5.43, "until": 9.8, "text": "The city's gone, Sister. You can put down your pen.", "who": "Lucius"},
+      {"at": 10.63, "until": 14.65, "text": "If I stop, I'll lose one. I already lost mine.", "who": "Sister Oriel"}
+    ]
+  },
+  "ii-vira": {
+    "length": 6.13,
+    "live": true,
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.5879999999999996, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.484, "lens": 32},
+      {"at": 2.75, "on": "boss", "x": 0.0, "y": 3.8639999999999994, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.9779999999999998, "lens": 32},
+      {"at": 2.75, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 5.43, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 6.13, "game": true}
+    ],
+    "lines": [
+      {"at": 0.1, "until": 2.47, "text": "You! You tore my book!", "who": "Sister Oriel"},
+      {"at": 2.85, "until": 5.15, "text": "…I know.", "who": "Lucius"}
+    ],
+    "frame": "duel"
+  },
+  "ii-fim": {
+    "length": 11.68,
+    "live": true,
+    "frame": "duel",
+    "cast": [
+      {"model": "oriel", "ghost": true, "size": 0.52, "from": 0.9, "until": 10.18, "keys": [{"at": 0, "x": 0, "z": 0, "facing": 0}]}
+    ],
+    "tracks": {
+      "open": [[10.28, 0], [10.33, 1]],
+      "mood": [[0, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 0.8, "do": "sound", "name": "rest"},
+      {"at": 10.68, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 28, "pitch": 4, "size": 2.3, "lens": 30},
+      {"at": 5.71, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 14, "pitch": 2, "size": 1.75, "lens": 30},
+      {"at": 5.71, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 10.08, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 11.68, "game": true}
+    ],
+    "lines": [
+      {"at": 1.6, "until": 4.73, "text": "Oh. There it is. I liked to sing.", "who": "Sister Oriel"},
+      {"at": 6.01, "until": 9.55, "text": "She copied down every life but her own."}
+    ]
+  },
+  "ii-sombra": {
+    "length": 18.1,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -6.2, "facing": 0},
+      {"at": 2.2, "x": 0, "z": -3.4, "facing": 0},
+      {"at": 5.27, "x": 0, "z": -3.4, "facing": 0},
+      {"at": 6.37, "x": 0, "z": -3.4, "facing": 180},
+      {"at": 18.1, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "visitor": {"x": 0.6, "z": -9.4, "facing": 0},
+    "cast": [],
+    "tracks": {
+      "dark": [[0, 1], [0.8, 0], [16.8, 0], [18.0, 1]],
+      "open": [[0, 1]],
+      "mood": [[0, 0], [5.27, 0.4], [6.27, 1]],
+      "visitor": [[4.37, 0], [5.67, 1], [15.9, 1], [17.1, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 4.67, "do": "sound", "name": "fallen"},
+      {"at": 15.9, "do": "sound", "name": "erase"}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.2, "y": 1.6, "z": -2.2, "yaw": 148, "pitch": 9, "size": 2.9, "lens": 34},
+      {"at": 5.27, "x": 0.0, "y": 1.7, "z": -1.8, "yaw": 162, "pitch": 7, "size": 2.6, "lens": 34},
+      {"at": 5.27, "cut": true, "x": 0.8, "y": 1.9, "z": -7.2, "yaw": 158, "pitch": 4, "size": 2.7, "lens": 40},
+      {"at": 9.29, "x": 0.6, "y": 1.9, "z": -6.8, "yaw": 168, "pitch": 3, "size": 2.4, "lens": 40},
+      {"at": 9.29, "cut": true, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 12.42, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 12.42, "cut": true, "x": 0.6, "y": 1.75, "z": -9.4, "yaw": 20, "pitch": -3, "size": 1.75, "lens": 30},
+      {"at": 18.1, "x": 0.6, "y": 1.85, "z": -9.4, "yaw": 10, "pitch": -5, "size": 1.3, "lens": 30}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.74, "text": "Every story in there has an ending. Mine has a hole."},
+      {"at": 5.57, "until": 8.76, "text": "Some pages get torn out for mercy.", "who": "Stranger"},
+      {"at": 9.59, "until": 11.89, "text": "Whose mercy?", "who": "Lucius"},
+      {"at": 13.22, "until": 15.52, "text": "Yours.", "who": "Stranger"}
+    ]
+  }
+}

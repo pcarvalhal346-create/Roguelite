@@ -23,6 +23,49 @@ export interface Script {
   foes?: boolean;
   /** Onde aparece a figura sem cara; a faixa `visitor` diz quando. */
   visitor?: { x: number; z: number; facing: number };
+  /** De onde se contam os sítios e os ângulos. Sem isto são os do mapa; uma zona gerada precisa. */
+  frame?: Frame;
+  /** Mais gente em cena. */
+  cast?: ExtraConfig[];
+  props?: PropConfig[];
+  /** Com que gesto se prepara o guardião na faixa `raise`. */
+  gesture?: string;
+  /** Só para quem encontrou todos os pássaros de papel. */
+  whole?: { cast?: ExtraConfig[]; lines?: Line[] };
+  /** O guião que vem logo a seguir. */
+  next?: string;
+}
+
+/**
+ * `start`: onde Lucius chega, com o eixo z ao longo da estrada. `duel`: o guardião, com z para Lucius.
+ * `exit`: a passagem, com z para lá dela. `lucius`: ele próprio, com z para onde está virado.
+ * `dial`: o meio da praça da cidade de antes, com z para a torre.
+ */
+export type Frame = 'start' | 'duel' | 'exit' | 'lucius' | 'dial';
+
+export interface ExtraConfig {
+  /** Nome do modelo, como nos inimigos. */
+  model: string;
+  keys: ActorKey[];
+  /** Só um eco do passado: vê-se como o holograma. */
+  ghost?: boolean;
+  /** Tamanho em relação ao do modelo: um guardião vencido volta à altura de gente. */
+  size?: number;
+  from?: number;
+  until?: number;
+}
+
+export type PropKind = 'page' | 'bird' | 'bell' | 'mitten' | 'apple' | 'ticket' | 'slate' | 'steps';
+
+export interface PropConfig {
+  kind: PropKind;
+  x: number;
+  y: number;
+  z: number;
+  facing?: number;
+  size?: number;
+  from?: number;
+  until?: number;
 }
 
 export interface CameraView {
@@ -72,7 +115,8 @@ export interface Cue {
   z?: number;
 }
 
-export type Act = 'stand' | 'brace' | 'raise' | 'land' | 'hidden';
+/** `hold` é dar a mão: a esquerda de um adulto, a direita de uma criança. */
+export type Act = 'stand' | 'brace' | 'raise' | 'land' | 'hidden' | 'hold' | 'kneel' | 'offer';
 
 export interface ActorKey {
   at: number;
@@ -82,6 +126,8 @@ export interface ActorKey {
   facing?: number;
   act?: Act;
   cut?: boolean;
+  /** Quanto se apressa: 1 é a correr. */
+  haste?: number;
 }
 
 export interface ActorState {
@@ -93,6 +139,7 @@ export interface ActorState {
   vx: number;
   vz: number;
   act: Act;
+  haste: number;
 }
 
 const VIEW: (keyof CameraView)[] = ['x', 'y', 'z', 'pitch', 'size', 'spread'];
@@ -136,6 +183,36 @@ export function trackAt(keys: readonly [number, number][] | undefined, time: num
   return keys.at(-1)![1];
 }
 
+/** Passa um guião do seu próprio referencial para o mapa. `heading` é para onde aponta o eixo z, em radianos. */
+export function staged(script: Script, origin: { x: number; z: number }, heading: number): Script {
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  const turn = (heading * 180) / Math.PI;
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const spot = <T extends { x?: number; z?: number }>(thing: T, from = origin): T => {
+    if (thing.x === undefined && thing.z === undefined) return thing;
+    const { x = 0, z = 0 } = thing;
+    return { ...thing, x: round(from.x + x * cos + z * sin), z: round(from.z + z * cos - x * sin) };
+  };
+  const facing = <T extends { facing?: number }>(thing: T): T => (thing.facing === undefined ? thing : { ...thing, facing: thing.facing + turn });
+  const actor = <T extends { x: number; z: number; facing?: number }>(thing: T): T => facing(spot(thing));
+  const extras = (cast: ExtraConfig[]) => cast.map((extra) => ({ ...extra, keys: extra.keys.map(actor) }));
+  const { camera, lucius, visitor, cues, cast, props, whole } = script;
+  return {
+    ...script,
+    camera: camera.map((key) => {
+      // As que se contam a partir de alguém só rodam.
+      const placed = key.on ? spot(key, { x: 0, z: 0 }) : spot(key);
+      return key.yaw === undefined ? placed : { ...placed, yaw: key.yaw + turn };
+    }),
+    ...(lucius ? { lucius: lucius.map(actor) } : {}),
+    ...(visitor ? { visitor: actor(visitor) } : {}),
+    ...(cues ? { cues: cues.map((cue) => spot(cue)) } : {}),
+    ...(cast ? { cast: extras(cast) } : {}),
+    ...(props ? { props: props.map(actor) } : {}),
+    ...(whole?.cast ? { whole: { ...whole, cast: extras(whole.cast) } } : {}),
+  };
+}
+
 /** Troca as chaves contadas a partir de alguém por sítios no mapa. */
 export const anchored = (keys: readonly CameraKey[], where: Record<'lucius' | 'boss', { x: number; z: number }>): CameraKey[] =>
   keys.map((key) => (key.on ? { ...key, x: where[key.on].x + (key.x ?? 0), z: where[key.on].z + (key.z ?? 0) } : key));
@@ -149,10 +226,11 @@ export function actorAt(keys: readonly ActorKey[], time: number): ActorState {
   const [from, to] = [keys[i]!, keys[i + 1]];
   const act = from.act ?? 'stand';
   const facing = from.facing === undefined ? null : (from.facing * Math.PI) / 180;
-  if (!to || to.cut) return { x: from.x, z: from.z, facing, vx: 0, vz: 0, act };
+  const haste = from.haste ?? 0;
+  if (!to || to.cut) return { x: from.x, z: from.z, facing, vx: 0, vz: 0, act, haste };
   const span = to.at - from.at;
   const t = clamp((time - from.at) / span, 0, 1);
   const turned = facing !== null && to.facing !== undefined ? lerpAngle(facing, (to.facing * Math.PI) / 180, smoothstep(t)) : facing;
   // A andar o passo é constante: a acelerar, os pés escorregavam.
-  return { x: lerp(from.x, to.x, t), z: lerp(from.z, to.z, t), facing: turned, vx: (to.x - from.x) / span, vz: (to.z - from.z) / span, act };
+  return { x: lerp(from.x, to.x, t), z: lerp(from.z, to.z, t), facing: turned, vx: (to.x - from.x) / span, vz: (to.z - from.z) / span, act, haste };
 }

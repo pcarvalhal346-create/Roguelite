@@ -54,6 +54,6 @@ export const CAST = {
   june: { size: 0.95, lower: 'robe', upper: 'apron', head: 'bun', left: 'basket', cloth: [0x3a5a5a, 0x6a9a7a, 0xe0e8c8], skin: 0xecc0a0, trim: 0xe05a7a, glow: PALETTE.gold, hair: 0xb0603a },
   pell: { size: 1.02, girth: 0.9, lower: 'legs', upper: 'coat', head: 'short', right: 'broom', cloth: [0x4a2f4a, 0x7a4f6a, 0xc8a0a0], skin: 0xd8a888, trim: BRASS, glow: PALETTE.gold, hair: 0x5a3a2a },
   tick: { size: 0.66, girth: 0.95, lower: 'legs', upper: 'coat', head: 'cap', cloth: [0x3a4a6a, 0x5a7ab0, 0xe0c88a], skin: 0xc89478, trim: BRASS, glow: PALETTE.gold, hair: 0x3a2a2a, gait: 'quick' },
-  maren: { size: 1, girth: 0.95, lower: 'robe', upper: 'coat', head: 'bun', cloth: [0x2a2a5a, 0x4a5a9a, 0xe0c080], skin: 0xd8a890, trim: PALETTE.gold, glow: PALETTE.time, hair: 0x4a2a30 },
-  wren: { size: 0.6, girth: 1, lower: 'robe', upper: 'coat', head: 'bun', cloth: [0x8a3a4a, 0xd06a5a, 0xf5d6a0], skin: 0xe0b098, trim: PALETTE.gold, glow: PALETTE.gold, hair: 0x5a3430, gait: 'quick' },
+  maren: { size: 1, girth: 0.86, lower: 'robe', upper: 'robe', head: 'maren', cloth: [0x2a2a5a, 0x4a5a9a, 0xe0c080], skin: 0xf0c4a4, trim: PALETTE.gold, glow: PALETTE.time, hair: 0x5a3430 },
+  wren: { size: 0.62, girth: 0.92, lower: 'legs', upper: 'smock', head: 'wren', cloth: [0x4a3a5c, 0xc23a4c, 0xf5cf8a], skin: 0xffd9bd, trim: 0xffe9b0, glow: PALETTE.gold, hair: 0x6a3c34, gait: 'quick' },
 } as const satisfies Record<string, Folk>;

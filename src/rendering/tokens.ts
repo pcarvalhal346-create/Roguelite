@@ -9,7 +9,7 @@ import { inTheAir } from './mist.ts';
 
 const METAL = { metal: 1, top: PALETTE.goldBright } as const;
 
-function solid(pieces: BufferGeometry[], width = 0.026): { group: Group; waste: { dispose(): void }[] } {
+export function solid(pieces: BufferGeometry[], width = 0.026): { group: Group; waste: { dispose(): void }[] } {
   const geometry = withOutlineNormals(merge(pieces));
   const [paint, line] = [inTheAir(toonMaterial({ rimStrength: 0.6 })), inTheAir(outlineMaterial(width))];
   const body = new Mesh(geometry, paint);
@@ -72,6 +72,16 @@ export class Belfry {
   }
 }
 
+const [PAPER, FOLD] = [0xfff4dc, 0xe2cfae];
+
+/** As dobras de um pássaro de papel, a olhar para +z. */
+export const birdPieces = (): BufferGeometry[] => [
+  part(bevelPrism([[-0.34, 0], [0.1, 0.12], [0.44, 0.05], [0.1, -0.1]], 0.1, 0.02), PAPER, { rotate: [0, -Math.PI / 2, 0], at: [0.05, 0, 0], glow: 0.22 }),
+  ...[-1, 1].map((side) => part(bevelPrism([[0, -0.16], [0, 0.14], [0.62, 0.3], [0.5, 0.02]], 0.012, 0.003), side > 0 ? PAPER : FOLD, { rotate: [-Math.PI / 2, side > 0 ? 0.42 : Math.PI - 0.42, 0], at: [0, 0.05, 0], glow: 0.22 })),
+  part(bevelPrism([[0, 0], [0.2, 0.26], [0.26, 0.2], [0.1, -0.04]], 0.04, 0.008), FOLD, { rotate: [0, -Math.PI / 2, 0], at: [0.02, 0.04, 0.24] }),
+  part(bevelPrism([[0, 0], [-0.3, 0.2], [-0.24, -0.04]], 0.03, 0.006), FOLD, { rotate: [0, -Math.PI / 2, 0], at: [0.015, 0.02, -0.24] }),
+];
+
 /** Pássaro dobrado em papel, a pairar onde alguém o escondeu. */
 export class PaperBird {
   readonly root = new Group();
@@ -81,14 +91,7 @@ export class PaperBird {
   #gone = 0;
 
   constructor({ at }: BirdConfig) {
-    const paper = 0xfff4dc;
-    const fold = 0xe2cfae;
-    const { group, waste } = solid([
-      part(bevelPrism([[-0.34, 0], [0.1, 0.12], [0.44, 0.05], [0.1, -0.1]], 0.1, 0.02), paper, { rotate: [0, -Math.PI / 2, 0], at: [0.05, 0, 0] }),
-      ...[-1, 1].map((side) => part(bevelPrism([[0, -0.16], [0, 0.14], [0.62, 0.3], [0.5, 0.02]], 0.012, 0.003), side > 0 ? paper : fold, { rotate: [-Math.PI / 2, side > 0 ? 0.42 : Math.PI - 0.42, 0], at: [0, 0.05, 0] })),
-      part(bevelPrism([[0, 0], [0.2, 0.26], [0.26, 0.2], [0.1, -0.04]], 0.04, 0.008), fold, { rotate: [0, -Math.PI / 2, 0], at: [0.02, 0.04, 0.24] }),
-      part(bevelPrism([[0, 0], [-0.3, 0.2], [-0.24, -0.04]], 0.03, 0.006), fold, { rotate: [0, -Math.PI / 2, 0], at: [0.015, 0.02, -0.24] }),
-    ], 0.014);
+    const { group, waste } = solid(birdPieces(), 0.014);
     this.#body = group;
     this.#glow = glowSprite(0xffe9b0, 1.9, 0.5);
     this.#waste = [...waste, this.#glow.material];

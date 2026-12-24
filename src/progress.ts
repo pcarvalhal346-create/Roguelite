@@ -101,7 +101,7 @@ export function complete(progress: Progress, place: Place): { advanced: boolean;
   const before = cleared[place.id] ?? 0;
   cleared[place.id] = place.kind === 'dungeon' ? Math.max(before, progress.floor + 1) : before + 1;
   const now = story[progress.story];
-  const advanced = now?.id === place.id && cleared[place.id]! >= place.floors;
+  const advanced = now?.id === place.id && (place.kind !== 'dungeon' || cleared[place.id]! >= place.floors);
   const done = chaptersDone(progress.story);
   if (advanced) progress.story++;
   hero.tier = Math.max(hero.tier, story[progress.story]?.chapter ?? hero.tier);

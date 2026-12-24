@@ -1,0 +1,141 @@
+{
+  "viii-chegada": {
+    "length": 18.61,
+    "frame": "start",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -2.4, "facing": 0},
+      {"at": 2.6, "x": 0, "z": 0, "facing": 0},
+      {"at": 18.61, "x": 0, "z": 0, "facing": 0}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [1.1, 0]],
+      "mood": [[0, 0], [4.44, 0], [5.44, 1], [17.01, 1], [18.21, 0]]
+    },
+    "camera": [
+      {"at": 0, "x": 0.4, "y": 2.6, "z": 6.0, "yaw": 154, "pitch": 13, "size": 6.4, "lens": 38},
+      {"at": 4.44, "x": 0.0, "y": 2.9, "z": 7.0, "yaw": 170, "pitch": 10, "size": 5.7, "lens": 38},
+      {"at": 4.44, "cut": true, "x": 0.0, "y": 0.4, "z": 1.5, "yaw": 200, "pitch": 52, "size": 8, "lens": 30},
+      {"at": 10.95, "x": 0.0, "y": 0.4, "z": 2.0, "yaw": 188, "pitch": 46, "size": 6.88, "lens": 30},
+      {"at": 10.95, "cut": true, "x": 0.05, "y": 1.62, "z": 0.0, "yaw": 24, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 17.01, "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 10, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 18.61, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 3.91, "text": "They all came back as far as they could."},
+      {"at": 4.74, "until": 10.42, "text": "The woods. The harbor. The snow. Every place she ever ran ahead of me."},
+      {"at": 11.25, "until": 16.23, "text": "Past here there's only the square. And a man who won't stop."}
+    ]
+  },
+  "viii-maren": {
+    "length": 26.97,
+    "frame": "start",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -2.4, "facing": 0},
+      {"at": 2.6, "x": 0, "z": 0, "facing": 0},
+      {"at": 26.97, "x": 0, "z": 0, "facing": 0}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [1.1, 0]],
+      "mood": [[0, 0], [3.13, 0], [4.13, 1], [25.37, 1], [26.57, 0]]
+    },
+    "cast": [
+      {"model": "maren", "ghost": true, "from": 2.53, "until": 25.57, "keys": [{"at": 0, "x": -1.3, "z": 2.6, "facing": 152}]}
+    ],
+    "camera": [
+      {"at": 0, "x": -0.4, "y": 2.08, "z": 4.8, "yaw": 206, "pitch": 13, "size": 5.120000000000001, "lens": 38},
+      {"at": 3.13, "x": 0.0, "y": 2.32, "z": 5.6, "yaw": 190, "pitch": 10, "size": 4.5600000000000005, "lens": 38},
+      {"at": 3.13, "cut": true, "x": -1.3, "y": 1.45, "z": 2.6, "yaw": 24, "pitch": 3, "size": 1.7, "lens": 30},
+      {"at": 6.81, "x": -1.3, "y": 1.5, "z": 2.6, "yaw": 14, "pitch": 2, "size": 1.35, "lens": 30},
+      {"at": 6.81, "cut": true, "x": 0.0, "y": 1.72, "z": 0.0, "yaw": 8, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 11.23, "x": 0.0, "y": 1.74, "z": 0.0, "yaw": 3, "pitch": 0, "size": 0.78, "lens": 30},
+      {"at": 11.23, "cut": true, "x": -1.3, "y": 1.5, "z": 2.6, "yaw": 346, "pitch": 2, "size": 1.5, "lens": 30},
+      {"at": 16.75, "x": -1.3, "y": 1.5, "z": 2.6, "yaw": 354, "pitch": 1, "size": 1.2, "lens": 30},
+      {"at": 16.75, "cut": true, "x": -0.05, "y": 1.62, "z": 0.0, "yaw": 336, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 20.73, "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 350, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 20.73, "cut": true, "x": -0.6, "y": 1.35, "z": 1.3, "yaw": 100, "pitch": 6, "size": 2.5, "lens": 30},
+      {"at": 25.37, "x": -0.6, "y": 1.35, "z": 1.3, "yaw": 88, "pitch": 5, "size": 2.2, "lens": 30},
+      {"at": 26.97, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 2.6, "text": "One minute to eight."},
+      {"at": 3.43, "until": 6.28, "text": "You're late. You always were.", "who": "Woman's Voice"},
+      {"at": 7.61, "until": 10.25, "text": "Maren. Your name is Maren.", "who": "Lucius"},
+      {"at": 11.53, "until": 15.97, "text": "She isn't at the end of this, Lucius. You know that.", "who": "Maren"},
+      {"at": 17.65, "until": 19.95, "text": "I know.", "who": "Lucius"},
+      {"at": 21.03, "until": 24.29, "text": "Then count with me, when it's time.", "who": "Maren"}
+    ]
+  },
+  "viii-pai": {
+    "length": 14.04,
+    "frame": "duel",
+    "gesture": "cast-collapse",
+    "tracks": {
+      "mood": [[0, 1]],
+      "raise": [[10.64, 0], [12.34, 1], [12.64, 1], [12.66, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 12.54, "do": "toll"},
+      {"at": 12.54, "do": "sound", "name": "hammer"},
+      {"at": 13.04, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.0, "y": 1.9, "z": 0.0, "yaw": 28, "pitch": 2, "size": 2.4, "lens": 30},
+      {"at": 4.99, "on": "boss", "x": 0.0, "y": 2.05, "z": 0.0, "yaw": 12, "pitch": 0, "size": 1.8, "lens": 30},
+      {"at": 4.99, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 8.26, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 8.26, "cut": true, "on": "boss", "x": 0.0, "y": 2.1, "z": 0.0, "yaw": 340, "pitch": 0, "size": 1.6, "lens": 30},
+      {"at": 12.44, "on": "boss", "x": 0.0, "y": 2.15, "z": 0.0, "yaw": 352, "pitch": -1, "size": 1.2, "lens": 30},
+      {"at": 14.04, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 4.46, "text": "Three seconds. I can reach her in three seconds.", "who": "The Father"},
+      {"at": 5.29, "until": 7.73, "text": "You can't. I was there.", "who": "Lucius"},
+      {"at": 8.56, "until": 10.86, "text": "Then I'll go again.", "who": "The Father"}
+    ]
+  },
+  "viii-vira": {
+    "length": 11.09,
+    "live": true,
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.0, "y": 1.5, "z": 0.0, "yaw": 24, "pitch": 6, "size": 2.6, "lens": 30},
+      {"at": 3.13, "on": "boss", "x": 0.0, "y": 1.4, "z": 0.0, "yaw": 12, "pitch": 4, "size": 2.1, "lens": 30},
+      {"at": 3.13, "cut": true, "on": "lucius", "x": 0.0, "y": 1.72, "z": 0.0, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 10.29, "on": "lucius", "x": 0.0, "y": 1.74, "z": 0.0, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30},
+      {"at": 11.09, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 2.6, "text": "Again.", "who": "The Father"},
+      {"at": 3.33, "until": 6.04, "text": "Hitting him won't stop him.", "who": "Maren"},
+      {"at": 6.22, "until": 9.76, "text": "Go stand beside him. And don't go back.", "who": "Maren"}
+    ],
+    "frame": "duel"
+  },
+  "viii-descanso": {
+    "length": 15.59,
+    "frame": "duel",
+    "tracks": {
+      "open": [[14.19, 0], [14.24, 1]],
+      "mood": [[0, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 0.5, "do": "sound", "name": "rest"},
+      {"at": 14.99, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.0, "y": 1.3, "z": 0.0, "yaw": 40, "pitch": 8, "size": 2.6, "lens": 30},
+      {"at": 4.56, "on": "boss", "x": 0.0, "y": 1.3, "z": 0.0, "yaw": 24, "pitch": 6, "size": 2.1, "lens": 30},
+      {"at": 4.56, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 8.64, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 8.64, "cut": true, "on": "boss", "x": 0.0, "y": 1.3, "z": 0.0, "yaw": 336, "pitch": 6, "size": 2.2, "lens": 30},
+      {"at": 13.99, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 350, "pitch": 4, "size": 1.7, "lens": 30},
+      {"at": 15.59, "game": true}
+    ],
+    "lines": [
+      {"at": 0.8, "until": 3.58, "text": "If I stop… then it happened.", "who": "The Father"},
+      {"at": 5.26, "until": 7.56, "text": "It happened.", "who": "Lucius"},
+      {"at": 9.14, "until": 12.61, "text": "Get some rest. I've got her from here.", "who": "Lucius"}
+    ]
+  }
+}

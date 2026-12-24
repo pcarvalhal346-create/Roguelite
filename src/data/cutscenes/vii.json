@@ -1,0 +1,249 @@
+{
+  "vii-chegada": {
+    "length": 15.4,
+    "frame": "start",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -2.4, "facing": 0},
+      {"at": 2.6, "x": 0, "z": 0, "facing": 0},
+      {"at": 15.4, "x": 0, "z": 0, "facing": 0}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [1.1, 0]],
+      "mood": [[0, 0], [4.51, 0], [5.51, 1], [13.8, 1], [15.0, 0]]
+    },
+    "camera": [
+      {"at": 0, "x": -0.4, "y": 2.9899999999999998, "z": 6.9, "yaw": 206, "pitch": 13, "size": 7.359999999999999, "lens": 38},
+      {"at": 4.51, "x": 0.0, "y": 3.3349999999999995, "z": 8.05, "yaw": 190, "pitch": 10, "size": 6.555, "lens": 38},
+      {"at": 4.51, "cut": true, "x": -0.2, "y": 1.6, "z": 1.2, "yaw": 212, "pitch": 9, "size": 2.9, "lens": 34},
+      {"at": 9.84, "x": 0.0, "y": 1.7, "z": 1.6, "yaw": 198, "pitch": 7, "size": 2.6, "lens": 34},
+      {"at": 9.84, "cut": true, "x": -0.05, "y": 1.62, "z": 0.0, "yaw": 336, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 13.8, "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 350, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 15.4, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 3.98, "text": "Everything here is something I took back."},
+      {"at": 4.81, "until": 9.31, "text": "The same three seconds, stacked up as high as a city."},
+      {"at": 10.14, "until": 12.72, "text": "How many times did I try?"}
+    ]
+  },
+  "vii-conta": {
+    "length": 20.43,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -3.4, "facing": 180},
+      {"at": 4.93, "x": 0, "z": -3.4, "facing": 180, "act": "hidden"},
+      {"at": 9.98, "x": 0, "z": -3.4, "facing": 180},
+      {"at": 20.43, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "props": [
+      {"kind": "slate", "x": -1.5, "y": 0, "z": -5.3, "facing": 32, "size": 1.2}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [0.8, 0], [19.53, 0], [20.43, 1]],
+      "mood": [[0, 0.6], [2, 1]],
+      "open": [[0, 1]]
+    },
+    "camera": [
+      {"at": 0, "x": -0.2, "y": 1.6, "z": -4.6, "yaw": 328, "pitch": 9, "size": 2.9, "lens": 34},
+      {"at": 4.93, "x": 0.0, "y": 1.7, "z": -5.0, "yaw": 342, "pitch": 7, "size": 2.6, "lens": 34},
+      {"at": 4.93, "cut": true, "x": -1.5, "y": 0.66, "z": -5.3, "yaw": 34, "pitch": 8, "size": 0.95, "lens": 40},
+      {"at": 9.98, "x": -1.5, "y": 0.66, "z": -5.3, "yaw": 26, "pitch": 5, "size": 0.7, "lens": 40},
+      {"at": 9.98, "cut": true, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 14.63, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 14.63, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 20.43, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
+    ],
+    "lines": [
+      {"at": 1, "until": 4.4, "text": "Somebody was keeping count down here."},
+      {"at": 5.53, "until": 9.0, "text": "Eleven thousand, four hundred and six."},
+      {"at": 10.28, "until": 14.1, "text": "Three seconds each. That's most of a night."},
+      {"at": 15.53, "until": 18.45, "text": "She only ever needed one more."}
+    ]
+  },
+  "vii-estranho": {
+    "length": 18.86,
+    "frame": "duel",
+    "gesture": "cast-midnight",
+    "tracks": {
+      "mood": [[0, 1]],
+      "raise": [[15.46, 0], [17.16, 1], [17.46, 1], [17.48, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 17.36, "do": "toll"},
+      {"at": 17.36, "do": "sound", "name": "hammer"},
+      {"at": 17.86, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.12, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.16, "lens": 32},
+      {"at": 3.89, "on": "boss", "x": 0.0, "y": 3.36, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.72, "lens": 32},
+      {"at": 3.89, "cut": true, "on": "boss", "x": -0.3, "y": 3.12, "z": 0.0, "yaw": 332, "pitch": -5, "size": 2.16, "lens": 32},
+      {"at": 9.22, "on": "boss", "x": 0.0, "y": 3.36, "z": 0.0, "yaw": 345, "pitch": -8, "size": 1.72, "lens": 32},
+      {"at": 9.22, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 12.35, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 12.35, "cut": true, "on": "boss", "x": 0.3, "y": 3.12, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.16, "lens": 32},
+      {"at": 17.26, "on": "boss", "x": 0.0, "y": 3.36, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.72, "lens": 32},
+      {"at": 18.86, "game": true}
+    ],
+    "lines": [
+      {"at": 0.3, "until": 3.36, "text": "You asked me to make you forget.", "who": "The Stranger"},
+      {"at": 4.19, "until": 8.69, "text": "I've carried her ever since, so you wouldn't have to.", "who": "The Stranger"},
+      {"at": 9.52, "until": 11.82, "text": "She isn't heavy.", "who": "Lucius"},
+      {"at": 12.65, "until": 15.78, "text": "You have no idea what she weighs.", "who": "The Stranger"}
+    ]
+  },
+  "vii-vira": {
+    "length": 7.51,
+    "live": true,
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.3, "y": 3.12, "z": 0.0, "yaw": 28, "pitch": -5, "size": 2.16, "lens": 32},
+      {"at": 4.13, "on": "boss", "x": 0.0, "y": 3.36, "z": 0.0, "yaw": 15, "pitch": -8, "size": 1.72, "lens": 32},
+      {"at": 4.13, "cut": true, "on": "lucius", "x": -0.05, "y": 1.62, "z": -0.0, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 6.81, "on": "lucius", "x": 0.0, "y": 1.66, "z": 0.0, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 7.51, "game": true}
+    ],
+    "lines": [
+      {"at": 0.1, "until": 3.85, "text": "I was there every time! Every single time!", "who": "The Stranger"},
+      {"at": 4.23, "until": 6.53, "text": "So was I.", "who": "Lucius"}
+    ],
+    "frame": "duel"
+  },
+  "vii-fim": {
+    "length": 12.1,
+    "live": true,
+    "frame": "duel",
+    "cast": [
+      {"model": "stranger", "ghost": true, "size": 0.62, "from": 0.9, "until": 10.6, "keys": [{"at": 0, "x": 0, "z": 0, "facing": 0}]}
+    ],
+    "tracks": {
+      "open": [[10.7, 0], [10.75, 1]],
+      "mood": [[0, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 0.8, "do": "sound", "name": "rest"},
+      {"at": 11.1, "do": "hush", "amount": 0}
+    ],
+    "camera": [
+      {"at": 0, "on": "boss", "x": 0.0, "y": 1.35, "z": 0.0, "yaw": 28, "pitch": 4, "size": 2.3, "lens": 30},
+      {"at": 6.82, "on": "boss", "x": 0.0, "y": 1.45, "z": 0.0, "yaw": 14, "pitch": 2, "size": 1.75, "lens": 30},
+      {"at": 6.82, "cut": true, "on": "lucius", "x": 0.0, "y": 1.72, "z": 0.0, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 10.5, "on": "lucius", "x": 0.0, "y": 1.74, "z": 0.0, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30},
+      {"at": 12.1, "game": true}
+    ],
+    "lines": [
+      {"at": 1.6, "until": 6.04, "text": "Then take it. All of it. I'm so tired of holding it.", "who": "The Stranger"},
+      {"at": 7.12, "until": 9.42, "text": "I know. Thank you.", "who": "Lucius"}
+    ]
+  },
+  "vii-noite": {
+    "length": 45.39,
+    "frame": "dial",
+    "next": "vii-adeus",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -6.4, "facing": 0, "act": "hold"},
+      {"at": 5.48, "x": 0, "z": -3.2, "facing": 0, "act": "hold"},
+      {"at": 16.79, "x": 0, "z": -3.2, "facing": 0},
+      {"at": 27.87, "x": 0, "z": -3.2, "facing": 0, "act": "kneel"},
+      {"at": 33.52, "x": 0, "z": -3.2, "facing": 0, "act": "brace"},
+      {"at": 36.65, "x": 0, "z": -3.2, "facing": 0, "act": "raise"},
+      {"at": 39.78, "x": 0, "z": -3.2, "facing": 0, "act": "kneel"},
+      {"at": 45.39, "x": 0, "z": -3.2, "facing": 0}
+    ],
+    "cast": [
+      {"model": "wren", "until": 24.47, "keys": [{"at": 0, "x": 0.68, "z": -6.4, "facing": 0, "act": "hold"}, {"at": 5.48, "x": 0.68, "z": -3.2, "facing": 0, "act": "hold"}, {"at": 16.79, "x": 0.68, "z": -3.2, "facing": 0}]}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [1.2, 0], [24.17, 0], [24.47, 1], [27.07, 1], [27.67, 0], [43.99, 0], [45.39, 1]],
+      "city": [[0, 1]],
+      "clock": [[0, 1], [24.46, 1], [24.47, 0]],
+      "white": [[33.27, 0], [33.52, 1], [34.02, 0], [36.4, 0], [36.65, 1], [37.15, 0], [39.53, 0], [39.78, 1], [40.38, 0]],
+      "tear": [[36.65, 0], [39.78, 0.4], [45.39, 1]],
+      "mood": [[0, 0], [20.19, 0], [20.69, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 5.98, "do": "sound", "name": "laugh"},
+      {"at": 21.19, "do": "sound", "name": "chime"},
+      {"at": 24.37, "do": "sound", "name": "hammer"},
+      {"at": 24.37, "do": "shake", "amount": 0.8},
+      {"at": 33.42, "do": "sound", "name": "rewind"},
+      {"at": 36.55, "do": "sound", "name": "rewind"},
+      {"at": 39.68, "do": "sound", "name": "rewind"}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.0, "y": 2.4, "z": 1.8, "yaw": 204, "pitch": 12, "size": 6.6, "lens": 40},
+      {"at": 5.88, "x": 0.0, "y": 3.4, "z": 4.8, "yaw": 190, "pitch": 7, "size": 6.2, "lens": 40},
+      {"at": 5.88, "cut": true, "x": 0.3, "y": 1.25, "z": -3.2, "yaw": 30, "pitch": 4, "size": 2.1, "lens": 32},
+      {"at": 9.36, "x": 0.3, "y": 1.25, "z": -3.2, "yaw": 16, "pitch": 3, "size": 1.75, "lens": 32},
+      {"at": 9.36, "cut": true, "x": 0.62, "y": 1.0, "z": -3.2, "yaw": 26, "pitch": 2, "size": 1.0, "lens": 30},
+      {"at": 12.49, "x": 0.62, "y": 1.02, "z": -3.2, "yaw": 14, "pitch": 1, "size": 0.82, "lens": 30},
+      {"at": 12.49, "cut": true, "x": 0.0, "y": 1.66, "z": -3.2, "yaw": 342, "pitch": -3, "size": 1.4, "lens": 30},
+      {"at": 15.89, "x": 0.0, "y": 1.72, "z": -3.2, "yaw": 350, "pitch": -8, "size": 1.15, "lens": 30},
+      {"at": 15.89, "cut": true, "x": 0.44, "y": 0.9, "z": -3.16, "yaw": 34, "pitch": 5, "size": 0.66, "lens": 30},
+      {"at": 20.19, "x": 0.44, "y": 0.9, "z": -3.16, "yaw": 26, "pitch": 3, "size": 0.5, "lens": 30},
+      {"at": 20.19, "cut": true, "x": 0.0, "y": 8.4, "z": 13.8, "yaw": 178, "pitch": -10, "size": 4.4, "lens": 34},
+      {"at": 24.47, "x": 0.0, "y": 8.6, "z": 13.8, "yaw": 180, "pitch": -12, "size": 3.4, "lens": 34},
+      {"at": 24.47, "cut": true, "x": 0.0, "y": 1.6, "z": -3.2, "yaw": 170, "pitch": 6, "size": 3.4, "lens": 36},
+      {"at": 27.87, "x": 0.0, "y": 1.6, "z": -3.2, "yaw": 176, "pitch": 8, "size": 4.2, "lens": 36},
+      {"at": 27.87, "cut": true, "x": 0.0, "y": 1.72, "z": -3.2, "yaw": 8, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 33.52, "x": 0.0, "y": 1.74, "z": -3.2, "yaw": 3, "pitch": 0, "size": 0.78, "lens": 30},
+      {"at": 33.52, "cut": true, "x": -0.05, "y": 1.62, "z": -3.2, "yaw": 336, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 36.65, "x": 0.0, "y": 1.66, "z": -3.2, "yaw": 350, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 36.65, "cut": true, "x": 0.0, "y": 1.35, "z": -3.2, "yaw": 84, "pitch": 6, "size": 2.5, "lens": 30},
+      {"at": 39.78, "x": 0.0, "y": 1.4, "z": -3.1, "yaw": 68, "pitch": 4, "size": 2.1, "lens": 30},
+      {"at": 39.78, "cut": true, "x": 0.0, "y": 1, "z": -3.2, "yaw": 215, "pitch": 34, "size": 5, "lens": 38},
+      {"at": 45.39, "x": 0.0, "y": 1, "z": -3.2, "yaw": 205, "pitch": 48, "size": 9, "lens": 38}
+    ],
+    "lines": [
+      {"at": 1.4, "until": 5.35, "text": "She wanted to see the big clock strike eight."},
+      {"at": 6.18, "until": 8.83, "text": "Papa, it's starting! Look!", "who": "Wren"},
+      {"at": 9.66, "until": 11.96, "text": "You're not looking!", "who": "Wren"},
+      {"at": 12.79, "until": 15.36, "text": "I'm looking, little bird.", "who": "Lucius"},
+      {"at": 16.39, "until": 19.31, "text": "I let go of her hand to point."},
+      {"at": 20.79, "until": 23.09, "text": "Three seconds."},
+      {"at": 28.47, "until": 33.04, "text": "I went back. It only ever took me to the second after."},
+      {"at": 33.82, "until": 36.12, "text": "So I went again."},
+      {"at": 36.95, "until": 39.25, "text": "And again."},
+      {"at": 40.28, "until": 43.41, "text": "Nobody broke time. I wore it out."}
+    ]
+  },
+  "vii-adeus": {
+    "length": 23.93,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -3.4, "facing": 180},
+      {"at": 23.93, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "visitor": {"x": 0.6, "z": -9.4, "facing": 0},
+    "tracks": {
+      "dark": [[0, 1], [1, 0], [22.73, 0], [23.93, 1]],
+      "open": [[0, 1]],
+      "mood": [[0, 1]],
+      "visitor": [[0, 1], [18.75, 1], [20.35, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 18.75, "do": "sound", "name": "rest"}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.6, "y": 1.75, "z": -9.4, "yaw": 20, "pitch": -3, "size": 1.75, "lens": 30},
+      {"at": 6.1, "x": 0.6, "y": 1.85, "z": -9.4, "yaw": 10, "pitch": -5, "size": 1.3, "lens": 30},
+      {"at": 6.1, "cut": true, "x": -0.05, "y": 1.62, "z": -3.4, "yaw": 204, "pitch": 3, "size": 1.75, "lens": 30},
+      {"at": 9.29, "x": 0.0, "y": 1.66, "z": -3.4, "yaw": 190, "pitch": 0, "size": 1.35, "lens": 30},
+      {"at": 9.29, "cut": true, "x": 0.6, "y": 1.75, "z": -9.4, "yaw": 340, "pitch": -3, "size": 1.75, "lens": 30},
+      {"at": 13.18, "x": 0.6, "y": 1.85, "z": -9.4, "yaw": 350, "pitch": -5, "size": 1.3, "lens": 30},
+      {"at": 13.18, "cut": true, "x": 0.8, "y": 1.9, "z": -7.2, "yaw": 158, "pitch": 4, "size": 2.7, "lens": 40},
+      {"at": 18.95, "x": 0.6, "y": 1.9, "z": -6.8, "yaw": 168, "pitch": 3, "size": 2.4, "lens": 40},
+      {"at": 18.95, "cut": true, "x": 0.0, "y": 1.72, "z": -3.4, "yaw": 188, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 23.93, "x": 0.0, "y": 1.74, "z": -3.4, "yaw": 183, "pitch": 0, "size": 0.78, "lens": 30}
+    ],
+    "lines": [
+      {"at": 1.2, "until": 5.57, "text": "She was in every street. So every street had to go.", "who": "Stranger"},
+      {"at": 6.4, "until": 8.76, "text": "And you? What are you?", "who": "Lucius"},
+      {"at": 9.59, "until": 12.65, "text": "The one night you couldn't keep.", "who": "Stranger"},
+      {"at": 13.48, "until": 18.47, "text": "There's one more of us in the square. He's still going back.", "who": "Stranger"},
+      {"at": 19.65, "until": 21.95, "text": "Then I'll go get him.", "who": "Lucius"}
+    ]
+  }
+}

@@ -12,6 +12,7 @@ import { Player, type PlayerIntent } from '../entities/player.ts';
 import { arrowFrom, Projectile } from '../entities/projectile.ts';
 import { threatAt } from '../hero/hero.ts';
 import { Terrain } from './collision.ts';
+import { LastSeconds } from './last-seconds.ts';
 import { FlowField, NavGrid } from './navigation.ts';
 
 export interface GameEvents {
@@ -64,6 +65,8 @@ export interface GameEvents {
   enemyRewound: { enemy: Enemy; from: Vec2 };
   /** Ficou mais um segundo ao lado dele, sem lhe tocar. 0: recomeça a conta. */
   counted: { seconds: number };
+  /** Os últimos três segundos recomeçaram. */
+  looped: { turns: number };
   /** O guardião e Lucius veem-se pela primeira vez. */
   bossMet: { enemy: Enemy };
   /** Em Evenfall: Lucius chegou-se a alguém, ou afastou-se. */
@@ -154,6 +157,8 @@ export class World {
   ringing: AmbushConfig[] = [];
   /** Segundos já contados ao lado de quem não se vence. `null` enquanto ele não voltou atrás. */
   vigil: number | null = null;
+  /** Só no fim: os três segundos que recomeçam. */
+  readonly last: LastSeconds | null;
   readonly stats: RunStats = { time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0 };
   enemies: Enemy[];
   projectiles: Projectile[] = [];
@@ -185,6 +190,7 @@ export class World {
     this.#config = config;
     this.trail = trail;
     this.zone = config.zone;
+    this.last = config.zone.hand ? new LastSeconds(config.zone.hand) : null;
     this.terrain = new Terrain(
       config.zone.ground,
       config.zone.obstacles.map((o) => ({ a: o.a, b: o.b ?? o.a, radius: o.radius })),
@@ -301,6 +307,7 @@ export class World {
     this.#visit();
     this.#haunt(dt);
     this.#keepVigil(dt);
+    this.last?.step(this, dt);
     this.#spring();
     this.#meetBoss();
     this.#findMemory();
@@ -753,8 +760,11 @@ export class World {
   }
 
   #checkExit(): void {
-    if (this.phase !== 'playing' || this.zone.haven || !this.cleared || this.player.rewinding) return;
-    if (distance(this.player.pos, this.zone.exit) > this.zone.exit.radius) return;
+    if (this.phase !== 'playing' || this.zone.haven || this.last || !this.cleared || this.player.rewinding) return;
+    if (distance(this.player.pos, this.zone.exit) <= this.zone.exit.radius) this.complete();
+  }
+
+  complete(): void {
     this.phase = 'won';
     this.events.emit('zoneCompleted', undefined);
   }

@@ -3,12 +3,15 @@ import { capturePose, type PoseSnapshot } from '../assets/character-model.ts';
 import { PALETTE } from '../assets/palette.ts';
 import type { CharacterPose } from '../assets/rig.ts';
 import { angleOf, copy, fromAngle, lerpVec, scale, sub, type Vec2, vec } from '../core/math.ts';
-import { type Act, type ActorState, actorAt, anchored, type CameraKey, cameraAt, type CameraView, type Cue, type Line, lineAt, type Script, type TrackName, trackAt } from '../story/script.ts';
+import type { ZoneConfig } from '../config/index.ts';
+import { type Act, type ActorState, actorAt, anchored, type CameraKey, cameraAt, type CameraView, type Cue, type Line, lineAt, type Script, staged, type TrackName, trackAt } from '../story/script.ts';
 import type { World } from '../world/world.ts';
 import type { CameraRig } from './camera-rig.ts';
 import type { CharacterView } from './character-view.ts';
 import { City } from './city.ts';
 import type { Effects } from './effects.ts';
+import { Extra, Prop } from './extras.ts';
+import { NIGHT } from './memory.ts';
 import type { PostProcess } from './post.ts';
 import { Visitor } from './visitor.ts';
 import type { ZoneView } from './zone-view.ts';
@@ -24,14 +27,25 @@ export interface Crew {
   sun: DirectionalLight;
   sky: HemisphereLight;
   lucius: CharacterView;
+  /** Já se encontraram todos os pássaros de papel. */
+  whole: boolean;
   onSound(name: string): void;
   onHush(on: boolean): void;
 }
 
-/** Na cidade de antes era noite, e a luz vinha das janelas. */
-const NIGHT = { sun: new Color(0x8c9cff), sunStrength: 1.15, sky: 1.05 };
 /** Passo com que as pernas de Lucius acompanham o caminho. */
 const WALK = 0.55;
+
+/** De onde se conta um guião, e para onde aponta o seu eixo z. */
+function frameOf({ frame }: Script, { zone, player, boss }: World): [Vec2, number] | null {
+  const along = (from: Vec2, to: Vec2): [Vec2, number] => [from, angleOf(sub(to, from))];
+  const { road, exit, scenery } = zone as ZoneConfig;
+  if (frame === 'start') return along(zone.playerStart, road[2] ?? exit);
+  if (frame === 'exit') return [exit, angleOf(sub(road.at(-1)!, road.at(-2)!))];
+  if (frame === 'dial') return along(scenery.dial, scenery.clock);
+  if (frame === 'duel') return along((boss ?? player).pos, boss ? player.pos : exit);
+  return frame === 'lucius' ? [{ ...player.pos }, player.facing] : null;
+}
 
 /** Põe um guião em cena. Não decide nada: em cada instante, aplica o que o guião diz. */
 export class Cutscene {
@@ -43,15 +57,29 @@ export class Cutscene {
   readonly #keys: CameraKey[];
   #city: City | null = null;
   #visitor: Visitor | null = null;
+  readonly #cast: Extra[];
+  readonly #props: Prop[];
   #act: Act = 'stand';
   #shot: CameraView;
 
-  constructor(script: Script, crew: Crew) {
+  constructor(raw: Script, crew: Crew) {
+    const frame = frameOf(raw, crew.world);
+    const placed = frame ? staged(raw, ...frame) : raw;
+    const bonus = crew.whole ? placed.whole : undefined;
+    const script = { ...placed, lines: [...placed.lines, ...(bonus?.lines ?? [])].sort((a, b) => a.at - b.at) };
     this.script = script;
     this.#crew = crew;
     this.#cues = [...(script.cues ?? [])].sort((a, b) => a.at - b.at);
     this.#daylight = { sun: crew.sun.color.clone(), sunStrength: crew.sun.intensity, sky: crew.sky.intensity };
     const { player, boss } = crew.world;
+    if (raw.frame === 'duel' && boss) {
+      // Antes de lutar, olham um para o outro.
+      boss.facing = angleOf(sub(player.pos, boss.pos));
+      player.facing = angleOf(sub(boss.pos, player.pos));
+      copy(player.velocity, vec());
+    }
+    this.#cast = [...(script.cast ?? []), ...(bonus?.cast ?? [])].map((extra) => new Extra(crew.scene, extra));
+    this.#props = (script.props ?? []).map((prop) => new Prop(crew.scene, prop));
     this.#keys = anchored(script.camera, { lucius: { ...player.pos }, boss: { ...(boss ?? player).pos } });
     if (script.visitor) crew.scene.add((this.#visitor = new Visitor(script.visitor)).root);
     const last = script.lucius?.at(-1);
@@ -99,6 +127,7 @@ export class Cutscene {
     this.#city = null;
     this.#visitor?.dispose();
     this.#visitor = null;
+    for (const thing of [...this.#cast, ...this.#props]) thing.dispose();
     zone.present.visible = true;
     sun.color.copy(this.#daylight.sun);
     sun.intensity = this.#daylight.sunStrength;
@@ -112,13 +141,14 @@ export class Cutscene {
 
   pose(pose: CharacterPose): CharacterPose {
     const mood = this.#track('mood');
+    if (this.#act === 'hold') return { ...pose, mood, hand: 1 };
     return this.#act !== 'stand' && this.#act !== 'hidden' ? { ...pose, mood, action: this.#act, progress: 1, speed: 0 } : { ...pose, mood };
   }
 
   /** Os inimigos também obedecem ao guião, enquanto o combate não começa. */
   foePose(pose: CharacterPose): CharacterPose {
     const raise = this.#track('raise');
-    return raise > 0 ? { ...pose, action: 'windup', attackId: 'hammer', progress: raise } : pose;
+    return raise > 0 ? { ...pose, action: 'windup', attackId: this.script.gesture ?? 'hammer', progress: raise } : pose;
   }
 
   #track(name: TrackName, otherwise = 0): number {
@@ -151,15 +181,17 @@ export class Cutscene {
       }
     }
     this.#visitor?.show(this.#track('visitor'), this.time);
+    for (const extra of this.#cast) extra.update(this.time, dt);
+    for (const prop of this.#props) prop.update(this.time);
     for (const [at, act] of this.script.acts ?? []) if (this.time >= at) this.#act = act;
     if (this.script.lucius) this.#direct(actorAt(this.script.lucius, this.time));
   }
 
-  #direct({ x, z, facing, vx, vz, act }: ActorState): void {
+  #direct({ x, z, facing, vx, vz, act, haste }: ActorState): void {
     const { player } = this.#crew.world;
     copy(player.prevPos, copy(player.pos, vec(x, z)));
     const walking = Math.hypot(vx, vz) > 0.05;
-    copy(player.velocity, walking ? scale(fromAngle(angleOf(vec(vx, vz))), player.config.moveSpeed * WALK) : vec());
+    copy(player.velocity, walking ? scale(fromAngle(angleOf(vec(vx, vz))), player.config.moveSpeed * (WALK + (1 - WALK) * haste)) : vec());
     if (facing !== null) player.facing = facing;
     else if (walking) player.facing = angleOf(vec(vx, vz));
     this.#act = act;

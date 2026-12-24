@@ -89,6 +89,14 @@ export class Cape {
     }
   }
 
+  tint(color: string): void {
+    for (const m of this.#materials) m.color.set(color);
+  }
+
+  dissolve(amount: number): void {
+    for (const m of this.#materials) m.toon.uDissolve.value = amount;
+  }
+
   dispose(): void {
     this.root.removeFromParent();
     this.#geometry.dispose();

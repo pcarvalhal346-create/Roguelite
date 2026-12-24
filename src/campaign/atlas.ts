@@ -1,7 +1,9 @@
 import { bestiary, campaign as crafted } from '../config/index.ts';
 import type { Rules, SkillId, ZoneConfig } from '../config/types.ts';
+import { add, angleOf, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/campaign.json' with { type: 'json' };
+import scenes from '../data/scenes.json' with { type: 'json' };
 import type { Form } from '../hero/stats.ts';
 import type { Family, Slot } from '../hero/items.ts';
 import { generate } from '../worldgen/generate.ts';
@@ -158,9 +160,9 @@ for (const [index, chapter] of CHAPTERS.entries()) {
   if (number === 1) story.push(byHand(churchyard, 1, final, { boss: 'guardian' }));
   else {
     const [name, objective] = chapter.bossPlace as [string, string];
-    const base = { id: chapter.boss!, chapter: number, kind: 'story' as const, name, objective, look: chapter.look, level: final, floors: 1, boss: chapter.boss!, birds: [] };
+    const base = { id: chapter.boss!, chapter: number, kind: 'story' as const, name, objective, look: chapter.look, level: final, floors: chapter.boss === 'father' ? 2 : 1, boss: chapter.boss!, birds: [] };
     const father = chapter.boss === 'father';
-    story.push(make(base, () => generate(recipeFor(base, foes, { rooms: father ? 0 : 1, sides: 0, waves: 2, boss: chapter.boss!, summons: chapter.summons, story: scenesOf(base.id) }))));
+    story.push(make(base, (floor) => father && floor > 0 ? lastSeconds() : generate(recipeFor(base, foes, { rooms: father ? 0 : 1, sides: 0, waves: 2, boss: chapter.boss!, summons: chapter.summons, story: scenesOf(base.id) }))));
   }
 
   for (const [kind, optional] of [['wild', chapter.wild], ['lair', chapter.lair]] as const) {
@@ -173,6 +175,21 @@ for (const [index, chapter] of CHAPTERS.entries()) {
   }
 }
 
+/** O fim do caminho: a rua onde tudo começou, na noite da festa, sem ninguém contra quem lutar. */
+function lastSeconds(): ZoneConfig {
+  const { dial, clock } = street.scenery;
+  const forward = normalize(sub(clock, dial));
+  const along = (metres: number): Vec2 => add(dial, scale(forward, metres));
+  const facing = (angleOf(forward) * 180) / Math.PI;
+  const beside = add(along(0), scale(vec(forward.z, -forward.x), 0.68));
+  return {
+    ...street, id: 'three-seconds', chapter: label(CHAPTERS.length), name: 'Three Seconds', objective: 'Take her hand. Stay.', level: 1,
+    skills: [], memories: [], enemies: [], gather: [], chests: [], obstacles: [], birds: [], story: scenesOf('three-seconds'),
+    ground: [{ a: along(-9), b: along(3), radius: 6 }], playerStart: along(-8), exit: { ...along(8), radius: 1 }, road: [along(-9), along(-8), along(0), along(8)],
+    hand: { at: beside, facing, radius: 1.5, seconds: 4 },
+  };
+}
+
 /** Um andar de masmorra. Depois dos que a história pede continua a haver mais, cada vez mais fundos. */
 function floorOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, champions: readonly string[], floor: number): ZoneConfig {
   const random = createRandom(seedOf(base.id) + floor * 101);
@@ -183,16 +200,13 @@ function floorOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, numbe
   const level = base.level + Math.floor(floor / 2);
   const champion = [lead, champions[floor % champions.length]!] as const;
   return {
-    ...generate(recipeFor({ ...base, twist }, foes, { rooms: 4, sides: 1, ambush: 0.5, elites: 2, seed: seedOf(base.id) + floor * 7, champion, ...(floor === 0 ? { story: scenesOf(base.id) } : {}) }, level)),
+    ...generate(recipeFor({ ...base, twist }, foes, { rooms: 4, sides: 1, ambush: 0.5, elites: 2, seed: seedOf(base.id) + floor * 7, champion, ...(floor === base.floors - 1 ? { story: scenesOf(base.id) } : {}) }, level)),
     id: `${base.id}-${floor}`, name: `${base.name} · Floor ${floor + 1}`,
   };
 }
 
-/** As cenas de cada sítio chamam-se pelo sítio: `ii-1.start`, `oriel.meet`. */
-function scenesOf(id: string): ZoneConfig['story'] {
-  const scenes = (data as unknown as { scenes?: Record<string, ZoneConfig['story']> }).scenes?.[id];
-  return scenes ?? {};
-}
+/** As cenas de cada sítio. Numa masmorra, a do fim é a do último andar que a história pede. */
+const scenesOf = (id: string): ZoneConfig['story'] => (scenes as Record<string, ZoneConfig['story']>)[id] ?? {};
 
 export const evenfall: Place = {
   id: data.haven.id, chapter: 0, kind: 'haven', name: data.haven.name, objective: data.haven.objective, look: 'evening', level: 1, floors: 1, blurb: data.haven.blurb,
@@ -230,7 +244,7 @@ const AGAIN = { lair: 0.3, echo: 0.2 };
 export function visit(place: Place, floor: number, times: number, heroLevel: number, reached = 0): { zone: ZoneConfig; legend?: { slot: Slot; kind?: Form | Family; chance: number } } {
   const drawn = place.zone(floor);
   // O que se recordou não se volta a esquecer, mesmo num sítio de antes disso.
-  const zone = reached >= evenfall.opens ? { ...drawn, skills: ALL, memories: [] } : drawn;
+  const zone = reached >= evenfall.opens && !drawn.hand ? { ...drawn, skills: ALL, memories: [] } : drawn;
   if (place.kind === 'haven' || place.kind === 'dungeon') return { zone };
   if (place.legend) return { zone: times ? raised(zone, heroLevel) : zone, legend: { ...place.legend, chance: times ? AGAIN.lair : 1 } };
   const roamer = times > 0 && !place.boss ? roamerOf(place, times) : null;

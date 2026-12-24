@@ -6,7 +6,8 @@ import type { Slot } from '../hero/items.ts';
 import { armsOf, LIGHTS, type Look, METALS } from './arms.ts';
 import type { CapeOptions } from './cape.ts';
 import { CharacterBlueprint } from './character-model.ts';
-import { ellipse, faceDecal, lathe, part, type PartOptions, taperedTube, type Triple } from './geometry.ts';
+import { BLUE, eye, feature, GOLD, HEAD, lock } from './face.ts';
+import { ellipse, faceDecal, lathe, part, taperedTube, type Triple } from './geometry.ts';
 import { gear } from './props.ts';
 
 /** O que Lucius tem vestido e na mão, só com o que se vê. */
@@ -19,7 +20,6 @@ const HAIR_LIGHT = 0xffdd77;
 const HAIR_MARKED = 0xf4f2ff;
 const LEGENDARY = 4;
 
-const HEAD: { centre: Triple; radii: Triple } = { centre: [0, 0.2, 0.005], radii: [0.166, 0.2, 0.178] };
 
 interface Cloth {
   coat: number;
@@ -91,21 +91,6 @@ const skeleton = skeletonOf();
 /** O rosto e o cabelo não mudam com a roupa: fazem-se uma vez. */
 const face: [bone: string, parts: BufferGeometry[]][] = [];
 
-// Cabeça e rosto. Os traços são formas coladas ao crânio, nítidas a qualquer distância.
-const feature = (geometry: BufferGeometry, color: number, options: PartOptions = {}) => part(geometry, color, { face: true, ...options });
-const eye = (side: 1 | -1, iris: number, irisDark: number) => {
-  const x = 0.069 * side;
-  const y = -0.022;
-  return [
-    feature(faceDecal(ellipse(x, y, 0.036, 0.04), HEAD, 0.003), 0xffffff),
-    feature(faceDecal(ellipse(x - 0.003 * side, y - 0.002, 0.024, 0.036), HEAD, 0.005), irisDark),
-    feature(faceDecal(ellipse(x - 0.003 * side, y - 0.011, 0.019, 0.022), HEAD, 0.007), iris, { glow: 0.35 }),
-    feature(faceDecal(ellipse(x - 0.003 * side, y - 0.002, 0.009, 0.015), HEAD, 0.009), 0x1b1533),
-    feature(faceDecal(ellipse(x + 0.007, y + 0.015, 0.0075, 0.009, 10), HEAD, 0.011), 0xffffff, { glow: 0.3 }),
-    // A sobrancelha está à parte, para se poder mexer.
-    feature(faceDecal([[x - 0.044 * side, y + 0.026], [x - 0.012 * side, y + 0.047], [x + 0.036 * side, y + 0.036], [x + 0.052 * side, y + 0.014], [x + 0.036 * side, y + 0.027], [x - 0.012 * side, y + 0.036]], HEAD, 0.01), 0x4a2e2c),
-  ];
-};
 /** Traço colado ao crânio, mas preso a um osso só dele. */
 const onBone = (bone: string, outline: readonly (readonly [number, number])[], lift: number, color: number) => {
   const [at, head] = [skeleton.restPosition(bone), skeleton.restPosition('head')];
@@ -128,13 +113,11 @@ face.push(['head', [
   part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [-0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
   feature(faceDecal([[-0.004, -0.062], [0.013, -0.06], [0.004, -0.042]], HEAD, 0.004), 0xd99a7c),
   part(new SphereGeometry(0.014, 8, 6), 0xf3bf55, { at: [0.176, 0.12, -0.005], metal: 1, glow: 0.3 }),
-  ...eye(1, 0x67b8ff, 0x2a4fb0),
-  ...eye(-1, 0xffc857, 0xa8661c),
+  ...eye(1, BLUE),
+  ...eye(-1, GOLD),
 ]]);
 
 // Cabelo: calota e madeixas penteadas para trás, com uma franja caída para o lado.
-const lock = (points: Triple[], width: number, color: number) =>
-  part(taperedTube(points, (t) => width * (0.55 + 0.75 * Math.sin(Math.min(1, t * 1.5 + 0.18) * Math.PI * 0.62)) * (1 - t ** 2.6), { segments: 10, sides: 8, squash: 0.62 }), color);
 const hair: ReturnType<typeof part>[] = [
   part(new SphereGeometry(1, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), HAIR, { at: [0, 0.225, -0.02], scale: [0.18, 0.2, 0.19], rotate: [-0.38, 0, 0] }),
 ];

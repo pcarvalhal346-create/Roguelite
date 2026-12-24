@@ -1,0 +1,148 @@
+{
+  "fim-tres": {
+    "length": 10.85,
+    "frame": "dial",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -9, "facing": 0},
+      {"at": 3, "x": 0, "z": -8, "facing": 0},
+      {"at": 10.85, "x": 0, "z": -8, "facing": 0}
+    ],
+    "cast": [],
+    "tracks": {
+      "dark": [[0, 1], [1.1, 0]],
+      "mood": [[0, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.0, "y": 2.6, "z": 2.6, "yaw": 204, "pitch": 12, "size": 6.4, "lens": 40},
+      {"at": 5.12, "x": 0.0, "y": 3.4, "z": 5.6, "yaw": 190, "pitch": 8, "size": 6, "lens": 40},
+      {"at": 5.12, "cut": true, "x": 0.0, "y": 1.72, "z": -2.4, "yaw": 8, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 9.25, "x": 0.0, "y": 1.74, "z": -2.4, "yaw": 3, "pitch": 0, "size": 0.78, "lens": 30},
+      {"at": 10.85, "game": true}
+    ],
+    "lines": [
+      {"at": 1.4, "until": 4.59, "text": "Eight o'clock, less three seconds."},
+      {"at": 5.42, "until": 8.27, "text": "This is as far as I ever got."}
+    ]
+  },
+  "fim-quatro": {
+    "length": 23.82,
+    "frame": "dial",
+    "next": "fim-cidade",
+    "lucius": [
+      {"at": 0, "x": 0, "z": 0, "facing": 0, "act": "hold"},
+      {"at": 23.82, "x": 0, "z": 0, "facing": 0, "act": "hold"}
+    ],
+    "cast": [
+      {"model": "wren", "until": 15.34, "keys": [{"at": 0, "x": 0.68, "z": 0, "facing": 0, "act": "hold"}]}
+    ],
+    "tracks": {
+      "city": [[0, 1]],
+      "clock": [[0, 0], [15.14, 0], [15.24, 1]],
+      "mood": [[0, 0.6], [9.22, 0.2], [13.74, 0.6]],
+      "white": [[23.12, 0], [23.77, 1], [23.82, 0]],
+      "dark": [[23.76, 0], [23.82, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 5.18, "do": "sound", "name": "laugh"},
+      {"at": 15.24, "do": "sound", "name": "rest"},
+      {"at": 17.94, "do": "sound", "name": "twelve"},
+      {"at": 17.94, "do": "shake", "amount": 0.5}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.32, "y": 1.2, "z": 0.0, "yaw": 26, "pitch": 4, "size": 2.0, "lens": 32},
+      {"at": 5.08, "x": 0.32, "y": 1.2, "z": 0.0, "yaw": 14, "pitch": 3, "size": 1.7, "lens": 32},
+      {"at": 5.08, "cut": true, "x": 0.62, "y": 1.0, "z": 0.0, "yaw": 26, "pitch": 2, "size": 1.0, "lens": 30},
+      {"at": 9.22, "x": 0.62, "y": 1.02, "z": 0.0, "yaw": 12, "pitch": 1, "size": 0.8, "lens": 30},
+      {"at": 9.22, "cut": true, "x": 0.0, "y": 1.72, "z": 0.0, "yaw": 352, "pitch": 1, "size": 0.95, "lens": 30},
+      {"at": 13.74, "x": 0.0, "y": 1.74, "z": 0.0, "yaw": 357, "pitch": 0, "size": 0.78, "lens": 30},
+      {"at": 13.74, "cut": true, "x": 0.42, "y": 0.95, "z": 0.04, "yaw": 40, "pitch": 6, "size": 0.85, "lens": 30},
+      {"at": 17.34, "x": 0.42, "y": 1.0, "z": 0.04, "yaw": 24, "pitch": 3, "size": 0.7, "lens": 30},
+      {"at": 17.34, "cut": true, "x": 0.0, "y": 3.4, "z": 8.0, "yaw": 186, "pitch": 2, "size": 6, "lens": 38},
+      {"at": 23.82, "x": 0.0, "y": 8, "z": 15.0, "yaw": 180, "pitch": -9, "size": 5, "lens": 36}
+    ],
+    "lines": [
+      {"at": 1.2, "until": 3.5, "text": "Four.", "who": "Maren"},
+      {"at": 5.48, "until": 8.54, "text": "Papa! You're squeezing too hard.", "who": "Wren"},
+      {"at": 10.02, "until": 12.66, "text": "Sorry. Sorry, little bird.", "who": "Lucius"},
+      {"at": 19.54, "until": 21.84, "text": "Twelve."}
+    ]
+  },
+  "fim-cidade": {
+    "length": 29.34,
+    "frame": "dial",
+    "next": "fim-rua",
+    "lucius": [
+      {"at": 0, "x": 0, "z": 0, "facing": 0},
+      {"at": 6.68, "x": 0, "z": 0, "facing": 0},
+      {"at": 7.48, "x": 0, "z": -6, "facing": 180, "cut": true},
+      {"at": 29.34, "x": 0, "z": -6, "facing": 180}
+    ],
+    "cast": [
+      {"model": "maren", "from": 6.98, "keys": [{"at": 0, "x": 0, "z": -9.4, "facing": 0}, {"at": 7.48, "x": 0, "z": -9.4, "facing": 0}, {"at": 9.88, "x": 0, "z": -7.6, "facing": 0}]}
+    ],
+    "tracks": {
+      "city": [[0, 1]],
+      "clock": [[0, 1]],
+      "erase": [[0, 11], [3.6, 0]],
+      "dark": [[0, 1], [0.9, 0], [27.94, 0], [29.34, 1]],
+      "mood": [[0, 0.4], [17.86, 0]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 1, "do": "sound", "name": "gather"}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.0, "y": 3.4, "z": 4.0, "yaw": 206, "pitch": 18, "size": 8, "lens": 40},
+      {"at": 7.48, "x": 0.0, "y": 5, "z": 8.0, "yaw": 188, "pitch": 12, "size": 8.4, "lens": 40},
+      {"at": 7.48, "cut": true, "x": 0.4, "y": 1.4, "z": -5.4, "yaw": 204, "pitch": 6, "size": 2.9, "lens": 36},
+      {"at": 11.76, "x": 0.4, "y": 1.4, "z": -5.4, "yaw": 196, "pitch": 5, "size": 2.6, "lens": 36},
+      {"at": 11.76, "cut": true, "x": 0.0, "y": 1.5, "z": -7.6, "yaw": 52, "pitch": 2, "size": 1.5, "lens": 30},
+      {"at": 17.86, "x": 0.0, "y": 1.52, "z": -7.6, "yaw": 44, "pitch": 1, "size": 1.15, "lens": 30},
+      {"at": 17.86, "cut": true, "x": 0.0, "y": 1.66, "z": -6.0, "yaw": 226, "pitch": 2, "size": 1.4, "lens": 30},
+      {"at": 22.95, "x": 0.0, "y": 1.7, "z": -6.0, "yaw": 220, "pitch": 1, "size": 1.1, "lens": 30},
+      {"at": 22.95, "x": 0.0, "y": 1.7, "z": -6.0, "yaw": 220, "pitch": 1, "size": 1.1, "lens": 30},
+      {"at": 29.34, "x": 0.0, "y": 1.72, "z": -6.0, "yaw": 214, "pitch": 0, "size": 0.85, "lens": 30}
+    ],
+    "lines": [
+      {"at": 3.4, "until": 5.7, "text": "And it all came home."},
+      {"at": 8.48, "until": 10.78, "text": "Maren.", "who": "Lucius"},
+      {"at": 12.06, "until": 16.98, "text": "Everybody's asking about her. I didn't know where to start.", "who": "Maren"},
+      {"at": 18.66, "until": 22.27, "text": "She used to race me down the mill trail.", "who": "Lucius"},
+      {"at": 23.15, "until": 26.96, "text": "I never went around. And she still beat me.", "who": "Lucius"}
+    ]
+  },
+  "fim-rua": {
+    "length": 19,
+    "frame": "dial",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -13.0, "facing": 0, "act": "stand"},
+      {"at": 19, "x": 0, "z": 3.99, "facing": 0, "act": "stand"}
+    ],
+    "cast": [
+      {"model": "lucius", "ghost": true, "from": 5.6, "keys": [{"at": 0, "x": 0, "z": -15.68, "facing": 0, "act": "hold"}, {"at": 19, "x": 0, "z": 1.31, "facing": 0, "act": "hold"}]},
+      {"model": "wren", "ghost": true, "from": 5.6, "keys": [{"at": 0, "x": 0.68, "z": -15.68, "facing": 0, "act": "hold"}, {"at": 19, "x": 0.68, "z": 1.31, "facing": 0, "act": "hold"}]}
+    ],
+    "whole": {"cast": [{"model": "wren", "ghost": true, "from": 15.2, "keys": [{"at": 0, "x": 1.5, "z": -9, "facing": 0}, {"at": 15, "x": 1.5, "z": -9, "facing": 0, "haste": 1}, {"at": 19, "x": 1.2, "z": 9, "haste": 1}]}], "lines": [{"at": 15.4, "until": 17.8, "text": "Race you home, Papa.", "who": "Wren"}]},
+    "tracks": {
+      "city": [[0, 1]],
+      "clock": [[0, 1]],
+      "dark": [[0, 1], [1.4, 0], [17.4, 0], [19, 1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.2, "y": 1.4, "z": -11.0, "yaw": 34, "pitch": 6, "size": 2.6, "lens": 34},
+      {"at": 6, "x": 0.0, "y": 1.4, "z": -8.8, "yaw": 20, "pitch": 5, "size": 2.5, "lens": 34},
+      {"at": 6, "cut": true, "x": 0.35, "y": 1.1, "z": -10.1, "yaw": 42, "pitch": 5, "size": 2.0, "lens": 34},
+      {"at": 12, "x": 0.35, "y": 1.1, "z": -4.9, "yaw": 30, "pitch": 4, "size": 1.9, "lens": 34},
+      {"at": 12, "cut": true, "x": 0.0, "y": 2.2, "z": -4.0, "yaw": 192, "pitch": 12, "size": 4.6, "lens": 38},
+      {"at": 19, "x": 0.0, "y": 5.4, "z": 4.0, "yaw": 182, "pitch": 9, "size": 8.4, "lens": 38}
+    ],
+    "lines": []
+  }
+}

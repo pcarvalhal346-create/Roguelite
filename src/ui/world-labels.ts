@@ -51,7 +51,10 @@ export class WorldLabels {
     events.on('ambushed', ({ ambush }) => ambush.bell || this.#say('Ambush!', 'alert', player.pos, 2.6, 1.4));
     events.on('bellRung', ({ ambush }) => this.#say('The bell remembers', 'perfect', ambush.at, 3.4, 2));
     events.on('enemyRewound', ({ enemy }) => this.#say('Rewind', 'alert', enemy.pos, enemy.config.height + 0.6, 1.2));
-    events.on('counted', ({ seconds }) => world.boss && seconds > 0 && this.#say(['One', 'Two', 'Three', 'Four'][seconds - 1] ?? '', 'count', world.boss.pos, world.boss.config.height + 0.7, 1.1));
+    events.on('counted', ({ seconds }) => {
+      const at = world.boss?.pos ?? world.last?.config.at;
+      if (at && seconds > 0) this.#say(['One', 'Two', 'Three', 'Four'][seconds - 1] ?? '', 'count', at, (world.boss?.config.height ?? 2) + 0.7, 1.1);
+    });
     events.on('manaDenied', () => this.#say('No Mana', 'mana', player.pos, 2.1, 0.8));
   }
 

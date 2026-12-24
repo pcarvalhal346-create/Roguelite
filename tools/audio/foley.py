@@ -343,6 +343,78 @@ def voz_desconhecida(_):
 @sound(-23)
 def voz_de_mulher(_): return mix((instrument(score.OOH, ['A4', 'F5'], 1.6, 80, spread=.25), 1), (instrument(score.CELESTA, ['A5', 'D6'], 1.4, 70, spread=.25), .4))
 
+def child(length, points, vowels, breath=.3, strain=.25): return voice(length, points, [(0, 0), (.12, .9), (.6, .8), (1, 0)], vowels, breath, strain, .7)
+@sound(-21, 2)
+def riso(i):
+    """O riso da Wren: seis risinhos, cada um mais baixo e mais junto do que o anterior."""
+    out, at = [], 0
+    for k in range(6):
+        high = [560, 610][i] * (1 + .13 * np.sin(k * 1.9 + i)) * (1 - .03 * k)
+        out += [(child(.12, [(0, high * .86), (.3, high), (1, high * .74)], [(0, 'h'), (.3, 'e' if k % 2 else 'a'), (1, 'e')], .35, .3), 1 - .1 * k, at)]
+        at += .165 - .008 * k
+    return mix(*out, (exhale(.3, .6), .25, at))
+@sound(-22, 2)
+def voz_pequena(i): return mix((child([.34, .42][i], [(0, 330), (.3, [430, 390][i]), (1, [500, 340][i])], [(0, 'h'), (.25, 'a'), (1, ['i', 'a'][i])]), 1), (instrument(score.GLOCK, [['A5', 'E6'][i]], 1, 50), .18, .02))
+@sound(-21, 2)
+def voz_do_pai(i):
+    """A voz de Lucius, mais velha, com ela própria três décimos atrás."""
+    said = effort([.7, .85][i], [122, 108][i], [84, 78][i], .35, ((0, 'h'), (.2, 'o'), (.6, 'a'), (1, 'o')), 1.06, .4, rough=.35)
+    return mix((said, 1), (band(said, 200, 1800), .4, .3), (exhale(.9, 1.1), .2, .1), (instrument(score.CELLO, [['D2', 'A2'], ['D2', 'F2']][i], 1.4, 70), .55))
+@sound(-20, 2)
+def voz_da_irma(i): return mix((instrument(score.CHOIR, [['D4', 'A4'], ['C4', 'F4']][i], 1.4, 85), 1), (voice(.7, [(0, 230), (.3, 262), (1, [196, 220][i])], [(0, 0), (.2, 1), (.7, .8), (1, 0)], [(0, 'u'), (.5, 'a'), (1, 'u')], .55, .2, .95), .7), (clip('props-page-turn', .8), .5, .1))
+@sound(-19, 2)
+def voz_do_barqueiro(i): return mix((voice([1.2, 1][i], [(0, 78), (.4, 92), (1, 58)], [(0, 0), (.2, 1), (.7, .8), (1, 0)], [(0, 'o'), (.5, 'u'), (1, 'o')], .4, .5, 1.5, .5), 1), (gurgle(1.1), .6), (ring(196, CHURCH, 1.6, .02), .3, .15), (clip(f'{F}-wood-slide', .45, 90, 1400), .4))
+@sound(-18, 2)
+def voz_da_forja(i): return mix((giant([.9, .75][i], [96, 84][i], [70, 66][i], [(0, 'h'), (.25, 'o'), (1, 'a')], .45), 1), (ring([620, 740][i], STEEL, .9), .3, .05), (air(1, 90, 900, .3), .6), (grains(.9, 60, 2500, 9000), .3))
+@sound(-20, 2)
+def voz_do_jardineiro(i): return mix((voice([.9, 1.1][i], [(0, 150), (.35, 172), (1, 112)], [(0, 0), (.2, .9), (.6, .7), (1, 0)], [(0, 'h'), (.3, 'a'), (.7, 'e'), (1, 'o')], .55, .25, 1.08, .3), 1), (clip(f'{F}-wood-slide', [.6, .52][i], 150, 2600), .5, .1), (grains(.8, 90, 2000, 9000), .3))
+@sound(-19, 2)
+def voz_do_pregoeiro(i):
+    laugh = [(effort(.15, 240 - 14 * k, 150 - 8 * k, .75, ((0, 'h'), (.3, 'a'), (1, 'a')), .98), 1 - .08 * k, .17 * k) for k in range([4, 5][i])]
+    return mix(*laugh, (instrument(score.OCARINA, [['E5', 'G5', 'Bb5'], ['D5', 'F5', 'Ab5']][i], .8, 70, spread=.09), .35), (rattle(.5, 9, 2600), .25))
+@sound(-20, 2)
+def voz_calada(i): return mix((voice([1.1, .9][i], [(0, 92), (.5, 100), (1, 70)], [(0, 0), (.3, .8), (.7, .8), (1, 0)], [(0, 'u'), (.6, 'o'), (1, 'u')], .7, .3, 1.25, .4)[::-1], 1), (instrument(score.OOH, [['D3', 'Ab3'], ['C3', 'F#3']][i], 1.2, 80), .7), (ring(233, GLASS, 1.4, .05), .2))
+
+# A décima segunda badalada: a que faltava desde o princípio
+@sound(-16)
+def doze(_): return mix((ring(146.8, CHURCH, 5.5), 1), (ring(73.4, CHURCH, 6), .8), (instrument(score.BELLS, ['D4', 'A4', 'D5'], 4.5, 110), .7), (instrument(score.CHOIR, ['D3', 'F#3', 'A3', 'D4'], 4, 80), .35, .4), (clip('boom-hit-soft', .8), .5))
+
+# Os inimigos dos outros capítulos
+def gurgle(length):
+    """Falar debaixo de água: bolhas que sobem de tom."""
+    out = seconds(length)
+    for _ in range(int(26 * length)):
+        size = rng.uniform(.02, .06)
+        t = ramp(size)
+        bubble = np.sin(2 * np.pi * rng.uniform(180, 620) * t * (1 + 6 * t)) * np.sin(np.pi * t / size)
+        at = int(rng.uniform(0, 1) * (len(out) - len(bubble)))
+        out[at:at + len(bubble)] += bubble * rng.uniform(.3, 1)
+    return band(out, 90, 2400)
+@sound(-20, 2)
+def papel_alerta(i): return mix((clip('props-page-turn', [1.5, 1.8][i]), 1), (clip(f'{F}-paper-touch', [1.1, 1.3][i], 500), .8, .05), (exhale(.35, [.9, .75][i], 1200, 7000), .5, .04))
+@sound(-20)
+def papel_cai(_): return mix((clip(f'{F}-paper-touch', .8, 400), 1), (grains(.8, 130, 1800, 9000, rise=.9), .7, .08), (clip('props-page-turn', .9), .5, .12))
+@sound(-19, 2)
+def afogado_alerta(i): return mix((gurgle([.55, .7][i]), 1), (voice(.55, [(0, 105), (.3, [130, 118][i]), (1, 80)], [(0, 0), (.2, 1), (1, 0)], [(0, 'u'), (1, 'o')], .5, .4, 1.2, .5), .8))
+@sound(-19)
+def afogado_cai(_): return mix((gurgle(.9), 1), (air(.7, 200, 2600, .15), .8, .1), (clip(f'{I}-medium-soft', .8, 50, 1500), .6, .3))
+@sound(-21, 2)
+def vidro_alerta(i): return mix((ring([880, 1046][i], GLASS, 1), 1), (ring([1318, 1396][i], GLASS, .8), .6, .07), (exhale(.4, .9), .25))
+@sound(-19)
+def vidro_parte(_): return mix((clip(f'{F}-glass-touch', .9, 600), 1), (grains(.7, 90, 3500, 12000), .8, .02), (ring(740, GLASS, 1.1), .6))
+@sound(-19, 2)
+def brasa_alerta(i): return mix((grains(.45, 80, 1500, 9000), 1), (air(.5, 200, 2600, .2), .9), (effort(.22, [330, 300][i], 210, .7, ((0, 'h'), (.4, 'i'), (1, 'e')), .7, .5), .5, .04))
+@sound(-20, 2)
+def ramos_alerta(i): return mix((clip(f'{F}-wood-slide', [.7, .58][i], 120, 3200), 1), (voice(.5, [(0, 120), (.4, 142), (1, 96)], [(0, 0), (.2, 1), (1, 0)], [(0, 'o'), (1, 'e')], .6, .5, 1.1, .6), .6, .05), (grains(.4, 50, 1500, 8000), .4))
+@sound(-19)
+def ramos_caem(_): return mix((clip(f'{F}-wood-slide', .5, 100, 2800), 1), (clip(f'{F}-wood-touch', .7), .9, .2), (clip(f'{F}-wood-touch', .55), .8, .38), (grains(.8, 150, 1500, 8500, rise=.9), .6, .1))
+@sound(-20, 2)
+def feira_alerta(i): return mix(*[(effort(.1, [390, 350][i] * (1 + .12 * (k % 2)), 260, .5, ((0, 'h'), (.3, 'i'), (1, 'i')), .76, .35), 1 - .15 * k, .12 * k) for k in range(3)], (instrument(score.OCARINA, [['B5'], ['G5']][i], .3, 70), .3, .3))
+@sound(-20, 2)
+def vazio_alerta(i): return mix((exhale(.6, 1.1, 500, 5000)[::-1], 1), (instrument(score.OOH, [['D3', 'Eb3'], ['F3', 'E3']][i], .7, 80)[::-1], .8), (clip('time-clock', .7, 300)[:int(.6 * RATE)], .3))
+@sound(-20)
+def vazio_cai(_): return mix((clip('faller-2s-soft', 1.5, 100), .8), (grains(1, 160, 1500, 9000, rise=.9), .7), (exhale(.8, 1.2)[::-1], .5))
+
 # Oficina, equipamento e menus
 @sound(-20, 2)
 def bigorna(i): return mix((ring([880, 960][i], STEEL, .9), .8), (clip(f'{I}-heavy-firm', 1.2, 150), .8), (grains(.2, 14, 4000, 12000), .3))
