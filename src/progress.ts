@@ -1,10 +1,13 @@
-import { ALL_BIRDS, episodesOf, evenfall, type Place, placeOf, story, unwritten, visit } from './campaign/atlas.ts';
+import { ALL_BIRDS, episodesOf, evenfall, places, type Place, placeOf, promises, type Site, story, unwritten, visit } from './campaign/atlas.ts';
+import { type Calendar, newCalendar, restoredCalendar } from './campaign/calendar.ts';
 import { type Board, looseAt, newBoard, pin, restoredBoard } from './campaign/notes.ts';
 import { floorsOf, type Hours, hourZone, newHours, restoredHours } from './campaign/hours.ts';
+import { retold } from './campaign/telling.ts';
 import { recall, remember } from './core/storage.ts';
 import { restoredArts } from './hero/arts.ts';
 import { restoredYears } from './hero/years.ts';
 import { type Haul, type Hero, newHaul, newHero } from './hero/hero.ts';
+import { type Dye, dyeOf, earned, honorOf, HONORS } from './honors.ts';
 import { type Memoir, newMemoir, restoredMemoir } from './memoir.ts';
 import { fits } from './world/chart.ts';
 import type { RunStats, Trail } from './world/world.ts';
@@ -43,9 +46,24 @@ export interface Progress {
   hours: Hours;
   /** O quadro da praça: o que há para fazer depois do fim. */
   board: Board;
+  calendar: Calendar;
+  /** 0 é a vida dele. A partir daí, é a quantidade de vezes que já a começou a contar; ver `campaign/telling.ts`. */
+  telling: number;
+  /** Quantas vezes a contou até ao fim. */
+  told: number;
+  /** O que já se tinha gasto quando se começou a contar. */
+  before: RunStats;
+  /** Os feitos, e o nome e a cor da capa que escolheu entre os que lhe deram; ver `honors.ts`. */
+  honors: string[];
+  title: string | null;
+  dye: Dye | null;
 }
 
 const KEY = 'campanha';
+/** A história que se conta outra vez guarda-se à parte: a primeira nunca se perde. */
+const TOLD = 'contada';
+/** Em qual das duas se jogou por último. */
+const LAST = 'ultima';
 const RECORD = 'recorde.1';
 /** A última gravação tal como estava antes de ser convertida: se alguma coisa correr mal, não se perdeu. */
 const BEFORE = 'campanha.antes';
@@ -84,12 +102,29 @@ export const noStats = (): RunStats => ({ time: 0, shots: 0, hits: 0, damageTake
 
 export const newProgress = (): Progress => ({
   version: VERSION, place: story[0]!.id, floor: 0, recalled: 0, trail: null, above: null, story: 0, cleared: {}, birds: [], promises: {}, run: null, memoir: newMemoir(), stats: noStats(), hero: newHero(), hours: newHours(), board: newBoard(),
+  calendar: newCalendar(), telling: 0, told: 0, before: noStats(), honors: [], title: null, dye: null,
 });
 
-export function sumStats(a: RunStats, b: RunStats): RunStats {
+export function sumStats(a: RunStats, b: RunStats, sign = 1): RunStats {
   const sum = noStats();
-  for (const key of Object.keys(sum) as (keyof RunStats)[]) sum[key] = a[key] + b[key];
+  for (const key of Object.keys(sum) as (keyof RunStats)[]) sum[key] = a[key] + b[key] * sign;
   return sum;
+}
+/** O que se gastou nesta história, sem contar com as outras. */
+export const spentHere = ({ stats, before }: Pick<Progress, 'stats' | 'before'>): RunStats => sumStats(stats, before, -1);
+
+/** O sítio onde se está, ou se vai estar, tal como é hoje e nesta história. Numa noite por acabar, ver `hourZone`. */
+export function siteOf({ floor, story: reached, cleared, hero, board, hours, telling }: Pick<Progress, 'floor' | 'story' | 'cleared' | 'hero' | 'board' | 'hours' | 'telling'>, place: Place, below: boolean): Site {
+  const times = cleared[place.id] ?? 0;
+  const site = visit(place, place.kind === 'haven' ? chaptersDone(reached) : floor, times, hero.level, reached, below, hero.guests, looseAt(board, place.id, hours.depth));
+  return retold(site, place, telling, times);
+}
+
+/** Começa a contar tudo outra vez, com o mesmo Lucius, a mesma cidade e o mesmo diário. Só a estrada volta ao princípio. */
+export function newTelling(from: Progress): Progress {
+  const { hero, birds, promises: kept, memoir, stats, hours, board, calendar, telling, told, honors, title, dye, cleared } = structuredClone(from);
+  const asked = Object.fromEntries(Object.entries(cleared).filter(([id]) => promises.some((place) => place.id === id)));
+  return { ...newProgress(), hero: { ...hero, borrowed: [] }, birds, promises: kept, memoir, stats, before: { ...stats }, hours: { ...hours, now: null, prize: [] }, board, calendar, telling: telling + 1, told, honors, title, dye, cleared: asked };
 }
 
 const count = (value: unknown, most = Infinity): number => Math.max(0, Math.min(most, Math.floor(Number(value)) || 0));
@@ -116,34 +151,53 @@ export function restored(raw: Saved): Progress | null {
   const floor = place.kind === 'dungeon' || inside ? count(saved.floor, inside ? floorsOf(hours.now!) - 1 : 99) : 0;
   const memories = inside ? 0 : place.zone(place.kind === 'haven' ? chaptersDone(reached) : floor).memories.length;
   // Um rasto só serve no mapa onde foi feito.
-  const mapOf = (below: boolean) => (inside ? hourZone(hours.now!, floor) : visit(place, place.kind === 'haven' ? chaptersDone(reached) : floor, count(saved.cleared?.[place.id]), 1, reached, below, hero.guests, looseAt(board, place.id, hours.depth)).zone);
+  const telling = count(saved.telling);
+  const cleared = Object.fromEntries(Object.entries(saved.cleared ?? {}).filter(([id, n]) => placeOf(id) && count(n) > 0).map(([id, n]) => [id, count(n)]));
+  const mapOf = (below: boolean) => (inside ? hourZone(hours.now!, floor) : siteOf({ floor, story: reached, cleared, hero, board, hours, telling }, place, below).zone);
   const usable = (trail: Trail | null | undefined, below: boolean): Trail | null =>
     trail && Array.isArray(trail.groups) && Number.isFinite(trail.at?.x) && fits(trail, mapOf(below)) ? trail : null;
   const above = place.cave ? usable(saved.above, false) : null;
   const trail = saved.above && !above ? null : usable(saved.trail, above !== null);
   const progress: Progress = {
     version: saved.version!, place: place.id, floor, recalled: count(saved.recalled, memories), trail, above, story: reached,
-    cleared: Object.fromEntries(Object.entries(saved.cleared ?? {}).filter(([id, n]) => placeOf(id) && count(n) > 0)),
+    cleared,
     birds: ALL_BIRDS.filter((id) => saved.birds?.includes(id)),
     promises: Object.fromEntries(Object.entries(saved.promises ?? {}).flatMap(([who, n]) => (episodesOf(who).length && count(n) > 0 ? [[who, count(n, episodesOf(who).length * 3)]] : []))),
     run: place.kind === 'dungeon' ? { paradoxes: saved.run?.paradoxes ?? [], haul: { ...newHaul(), ...saved.run?.haul } } : null,
     memoir: restoredMemoir(saved.memoir),
     stats: Object.values(stats).every(Number.isFinite) ? stats : fresh.stats,
     hero: hero.worn?.weapon ? hero : fresh.hero,
-    hours, board,
+    hours, board, calendar: restoredCalendar(saved.calendar), telling, told: Math.min(telling, count(saved.told)), before: sumStats(fresh.stats, { ...fresh.stats, ...saved.before }),
+    honors: HONORS.map(({ id }) => id).filter((id) => saved.honors?.includes(id)), title: null, dye: null,
   };
+  // Quem já jogava antes de haver feitos fica com os que já tinha merecido.
+  earned(progress);
+  if (honorOf(saved.title ?? null)?.title && progress.honors.includes(saved.title!)) progress.title = saved.title!;
+  progress.dye = dyeOf({ dye: saved.dye ?? null, honors: progress.honors });
   const untouched = progress.story === 0 && !progress.recalled && !progress.trail && progress.hero.level === 1;
   return untouched ? null : progress;
 }
 
-export function loadProgress(): Progress | null {
-  const saved = recall<Saved>(KEY);
+function load(key: string): Progress | null {
+  const saved = recall<Saved>(key);
   if (!saved || typeof saved !== 'object') return null;
-  if ((saved.version ?? 0) < VERSION) remember(BEFORE, saved);
+  if (key === KEY && (saved.version ?? 0) < VERSION) remember(BEFORE, saved);
   return restored(saved);
 }
 
-export const saveProgress = (progress: Progress | null): void => remember(KEY, progress);
+/** As histórias que estão guardadas, a última em que se jogou primeiro. */
+export function loadAll(): Progress[] {
+  const saves = [load(KEY), load(TOLD)].filter((save) => save !== null);
+  return recall<string>(LAST) === TOLD ? saves.reverse() : saves;
+}
+/** Está guardada outra história além desta? A vida dele, para quem a está a contar; e ao contrário. */
+export const loadOther = ({ telling }: Pick<Progress, 'telling'>): Progress | null => load(telling ? KEY : TOLD);
+
+export function saveProgress(progress: Progress): void {
+  const key = progress.telling ? TOLD : KEY;
+  remember(key, progress);
+  remember(LAST, key);
+}
 
 export const bestTime = (): number | null => recall<number>(RECORD);
 
@@ -164,6 +218,9 @@ export function chaptersDone(reached: number): number {
 /** Já se pode ir a este sítio? Onde alguém pediu que se fosse, só depois de o ouvir: ver `standingOf`. */
 export const isOpen = (place: Place, { story: reached }: Pick<Progress, 'story'>): boolean => reached >= place.opens;
 
+/** Quantos têm alguma coisa para ensinar. Quem conta a história outra vez já a aprendeu. */
+const TEACHERS = places.filter(({ boss }) => boss).length;
+
 /** Um sítio acabou. Devolve o que isso muda na história. */
 export function complete(progress: Progress, place: Place): { advanced: boolean; chapter: boolean; first: boolean } {
   const { cleared, hero } = progress;
@@ -174,7 +231,7 @@ export function complete(progress: Progress, place: Place): { advanced: boolean;
   const done = chaptersDone(progress.story);
   if (advanced) progress.story++;
   // De um guardião aprende-se sempre alguma coisa, mas só da primeira vez.
-  if (before === 0 && place.boss) hero.arts.lessons++;
+  if (before === 0 && place.boss) hero.arts.lessons = Math.min(TEACHERS, hero.arts.lessons + 1);
   hero.tier = Math.max(hero.tier, story[progress.story]?.chapter ?? hero.tier);
   return { advanced, chapter: chaptersDone(progress.story) > done, first: before === 0 };
 }

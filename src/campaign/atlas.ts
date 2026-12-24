@@ -163,8 +163,9 @@ function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, nu
 const after = (id: string): number => story.findIndex((place) => place.id === id) + 1;
 
 /** Que mão o segura, com `done` etapas da história feitas. */
-export function handAt(done: number): GameConfig['hand'] {
-  return done >= after('father') ? 'warm' : done >= after('gardener') ? 'cold' : undefined;
+export function handAt(done: number, telling = 0): GameConfig['hand'] {
+  // Quem a conta outra vez já fez as pazes com ela, menos na parte em que ainda não.
+  return done >= after('father') ? 'warm' : done >= after('gardener') ? 'cold' : telling ? 'warm' : undefined;
 }
 
 const thoughtsAt = (id: string): Whisper[] => ((whispers as Record<string, (string | Whisper)[]>)[id] ?? []).map((said) => (typeof said === 'string' ? { text: said } : said));
@@ -409,8 +410,14 @@ export function twisted(ids: readonly string[]): { rules: Partial<Rules>; luck: 
 /** Com que sorte larga a peça lendária quem já foi vencido uma vez, e o eco dele à solta. */
 const AGAIN = { lair: 0.3, echo: 0.2 };
 
+/** Um sítio pronto a jogar, e a peça lendária que o guardião dele pode largar. */
+export interface Site {
+  zone: ZoneConfig;
+  legend?: { slot: Slot; kind?: Form | Family; chance: number; deep?: boolean };
+}
+
 /** O sítio tal como está hoje, ou a gruta que lá se abre. Onde já se venceu, tudo sobe até perto de Lucius e anda um eco à solta. */
-export function visit(place: Place, floor: number, times: number, heroLevel: number, reached = 0, below = false, met: Met = {}, loose: { boss: string; level: number; chance: number } | null = null): { zone: ZoneConfig; legend?: { slot: Slot; kind?: Form | Family; chance: number; deep?: boolean } } {
+export function visit(place: Place, floor: number, times: number, heroLevel: number, reached = 0, below = false, met: Met = {}, loose: { boss: string; level: number; chance: number } | null = null): Site {
   const drawn = below && place.cave ? place.cave(times) : place.zone(floor, times, met, reached >= story.length);
   // O que se recordou não se volta a esquecer, mesmo num sítio de antes disso.
   const known = reached >= evenfall.opens && !drawn.hand ? { ...drawn, skills: ALL, memories: [] } : drawn;

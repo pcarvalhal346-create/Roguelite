@@ -1,15 +1,17 @@
 import type { SkillId } from '../config/index.ts';
 import { STEP } from '../core/loop.ts';
 import type { Hero } from '../hero/hero.ts';
-import { Rehearsal } from '../rehearsal.ts';
+import { bestiary } from '../config/index.ts';
+import { Exhibit, Rehearsal } from '../rehearsal.ts';
 import { el } from '../ui/dom.ts';
 import { WorldLabels } from '../ui/world-labels.ts';
 import { GameView } from './game-view.ts';
 
-/** O que ensaiar, e em que janela redonda do ecrã: centro e diâmetro, em píxeis. */
+/** O que mostrar — uma habilidade a ser usada, ou alguém que ele já conheceu — e em que janela redonda do ecrã: centro e diâmetro, em píxeis. */
 export interface Showing {
-  id: SkillId;
-  form: string | null;
+  id?: SkillId;
+  form?: string | null;
+  foe?: string;
   x: number;
   y: number;
   size: number;
@@ -22,6 +24,8 @@ const DIM = 0.62;
 /** O diâmetro em que os números têm o tamanho que têm no jogo, em píxeis. */
 const FULL = 400;
 const CENTRE = { x: 0, z: 0 };
+/** Quem está em exposição enche a janela: metros à vista por metro de altura, e quanto se sobe a mira para o ter ao meio. */
+const CLOSE = { least: 3.6, span: 1.62, lift: 0.3 };
 
 /** Um palco pequeno, com o mesmo desenho do jogo, onde Lucius ensaia uma habilidade sem parar. */
 export class RehearsalView {
@@ -30,14 +34,14 @@ export class RehearsalView {
   readonly view: GameView;
   #hero: Hero;
   #showing: Showing;
-  #rehearsal: Rehearsal;
+  #rehearsal: Rehearsal | Exhibit;
   #left = 0;
   #scale = 1;
 
   constructor(game: GameView, hero: Hero, showing: Showing) {
     this.#hero = hero;
     this.#showing = showing;
-    this.#rehearsal = new Rehearsal(hero, showing.id, showing.form);
+    this.#rehearsal = this.#staged();
     this.view = new GameView(game, this.#rehearsal.world, DIM);
     this.labels = new WorldLabels({
       worldToScreen: (pos, height) => {
@@ -53,10 +57,15 @@ export class RehearsalView {
     this.#begin();
   }
 
+  #staged(): Rehearsal | Exhibit {
+    const { id, form, foe } = this.#showing;
+    return foe !== undefined ? new Exhibit(this.#hero, foe) : new Rehearsal(this.#hero, id!, form ?? null);
+  }
+
   /** Muda de habilidade, ou só de sítio no ecrã. */
   show(hero: Hero, showing: Showing): void {
-    const { id, form } = this.#showing;
-    const other = hero !== this.#hero || showing.id !== id || showing.form !== form || this.root.hidden;
+    const { id, form, foe } = this.#showing;
+    const other = hero !== this.#hero || showing.id !== id || showing.form !== form || showing.foe !== foe || this.root.hidden;
     this.#hero = hero;
     this.#showing = showing;
     this.#place();
@@ -65,7 +74,7 @@ export class RehearsalView {
       this.root.hidden = false;
       this.view.wake();
     }
-    this.#rehearsal = new Rehearsal(hero, showing.id, showing.form);
+    this.#rehearsal = this.#staged();
     this.#begin();
   }
 
@@ -78,11 +87,16 @@ export class RehearsalView {
   }
 
   #place(): void {
-    const { x, y, size } = this.#showing;
+    const { x, y, size, foe } = this.#showing;
     for (const [name, value] of Object.entries({ '--x': x, '--y': y, '--r': size / 2 })) this.root.style.setProperty(name, `${value}px`);
     this.#scale = Math.min(1, Math.max(0.5, size / FULL));
     this.root.style.setProperty('--scale', String(this.#scale));
-    this.view.camera.booth = { x, y, size, at: CENTRE, metres: METRES };
+    this.root.classList.toggle('exhibit', foe !== undefined);
+    if (foe === undefined) this.view.camera.booth = { x, y, size, at: CENTRE, metres: METRES };
+    else {
+      const { height } = bestiary[foe]!;
+      this.view.camera.booth = { x, y, size, at: { x: -height * CLOSE.lift, z: -height * CLOSE.lift }, metres: Math.max(CLOSE.least, height * CLOSE.span) };
+    }
   }
 
   #begin(): void {
@@ -95,7 +109,7 @@ export class RehearsalView {
 
   render(frameDt: number): void {
     if (this.#rehearsal.done) {
-      this.#rehearsal = new Rehearsal(this.#hero, this.#showing.id, this.#showing.form);
+      this.#rehearsal = this.#staged();
       this.#begin();
     }
     // Um soluço da máquina não pode saltar por cima do que se veio ver.

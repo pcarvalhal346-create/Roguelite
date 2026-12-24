@@ -9,10 +9,11 @@ import { CharacterBlueprint } from './character-model.ts';
 import { BLUE, eye, feature, GOLD, HEAD, lock } from './face.ts';
 import { ellipse, faceDecal, lathe, part, taperedTube, type Triple } from './geometry.ts';
 import { gear } from './props.ts';
+import journal from '../data/journal.json' with { type: 'json' };
 import { type Guise, GUISES, sewUnbound } from './unbound.ts';
 
 /** O que Lucius tem vestido e na mão, só com o que se vê. */
-export type Wardrobe = Partial<Record<Slot, Look>>;
+export type Wardrobe = Partial<Record<Slot, Look>> & { dye?: Dye };
 
 const SKIN = 0xffd9bd;
 const HAIR = 0xf7c948;
@@ -47,12 +48,17 @@ const GEMS: Record<string, number> = { own: 0x8fd4ff, scholar: 0x7cc7ff, sentine
 
 const styleOf = (look: Look | undefined): string => (!look ? 'own' : look.rarity === LEGENDARY ? 'legend' : look.kind);
 
-function clothOf({ coat, boots, amulet }: Wardrobe): Cloth {
+/** Uma cor para a capa, ganha por ter feito alguma coisa. Vale para qualquer casaco. */
+type Dye = keyof typeof journal.dyes;
+const tint = (color: string): number => Number.parseInt(color.slice(1), 16);
+
+function clothOf({ coat, boots, amulet, dye }: Wardrobe): Cloth {
   const made = COATS[styleOf(coat)]!;
   const trim = coat ? METALS[coat.tier - 1]![1] : 0xf3bf55;
   // Uma peça boa vê-se na bainha: a luz da raridade corre por ela.
   const hem = coat && coat.rarity >= 2 ? LIGHTS[coat.rarity]! : trim;
-  return { ...made, trim, boot: BOOTS[styleOf(boots)]!, collar: 0xfbf7ff, gem: GEMS[styleOf(amulet)]!, cape: { ...made.cape, hem } };
+  const cape = dye ? { outer: tint(journal.dyes[dye].outer), lining: tint(journal.dyes[dye].lining) } : made.cape;
+  return { ...made, trim, boot: BOOTS[styleOf(boots)]!, collar: 0xfbf7ff, gem: GEMS[styleOf(amulet)]!, cape: { ...cape, hem } };
 }
 
 /** As cores da capa que combinam com o casaco. */
@@ -162,7 +168,7 @@ const cut = new Map<string, CharacterBlueprint>();
 const WARDROBE: readonly Slot[] = ['weapon', 'coat', 'hood', 'boots', 'amulet', 'ring'];
 
 export const keyOf = (worn: Wardrobe): string =>
-  WARDROBE.map((slot) => { const look = worn[slot]; return look ? `${look.kind}${look.tier}${look.rarity}` : '-'; }).join('|');
+  WARDROBE.map((slot) => { const look = worn[slot]; return look ? `${look.kind}${look.tier}${look.rarity}` : '-'; }).join('|') + (worn.dye ? ` ${worn.dye}` : '');
 
 /** Lucius à medida: o mesmo corpo com o que tem vestido, ou o outro. As últimas roupas ficam feitas. */
 export function tailor(worn: Wardrobe, guise?: Guise): CharacterBlueprint {

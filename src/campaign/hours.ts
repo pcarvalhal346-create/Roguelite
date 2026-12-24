@@ -1,4 +1,5 @@
 import type { Rules, SkillId, ZoneConfig } from '../config/types.ts';
+import { dateOf, pageName } from '../core/dates.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/hours.json' with { type: 'json' };
 import { earn, gainXp, type Hero, luckOf, xpToNext } from '../hero/hero.ts';
@@ -73,6 +74,8 @@ export interface Hour {
   rewinds: number;
   /** Deu com ela num mapa, em vez de a escolher: há mais lá dentro. */
   found?: boolean;
+  /** Está numa folha do calendário: ver `calendar.ts`. */
+  page?: string;
 }
 
 /** O que se guarda de uma hora acabada. */
@@ -125,18 +128,18 @@ function draw<T>(from: T[], random: () => number): T {
 }
 
 /** O que se junta ao lugar: tantas quantas a profundidade pede, sem duas que juntas sejam injustas. */
-function twistsFor(depth: number, mode: HourMode, random: () => number): string[] {
+function twistsFor(depth: number, mode: HourMode, random: () => number, more = 0): string[] {
   const chosen: string[] = [];
   const pool = modifiers.filter(({ wide, not }) => (!wide || MODES[mode].wide) && !not?.includes(mode)).map(({ id }) => id);
-  while (chosen.length < at(data.depth.twists, depth) && pool.length) {
+  while (chosen.length < at(data.depth.twists, depth) + more && pool.length) {
     const id = draw(pool, random);
     if (!clashes(chosen, id)) chosen.push(id);
   }
   return modifiers.map(({ id }) => id).filter((id) => chosen.includes(id));
 }
 
-/** Uma hora feita só da semente: a mesma dá sempre a mesma noite. */
-export function hourFrom(seed: number, depth: number, { mode, look, focus }: Partial<Pick<Hour, 'mode' | 'look' | 'focus'>> = {}): Hour {
+/** Uma hora feita só da semente: a mesma dá sempre a mesma noite. `more`: quantas coisas tortas a mais do que a profundidade pede. */
+export function hourFrom(seed: number, depth: number, { mode, look, focus, more = 0 }: Partial<Pick<Hour, 'mode' | 'look' | 'focus'>> & { more?: number } = {}): Hour {
   const random = createRandom(seed);
   const chosen = mode ?? draw(Object.keys(MODES) as HourMode[], random);
   const { below, boss } = MODES[chosen];
@@ -146,7 +149,7 @@ export function hourFrom(seed: number, depth: number, { mode, look, focus }: Par
   return {
     attempt: 1 + Math.floor(random() * data.tries), depth, mode: chosen, look: here.look,
     guests: depth >= data.depth.guests ? draw(others, random).look : null,
-    modifiers: twistsFor(depth, chosen, random), boss: boss ? draw([...guardians], random).boss : null,
+    modifiers: twistsFor(depth, chosen, random, more), boss: boss ? draw([...guardians], random).boss : null,
     focus: focus ?? draw(Object.keys(FOCUS) as Focus[], random), seed, falls: 0, time: 0, rewinds: 0,
   };
 }
@@ -174,7 +177,7 @@ const ALL: SkillId[] = ['debt', 'stasis', 'collapse'];
 const FORMS: readonly Sprawl[] = ['web', 'hub', 'ring', 'strand'];
 const realmOf = (look: string): Realm => realms.find((realm) => realm.look === look) ?? realms[0]!;
 const grouped = (n: number): string => n.toLocaleString('en-US');
-export const hourName = ({ attempt }: Pick<Hour, 'attempt'>): string => `Try No. ${grouped(attempt)}`;
+export const hourName = ({ attempt, page }: Pick<Hour, 'attempt' | 'page'>): string => (page ? pageName(page) : `Try No. ${grouped(attempt)}`);
 
 /** Quem lá está: a gente do sítio e, mais fundo, dois que nunca se tinham visto por ali. */
 function foesOf(hour: Hour, random: () => number): Record<string, number> {
@@ -275,8 +278,17 @@ function prizesFor(hero: Hero, hours: Hours, hour: Hour): Item[] {
   return items;
 }
 
-/** A noite acabou, e foi até ao fim. */
-export function closeHour(hours: Hours, hero: Hero): Closing {
+/** Uma folha já assinada joga-se só pelos carimbos: não há mais nada lá dentro. */
+function replayed(hours: Hours, hero: Hero): Closing {
+  const hour = hours.now!;
+  hours.now = null;
+  hero.borrowed = [];
+  return { hour, nights: 0, opened: hour.rewinds, early: inTime(hour), deeper: null, spare: 0, dust: 0, levels: 0, years: 0, items: [] };
+}
+
+/** A noite acabou, e foi até ao fim. `paid`: já se recebeu por ela. */
+export function closeHour(hours: Hours, hero: Hero, paid = false): Closing {
+  if (paid) return replayed(hours, hero);
   const hour = hours.now!;
   const { depth, mode, attempt, look, boss, falls, time } = hour;
   const early = inTime(hour);
@@ -319,7 +331,7 @@ export function restoredHour(saved: Partial<Hour> | null | undefined): Hour | nu
     guests: realms.some(({ look }) => look === saved.guests) ? saved.guests! : again.guests,
     modifiers: modifiers.map(({ id }) => id).filter((id) => saved.modifiers?.includes(id)),
     boss: again.boss && guardians.some(({ boss }) => boss === saved.boss) ? saved.boss! : again.boss,
-    ...(saved.found === true ? { found: true } : {}),
+    ...(saved.found === true ? { found: true } : {}), ...(dateOf(saved.page) ? { page: saved.page! } : {}),
   };
 }
 

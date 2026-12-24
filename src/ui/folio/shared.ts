@@ -1,5 +1,6 @@
 import type { Place } from '../../campaign/atlas.ts';
 import type { Hour } from '../../campaign/hours.ts';
+import type { SkillId } from '../../config/index.ts';
 import type { Progress } from '../../progress.ts';
 import { amount, familyCount, type Hero } from '../../hero/hero.ts';
 import { type Cost, type Family, flavorOf, flawOf, type Good, type Item, type Material, modsOf, perkOf, powerOf, SETS } from '../../hero/items.ts';
@@ -20,6 +21,9 @@ export interface Desk {
   /** Entra numa noite por acabar, ou escolhe o que ela deixou. */
   enter(hour: Hour): void;
   prize(): void;
+  /** Pede-se a Lucius que conte tudo outra vez; ou passa-se para a outra história guardada. */
+  tell(): void;
+  swap(): void;
   /** Subiu-se um degrau na casa de alguém: fecha-se o caderno para o ver. */
   works(who: string): void;
   /** Algo mudou: refaz Lucius, guarda, e volta a desenhar. */
@@ -31,8 +35,17 @@ export interface Desk {
 
 export type FolioSound = 'page' | 'node' | 'equip' | 'craft' | 'denied' | 'select';
 
+/** O que se vê pela janela redonda de uma página: uma habilidade, ou alguém. */
+export interface Shown {
+  id?: SkillId;
+  form?: string | null;
+  foe?: string;
+}
+
 export interface Tab {
   readonly root: HTMLElement;
+  /** O que esta página mostra a mexer-se, se mostrar alguma coisa. */
+  readonly showing?: Shown | null;
   render(desk: Desk): void;
   /** Teclas próprias do separador. Devolve se a usou. */
   key?(code: string): boolean;

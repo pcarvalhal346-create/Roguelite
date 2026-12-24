@@ -1,0 +1,40 @@
+{
+  "name": "Tell It Again",
+  "blurb": "Tick wants the whole story, from the beginning. This time he has notes.",
+  "terms": [
+    "The road starts over on Clockmakers’ Row, and everybody on it is taller than you remember.",
+    "You keep everything: your level, your gear, your skills, your town, and your journal.",
+    "In every chapter, Tick changes one thing."
+  ],
+  "apart": "It’s kept on its own. This Evenfall stays exactly how it is.",
+  "opening": [
+    "Tick: Tell it again. The whole thing.",
+    "Lucius: You know how it ends.",
+    "Tick: That’s why it’s good.",
+    "Lucius: …It was almost eight o’clock.",
+    "Tick: Make the guards bigger this time."
+  ],
+  "closing": [
+    "Tick: That’s not how you told it last time.",
+    "Lucius: No?",
+    "Tick: Last time, the bell man only got up once.",
+    "Lucius: It was late. I must’ve left that out.",
+    "Tick: …Tell it again?"
+  ],
+  "level": { "from": 41, "share": 0.22, "step": 5, "most": 64 },
+  "strangers": 0.2,
+  "luck": 40,
+  "crack": 0.12,
+  "asides": {
+    "heavy": "And they were huge.",
+    "sharp": "And they hit really, really hard.",
+    "twice": "And when you knocked them down, they got back up.",
+    "shadow": "And your ghost was mad at you.",
+    "bleak": "And you got hurt, and it didn’t go away.",
+    "crowd": "And they all came at once. Not one at a time, like babies.",
+    "dark": "And it was dark. Like, basement dark.",
+    "broken": "And when they fell down, they blew up.",
+    "follow": "And something was following you.",
+    "single": "And your magic got tired."
+  }
+}

@@ -1,7 +1,6 @@
 import type { Place } from '../../campaign/atlas.ts';
 import type { Hour } from '../../campaign/hours.ts';
 import type { Progress } from '../../progress.ts';
-import type { SkillId } from '../../config/index.ts';
 import { lessonsLeft } from '../../hero/arts.ts';
 import { MAX_LEVEL, nextCost, pointsLeft } from '../../hero/hero.ts';
 import { LIFETIME, yearsLeft } from '../../hero/years.ts';
@@ -10,13 +9,14 @@ import { icon } from '../icons.ts';
 import { Atlas } from './atlas.ts';
 import { ArtsTab } from './arts.ts';
 import { Gear } from './gear.ts';
-import type { FolioSound, Tab } from './shared.ts';
+import { Journal } from './journal.ts';
+import type { FolioSound, Shown, Tab } from './shared.ts';
 import { Stall, type StallInfo } from './stall.ts';
 import { Town } from './town.ts';
 import { WeaveTab } from './weave.ts';
 import { Workshop } from './workshop.ts';
 
-export type FolioPage = 'gear' | 'weave' | 'arts' | 'workshop' | 'atlas' | 'town' | 'stall';
+export type FolioPage = 'gear' | 'weave' | 'arts' | 'workshop' | 'atlas' | 'town' | 'journal' | 'stall';
 
 /** O que o caderno precisa de saber ao abrir. */
 export interface FolioView {
@@ -27,7 +27,7 @@ export interface FolioView {
   stall?: StallInfo;
 }
 
-const PAGES: [FolioPage, string][] = [['gear', 'Gear'], ['weave', 'The Weave'], ['arts', 'Skills'], ['workshop', 'Workshop'], ['atlas', 'Atlas'], ['town', 'Evenfall']];
+const PAGES: [FolioPage, string][] = [['gear', 'Gear'], ['weave', 'The Weave'], ['arts', 'Skills'], ['workshop', 'Workshop'], ['atlas', 'Atlas'], ['town', 'Evenfall'], ['journal', 'Journal']];
 
 /** O caderno de Lucius: equipamento, grelha, oficina e mapa. Cobre o jogo, que fica parado por trás. */
 export class Folio {
@@ -40,16 +40,19 @@ export class Folio {
   onTravel: (place: Place, floor: number, paradoxes: string[]) => void = () => {};
   onEnter: (hour: Hour) => void = () => {};
   onPrize: () => void = () => {};
+  /** Começar a contar a história outra vez, ou passar para a outra que está guardada. */
+  onTell: () => void = () => {};
+  onSwitch: () => void = () => {};
   onSound: (name: FolioSound) => void = () => {};
   /** Onde se vê Lucius nesta página, em píxeis do ecrã, ou `null` se não se vê. */
   onPortrait: (at: { x: number; y: number; size: number } | null) => void = () => {};
-  /** Que habilidade se está a ver, e onde fica a janela. `null`: nenhuma. */
-  onRehearse: (show: { id: SkillId; form: string | null; x: number; y: number; size: number } | null) => void = () => {};
+  /** Que habilidade se está a ver, ou quem, e onde fica a janela. `null`: nada. */
+  onRehearse: (show: (Shown & { x: number; y: number; size: number }) | null) => void = () => {};
   readonly #gear = new Gear();
-  readonly #arts = new ArtsTab();
   readonly #town = new Town();
   readonly #stall = new Stall();
-  readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), arts: this.#arts, workshop: new Workshop(), atlas: new Atlas(), town: this.#town, stall: this.#stall };
+  readonly #atlas = new Atlas();
+  readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), arts: new ArtsTab(), workshop: new Workshop(), atlas: this.#atlas, town: this.#town, journal: new Journal(), stall: this.#stall };
   #page: FolioPage = 'gear';
   #view: FolioView | null = null;
 
@@ -69,7 +72,7 @@ export class Folio {
     return this.#page;
   }
 
-  /** `item` escolhe uma peça da mala; `who`, a casa de alguém. */
+  /** `item` escolhe uma peça da mala; `who`, a casa de alguém, ou quem pediu para se abrir o mapa. */
   show(view: FolioView, page: FolioPage = this.#page, item: number | null = null, who: string | null = null): void {
     this.#view = view;
     this.#stall.info = view.stall ?? null;
@@ -80,6 +83,7 @@ export class Folio {
     this.root.classList.add('open');
     this.onSound('page');
     this.#render();
+    if (page === 'atlas' && who !== null) this.#atlas.tell();
   }
 
   close(): void {
@@ -95,13 +99,13 @@ export class Folio {
   /** Abre no papel a janela por onde se vê Lucius, no meio do mostrador. */
   #look(): void {
     const glass = this.root.querySelector('.glass')?.getBoundingClientRect();
-    const rehearsing = this.#page === 'arts';
-    if (!glass || !rehearsing) this.onRehearse(null);
-    if (!glass || rehearsing) this.onPortrait(null);
+    const shown = this.#tabs[this.#page].showing ?? null;
+    if (!glass || !shown) this.onRehearse(null);
+    if (!glass || shown) this.onPortrait(null);
     if (!glass) return;
     const at = { x: glass.left + glass.width / 2, y: glass.top + glass.height / 2 };
     for (const [name, value] of Object.entries({ '--glass-x': at.x, '--glass-y': at.y, '--glass-r': glass.width / 2 })) this.root.style.setProperty(name, `${value}px`);
-    if (rehearsing) this.onRehearse({ ...this.#arts.showing, ...at, size: glass.width });
+    if (shown) this.onRehearse({ ...shown, ...at, size: glass.width });
     else this.onPortrait({ ...at, size: glass.height * 0.94 });
   }
 
@@ -153,6 +157,11 @@ export class Folio {
         this.onEnter(hour);
       },
       prize: () => this.onPrize(),
+      tell: () => this.onTell(),
+      swap: () => {
+        this.onSound('page');
+        this.onSwitch();
+      },
       works: (who) => this.onWorks(who),
       changed: (sound) => {
         this.onSound(sound);
@@ -171,7 +180,7 @@ export class Folio {
   #key(e: KeyboardEvent): void {
     if (!this.#view || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Tab' || e.code === 'Escape') return;
-    const digit = { Digit1: 'gear', Digit2: 'weave', Digit3: 'arts', Digit4: 'workshop', Digit5: 'atlas', Digit6: 'town' }[e.code] as FolioPage | undefined;
+    const digit = { Digit1: 'gear', Digit2: 'weave', Digit3: 'arts', Digit4: 'workshop', Digit5: 'atlas', Digit6: 'town', Digit7: 'journal' }[e.code] as FolioPage | undefined;
     if (digit && !(this.#view.stall && !['gear', 'weave', 'arts'].includes(digit))) this.#turn(digit);
     else if (!(e.code === 'Enter' && document.activeElement?.matches('button')) && this.#tabs[this.#page].key?.(e.code)) this.onSound('select');
     else if (!this.#walk(e.code)) return;

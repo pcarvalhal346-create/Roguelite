@@ -3,19 +3,22 @@
  * lançar um erro; nesse caso, o que se guarda vale só para esta visita.
  */
 const PREFIX = 'lucius.';
+const visit = new Map<string, string>();
 
 export function recall<T>(key: string): T | null {
   try {
-    return JSON.parse(localStorage.getItem(PREFIX + key) ?? 'null') as T | null;
+    return JSON.parse(visit.get(key) ?? localStorage.getItem(PREFIX + key) ?? 'null') as T | null;
   } catch {
     return null;
   }
 }
 
 export function remember(key: string, value: unknown): void {
+  const text = JSON.stringify(value);
   try {
-    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    localStorage.setItem(PREFIX + key, text);
+    visit.delete(key);
   } catch {
-    // Sem memória não há nada a fazer.
+    visit.set(key, text);
   }
 }

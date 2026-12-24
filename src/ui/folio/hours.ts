@@ -1,5 +1,5 @@
 import { realms } from '../../campaign/atlas.ts';
-import { FOCUS, hourName, type HourMode, legendChance, levelOf, MAX_DEPTH, MODES, modifiersOf, nightsFor, nightsLeft, offersAt, parOf, piecesFor } from '../../campaign/hours.ts';
+import { FOCUS, type Hour, hourName, type HourMode, legendChance, levelOf, MAX_DEPTH, MODES, modifiersOf, nightsFor, nightsLeft, offersAt, parOf, piecesFor } from '../../campaign/hours.ts';
 import data from '../../data/hours.json' with { type: 'json' };
 import { bestiary } from '../../config/index.ts';
 import type { Progress } from '../../progress.ts';
@@ -17,9 +17,9 @@ const SIGNS: Record<HourMode, string> = {
   stand: '<path d="M12 2 21 5v7c0 5-4 8-9 10-5-2-9-5-9-10V5Z"/>',
   descent: '<path d="M3 4h5v4.500h4.500V13H17v4.500h4V21H3Z"/>',
 };
-const sign = (mode: HourMode): SVGSVGElement => engrave('0 0 24 24', 'sign', SIGNS[mode]);
+export const signOfMode = (mode: HourMode): SVGSVGElement => engrave('0 0 24 24', 'sign', SIGNS[mode]);
 const grouped = (n: number): string => n.toLocaleString('en-US');
-const titleOf = (look: string): string => realms.find((realm) => realm.look === look)?.title ?? '';
+export const titleOf = (look: string): string => realms.find((realm) => realm.look === look)?.title ?? '';
 
 /** As noites por acabar, na nona hora do mapa: a que profundidade, qual delas, e o que há lá dentro. */
 export class HoursPage {
@@ -43,7 +43,7 @@ export class HoursPage {
     };
     const rows = (now ? [now] : offersAt(hours, this.#depth)).map((hour, i) => {
       const on = now !== null || i === this.#chosen;
-      const button = el('button', `spot new ${on ? 'chosen' : ''}`.trim(), sign(hour.mode), el('span', '', MODES[hour.mode].name), el('small', '', titleOf(hour.look)));
+      const button = el('button', `spot new ${on ? 'chosen' : ''}`.trim(), signOfMode(hour.mode), el('span', '', MODES[hour.mode].name), el('small', '', titleOf(hour.look)));
       button.type = 'button';
       button.dataset.key = `hour-offer-${i}`;
       button.addEventListener('click', () => redraw(() => (this.#chosen = i)));
@@ -58,8 +58,24 @@ export class HoursPage {
     );
   }
 
-  detail({ hours }: Progress, desk: Desk): HTMLElement {
-    const hour = hours.now ?? offersAt(hours, this.#depth)[this.#chosen]!;
+  detail(progress: Progress, desk: Desk): HTMLElement {
+    const { hours } = progress;
+    return nightDetail(hours.now ?? offersAt(hours, this.#depth)[this.#chosen]!, progress, desk, { current: hours.now !== null });
+  }
+}
+
+interface About {
+  /** É a noite em que ele está agora. */
+  current?: boolean;
+  /** Já se recebeu por ela. */
+  paid?: boolean;
+  note?: string;
+  verb?: string;
+  more?: Node[];
+}
+
+/** Tudo o que se deve saber de uma noite antes de lá entrar. */
+export function nightDetail(hour: Hour, { hours }: Progress, desk: Desk, { current = false, paid = false, note = '', verb = 'Step In', more = [] }: About = {}): HTMLElement {
     const { mode, look, depth, boss, focus } = hour;
     const { name, text } = MODES[mode];
     const twists = modifiersOf(hour.modifiers);
@@ -67,25 +83,25 @@ export class HoursPage {
     const par = parOf(hour);
     const best = hours.best[mode];
     const able = waiting || (!hours.now && desk.settled);
-    const why = waiting ? 'You haven’t picked your prize yet.' : hours.now || desk.settled ? '' : 'Not in the middle of a fight.';
+    const why = waiting ? 'You haven’t picked your prize yet.' : hours.now ? (current ? '' : 'Finish this night first.') : desk.settled ? '' : 'Not in the middle of a fight.';
     const pieces = piecesFor(hour);
     return el(
       'div', 'detail',
-      ...(hours.now ? [] : [deed(waiting ? 'Pick Your Prize' : 'Step In', able, () => (waiting ? desk.prize() : desk.enter(hour)), desk.refuse, 'main')]),
+      ...(current ? [] : [deed(waiting ? 'Pick Your Prize' : verb, able, () => (waiting ? desk.prize() : desk.enter(hour)), desk.refuse, 'main')]),
       ...(why ? [el('p', 'why', why)] : []),
       el('h3', '', name), el('p', 'kind', `${titleOf(look)} · Level ${levelOf(depth)} · ${hourName(hour)}`),
       el('p', 'said', text),
+      ...more, ...(note ? [el('p', 'why', note)] : []),
       ...(boss ? [el('p', 'perk', `${bestiary[boss]!.name} is waiting at the end.`)] : []),
       ...(hour.found ? [el('p', 'perk', 'You found this one yourself. There’s more in it.')] : []),
       ...(par ? [el('p', 'why', `Under ${clock(par)} for the better prize.`)] : []),
       el('div', 'twists set', ...twists.map(({ name: called, text: does, luck }) => el('div', 'twist', el('b', '', called), el('small', '', does), el('i', '', `+${luck}%`)))),
-      el(
+      ...(paid ? [] : [el(
         'dl', 'worth',
         el('dt', '', 'Prize'), el('dd', '', `${pieces > 1 ? `One of ${pieces === 3 ? 'three' : 'two'}` : 'One piece'}. ${FOCUS[focus].name}.`),
         el('dt', '', 'Legendary'), el('dd', '', hours.dry + 1 >= data.prize.sure ? 'One for sure' : `${Math.round(legendChance(hour) * 100)}% each`),
         el('dt', '', 'Closes'), el('dd', '', `${nightsFor(depth)} nights`),
         ...(best ? [el('dt', '', 'Your best'), el('dd', '', `Depth ${best.depth}, ${clock(best.time)}`)] : []),
-      ),
+      )]),
     );
-  }
 }

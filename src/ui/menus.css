@@ -149,6 +149,8 @@
 .award .way .plate { width: clamp(52px, 10vh, 88px); }
 .award .way > span { color: color-mix(in srgb, var(--metal) 70%, #fff); }
 .award .way .perk { font-size: 17px; color: var(--brass-light); } .award .way .flavor { display: none; }
+/* Com os carimbos do calendário há mais que dizer: sai o arco. */
+.award:has(.stamps) .medal { display: none; } .award .stamps { justify-content: center; margin: 0; padding: 0; list-style: none; }
 .award .finale { overflow-y: auto; align-content: safe center; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8a6a3c transparent; }
 .award .way .lines i { margin-left: 6px; font-style: normal; font-size: 15px; } .award .way .lines .better { color: #7fd28c; } .award .way .lines .worse { color: #ff9f8a; } .award .way .lost { opacity: 0.55; text-decoration: line-through; }
 .results { display: flex; justify-content: center; gap: clamp(18px, 4vw, 54px); margin-block: 4px; }

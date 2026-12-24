@@ -1,5 +1,6 @@
 import type { Loadout, SkillId } from '../config/index.ts';
 import { ARTS, SLOT_KEYS } from '../hero/arts.ts';
+import { pagePar, type SignedPage, type Stamp } from '../campaign/calendar.ts';
 import { type Borrowed, type Closing, FOCUS, type Hour, type Hours, hourName, nightsLeft, piecesFor } from '../campaign/hours.ts';
 import type { Settings } from '../settings.ts';
 import type { RunStats } from '../world/world.ts';
@@ -8,7 +9,9 @@ import type { Mods } from '../hero/stats.ts';
 import { el } from './dom.ts';
 import { crown, logo, rule } from './engraving.ts';
 import { artOf, plate } from './folio/art.ts';
+import { stampRow } from './folio/calendar.ts';
 import { itemLines, statLines } from './folio/shared.ts';
+import { tellingName } from './folio/telling.ts';
 import { icon, type IconName } from './icons.ts';
 import { settingRows } from './settings-rows.ts';
 import { clock } from './time.ts';
@@ -122,7 +125,8 @@ export interface LandingInfo {
 
 export interface TitleInfo {
   start(): void;
-  saved: { place: string; chapter: string; resume(): void } | null;
+  /** As histórias guardadas, com a que se jogou por último à frente. `telling`: 0 é a vida dele, o resto é contado. */
+  saves: readonly { place: string; chapter: string; called: string; telling: number; resume(): void }[];
   record: number | null;
 }
 
@@ -179,10 +183,12 @@ export class Screens {
   }
 
   title(info: TitleInfo, selected = 0): void {
-    const { start, saved, record } = info;
+    const { start, saves: [saved, other], record } = info;
     const again = (index: number) => () => this.title(info, index);
-    const play = saved ? [option('Continue', saved.resume), option('New Story', () => this.#beginAgain(start, again(1)))] : [option('Begin', start)];
-    const epigraph = saved ? `${saved.chapter} · ${saved.place}` : record ? `Best time: ${clock(record)}` : 'Yesterday there was a city here. Today I’m the only one who remembers it.';
+    // A outra história guardada fica logo a seguir: nunca é preciso ir procurá-la.
+    const second = other ? [option(other.telling ? 'The Telling' : 'The First Time', other.resume)] : [];
+    const play = saved ? [option('Continue', saved.resume), ...second, option('New Story', () => this.#beginAgain(start, again(1 + second.length)))] : [option('Begin', start)];
+    const epigraph = saved ? `${saved.called === 'Lucius' ? '' : `${saved.called} · `}${saved.telling ? `${tellingName(saved.telling)} · ` : ''}${saved.chapter} · ${saved.place}` : record ? `Best time: ${clock(record)}` : 'Yesterday there was a city here. Today I’m the only one who remembers it.';
     this.#show({
       kind: 'title',
       label: 'Lucius — Echoes of Time',
@@ -191,7 +197,8 @@ export class Screens {
         option('Controls', () => this.#commands(again(play.length))),
         option('Settings', () => this.#options(again(play.length + 1))),
       ],
-      wheel: { pitch: 62, at: 0.66, selected },
+      // Com duas histórias guardadas há mais uma opção: apertam-se, para não subirem para cima do nome do jogo.
+      wheel: { pitch: second.length ? Math.min(62, innerHeight * 0.128) : 62, at: second.length ? 0.7 : 0.66, selected },
       around: [
         el('header', 'brand', logo(), el('p', 'subtitle', 'Echoes of Time')),
         el('p', 'epigraph', epigraph),
@@ -262,9 +269,10 @@ export class Screens {
   }
 
   /** Uma noite que chegou ao fim, e o que lá estava para trazer. Fica-se com uma peça só. */
-  award(items: readonly Item[], closing: Closing | null, { hours, rewinds, worn }: { hours: Hours; rewinds: number; worn: Partial<Record<Slot, Item>> }, take: (item: Item) => void): void {
+  award(items: readonly Item[], closing: Closing | null, { hours, rewinds, worn, page, stamps }: { hours: Hours; rewinds: number; worn: Partial<Record<Slot, Item>>; page: SignedPage | null; stamps: readonly Stamp[] | null }, take: (item: Item | null) => void): void {
     const figure = (name: string, value: string, note = '') => el('div', '', el('dt', '', name), el('dd', '', value), note && el('small', '', note));
-    const summary = closing && el(
+    // Uma página do calendário só paga uma vez: depois disso, joga-se pelos carimbos.
+    const summary = closing && items.length > 0 && el(
       'dl', 'results',
       figure('Nights closed', String(closing.nights), closing.opened ? `You opened ${closing.opened}` : 'You opened none'),
       figure('Still open', nightsLeft(hours, rewinds).toLocaleString('en-US')),
@@ -272,12 +280,18 @@ export class Screens {
       figure('Time Dust', `+${closing.dust}`),
     );
     const line = closing?.deeper ? `Depth ${closing.deeper} is open.` : '';
-    this.#end('parting award', closing ? 'The Bell Rang' : 'Pick One', line, summary ? [summary] : [], items.map((item) => {
+    const marks = page && closing && stampRow(page.stamps, pagePar(closing.hour), stamps ?? []);
+    const above = closing ? `${hourName(closing.hour)} · Depth ${closing.hour.depth}` : 'From your last night';
+    if (items.length === 0) {
+      const time = `${clock(closing!.hour.time)}. ${page && page.time < closing!.hour.time ? `Your best is ${clock(page.time)}.` : 'That’s your best.'}`;
+      return this.#end('parting award', 'The Bell Rang', time, marks ? [marks] : [], [option('Go Home', () => take(null))], above);
+    }
+    this.#end('parting award', closing ? 'The Bell Rang' : 'Pick One', line, [...(marks ? [marks] : []), ...(summary ? [summary] : [])], items.map((item) => {
       const stop = this.#way(nameOf(item), '', itemLines(item, worn[item.slot]), () => take(item));
       stop.node.classList.add(RARITIES[item.rarity]!.name.toLowerCase());
       stop.node.prepend(plate(item, artOf(item)));
       return stop;
-    }), closing ? `${hourName(closing.hour)} · Depth ${closing.hour.depth}` : 'From your last night');
+    }), above);
   }
 
   /** Caiu numa noite por acabar: ainda lá está, mas com menos para trazer. */

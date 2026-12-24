@@ -135,3 +135,34 @@ export class Rehearsal {
     };
   }
 }
+
+/** Onde fica Lucius enquanto se olha para outra pessoa: fora da janela. */
+const AWAY: Mark = [0, -13];
+/** Virado para quem vê, e quanto roda para cada lado. */
+const TOWARDS = Math.PI / 4;
+const SWAY = 0.75;
+
+/** Alguém que Lucius já conheceu, parado no mesmo adro, a virar-se devagar. Não vê ninguém nem bate em ninguém. */
+export class Exhibit {
+  readonly world: World;
+  readonly done = false;
+  #time = 0;
+
+  constructor(hero: Hero, type: string) {
+    const zone: ZoneConfig = { ...ZONE, playerStart: mark(...AWAY), scenery: { ...ZONE.scenery, lamps: [] }, enemies: [{ type, group: 1, at: vec(), patrol: [] }] };
+    const config = configFor(zone, hero);
+    const foe = bestiary[type]!;
+    this.world = new World({ ...config, enemies: { ...config.enemies, [type]: { ...foe, attacks: [], aggroRange: 0, chaseSpeed: PLANTED, patrolSpeed: PLANTED } as EnemyConfig } });
+  }
+
+  get light(): number {
+    return clamp(this.#time / 0.3, 0, 1);
+  }
+
+  step(): void {
+    const [foe] = this.world.enemies;
+    this.world.step(STEP, { moveTo: null, steering: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, heading: null, attack: false, skill: null, aim: vec() });
+    if (foe) foe.facing = TOWARDS + Math.sin(this.#time * 0.55) * SWAY;
+    this.#time += STEP;
+  }
+}

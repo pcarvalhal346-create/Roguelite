@@ -1,0 +1,10 @@
+{
+  "name": "The Calendar",
+  "blurb": "Maren bought one. First new calendar in town. Somebody has to sign the pages.",
+  "text": "It’s the same night for anybody who opens it today. Sign the page once for the prize. After that, it’s for the stamps.",
+  "days": [1, 2, 3, 4, 5, 6, 8],
+  "week": { "depth": 10, "twists": 1 },
+  "keep": 120,
+  "pars": { "wander": 420, "hunt": 330, "bells": 390, "stand": 240, "descent": 600 },
+  "stamps": [["done", "Finished"], ["clean", "Never fell"], ["quick", "Under {time}"]]
+}

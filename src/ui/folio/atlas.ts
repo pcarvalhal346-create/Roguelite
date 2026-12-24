@@ -2,12 +2,16 @@ import { birdText, chapters, detours, evenfall, MAX_PARADOXES, paradoxes, type P
 import { bestiary } from '../../config/index.ts';
 import { legendsFor } from '../../hero/items.ts';
 import { BOARD, isDone } from '../../campaign/notes.ts';
+import { CALENDAR, pagesOn } from '../../campaign/calendar.ts';
+import { TELLING } from '../../campaign/telling.ts';
 import { chaptersDone, isOpen, isOver, type Progress } from '../../progress.ts';
 import { el } from '../dom.ts';
 import { engrave, rosette, ticks } from '../engraving.ts';
 import { ROMAN } from './art.ts';
 import { BOARD_PLACE, BoardPage } from './board.ts';
+import { CALENDAR_PLACE, CalendarPage } from './calendar.ts';
 import { HoursPage } from './hours.ts';
+import { TELLING_PLACE, TellingPage } from './telling.ts';
 import { deed, type Desk, type Tab } from './shared.ts';
 
 const KINDS: Record<Place['kind'], string> = { story: 'The road', dungeon: 'Dungeon', wild: 'Off the road', lair: 'Off the road', promise: 'A promise', haven: 'Home', hour: 'After the end' };
@@ -19,6 +23,7 @@ const SIGNS: Record<string, string> = {
   boss: '<path d="M4 8l4 4 4-8 4 8 4-4-2 11H6Z"/>',
   detour: '<path d="M12 2 14.500 9.500 22 12 14.500 14.500 12 22 9.500 14.500 2 12 9.500 9.500Z"/>',
   home: '<path d="M12 3 21 11h-2.500v9h-5v-6h-3v6h-5v-9H3Z"/>',
+  book: '<path d="M3 5c3-1.500 6-1.500 8.300.500V20C9 18.300 6 18.300 3 19.500Zm18 0c-3-1.500-6-1.500-8.300.500V20c2.300-1.700 5.300-1.700 8.300-.500Z"/>',
   bird: '<path d="M2 5 13 9 21 4 17 13 22 16 12 17 7 22 8 14Z"/>',
 };
 const sign = (name: string, className = ''): SVGSVGElement => engrave('0 0 24 24', `sign ${className}`.trim(), SIGNS[name]!);
@@ -27,7 +32,7 @@ const signOf = (place: Place): string => (place.kind === 'haven' ? 'home' : plac
 const BIRDS = 'birds';
 /** A hora do mostrador onde ficam as noites por acabar: a seguir à última da história. */
 const NINTH = chapters.length;
-const TENTH = NINTH + 1;
+const [TENTH, ELEVENTH] = [NINTH + 1, NINTH + 2];
 
 /** O mapa: um relógio com os capítulos nas horas, e o que há em cada um. A noite parou às oito. */
 export class Atlas implements Tab {
@@ -40,15 +45,18 @@ export class Atlas implements Tab {
   #desk!: Desk;
   readonly #hours = new HoursPage();
   readonly #board = new BoardPage();
+  readonly #calendar = new CalendarPage();
+  readonly #telling = new TellingPage();
 
   render(desk: Desk): void {
     this.#desk = desk;
     const { progress } = desk;
     // Ao chegar a um sítio novo, o mapa abre no que vem a seguir.
-    const key = `${progress.place} ${progress.story}`;
+    const key = `${progress.place} ${progress.story} ${progress.telling}`;
     if (key !== this.#at) {
       this.#at = key;
       this.#board.forget();
+      this.#telling.forget();
       // Depois do fim, o mapa abre nas noites que faltam.
       if (isOver(progress) && progress.hours.told && (progress.place === evenfall.id || progress.place === unwritten.id)) [this.#chapter, this.#chosen] = progress.board.notes.some(isDone) ? [TENTH, BOARD_PLACE] : [NINTH, unwritten.id];
       else this.#choose(progress.place === evenfall.id ? (story[progress.story] ?? evenfall) : placeOf(progress.place)!);
@@ -56,8 +64,15 @@ export class Atlas implements Tab {
     const set = (change: () => void) => this.#set(change);
     const pages = this.#chosen === unwritten.id
       ? [this.#hours.list(progress, set), this.#hours.detail(progress, desk)]
-      : this.#chosen === BOARD_PLACE ? [this.#board.list(progress, set), this.#board.detail(progress, desk, set)] : [this.#list(progress), this.#detail(progress)];
+      : this.#chosen === BOARD_PLACE ? [this.#board.list(progress, set), this.#board.detail(progress, desk, set)]
+        : this.#chosen === CALENDAR_PLACE ? [this.#calendar.list(progress, set), this.#calendar.detail(progress, desk)]
+          : this.#chosen === TELLING_PLACE ? [this.#telling.list(progress, this.#spots(progress)), this.#telling.detail(progress, desk, set)] : [this.#list(progress), this.#detail(progress)];
     this.root.replaceChildren(this.#dial(progress), ...pages);
+  }
+
+  /** Abre na página de contar outra vez: é o que Tick pede. */
+  tell(): void {
+    this.#set(() => ([this.#chapter, this.#chosen] = [0, TELLING_PLACE]));
   }
 
   #choose(place: Place): void {
@@ -101,18 +116,19 @@ export class Atlas implements Tab {
       return button;
     });
     // Só depois de Maren lhe falar delas.
+    const later = (hour: number, id: string, name: string, key: string, calls = false) => {
+      const button = el('button', `hour ninth ${this.#chosen === id ? 'chosen' : ''} ${calls ? 'calls' : ''}`.trim(), ROMAN[hour - 1]!);
+      button.type = 'button';
+      button.dataset.key = `hour-${key}`;
+      button.setAttribute('aria-label', name);
+      button.style.setProperty('--hour', String(hour));
+      button.addEventListener('click', () => this.#set(() => ([this.#chapter, this.#chosen] = [hour, id])));
+      hours.push(button);
+    };
     if (isOver(progress) && progress.hours.told) {
-      const later = (hour: number, id: string, name: string, key: string, calls = false) => {
-        const button = el('button', `hour ninth ${this.#chosen === id ? 'chosen' : ''} ${calls ? 'calls' : ''}`.trim(), ROMAN[hour - 1]!);
-        button.type = 'button';
-        button.dataset.key = `hour-${key}`;
-        button.setAttribute('aria-label', name);
-        button.style.setProperty('--hour', String(hour));
-        button.addEventListener('click', () => this.#set(() => ([this.#chapter, this.#chosen] = [hour, id])));
-        hours.push(button);
-      };
       later(NINTH, unwritten.id, unwritten.name, 'ninth');
       later(TENTH, BOARD_PLACE, BOARD.name, 'tenth', progress.board.notes.some(isDone));
+      later(ELEVENTH, CALENDAR_PLACE, CALENDAR.name, 'eleventh', !progress.calendar.pages[pagesOn(new Date())[0]]);
     }
     const home = el('button', `home ${this.#chosen === evenfall.id ? 'chosen' : ''}`.trim(), sign('home'), el('span', '', 'Evenfall'));
     home.type = 'button';
@@ -122,8 +138,8 @@ export class Atlas implements Tab {
     return el('div', 'clock', face, ...hours, home);
   }
 
-  #list(progress: Progress): HTMLElement {
-    const { name, title, blurb } = chapters[this.#chapter]!;
+  /** Os sítios deste capítulo onde já se pode ir. */
+  #spots(progress: Progress): HTMLElement {
     const road = story.filter(({ chapter }) => chapter === this.#chapter);
     const open = road.filter((place) => isOpen(place, progress));
     const off = detours.filter((place) => place.chapter === this.#chapter && isOpen(place, progress));
@@ -142,18 +158,25 @@ export class Atlas implements Tab {
       const done = place.kind === 'story' ? place.opens < progress.story : (progress.cleared[place.id] ?? 0) >= place.floors;
       return row(place.id, sign(signOf(place)), place.name, place.id === progress.place ? 'here' : `Lv ${place.level}`, done ? 'done' : 'new');
     };
-    const ahead = road.length - open.length;
     const found = birds.filter((id) => progress.birds.includes(id)).length;
+    return el(
+      'div', 'places',
+      ...off.map(spot),
+      // O mais recente primeiro: é quase sempre o que se procura.
+      ...[...open].reverse().map(spot),
+      ...(birds.length ? [row(BIRDS, sign('bird'), 'Paper birds', `${found} of ${birds.length}`, found === birds.length ? 'done' : 'new')] : []),
+      // Contar tudo outra vez começa onde tudo começou.
+      ...(this.#chapter === 0 && ((isOver(progress) && progress.hours.told) || progress.telling) ? [row(TELLING_PLACE, sign('book'), TELLING.name, progress.telling ? 'now' : '', 'new')] : []),
+    );
+  }
+
+  #list(progress: Progress): HTMLElement {
+    const { name, title, blurb } = chapters[this.#chapter]!;
+    const ahead = story.filter((place) => place.chapter === this.#chapter && !isOpen(place, progress)).length;
     return el(
       'div', 'chapter-page',
       el('p', 'kind', this.#chapter ? name : ''), el('h3', '', title), el('p', 'flavor', blurb),
-      el(
-        'div', 'places',
-        ...off.map(spot),
-        // O mais recente primeiro: é quase sempre o que se procura.
-        ...[...open].reverse().map(spot),
-        ...(birds.length ? [row(BIRDS, sign('bird'), 'Paper birds', `${found} of ${birds.length}`, found === birds.length ? 'done' : 'new')] : []),
-      ),
+      this.#spots(progress),
       ...(ahead > 0 ? [el('p', 'why', `${ahead} more ${ahead === 1 ? 'place' : 'places'} down the road.`)] : []),
     );
   }

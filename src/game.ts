@@ -1,6 +1,9 @@
 import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
-import { ALL_BIRDS, birdText, chapters, evenfall, handAt, oathOf, type Place, placeOf, residents, story, twisted, unwritten, visit } from './campaign/atlas.ts';
+import { ALL_BIRDS, birdText, chapters, evenfall, handAt, oathOf, type Place, placeOf, residents, story, twisted, unwritten } from './campaign/atlas.ts';
+import { sign, type Stamp } from './campaign/calendar.ts';
+import { asideOf, saidOf, TELLING, tellingRules } from './campaign/telling.ts';
+import { calledBy, dyeOf, earned, type Honor } from './honors.ts';
 import { type Closing, closeHour, dropHour, floorsOf, type Hour, hourRules, doorHour, hourZone, lentAt } from './campaign/hours.ts';
 import { baseLucius, configFor, type ErrandConfig, gameConfig, type SkillId, TRIALS, type Whisper } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
@@ -17,12 +20,12 @@ import type { Enemy } from './entities/enemy.ts';
 import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
 import { RehearsalView, type Showing } from './rendering/rehearsal-view.ts';
-import { bestTime, chaptersDone, complete, isOpen, isOver, loadProgress, newProgress, nextPlace, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
+import { bestTime, chaptersDone, complete, isOpen, isOver, loadAll, loadOther, newProgress, newTelling, nextPlace, noStats, type Progress, saveProgress, setBestTime, siteOf, spentHere, sumStats } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
 import { ColdVoice } from './story/cold-voice.ts';
 import { STORY } from './story/index.ts';
 import { recounted, type Script, staged } from './story/script.ts';
-import { looseAt, type Note, pin, tally, trackOf, watchBoard } from './campaign/notes.ts';
+import { type Note, pin, tally, trackOf, watchBoard } from './campaign/notes.ts';
 import { noteLegend, writeMemoir } from './memoir.ts';
 import { GIFTS } from './combat/gifts.ts';
 import { conversation, type Direction } from './story/talk.ts';
@@ -53,7 +56,7 @@ const DEFEAT_DELAY = 1.1;
 const ASIDE = 6.5;
 const VICTORY_DELAY = 0.35;
 /** Teclas do caderno. */
-const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyK: 'arts', KeyO: 'workshop', KeyN: 'atlas', KeyB: 'town' };
+const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyK: 'arts', KeyO: 'workshop', KeyN: 'atlas', KeyB: 'town', KeyJ: 'journal' };
 
 /** Junta simulação, desenho, controlos e interface, e decide em que modo o jogo está. */
 export class Game {
@@ -99,6 +102,8 @@ export class Game {
   /** Um guardião ensinou-lhe qualquer coisa: diz-se um pouco depois de chegar ao sítio seguinte. */
   #lesson = false;
   #taughtIn = 0;
+  /** Feitos acabados de fazer, à espera de sossego. */
+  #honors: Honor[] = [];
 
   constructor(host: HTMLElement, overrides: Partial<SettingsData> = {}) {
     this.#host = host;
@@ -123,7 +128,10 @@ export class Game {
     this.#talk.errandOf = (who) => {
       const { stage, place } = standingOf(this.#progress, who);
       const label = { new: 'Hear Them Out', road: `Set Out: ${place?.name}`, found: 'Show What You Found', waiting: '', over: '' }[stage];
-      return label ? { label, calls: calls(this.#progress, who) } : null;
+      if (label) return { label, calls: calls(this.#progress, who) };
+      // Depois do fim, Tick quer ouvir tudo outra vez.
+      const { hours, telling, told } = this.#progress;
+      return who === 'tick' && isOver(this.#progress) && hours.told ? { label: TELLING.name, calls: telling + told === 0 } : null;
     };
     this.#talk.onErrand = (who) => this.#attend(who);
     this.#talk.isWhole = (who) => stageOf(this.#progress.hero, who) >= STAGES;
@@ -158,6 +166,23 @@ export class Game {
     this.#folio.onPrize = () => {
       this.#folio.close();
       this.#award(null);
+    };
+    this.#folio.onTell = () => {
+      this.#folio.close();
+      this.#save();
+      // Primeiro pede-se-lha; e só depois ele a começa.
+      this.#converse('tick', TELLING.opening, { kind: 'ask' }, () => {
+        this.#told.clear();
+        this.play(newTelling(this.#sofar));
+      });
+    };
+    this.#folio.onSwitch = () => {
+      const other = loadOther(this.#progress);
+      if (!other) return;
+      this.#folio.close();
+      this.#save();
+      this.#told.clear();
+      this.play(other);
     };
     this.#cinema.onSkip = () => this.#endStory(true);
     this.view.onSound = (name) => this.#sound.cue(name as EffectName);
@@ -228,14 +253,22 @@ export class Game {
   /** Guarda o que se ganhou, e a última sala que ficou em paz. */
   #save(): void {
     this.#progress.trail = this.world.trail;
-    saveProgress(this.#sofar);
+    // Os feitos contam com o que se gastou neste sítio, mas apontam-se no que fica.
+    const now = this.#sofar;
+    this.#honors.push(...earned(now));
+    saveProgress(now);
+  }
+
+  #dress(): void {
+    const dye = dyeOf(this.#progress);
+    this.view.dress({ ...this.hero.worn, ...(dye ? { dye } : {}) });
   }
 
   /** Lucius mudou de nível, de equipamento ou de grelha a meio da partida. */
   #retune(): void {
     this.world.player.retune(outfitOf(this.hero, baseLucius));
     this.world.player.arm(this.hero.arts.slots);
-    this.view.dress(this.hero.worn);
+    this.#dress();
     this.#hud.showHero(this.hero);
   }
 
@@ -290,17 +323,19 @@ export class Game {
     const recalled = above ? 0 : this.#progress.recalled;
     const place = this.#place;
     const hour = this.#hour;
-    const { zone, legend } = hour ? { zone: hourZone(hour, floor), legend: undefined } : visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null, hero.guests, looseAt(this.#progress.board, place.id, this.#progress.hours.depth));
+    const { telling } = this.#progress;
+    const { zone, legend } = hour ? { zone: hourZone(hour, floor), legend: undefined } : siteOf(this.#progress, place, above !== null);
     const trial = TRIALS[this.#settings.data.difficulty];
+    const again = tellingRules(place, telling);
     const { rules, luck } = hour ? hourRules(hour) : twisted(run?.paradoxes ?? []);
-    this.#spoils = { luck: luck + trial.luck, ...(legend ? { legend } : {}), ...(hour ? { deep: true, crack: crackChance(hour.depth) } : {}) };
-    const hand = handAt(this.#progress.story);
+    this.#spoils = { luck: luck + trial.luck + again.luck, ...(legend ? { legend } : {}), ...(hour ? { deep: true, crack: crackChance(hour.depth) } : again.crack ? { deep: true, crack: again.crack } : {}) };
+    const hand = handAt(this.#progress.story, telling);
     // O que se juntou num sítio leva-se para o seguinte; quem cai começa de mão vazia.
     const charge = this.world.phase === 'lost' ? 0 : this.world.player.cold.charge;
-    this.world = new World({ ...configFor(peopled(rebuilt(zone, hero.works), hero), hero), rules: { ...rules, gifts: (rules.gifts ?? 0) + trial.gifts }, found: birds, ...(hand ? { hand } : {}) }, recalled, trail);
+    this.world = new World({ ...configFor(peopled(rebuilt(zone, hero.works), hero), hero), rules: { ...again.rules, ...rules, gifts: (again.rules.gifts ?? 0) + (rules.gifts ?? 0) + trial.gifts }, found: birds, ...(hand ? { hand } : {}) }, recalled, trail);
     this.world.trial = trial;
     // A primeira vez já vem cheia: acabou de a aceitar.
-    const fresh = hand === 'cold' && !handAt(this.#progress.story - 1);
+    const fresh = hand === 'cold' && handAt(this.#progress.story - 1, telling) !== 'cold';
     if (hand) this.world.player.cold.charge = fresh ? 1 : charge;
     this.view.warm = hand === 'warm';
     this.view.attach(this.world);
@@ -309,11 +344,16 @@ export class Game {
     this.#soon = null;
     this.#veil();
     this.#screens.close();
-    const { story, name, objective, chapter } = this.world.zone;
+    // No primeiro sítio de cada capítulo, Tick diz o que muda desta vez.
+    const reached = this.#progress.story;
+    const aside = again.luck && !trail && !above && story[reached] === place && story[reached - 1]?.chapter !== place.chapter ? asideOf(telling, place.chapter) : null;
+    const { story: scenes, name, objective, chapter } = this.world.zone;
     // Quem recomeça a meio já viu a chegada.
-    this.#tell(recalled || trail || cleared[place.id] ? undefined : story.start, () => {
+    this.#tell(recalled || trail || cleared[place.id] ? undefined : scenes.start, () => {
       if (place === evenfall && isOver(this.#progress) && !this.#progress.hours.told) return this.#wake();
+      if (place === evenfall && isOver(this.#progress) && telling > this.#progress.told) return this.#retell();
       if (!quietly) this.#hud.announce(name, objective, chapter);
+      if (aside) this.#hud.whisper({ text: `Tick: ${saidOf(aside)}` });
     });
   }
 
@@ -386,20 +426,28 @@ export class Game {
         this.#goTo(unwritten, floor + 1);
       });
     }
-    const closing = closeHour(hours, this.hero);
+    const { calendar } = this.#progress;
+    const signed = hour.page !== undefined && calendar.pages[hour.page] !== undefined;
+    const closing = closeHour(hours, this.hero, signed);
+    const stamps = hour.page ? sign(calendar, closing.hour) : null;
     this.#grown += closing.levels;
     this.#older += closing.years;
-    const noted = tally(this.#progress.board, 'nights');
+    const noted = signed ? [] : tally(this.#progress.board, 'nights');
     this.#goTo(evenfall);
-    this.#award(closing, () => noted.forEach((note) => this.#noted(note)));
+    this.#award(closing, () => noted.forEach((note) => this.#noted(note)), stamps);
   }
 
   /** O que ficou de uma noite: escolhe-se uma coisa só. Quem fechar o jogo a meio encontra tudo na mesma. */
-  #award(closing: Closing | null, then: () => void = () => {}): void {
+  #award(closing: Closing | null, then: () => void = () => {}, stamps: readonly Stamp[] | null = null): void {
     const { hours, stats } = this.#progress;
     this.#setMode('paused');
-    this.#screens.award(hours.prize, closing, { hours, rewinds: stats.rewinds, worn: this.hero.worn }, (item) => {
+    this.#screens.award(hours.prize, closing, { hours, rewinds: stats.rewinds, worn: this.hero.worn, page: closing?.hour.page ? this.#progress.calendar.pages[closing.hour.page]! : null, stamps }, (item) => {
       hours.prize = [];
+      if (!item) {
+        this.#save();
+        this.#resume();
+        return then();
+      }
       noteLegend(this.#progress.memoir, item);
       // Com a mala cheia fica lá na mesma: isto não se desfaz em pó.
       this.hero.bag.push(item);
@@ -450,6 +498,16 @@ export class Game {
       pin(this.#progress.board);
       this.#save();
       this.#hud.announce(hourly.name, 'Open the Atlas. They’re at the ninth hour.', 'After the end');
+      this.#sound.cue('littleBell');
+    });
+  }
+
+  /** Contou-a até ao fim. Tick tem reparos a fazer. */
+  #retell(): void {
+    this.#converse('tick', TELLING.closing, { kind: 'kept', theme: true }, () => {
+      this.#progress.told = this.#progress.telling;
+      this.#save();
+      this.#hud.announce('The End, Again', 'The nights and the board are right where you left them.', TELLING.name);
       this.#sound.cue('littleBell');
     });
   }
@@ -557,6 +615,7 @@ export class Game {
     const { stage, episode, place } = standingOf(this.#progress, who);
     if (stage === 'found') this.#thank(who);
     if (stage === 'road') this.#goTo(place!);
+    if ((stage === 'over' || stage === 'waiting') && who === 'tick') this.#openFolio('atlas', who);
     if (stage !== 'new') return;
     this.#converse(who, episode!.ask, { kind: 'ask' }, () => {
       listen(this.#progress, who);
@@ -650,13 +709,16 @@ export class Game {
     this.#veil();
     this.#told.clear();
     this.#setMode('title');
-    const saved = loadProgress();
+    const saves = loadAll();
     this.#screens.title({
       start: () => {
         this.#told.clear();
         this.play();
       },
-      saved: saved && { place: placeOf(saved.place)!.name, chapter: chapters[(story[saved.story] ?? story.at(-1)!).chapter]!.name, resume: () => this.play(saved) },
+      saves: saves.map((saved) => ({ place: placeOf(saved.place)!.name, chapter: chapters[(story[saved.story] ?? story.at(-1)!).chapter]!.name, called: calledBy(saved), telling: saved.telling, resume: () => {
+        this.#told.clear();
+        this.play(saved);
+      } })),
       record: bestTime(),
     });
   }
@@ -685,7 +747,7 @@ export class Game {
     this.#screens.handed = this.world.player.cold.known;
     this.#fedAt = 0;
     this.#hud.showHero(this.hero);
-    this.view.dress(this.hero.worn);
+    this.#dress();
     this.#hud.fresh = false;
     if (!this.world.peaceful) this.#travel();
     this.#talk.attach(this.world);
@@ -914,6 +976,14 @@ export class Game {
   /** O aviso de nível novo só aparece com calma. */
   #celebrate(dt: number): void {
     if (this.#mode !== 'playing' || this.world.inCombat) return;
+    if (this.#honors.length > 0) {
+      const [honor, ...others] = this.#honors;
+      this.#honors = [];
+      const { name, text, title, dye } = honor!;
+      this.#hud.announce(others.length ? `${others.length + 1} Things Done` : name, others.length ? 'They’re all in your journal.' : title ? `${text} They can call you ${title}, if you want.` : dye ? `${text} There’s a new color for your cape.` : text, 'For the journal');
+      this.#sound.cue('page');
+      return;
+    }
     if (this.#grown === 0 && this.#older > 0) {
       const { lived } = this.hero.years;
       const first = lived === this.#older;
@@ -977,8 +1047,10 @@ export class Game {
       this.#screens.defeat({ restart: () => this.restart(), ...home, leave: () => (this.#progress.run ? this.#goHome() : this.#leave()) }, lost, this.world.rushLeft === 0);
       return;
     }
-    const { stats, birds } = this.#progress;
-    this.#screens.victory(stats, setBestTime(stats.time), [birds.length, ALL_BIRDS.length], { home: () => this.#goHome(), leave: () => this.#leave() });
+    const { birds, telling } = this.#progress;
+    const stats = spentHere(this.#progress);
+    // Com tudo o que ele já sabe, contá-la depressa não é recorde.
+    this.#screens.victory(stats, !telling && setBestTime(stats.time), [birds.length, ALL_BIRDS.length], { home: () => this.#goHome(), leave: () => this.#leave() });
   }
 
   #render(alpha: number, frameDt: number): void {
