@@ -6,7 +6,7 @@ import { el, replay } from './dom.ts';
 import type { Projector } from './world-labels.ts';
 
 /** Altura a que fica o aviso, por cima de cada coisa. */
-const ABOVE: Record<Reach['kind'], number> = { chest: 1.75, cave: 3.1, climb: 2.6, dial: 2, boon: 2.3, errand: 2.7, tale: 2.9 };
+const ABOVE: Record<Reach['kind'], number> = { chest: 1.75, cave: 3.1, climb: 2.6, dial: 2, boon: 2.3, errand: 2.7, tale: 2.9, clue: 1.6, spring: 2.2 };
 
 /** O que cada ampulheta dá a quem a vira. */
 export const GLASSES: Record<BoonKind, readonly [name: string, gives: string]> = {
@@ -32,6 +32,8 @@ function wording(reach: Reach, world: World): readonly [act: string, what?: stri
     case 'dial': return ['Read the Shadow'];
     case 'boon': return ['Turn the Glass', GLASSES[reach.boon.kind].join(': ')];
     case 'tale': return taleWording(reach.tale);
+    case 'clue': return ['Look Closer', reach.clue[0]];
+    case 'spring': return reach.spring.secret ? ['Wind It', 'Nobody said anything about this one'] : world.zone.errand!.device!;
     case 'errand': return [world.chart.state.deed ? 'It’s Done' : 'Listen', reach.errand.who];
   }
 }

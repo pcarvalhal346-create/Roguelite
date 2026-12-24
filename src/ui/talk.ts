@@ -11,7 +11,7 @@ const ABOVE = 2.35;
 const SIGN = 2.55;
 /** Folga até à borda do ecrã. */
 const EDGE = 10;
-const labelFor = (opens: FolioPage, model: string): string => (opens === 'workshop' ? 'Open the Workshop' : `Rebuild ${workOf(model)!.name.replace(/^The/, 'the')}`);
+const labelFor = (opens: FolioPage, model: string): string => (opens === 'workshop' ? 'Open the Workshop' : opens === 'stall' ? 'See What She’s Got' : `Rebuild ${workOf(model)!.name.replace(/^The/, 'the')}`);
 
 /** O que se pode fazer com esta pessoa, além de a ouvir. */
 export interface Errand {
@@ -45,7 +45,7 @@ export class Talk {
       if (e.repeat || !this.#with || !this.root.closest('.playing')) return;
       const { opens, model } = this.#with;
       if (e.code === 'KeyF' && opens) this.onOpen(opens, model);
-      else if (e.code === 'KeyG' && this.errandOf(model)) this.onErrand(model);
+      else if (e.code === 'KeyG' && this.#errand(this.#with)) this.onErrand(model);
       else return;
       e.preventDefault();
     });
@@ -70,7 +70,7 @@ export class Talk {
 
   update(): void {
     for (const [resident, sign] of this.#signs) {
-      const calling = resident !== this.#with && this.errandOf(resident.model)?.calls === true;
+      const calling = resident !== this.#with && this.#errand(resident)?.calls === true;
       sign.classList.toggle('on', calling);
       if (!calling) continue;
       const { x, y } = this.#projector.worldToScreen(resident.at, SIGN);
@@ -82,6 +82,11 @@ export class Talk {
     const { clientWidth: wide } = this.root.offsetParent ?? document.body;
     const side = Math.min(wide / 2, this.#width / 2 + EDGE);
     this.#place.style.transform = `translate(${Math.max(side, Math.min(wide - side, x)).toFixed(1)}px, ${Math.max(this.#height + EDGE, y).toFixed(1)}px)`;
+  }
+
+  /** Só quem é da rua tem promessas. */
+  #errand({ model, guest }: ResidentConfig): Errand | null {
+    return guest ? null : this.errandOf(model);
   }
 
   #act(key: string, label: string, run: () => void, kind = ''): HTMLButtonElement {
@@ -96,10 +101,10 @@ export class Talk {
     this.#with = resident;
     this.#place.classList.toggle('on', resident !== null);
     if (!resident) return;
-    const { model, name, trade, lines, opens } = resident;
-    const at = this.#heard.get(model) ?? 0;
-    if (fresh) this.#heard.set(model, at + 1);
-    const errand = this.errandOf(model);
+    const { model, name, trade, lines, opens, guest = model } = resident;
+    const at = this.#heard.get(guest) ?? 0;
+    if (fresh) this.#heard.set(guest, at + 1);
+    const errand = this.#errand(resident);
     this.#place.replaceChildren(el(
       'div', 'bubble', el('p', 'who', name, el('small', '', trade)), el('p', 'said', lines[at % lines.length]!),
       ...(errand ? [this.#act('G', errand.label, () => this.onErrand(model), 'errand')] : []),

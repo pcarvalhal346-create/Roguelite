@@ -1,5 +1,6 @@
 import type { Vec2 } from '../core/math.ts';
 import data from '../data/hero.json' with { type: 'json' };
+import favors from '../data/favors.json' with { type: 'json' };
 import happenings from '../data/happenings.json' with { type: 'json' };
 import type { World } from '../world/world.ts';
 import type { Form } from './stats.ts';
@@ -100,11 +101,15 @@ export class Journey {
       else stow(hero, item);
       this.onFind({ at, tier: item.tier, items: gain ? [] : [item], gain: gain ?? {} });
     });
-    // Quem agradece dá sempre uma peça das boas.
-    world.events.on('errandKept', ({ errand: { at } }) => {
+    // Quem agradece dá sempre uma peça das boas. Quem vem para Evenfall traz só a companhia; quem descansa deixa o que tinha de melhor.
+    world.events.on('errandKept', ({ errand: { id }, at, parting, extra }) => {
       this.learn(xpToNext(level) * data.xp.errand);
-      const { items, rarity, dust, materials } = loot.errand;
+      if (id && parting) this.hero.guests[id] = { home: parting === 'home', at: `${world.zone.id}/${world.zone.seed}` };
+      const { dust, materials } = loot.errand;
+      const { items, rarity } = parting === 'gone' ? favors.gone : parting === 'home' && world.zone.errand!.parting ? favors.home : loot.errand;
       this.#find(at, tier, { items, rarity, dust: dust * tier, materials });
+      // E o que ninguém tinha pedido também se agradece.
+      if (extra) this.#find(at, tier, { ...favors.fourth, dust: dust * tier, materials: 0 });
     });
     // Uma parte certa por chegar ao fim: a história também ensina. E nada do que caiu fica para trás.
     world.events.on('zoneCompleted', () => {

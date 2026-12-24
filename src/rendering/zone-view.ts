@@ -32,7 +32,7 @@ const LANES = 4;
 const MOTES_BELOW = 34;
 const SLAB_KINDS = 3;
 /** O que se desenha à parte, por se mexer ou por mudar; ver `landmarks.ts` e, para as casas, `#addHomes`. */
-const APART = new Set(['home', 'mouth', 'sundial', 'hourglass', 'cursed', 'fire']);
+const APART = new Set(['home', 'mouth', 'sundial', 'hourglass', 'cursed', 'fire', 'spring']);
 /** Até onde chegam os anéis de laje de um adro, para lá do mostrador. */
 const COURT_EDGE = 5.6;
 

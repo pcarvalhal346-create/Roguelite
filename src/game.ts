@@ -1,7 +1,7 @@
 import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
 import { ALL_BIRDS, birdText, chapters, evenfall, handAt, oathOf, type Place, placeOf, residents, story, twisted, visit } from './campaign/atlas.ts';
-import { baseLucius, configFor, gameConfig, type SkillId, TRIALS, type Whisper } from './config/index.ts';
+import { baseLucius, configFor, type ErrandConfig, gameConfig, type SkillId, TRIALS, type Whisper } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
@@ -23,9 +23,10 @@ import { writeMemoir } from './memoir.ts';
 import { GIFTS } from './combat/gifts.ts';
 import { conversation, type Direction } from './story/talk.ts';
 import { raising, wholeAgain } from './story/works.ts';
-import { buy, waresOf } from './hero/stall.ts';
+import { buy, type Ware, waresOf } from './hero/stall.ts';
 import { stageOf, STAGES, whole, workOf } from './hero/works.ts';
-import { rebuilt } from './campaign/evenfall.ts';
+import { peopled, rebuilt } from './campaign/evenfall.ts';
+import { nellIsHome } from './hero/guests.ts';
 import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
@@ -105,7 +106,7 @@ export class Game {
     this.#talk = new Talk(projector);
     this.#prompt = new Prompt(projector);
     this.#prompt.onUse = () => this.#controls.open();
-    this.#talk.onOpen = (page, who) => this.#openFolio(page, who);
+    this.#talk.onOpen = (page, who) => (page === 'stall' ? this.#homeStall() : this.#openFolio(page, who));
     this.#talk.errandOf = (who) => {
       const { stage, place } = standingOf(this.#progress, who);
       const label = { new: 'Hear Them Out', road: `Set Out: ${place?.name}`, found: 'Show What You Found', waiting: '', over: '' }[stage];
@@ -239,14 +240,14 @@ export class Game {
     // Numa gruta não há memórias: as que se contam são as de cima.
     const recalled = above ? 0 : this.#progress.recalled;
     const place = this.#place;
-    const { zone, legend } = visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null);
+    const { zone, legend } = visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null, hero.guests);
     const trial = TRIALS[this.#settings.data.difficulty];
     const { rules, luck } = twisted(run?.paradoxes ?? []);
     this.#spoils = { luck: luck + trial.luck, ...(legend ? { legend } : {}) };
     const hand = handAt(this.#progress.story);
     // O que se juntou num sítio leva-se para o seguinte; quem cai começa de mão vazia.
     const charge = this.world.phase === 'lost' ? 0 : this.world.player.cold.charge;
-    this.world = new World({ ...configFor(rebuilt(zone, hero.works), hero), rules: { ...rules, gifts: (rules.gifts ?? 0) + trial.gifts }, found: birds, ...(hand ? { hand } : {}) }, recalled, trail);
+    this.world = new World({ ...configFor(peopled(rebuilt(zone, hero.works), hero), hero), rules: { ...rules, gifts: (rules.gifts ?? 0) + trial.gifts }, found: birds, ...(hand ? { hand } : {}) }, recalled, trail);
     this.world.trial = trial;
     // A primeira vez já vem cheia: acabou de a aceitar.
     const fresh = hand === 'cold' && !handAt(this.#progress.story - 1);
@@ -650,8 +651,63 @@ export class Game {
     events.on('boonTaken', () => this.#sound.cue('perfect'));
     events.on('boonEnded', () => this.#sound.cue('tock'));
     events.on('errandAsked', ({ errand: { who, ask } }) => this.#hud.talk(who, ask));
-    events.on('errandDone', () => this.#sound.cue('littleBell'));
-    events.on('errandKept', ({ errand: { who, thanks } }) => this.#hud.talk(who, thanks));
+    events.on('errandDone', ({ errand: { kind, who, track } }) => {
+      this.#sound.cue(kind === 'wind' ? 'chimeCall' : 'littleBell');
+      if (kind === 'wind') this.#hud.announce('All at Once', `Go back to ${who.replace(/^(The|An?) /, (article) => article.toLowerCase())}.`, track);
+    });
+    events.on('clueRead', ({ clue: [name, text], index }) => {
+      this.#sound.cue('page');
+      this.#hud.paper(text, index + 1, zone.errand!.stops!.length, name);
+      this.#save();
+    });
+    events.on('springWound', ({ spring: { secret } }) => {
+      this.#sound.cue(secret ? 'relic' : 'gatherNode');
+      if (secret) this.#hud.whisper({ text: 'A fourth one. Nobody said anything about a fourth.' });
+    });
+    events.on('springStopped', () => {
+      this.#sound.cue('tock');
+      this.#hud.whisper({ text: 'One of them ran down. All three, before the first one stops.' });
+    });
+    events.on('partingReached', ({ errand }) => this.#part(errand));
+    events.on('errandKept', ({ errand: { who, thanks, fourth, parting, model }, parting: chosen, extra }) => {
+      this.#hud.talk(who, [...(parting ? [] : thanks), ...(extra && !parting ? fourth! : []), ...(parting ? [chosen === 'home' ? parting.home : parting.gone] : [])]);
+      if (chosen === 'home' && parting) this.#hud.announce('Evenfall', `${parting.name} is on the way home.`, parting.trade);
+      if (chosen === 'home' && !parting && model === 'quarter') this.#hud.announce('Evenfall', 'Somebody’s fifteen minutes late for supper.', 'Nell Quarter is home');
+      this.#retune();
+    });
+  }
+
+  /** Alguém já tem o que pedia. Ouve-se o que tem a dizer, e decide-se com calma. */
+  #part({ who, thanks, fourth, parting }: ErrandConfig): void {
+    const { errands, chart: { state } } = this.world;
+    this.#setMode('paused');
+    const decide = (then: () => void) => () => {
+      this.#screens.close();
+      this.#setMode('playing');
+      then();
+    };
+    this.#screens.parting({ who, said: [...thanks, ...(state.fourth ? fourth! : [])], trade: parting!.trade, mods: parting!.mods }, { home: decide(() => errands.settle('home')), gone: decide(() => errands.settle('gone')), later: decide(() => {}) });
+  }
+
+  /** Nell em casa vende o mesmo que na estrada, e muda o que tem de cada vez que Lucius acaba alguma coisa. */
+  #homeStall(): void {
+    const { hero, cleared } = this.#progress;
+    const seed = 1 + Object.values(cleared).reduce((sum, n) => sum + n, 0);
+    if (hero.stall.seed !== seed) hero.stall = { seed, sold: [] };
+    const { name, homecoming } = happenings.caravan;
+    this.#sell(name, homecoming.lines.at(-1)!, waresOf({ seed: seed * 7919, level: hero.level }), hero.stall.sold);
+  }
+
+  #sell(who: string, line: string, wares: Ware[], sold: number[]): void {
+    this.#openFolio('stall', undefined, {
+      who, line, wares, sold,
+      buy: (index) => {
+        const item = buy(this.hero, wares[index]!);
+        if (!item) return;
+        sold.push(index);
+        this.world.mark();
+      },
+    });
   }
 
   /** O que está a acontecer no mapa: anuncia-se quando começa, e diz-se como acabou. */
@@ -676,25 +732,13 @@ export class Game {
       }
       if (worth < 0) this.#hud.whisper({ text: 'Gone, and the minutes with it.' });
     });
-    events.on('traded', () => {
-      const { state } = this.world.chart;
-      const wares = waresOf(this.world.zone);
-      this.#openFolio('stall', undefined, {
-        who: caravan.name, line: this.#nell().at(-1)!, wares, sold: state.sold,
-        buy: (index) => {
-          const item = buy(this.hero, wares[index]!);
-          if (!item) return;
-          state.sold.push(index);
-          this.world.mark();
-        },
-      });
-    });
+    events.on('traded', () => this.#sell(caravan.name, this.#nell().at(-1)!, waresOf(this.world.zone), this.world.chart.state.sold));
   }
 
   /** De cada vez que se encontram, Nell lembra-se de mais um bocado. */
   #nell(): readonly string[] {
-    const { meetings, after } = happenings.caravan;
-    return meetings[(this.#progress.memoir.tales.caravan ?? 1) - 1] ?? after;
+    const { meetings, after, homebound } = happenings.caravan;
+    return nellIsHome(this.hero) ? homebound : meetings[(this.#progress.memoir.tales.caravan ?? 1) - 1] ?? after;
   }
 
   /** O aviso de nível novo só aparece com calma. */

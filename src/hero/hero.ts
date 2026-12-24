@@ -1,4 +1,5 @@
 import data from '../data/hero.json' with { type: 'json' };
+import { companyOf, type Guest } from './guests.ts';
 import { workOf } from './works.ts';
 import oaths from '../data/promises.json' with { type: 'json' };
 import {
@@ -27,6 +28,10 @@ export interface Hero {
   heirlooms: string[];
   /** Até onde se reconstruiu cada casa de Evenfall; ver `works.ts`. */
   works: Record<string, number>;
+  /** O que se decidiu por quem se encontrou nos mapas, pelo nome; ver `guests.ts`. */
+  guests: Record<string, Guest>;
+  /** O que já se comprou a Nell em Evenfall, desde que ela mudou o que tem à venda. */
+  stall: { seed: number; sold: number[] };
   /** O que for pior do que o que traz vestido, e de raridade abaixo desta, desfaz-se ao apanhar. */
   sift: number;
 }
@@ -36,7 +41,7 @@ export const MAX_LEVEL = data.maxLevel;
 export const BAG_SIZE = 40;
 
 export function newHero(): Hero {
-  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, sift: 1 };
+  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, guests: {}, stall: { seed: 0, sold: [] }, sift: 1 };
   hero.worn.weapon = { id: hero.nextId++, slot: 'weapon', kind: data.startingGear as Form, tier: 1, rarity: 0, plus: 0, affixes: [] };
   return hero;
 }
@@ -238,6 +243,7 @@ export function modsFor(hero: Hero): Mods {
   const mods = addMods({}, data.perLevel, hero.level - 1);
   for (const id of hero.weave) addMods(mods, nodeOf(id)?.mods ?? {});
   for (const who of hero.heirlooms) addMods(mods, (oaths as Record<string, { heirloom: { mods: Mods } }>)[who]?.heirloom.mods ?? {});
+  for (const kind of companyOf(hero)) addMods(mods, kind);
   for (const [who, stage] of Object.entries(hero.works)) addMods(mods, workOf(who)?.mods ?? {}, stage);
   for (const item of Object.values(hero.worn)) {
     const { own, extra } = modsOf(item);

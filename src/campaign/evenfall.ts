@@ -1,6 +1,10 @@
 import type { Capsule, HomeConfig, ObstacleConfig, ResidentConfig, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, fromAngle, scale, type Vec2, vec } from '../core/math.ts';
 import data from '../data/evenfall.json' with { type: 'json' };
+import favors from '../data/favors.json' with { type: 'json' };
+import happenings from '../data/happenings.json' with { type: 'json' };
+import { arrived, nellIsHome, settledAs } from '../hero/guests.ts';
+import type { Hero } from '../hero/hero.ts';
 
 /** Para cima no ecrã: a praça abre-se para quem a vê. */
 const UPWARDS = angleOf(vec(-1, -1));
@@ -22,6 +26,27 @@ const tidy = ({ x, z }: Vec2): Vec2 => vec(Math.round(x * 100) / 100, Math.round
 /** A mesma cidade, com as obras até onde chegaram. */
 export const rebuilt = (zone: ZoneConfig, works: Readonly<Record<string, number>>): ZoneConfig =>
   zone.haven ? { ...zone, haven: { ...zone.haven, homes: zone.haven.homes.map((home) => ({ ...home, stage: works[home.who] ?? 0 })) } } : zone;
+
+/** Onde fica quem veio de fora: na praça, entre os candeeiros e a fonte. Os primeiros lugares são de quem vende e de quem a esperava. */
+const SPOTS = [0.42, -0.42, 1.3, -1.3, 2.05, -2.05, 0.86, -0.86, 1.7, -1.7, 2.6, -2.6];
+const AMONG = 7.1;
+
+/** A cidade com quem Lucius trouxe dos mapas: os últimos que chegaram, que a praça é pequena. */
+export function peopled(zone: ZoneConfig, hero: Pick<Hero, 'guests'>): ZoneConfig {
+  if (!zone.haven) return zone;
+  const come = arrived(hero);
+  const nell = nellIsHome(hero);
+  const { name, model, homecoming } = happenings.caravan;
+  const guests: Omit<ResidentConfig, 'at' | 'facing'>[] = [
+    ...(nell ? [{ model, name, trade: homecoming.trade, lines: homecoming.lines, opens: 'stall' as const, guest: 'nell' }] : []),
+    ...come.map((one) => ({ model: one.model, guest: one.id, ...settledAs(one) })).map(({ model, guest, name, trade, lines }) => ({ model, guest, name, trade, lines: [...lines] })).reverse().sort((a, b) => Number(b.guest === 'supper') - Number(a.guest === 'supper')).slice(0, favors.guests),
+  ];
+  const residents = guests.map((guest, i): ResidentConfig => {
+    const angle = UPWARDS + SPOTS[i]!;
+    return { ...guest, at: tidy(scale(fromAngle(angle), AMONG)), facing: Math.round(((angle + Math.PI) * 180) / Math.PI) };
+  });
+  return { ...zone, haven: { ...zone.haven, residents: [...zone.haven.residents, ...residents] } };
+}
 
 /** Evenfall, com o que já voltou: uma casa e uma pessoa por cada capítulo acabado. */
 export function haven(done: number): ZoneConfig {

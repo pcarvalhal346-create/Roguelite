@@ -17,6 +17,7 @@ import { arrowFrom, Projectile } from '../entities/projectile.ts';
 import { threatAt } from '../hero/hero.ts';
 import { Chart, type ChartState } from './chart.ts';
 import { chestBody, closestOnSegment, Terrain } from './collision.ts';
+import { Errands, type Parting, type Spring } from './errands.ts';
 import { Happenings } from './happenings.ts';
 import { LastSeconds } from './last-seconds.ts';
 import { BROAD, FlowField, GIRTH, NavGrid } from './navigation.ts';
@@ -136,7 +137,14 @@ export interface GameEvents {
   /** Alguém preso no tempo pediu-lhe uma coisa; já está feita; e agradeceu. */
   errandAsked: { errand: ErrandConfig };
   errandDone: { errand: ErrandConfig };
-  errandKept: { errand: ErrandConfig };
+  /** `parting`: o que Lucius decidiu por essa pessoa, se havia o que decidir. `extra`: encontrou o que ninguém lhe pediu. */
+  errandKept: { errand: ErrandConfig; at: Vec2; parting: Parting | null; extra: boolean };
+  /** Alguém espera que se decida o que vai ser dele; ver `Errands.settle`. */
+  partingReached: { errand: ErrandConfig };
+  guideRose: { at: Vec2 };
+  clueRead: { clue: readonly [name: string, text: string]; index: number; last: boolean };
+  springWound: { spring: Spring; count: number };
+  springStopped: { spring: Spring };
   /** Começou uma coisa que não estava no caminho, e acabou. `worth`: que arca merece, ou -1 se não deu em nada. */
   taleBegun: { tale: HappeningConfig };
   taleEnded: { tale: HappeningConfig; at: Vec2; worth: number };
@@ -176,6 +184,8 @@ export type Reach =
   | { kind: 'dial'; at: Vec2; index: number }
   | { kind: 'boon'; at: Vec2; index: number; boon: BoonConfig }
   | { kind: 'errand'; at: Vec2; errand: ErrandConfig }
+  | { kind: 'clue'; at: Vec2; clue: readonly [name: string, text: string] }
+  | { kind: 'spring'; at: Vec2; index: number; spring: Spring }
   | { kind: 'tale'; at: Vec2; index: number; tale: HappeningConfig };
 
 export type WorldPhase = 'playing' | 'lost' | 'won';
@@ -200,7 +210,6 @@ const GATHER_PACE = 1.2;
 const CHEST_REACH = 2.1;
 /** A que distância se chega à boca de uma gruta, a um relógio de sol e a quem pede alguma coisa. */
 const STEP_REACH = 1.9;
-const ERRAND_REACH = 2.6;
 /** O saque no chão: quanto demora a pousar, a que distância se apanha, e a que distância cai. */
 const DROP = { land: 0.55, reach: 1.5, spread: [0.9, 2.2] } as const;
 /** Quanto dura uma ampulheta virada, e o que cada uma vale. */
@@ -259,7 +268,7 @@ export class World {
   readonly #grid: NavGrid;
   /** O mesmo, para quem não cabe em todo o lado. Só se faz se houver alguém assim. */
   #broad: FlowField | null = null;
-  #errands: FlowField | null = null;
+  #detour: FlowField | null = null;
   readonly player: Player;
   /** Memórias ainda por encontrar. */
   readonly memories: MemoryConfig[];
@@ -294,6 +303,7 @@ export class World {
   drops: Drop[];
   readonly chart: Chart;
   readonly happenings: Happenings;
+  readonly errands: Errands;
   /** O que as peças lendárias e os conjuntos fazem. */
   readonly relics = new Relics(this);
   /** A ampulheta que está a correr. */
@@ -363,12 +373,11 @@ export class World {
     this.#omenLeft = config.zone.omen?.every ?? 0;
     this.chart = new Chart(config.zone, trail?.chart);
     this.drops = trail?.drops ?? [];
-    // Quem caiu a proteger alguém volta a oferecer-se.
-    if (config.zone.errand?.kind === 'stand' && this.chart.state.errand === 'asked' && !this.chart.state.deed) this.chart.state.errand = 'new';
     // Num mapa aberto o que se descobriu fica, mesmo sem ter vencido ninguém.
     if (config.zone.wide && !trail) this.#mark();
     this.boss = this.enemies.find((e) => e.config.boss) ?? null;
     this.happenings = new Happenings(this);
+    this.errands = new Errands(this);
   }
 
   get enemiesLeft(): number {
@@ -512,6 +521,7 @@ export class World {
     this.#gather(dt);
     this.#explore(dt);
     this.happenings.step(this.enemyTime(dt));
+    this.errands.step(dt);
     this.#useHand(intent.open);
     this.#stepDrops(dt);
     this.#findBird();
@@ -910,7 +920,6 @@ export class World {
       if (!enemy.optional) this.enemyTotal++;
     }
     if (!this.enemies.some((e) => e.alive && e.group === group) && !this.raise(group)) this.#settle(group);
-    if (enemy.spawn.champion && this.zone.errand?.kind === 'hunt' && group === this.zone.errand.group) this.#fulfil();
     if (this.enemiesLeft > 0 || enemy.optional) return;
     // Com o último guarda vão-se as flechas dele: ninguém morre depois de ganhar.
     this.shatterArrows();
@@ -921,7 +930,7 @@ export class World {
   #settle(group: number): void {
     const at = this.ringing.findIndex((bell) => bell.group === group);
     if (at >= 0) this.events.emit('bellRung', { ambush: this.ringing.splice(at, 1)[0]! });
-    if (this.zone.errand?.kind === 'stand' && group === this.zone.errand.group) this.#fulfil();
+    this.errands.settled(group);
     this.happenings.settle(group);
     this.#leaveBehind(group);
   }
@@ -1008,9 +1017,16 @@ export class World {
 
   /** Para que lado se anda para chegar a um sítio que não é Lucius. */
   toward(goal: Vec2, { pos, girth }: Enemy): Vec2 {
-    this.#errands ??= new FlowField(this.#grid);
-    this.#errands.setGoal(goal);
-    return this.#errands.reaches(pos) ? this.#errands.directionFrom(pos, girth) : normalize(sub(goal, pos));
+    this.#detour ??= new FlowField(this.#grid);
+    this.#detour.setGoal(goal);
+    return this.#detour.reaches(pos) ? this.#detour.directionFrom(pos, girth) : normalize(sub(goal, pos));
+  }
+
+  /** Um campo só para quem vai sempre para o mesmo sítio. */
+  fieldTo(goal: Vec2): FlowField {
+    const field = new FlowField(this.#grid);
+    field.setGoal(goal);
+    return field;
   }
 
   /** Quem ronda longe de Lucius não se mexe: ninguém o vê, e uma zona tem mais de cem. */
@@ -1172,10 +1188,8 @@ export class World {
     if (this.inCombat || !this.player.alive || this.phase !== 'playing') return null;
     const { zone, player: { pos }, chart: { state } } = this;
     const within = (at: Vec2, reach: number) => distance(at, pos) < reach;
-    const { errand } = zone;
-    if (errand && within(errand.at, ERRAND_REACH) && (state.errand === 'new' || (state.errand === 'asked' && state.deed))) return { kind: 'errand', at: errand.at, errand };
-    const tale = this.happenings.atHand;
-    if (tale) return tale;
+    const other = this.errands.atHand ?? this.happenings.atHand;
+    if (other) return other;
     const cave = state.hollow ? undefined : zone.caves?.find(({ at }) => within(at, STEP_REACH));
     if (cave) return { kind: 'cave', at: cave.at, cave };
     const dial = zone.dials?.findIndex((at, i) => !state.dials.includes(i) && within(at, STEP_REACH + 0.4)) ?? -1;
@@ -1205,29 +1219,11 @@ export class World {
       this.boon = { kind: reach.boon.kind, left: BOON.seconds };
       this.events.emit('boonTaken', { boon: reach.boon });
     }
-    if (reach.kind === 'errand') this.#listen(reach.errand);
+    if (reach.kind === 'errand') this.errands.listen();
+    if (reach.kind === 'clue') this.errands.read();
+    if (reach.kind === 'spring') this.errands.wind(reach.index);
     if (reach.kind === 'tale') this.happenings.begin(reach.index);
     this.#mark();
-  }
-
-  /** Ouve o que lhe pedem, ou entrega o que lhe pediram. */
-  #listen(errand: ErrandConfig): void {
-    const { state } = this.chart;
-    if (state.deed) {
-      state.errand = 'kept';
-      this.events.emit('errandKept', { errand });
-      return;
-    }
-    state.errand = 'asked';
-    this.events.emit('errandAsked', { errand });
-    if (errand.kind === 'stand') this.raise(errand.group);
-  }
-
-  #fulfil(): void {
-    const { chart: { state }, zone: { errand } } = this;
-    if (state.deed) return;
-    state.deed = true;
-    this.events.emit('errandDone', { errand: errand! });
   }
 
   /** O que Lucius descobre só por andar. */
@@ -1240,9 +1236,7 @@ export class World {
     if (this.boon?.kind === 'swift') this.player.hasten(BOON.swift.haste * dt);
     if (this.boon?.kind === 'well') this.player.gainMana(this.player.config.manaRegen * (BOON.well - 1) * dt);
     if (this.phase !== 'playing' || !this.player.alive || this.player.rewinding) return;
-    const { errand } = this.zone;
     const { state } = this.chart;
-    if (errand?.kind === 'find' && !state.deed && !this.inCombat && distance(errand.target, this.player.pos) < KEEPSAKE_REACH) this.#fulfil();
     const known = state.exit;
     const index = this.chart.tread(this.player.pos, dt);
     if (index !== null) this.events.emit('clearingFound', { index });

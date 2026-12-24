@@ -66,7 +66,7 @@ export function restored(saved: Partial<Progress> & { zone?: number }): Progress
   const memories = place.zone(place.kind === 'haven' ? chaptersDone(reached) : floor).memories.length;
   // Um rasto só serve no mapa onde foi feito.
   const usable = (trail: Trail | null | undefined, below: boolean): Trail | null =>
-    trail && Array.isArray(trail.groups) && Number.isFinite(trail.at?.x) && fits(trail, visit(place, place.kind === 'haven' ? chaptersDone(reached) : floor, count(saved.cleared?.[place.id]), 1, reached, below).zone) ? trail : null;
+    trail && Array.isArray(trail.groups) && Number.isFinite(trail.at?.x) && fits(trail, visit(place, place.kind === 'haven' ? chaptersDone(reached) : floor, count(saved.cleared?.[place.id]), 1, reached, below, hero.guests).zone) ? trail : null;
   const above = place.cave ? usable(saved.above, false) : null;
   const trail = saved.above && !above ? null : usable(saved.trail, above !== null);
   const progress: Progress = {

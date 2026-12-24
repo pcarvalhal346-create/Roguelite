@@ -1,5 +1,6 @@
 import type { Gift } from '../combat/gifts.ts';
 import type { Vec2 } from '../core/math.ts';
+import type { Mods } from '../hero/stats.ts';
 import type { Hour } from '../worldgen/recipe.ts';
 
 export interface PlayerConfig {
@@ -437,7 +438,9 @@ export interface ResidentConfig {
   facing: number;
   lines: string[];
   /** O que se pode fazer ao pé dele. */
-  opens: 'workshop' | 'town';
+  opens?: 'workshop' | 'town' | 'stall';
+  /** Não é da rua: veio de um mapa com Lucius. */
+  guest?: string;
 }
 
 export interface HandConfig {
@@ -564,7 +567,8 @@ export interface BoonConfig {
 export type BoonKind = 'swift' | 'keen' | 'shell' | 'well';
 
 /** Vencer alguém, trazer uma coisa, ou não deixar ninguém sozinho. */
-export type ErrandKind = 'hunt' | 'find' | 'stand';
+/** Vencer, encontrar, proteger, seguir um rasto, pôr três coisas a trabalhar. */
+export type ErrandKind = 'hunt' | 'find' | 'stand' | 'trail' | 'wind';
 
 /** Um eco de alguém, preso num sítio, e o que pede a quem passa. */
 export interface ErrandConfig {
@@ -581,6 +585,35 @@ export interface ErrandConfig {
   target: Vec2;
   foe?: readonly [type: string, name: string];
   thing?: string;
+  /** Onde estão as pistas, por ordem, ou os mecanismos. Só em `trail` e `wind`. */
+  stops?: Vec2[];
+  /** Quem deixou o rasto: anda à frente de Lucius, feito de luz. E o que se lê em cada paragem. */
+  trace?: string;
+  clues?: readonly (readonly [name: string, text: string])[];
+  /** Onde quem pediu aparece no fim do rasto: vinha atrás. */
+  meets?: Vec2;
+  /** O que se faz a cada mecanismo, e o que ele é. Cada um trabalha `seconds` e para. */
+  device?: readonly [act: string, what: string];
+  seconds?: number;
+  /** Um mecanismo a mais, de que ninguém fala, e o que se diz a quem o encontrou. */
+  hidden?: Vec2;
+  fourth?: string[];
+  /** Com que nome fica para sempre: só as pessoas que mudam alguma coisa em Evenfall o têm. */
+  id?: string;
+  parting?: PartingConfig;
+  comes?: Pick<PartingConfig, 'name' | 'trade' | 'lines'>;
+}
+
+/** O que Lucius escolhe no fim por alguém: que venha para Evenfall, ou que descanse ali. */
+export interface PartingConfig {
+  /** O que diz quem vem, e quem fica. */
+  home: string;
+  gone: string;
+  /** Quem é em Evenfall, o que lá diz, e o que a sua companhia dá a Lucius. */
+  name: string;
+  trade: string;
+  lines: string[];
+  mods: Mods;
 }
 
 /** O que pode estar a acontecer num mapa quando Lucius lá passa; ver `src/world/happenings.ts`. */

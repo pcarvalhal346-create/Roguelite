@@ -2,9 +2,11 @@ import type { SkillId } from '../config/index.ts';
 import type { Settings } from '../settings.ts';
 import type { RunStats } from '../world/world.ts';
 import { type Item, nameOf, ratingOf } from '../hero/items.ts';
+import type { Mods } from '../hero/stats.ts';
 import { el } from './dom.ts';
 import { crown, logo, rule } from './engraving.ts';
 import { artOf, plate } from './folio/art.ts';
+import { statLines } from './folio/shared.ts';
 import { icon, type IconName } from './icons.ts';
 import { settingRows } from './settings-rows.ts';
 import { type Stop, Wheel, type WheelOptions } from './wheel.ts';
@@ -251,6 +253,21 @@ export class Screens {
     ], place);
   }
 
+  /** O que se decide por alguém que Lucius ajudou. Não há resposta errada, e cada uma diz o que dá. */
+  parting({ who, said, trade, mods }: { who: string; said: readonly string[]; trade: string; mods: Mods }, actions: { home(): void; gone(): void; later(): void }): void {
+    const way = (title: string, text: string, gains: HTMLElement[], run: () => void): Stop => {
+      const stop = option(title, run);
+      stop.node.classList.add('way');
+      stop.node.append(el('p', '', text), el('ul', 'lines', ...gains));
+      return stop;
+    };
+    this.#end('parting', 'Where to Now?', '', [el('blockquote', 'told', ...said.map((text) => el('p', '', text)))], [
+      way('Come Home', `Evenfall gets a ${trade.toLowerCase()}. The company does you good.`, statLines(mods), actions.home),
+      way('Rest Now', 'They let go, and leave you the best thing they had.', [el('li', 'epic', el('b', '', 'Epic'), ' gear, or better')], actions.gone),
+      option('Not Yet', actions.later),
+    ], who, actions.later);
+  }
+
   /** Desistir de uma descida custa o mesmo que cair. */
   #surrender(give: () => void, back: () => void): void {
     this.#show({
@@ -282,7 +299,7 @@ export class Screens {
     ]);
   }
 
-  #end(kind: string, title: string, line: string, extra: Node[], stops: Stop[], above = ''): void {
+  #end(kind: string, title: string, line: string, extra: Node[], stops: Stop[], above = '', back?: () => void): void {
     const list = el('div', 'choices', ...stops.map(({ node }) => node));
     this.#show({
       kind: `end ${kind}`,
@@ -290,8 +307,9 @@ export class Screens {
       // Sem mostrador ao lado: aqui o mostrador é a moldura.
       stops: [],
       wheel: { pitch: 0, at: 0.5 },
-      around: [el('section', 'finale', ...(above ? [el('p', 'above', above)] : []), el('div', 'medal', crown(), el('h1', '', title)), el('p', 'line', line), ...extra, list)],
-      hints: [[['←', '→'], 'Select'], [['Enter'], 'Confirm']],
+      around: [el('section', 'finale', ...(above ? [el('p', 'above', above)] : []), el('div', 'medal', crown(), el('h1', '', title)), ...(line ? [el('p', 'line', line)] : []), ...extra, list)],
+      hints: [[['←', '→'], 'Select'], [['Enter'], 'Confirm'], ...(back ? [[['Esc'], 'Back'] as [string[], string]] : [])],
+      ...(back ? { back } : {}),
     });
     stops.forEach(({ focus }) => focus!.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && document.activeElement !== focus && focus!.focus()));
     stops.forEach(({ focus }) => focus!.addEventListener('focus', () => this.onSound('select')));

@@ -9,6 +9,7 @@ import hollows from '../data/hollows.json' with { type: 'json' };
 import oaths from '../data/promises.json' with { type: 'json' };
 import scenes from '../data/scenes.json' with { type: 'json' };
 import whispers from '../data/whispers.json' with { type: 'json' };
+import type { Guest } from '../hero/guests.ts';
 import type { Form, Mods } from '../hero/stats.ts';
 import type { Family, Slot } from '../hero/items.ts';
 import { generate } from '../worldgen/generate.ts';
@@ -47,7 +48,7 @@ export interface Place {
   /** Pode-se lá ir quando a história chegar a este ponto. */
   opens: number;
   /** `times`: quantas vezes já se lá foi. Cada visita tem outro desenho. */
-  zone(floor: number, times?: number): ZoneConfig;
+  zone(floor: number, times?: number, met?: Met): ZoneConfig;
   /** A gruta que lá se abre, se houver. */
   cave?(times?: number): ZoneConfig;
 }
@@ -168,12 +169,15 @@ export function handAt(done: number): GameConfig['hand'] {
 
 const thoughtsAt = (id: string): Whisper[] => ((whispers as Record<string, (string | Whisper)[]>)[id] ?? []).map((said) => (typeof said === 'string' ? { text: said } : said));
 
-type Draw = (floor: number, times: number) => ZoneConfig;
-const lazily = (make: Draw): Draw => {
-  let made: { floor: number; times: number; zone: ZoneConfig } | null = null;
-  return (floor, times = 0) => {
+/** `met`: por quem já se decidiu alguma coisa, e onde. Essas pessoas não voltam a pedir nada noutro sítio. */
+type Met = Readonly<Record<string, Guest>>;
+type Draw = (floor: number, times: number, met: Met) => ZoneConfig;
+const lazily = (make: Draw): Place['zone'] => {
+  let made: { key: string; zone: ZoneConfig } | null = null;
+  return (floor, times = 0, met = {}) => {
     // Só fica a última: voltar atrás é raro, e refazer demora milésimos.
-    if (made?.floor !== floor || made.times !== times) made = { floor, times, zone: make(floor, times) };
+    const key = `${floor}/${times}/${Object.entries(met).map(([id, { at }]) => `${id}@${at}`)}`;
+    if (made?.key !== key) made = { key, zone: make(floor, times, met) };
     return made.zone;
   };
 };
@@ -187,12 +191,14 @@ const hourAt = (turn: number, times: number): Pick<Recipe, 'air'> => ({ air: HOU
 
 interface Hollow { name: string; champion: string; find: [name: string, text: string] }
 const HOLLOWS = hollows as unknown as Record<string, Hollow[]>;
-const ERRANDS = errands as unknown as Record<string, ErrandRecipe[]>;
+export const ERRANDS = errands as unknown as Record<string, ErrandRecipe[]>;
 
-/** Espalha uma lista pelas etapas de um capítulo. Numa visita seguinte calha outra coisa. */
-function shared<T>(list: readonly T[], stage: number, stages: number, times: number): T | undefined {
+/** Espalha uma lista pelas etapas de um capítulo. Numa visita seguinte calha outra coisa, e o que já não serve dá lugar ao que vem a seguir. */
+function shared<T>(list: readonly T[], stage: number, stages: number, times: number, serves: (one: T) => boolean = () => true): T | undefined {
   const at = list.findIndex((_, i) => Math.round((i * (stages - 1)) / Math.max(1, list.length - 1)) === stage);
-  return at < 0 ? undefined : list[(at + times * 3) % list.length];
+  if (at < 0) return undefined;
+  const stride = list.length % 3 ? 3 : 5;
+  return list.map((_, i) => list[(at + times * stride + i) % list.length]!).find(serves);
 }
 
 const DECK = happenings.deck as readonly HappeningKind[];
@@ -229,7 +235,7 @@ export const detours: Place[] = [];
 
 function make(place: Omit<Place, 'zone' | 'opens'>, zone: Draw): Place {
   const thoughts = thoughtsAt(place.id);
-  return { ...place, opens: story.length, zone: lazily((floor, times) => (thoughts.length ? { ...zone(floor, times), whispers: thoughts } : zone(floor, times))) };
+  return { ...place, opens: story.length, zone: lazily((floor, times, met) => (thoughts.length ? { ...zone(floor, times, met), whispers: thoughts } : zone(floor, times, met))) };
 }
 
 const byHand = (zone: ZoneConfig, chapter: number, level: number, more: Partial<Place> = {}): Place =>
@@ -256,9 +262,10 @@ for (const [index, chapter] of CHAPTERS.entries()) {
     const guests = stage.foes ?? foes;
     const turn = story.length;
     const hollow = (times: number) => shared(HOLLOWS[chapter.numeral]!, i, stages.length, times);
-    const made = make(base, (_, times) => {
+    const made = make(base, (_, times, met) => {
       const below = hollow(times);
-      const errand = shared(ERRANDS[chapter.numeral]!, i, stages.length, times);
+      const here = `${base.id}/${drawnAs(base.id, i + index, times).seed}`;
+      const errand = shared(ERRANDS[chapter.numeral]!, i, stages.length, times, ({ id }) => !id || !met[id] || met[id].at === here);
       return generate(recipeFor(base, guests, {
         birds: [...base.birds], ...(champion ? { champion: champion as [string, string] } : {}), story: scenesOf(base.id), sides: 2,
         ...(below ? { caves: 1, cellars: [below.name] } : {}), ...(errand ? { errand } : {}), ...drawnAs(base.id, i + index, times),
@@ -375,8 +382,8 @@ export function twisted(ids: readonly string[]): { rules: Partial<Rules>; luck: 
 const AGAIN = { lair: 0.3, echo: 0.2 };
 
 /** O sítio tal como está hoje, ou a gruta que lá se abre. Onde já se venceu, tudo sobe até perto de Lucius e anda um eco à solta. */
-export function visit(place: Place, floor: number, times: number, heroLevel: number, reached = 0, below = false): { zone: ZoneConfig; legend?: { slot: Slot; kind?: Form | Family; chance: number } } {
-  const drawn = below && place.cave ? place.cave(times) : place.zone(floor, times);
+export function visit(place: Place, floor: number, times: number, heroLevel: number, reached = 0, below = false, met: Met = {}): { zone: ZoneConfig; legend?: { slot: Slot; kind?: Form | Family; chance: number } } {
+  const drawn = below && place.cave ? place.cave(times) : place.zone(floor, times, met);
   // O que se recordou não se volta a esquecer, mesmo num sítio de antes disso.
   const known = reached >= evenfall.opens && !drawn.hand ? { ...drawn, skills: ALL, memories: [] } : drawn;
   // Quem volta a um sítio já lá pensou o que tinha a pensar.

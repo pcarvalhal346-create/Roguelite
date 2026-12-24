@@ -9,6 +9,8 @@ export interface Task {
   done: boolean;
   /** Quantas já estão, e quantas são. */
   count?: readonly [have: number, all: number];
+  /** Segundos que faltam. */
+  left?: number;
 }
 
 /** O que falta fazer num mapa aberto. Só se escreve o que Lucius já sabe. */
@@ -17,7 +19,7 @@ export function tasksOf(world: World): Task[] {
   if (!zone.wide) return [];
   const tasks: Task[] = [];
   const main = (text: string, count?: Task['count']) => tasks.push({ text, side: false, done: count ? count[0] >= count[1] : false, ...(count ? { count } : {}) });
-  const side = (text: string, done: boolean) => tasks.push({ text, side: true, done });
+  const side = (text: string, done: boolean, more: Pick<Task, 'count' | 'left'> = {}) => tasks.push({ text, side: true, done, ...more });
 
   const bells = (zone.ambushes ?? []).filter(({ bell }) => bell);
   if (bells.length) main('Ring the silent bells', [bells.length - world.ambushes.filter(({ bell }) => bell).length, bells.length]);
@@ -35,7 +37,15 @@ export function tasksOf(world: World): Task[] {
   }
 
   const { errand } = zone;
-  if (errand && state.errand !== 'new') side(state.deed ? `Go back to ${lowered(errand.who)}` : errand.track, state.errand === 'kept');
+  if (errand && state.errand !== 'new') {
+    const { running, winding, trailing } = world.errands;
+    const { left, count } = running;
+    const all = errand.stops?.length ?? 0;
+    side(
+      state.deed ? `${errand.meets ? 'Speak with' : 'Go back to'} ${lowered(errand.who)}` : errand.track, state.errand === 'kept',
+      winding ? { count: [count, all], ...(count ? { left: Math.ceil(left) } : {}) } : trailing ? { count: [state.step, all] } : {},
+    );
+  }
   for (const { name, at } of zone.caves ?? []) if (state.hollow || world.chart.sees(at)) side(name, state.hollow);
   // O que acontece só se escreve depois de se ver; um ladrão, só depois de ele fugir.
   world.happenings.all.forEach(({ kind, at }, i) => {

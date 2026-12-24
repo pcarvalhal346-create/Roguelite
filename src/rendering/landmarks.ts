@@ -20,7 +20,7 @@ type Waste = { dispose(): void }[];
 /** Luz que não escreve na profundidade, para o que não é matéria. */
 const light = (color: number, opacity: number) => new MeshBasicMaterial({ color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
 
-abstract class Landmark {
+export abstract class Landmark {
   readonly root = new Group();
   protected readonly waste: Waste = [];
 

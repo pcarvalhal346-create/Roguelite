@@ -16,6 +16,9 @@ export interface ChartState {
   errand: ErrandState;
   /** O que se pedia já está feito. */
   deed: boolean;
+  /** Quantas pistas já se leram, e se já se deu com o que ninguém mencionou. */
+  step: number;
+  fourth: boolean;
   /** Já não há nada lá em baixo. */
   hollow: boolean;
   /** O que já começou a acontecer, o que já acabou, e o que a vendedora já vendeu. */
@@ -46,7 +49,7 @@ export class Chart {
 
   constructor(zone: ZoneConfig, state?: ChartState) {
     this.#zone = zone;
-    const blank: ChartState = { map: stampOf(zone), seen: [], clearings: [], exit: false, dials: [], boons: [], errand: 'new', deed: false, hollow: false, begun: [], ended: [], sold: [] };
+    const blank: ChartState = { map: stampOf(zone), seen: [], clearings: [], exit: false, dials: [], boons: [], errand: 'new', deed: false, step: 0, fourth: false, hollow: false, begun: [], ended: [], sold: [] };
     // Continua a ser a mesma que está na gravação, com o que ela ainda não tinha.
     this.state = state ? Object.assign(state, { ...blank, ...state }) : blank;
   }

@@ -51,7 +51,7 @@ function check(place: Place, floor: number): void {
   assert.ok(reached(zone.exit), `${label}: não se chega à saída`);
   const { caves = [], dials = [], boons = [], errand, wide = [] } = zone;
   wide.forEach(({ at }, i) => assert.ok(reached(at) || !terrain.isFree(at, 0.55), `${label}: não se chega à clareira ${i}`));
-  for (const at of [...caves.map((c) => c.at), ...(errand ? [errand.at, errand.target] : [])]) assert.ok(reached(at), `${label}: não se chega ao que lá há para fazer`);
+  for (const at of [...caves.map((c) => c.at), ...(errand ? [errand.at, errand.target, ...(errand.stops ?? []), ...(errand.meets ? [errand.meets] : []), ...(errand.hidden ? [errand.hidden] : [])] : [])]) assert.ok(reached(at), `${label}: não se chega ao que lá há para fazer`);
   for (const at of [...dials, ...boons.map((b) => b.at)]) assert.ok(distanceToUnion(at, terrain.ground) < -1, `${label}: uma pedra na borda`);
   for (const { at } of [...(zone.chests ?? []), ...(zone.gather ?? []), ...(zone.birds ?? [])]) assert.ok(distanceToUnion(at, terrain.ground) <= -0.3 && !terrain.hitObstacle(at, 0.3), `${label}: há uma coisa pousada no vazio`);
   assert.equal(zone.birds?.length ?? 0, place.kind === 'dungeon' && floor > 0 ? 0 : place.birds.length, `${label}: faltam pássaros`);

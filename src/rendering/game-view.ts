@@ -33,6 +33,7 @@ import { Campfire, CaveMouth, CursedClock, Hourglass, LeakView, Plea, Rope, Sund
 import happenings from '../data/happenings.json' with { type: 'json' };
 import { Loot } from './loot.ts';
 import { Shrine } from './shrine.ts';
+import { PleaView } from './plea-view.ts';
 import { Belfry, Keepsake, PaperBird } from './tokens.ts';
 import { ZoneView } from './zone-view.ts';
 
@@ -80,7 +81,7 @@ export class GameView {
   #dials: Sundial[] = [];
   readonly #glasses = new Map<BoonConfig, Hourglass>();
   #rope: Rope | null = null;
-  #plea: { view: CharacterView; mark: Plea; sought: Keepsake | null } | null = null;
+  #plea: PleaView | null = null;
   /** O que está a acontecer no mapa, pela ordem da zona, e as fogueiras. */
   #tales: (CursedClock | LeakView | Plea | null)[] = [];
   #fires: Campfire[] = [];
@@ -235,8 +236,7 @@ export class GameView {
 
   /** Tudo o que está pousado na zona à espera de Lucius. */
   get #tokens(): (Deposit | Coffer | Belfry | PaperBird | Keepsake | CaveMouth | Sundial | Hourglass | Rope | Plea | CursedClock | LeakView | Campfire)[] {
-    const { mark, sought } = this.#plea ?? {};
-    return [...this.#fires, ...this.#tales.filter((tale) => tale !== null), ...this.#mouths, ...this.#dials, ...this.#glasses.values(), ...(this.#rope ? [this.#rope] : []), ...(mark ? [mark] : []), ...(sought ? [sought] : []), ...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values(), ...this.#keepsakes.values()];
+    return [...this.#fires, ...this.#tales.filter((tale) => tale !== null), ...this.#mouths, ...this.#dials, ...this.#glasses.values(), ...(this.#rope ? [this.#rope] : []), ...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values(), ...this.#keepsakes.values()];
   }
 
   #landmarks(): void {
@@ -260,13 +260,11 @@ export class GameView {
       this.#traders.push({ view, at, index });
       return new Plea(at, this.#heightOf(view));
     });
-    this.#plea?.view.rig.dispose();
+    this.#plea?.dispose();
     this.#plea = null;
-    const { errand } = zone;
-    if (errand) {
-      const view = this.#spawn(errand.model, (errand.facing * Math.PI) / 180);
-      view.place(errand.at, errand.at, 1, (errand.facing * Math.PI) / 180, 1000, 1);
-      this.#plea = { view, mark: new Plea(errand.at, this.#heightOf(view)), sought: errand.kind === 'find' ? new Keepsake({ at: errand.target }) : null };
+    if (zone.errand) {
+      const view = this.#spawn(zone.errand.model, 0);
+      this.#plea = new PleaView(this.#scene, this.#world, view, this.#heightOf(view));
     }
     for (const thing of this.#loot.values()) thing.dispose();
     this.#loot.clear();
@@ -279,25 +277,12 @@ export class GameView {
   }
 
   /** O que só há nos mapas abertos, e o saque que está no chão. */
-  #explore(dt: number, scene: boolean): void {
-    const { chart: { state }, boon, zone, drops } = this.#world;
+  #explore(dt: number, alpha: number, scene: boolean): void {
+    const { chart: { state }, boon, drops } = this.#world;
     for (const mouth of this.#mouths) mouth.update(this.#time, dt, state.hollow);
     this.#dials.forEach((dial, i) => dial.update(this.#time, dt, state.dials.includes(i)));
     [...this.#glasses.values()].forEach((glass, i) => glass.update(this.#time, dt, state.boons.includes(i), boon && state.boons.at(-1) === i ? boon.left / BOON.seconds : 0));
-    if (this.#plea) {
-      const { view, mark, sought } = this.#plea;
-      const { at, facing, target } = zone.errand!;
-      const near = distance(at, this.#player.position);
-      view.place(at, at, 1, near < 4.5 ? angleOf(sub(this.#player.position, at)) : (facing * Math.PI) / 180, 5, dt);
-      view.visible = near < this.camera.visibleRadius + OFFSCREEN;
-      if (view.visible) view.rig.update({ action: 'move', progress: 0, speed: 0, forward: 1 }, dt);
-      mark.update(this.#time, dt, state.errand === 'asked' && state.deed ? 'ready' : state.errand);
-      // Só está lá para quem a foi procurar.
-      if (sought) {
-        sought.update(this.#time, dt, distance(target, this.#player.position) < 30, state.deed);
-        sought.root.visible &&= state.errand !== 'new';
-      }
-    }
+    this.#plea?.update(this.#time, dt, alpha, this.#player.position, this.camera.visibleRadius + OFFSCREEN);
     const { happenings: tales } = this.#world;
     for (const fire of this.#fires) fire.update(this.#time);
     this.#tales.forEach((tale, i) => {
@@ -499,7 +484,7 @@ export class GameView {
     for (const [ambush, bell] of this.#bells) bell.update(this.#time, dt, ambushes.includes(ambush) ? 'silent' : ringing.includes(ambush) ? 'woken' : 'rung');
     for (const [bird, paper] of this.#birds) paper.update(this.#time, dt, !birds.includes(bird));
     for (const [thing, parcel] of this.#keepsakes) parcel.update(this.#time, dt, !this.#world.guarded((group) => group === thing.after), !this.#world.keepsakes.includes(thing));
-    this.#explore(dt, scene !== null);
+    this.#explore(dt, alpha, scene !== null);
     this.#effects.update(dt);
 
     this.camera.update(this.#player.position, aim, dt);
@@ -809,6 +794,15 @@ export class GameView {
     events.on('taleBegun', ({ tale: { kind, at } }) => {
       if (kind === 'altar') this.#foes.rise(at, 1.2);
       if (kind === 'altar' || kind === 'leak') this.camera.shake(shake.kill * 1.5);
+    });
+    events.on('guideRose', ({ at }) => magic.ring(at, 1.6));
+    events.on('clueRead', () => magic.reap(player.pos, 0xbfe6ff));
+    events.on('springWound', ({ spring }) => {
+      this.#plea?.wound(this.#world.errands.springs.indexOf(spring));
+      magic.ring(spring.at, 1.8);
+    });
+    events.on('errandDone', ({ errand: { kind } }) => {
+      if (kind === 'wind') for (const { at, left } of this.#world.errands.springs) if (left > 0) fx.sigil(at, { radius: 3, life: 1.6, rim: PALETTE.gold, core: PALETTE.time, draw: 0.35, spin: 1.6 });
     });
     events.on('taleEnded', ({ tale: { kind, at }, worth }) => kind === 'leak' && magic.shut(at, worth));
     events.on('zoneCleared', () => fx.sigil(this.#world.zone.exit, { radius: 4, life: 1.8, rim: PALETTE.gold, core: PALETTE.violet, draw: 0.4, spin: 2 }));

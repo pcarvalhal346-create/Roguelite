@@ -9,7 +9,7 @@ const files = (dir: string, ending: string) =>
   readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith(ending)).map((name) => `${dir}/${name}`);
 
 /** Campos que chegam ao ecrã. */
-const SHOWN = new Set(['name', 'title', 'chapter', 'objective', 'text', 'who', 'line', 'flavor', 'epigraph']);
+const SHOWN = new Set(['name', 'title', 'chapter', 'objective', 'text', 'who', 'line', 'flavor', 'epigraph', 'ask', 'thanks', 'track', 'clues', 'device', 'fourth', 'lines', 'trade', 'home', 'gone', 'meetings', 'after', 'homebound', 'said', 'label']);
 
 function* shown(value: unknown, key = ''): Generator<string> {
   if (typeof value === 'string') {

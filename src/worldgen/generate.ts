@@ -2,6 +2,7 @@ import type { AmbushConfig, BoonConfig, Capsule, CaveConfig, ChestConfig, Errand
 import { add, angleOf, distance, fromAngle, lerpVec, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import type { Gift } from '../combat/gifts.ts';
 import { createRandom } from '../core/random.ts';
+import favors from '../data/favors.json' with { type: 'json' };
 import happenings from '../data/happenings.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import { distanceToCapsule, distanceToUnion, Terrain } from '../world/collision.ts';
@@ -24,6 +25,7 @@ const MOUTH = { radius: 1.9, height: 3.4, step: 1.15 };
 const SUNDIAL = { radius: 0.7, height: 1 };
 const HOURGLASS = { radius: 0.6, height: 1.9 };
 const BOONS = ['swift', 'keen', 'shell', 'well'] as const;
+const SPRING = { radius: 0.5, height: 1.3 };
 
 const round = ({ x, z }: Vec2): Vec2 => vec(Math.round(x * 100) / 100, Math.round(z * 100) / 100);
 
@@ -121,6 +123,60 @@ function layOut(recipe: Recipe, random: Random): Plan | null {
   return { rooms, corridors, road, paths: [], nooks: [] };
 }
 
+const QUIET_ENOUGH: readonly Kind[] = ['side', 'fight', 'ambush', 'rest'];
+
+/** Quanto se anda desta sala a cada uma das outras, sem saltar vãos, e por onde. */
+function walks(rooms: readonly Room[], from: Room): { far: number[]; back: number[] } {
+  const far = rooms.map((room) => (room === from ? 0 : Infinity));
+  const back = rooms.map(() => -1);
+  const open = new Set(rooms.keys());
+  while (open.size) {
+    const at = [...open].reduce((best, i) => (far[i]! < far[best]! ? i : best));
+    open.delete(at);
+    if (far[at] === Infinity) break;
+    for (const { to, leap } of rooms[at]!.links) {
+      const total = far[at]! + distance(rooms[at]!.centre, rooms[to]!.centre);
+      if (!leap && total < far[to]!) (far[to] = total), (back[to] = at);
+    }
+  }
+  return { far, back };
+}
+
+interface Visited { stops: Room[]; tour: number; spare?: Room }
+
+/** Um rasto: três salas no caminho de quem pede até à mais distante a que se chega a andar. */
+function alongTrail(rooms: readonly Room[], meet: Room): Visited | null {
+  const { far, back } = walks(rooms, meet);
+  const fit = rooms.map((_, i) => i).filter((i) => rooms[i] !== meet && far[i]! < Infinity && QUIET_ENOUGH.includes(rooms[i]!.kind)).sort((a, b) => far[a]! - far[b]!);
+  if (fit.length < 3) return null;
+  const end = fit.at(-1)!;
+  const path: number[] = [];
+  for (let i = back[end]!; i >= 0; i = back[i]!) if (fit.includes(i)) path.unshift(i);
+  // Se o caminho é curto, o rasto dá uma volta por outra sala.
+  for (const i of fit) if (path.length < 2 && i !== end && !path.includes(i)) path.push(i);
+  path.sort((a, b) => far[a]! - far[b]!);
+  const stops = [path[Math.floor((path.length - 1) / 3)]!, path[Math.max(1, Math.round(((path.length - 1) * 2) / 3))]!, end].map((i) => rooms[i]!);
+  return { stops, tour: far[end]! };
+}
+
+/** Três salas a uma volta que se possa correr de seguida, e uma quarta à parte. */
+function around(rooms: readonly Room[], meet: Room): Visited | null {
+  const { far: near } = walks(rooms, meet);
+  const fit = rooms.filter((room, i) => room !== meet && near[i]! < Infinity && QUIET_ENOUGH.includes(room.kind));
+  if (fit.length < 4) return null;
+  const far = fit.map((from) => { const { far: all } = walks(rooms, from); return fit.map((to) => all[rooms.indexOf(to)]!); });
+  let best: Visited | null = null;
+  let miss = Infinity;
+  for (let a = 0; a < fit.length; a++) for (let b = a + 1; b < fit.length; b++) for (let c = b + 1; c < fit.length; c++) {
+    const [ab, bc, ca] = [far[a]![b]!, far[b]![c]!, far[c]![a]!];
+    const tour = ab + bc + ca - Math.max(ab, bc, ca);
+    if (Math.abs(tour - favors.wind.tour) >= miss) continue;
+    miss = Math.abs(tour - favors.wind.tour);
+    best = { stops: [fit[a]!, fit[b]!, fit[c]!], tour };
+  }
+  return { ...best!, spare: fit.filter((room) => !best!.stops.includes(room)).sort((x, y) => x.links.length - y.links.length || y.deep - x.deep)[0]! };
+}
+
 /** Mobília, gente, luz e tudo o que se encontra. */
 function furnish(recipe: Recipe, { rooms, corridors, road, paths, nooks }: Plan, random: Random): ZoneConfig {
   const ground = [...rooms.map((r) => r.shape), ...corridors, ...nooks];
@@ -150,9 +206,9 @@ function furnish(recipe: Recipe, { rooms, corridors, road, paths, nooks }: Plan,
   keepLeaps();
   // Primeiro o que se vem procurar; a mobília ajeita-se à volta.
   const offRoad = (at: Vec2, radius: number) => roadSegments.every((s) => distanceToCapsule(at, s) > radius);
-  const stand = (room: Room, model: string, { radius, height }: { radius: number; height: number }): Vec2 | null => {
+  const stand = (room: Room, model: string, { radius, height }: { radius: number; height: number }, reach: readonly [number, number] = [0.15, 0.62]): Vec2 | null => {
     for (let i = 0; i < 60; i++) {
-      const at = spot(room, radius + 1.1, [0.15, 0.62], 1);
+      const at = spot(room, radius + 1.1, reach, 1);
       if (!at || !offRoad(at, radius + 1)) continue;
       obstacles.push({ model, a: at, radius, height });
       reserve(at, radius + 1.7);
@@ -188,13 +244,33 @@ function furnish(recipe: Recipe, { rooms, corridors, road, paths, nooks }: Plan,
   let errand: ErrandConfig | null = null;
   let quarry: Room | null = null;
   if (meet && recipe.errand) {
-    const { foe, thing, ...told } = recipe.errand;
+    const { errand: told } = recipe;
     const at = spot(meet, 0.9, [0.1, 0.45]) ?? round(meet.centre);
     reserve(at, 1.7);
     // O que se pede está longe de quem o pede.
-    quarry = told.kind === 'stand' ? meet : rooms.filter(({ kind }) => ['side', 'fight', 'ambush'].includes(kind)).sort((a, b) => distance(b.centre, meet.centre) - distance(a.centre, meet.centre))[0]!;
+    const visited = told.kind === 'trail' ? alongTrail(rooms, meet) : told.kind === 'wind' ? around(rooms, meet) : null;
+    quarry = told.kind === 'stand' ? meet : (visited?.stops.at(-1) ?? rooms.filter(({ kind }) => ['side', 'fight', 'ambush'].includes(kind)).sort((a, b) => distance(b.centre, meet.centre) - distance(a.centre, meet.centre))[0]!);
     if (told.kind === 'stand') meet.group = rooms.length + 1;
-    errand = { ...told, at, facing: Math.round((angleOf(sub(meet.centre, at)) * 180) / Math.PI), group: quarry.group, target: round(quarry.centre), ...(foe ? { foe } : {}), ...(thing ? { thing } : {}) };
+    errand = { ...told, at, facing: Math.round((angleOf(sub(meet.centre, at)) * 180) / Math.PI), group: quarry.group, target: round(quarry.centre) };
+    // Um desenho sem onde pôr um rasto não o tem.
+    if (!visited && (told.kind === 'trail' || told.kind === 'wind')) errand = null;
+    else if (visited) {
+      const post = told.kind === 'wind';
+      const put = (room: Room, reach: readonly [number, number]): Vec2 => {
+        const place = (post ? stand(room, 'spring', SPRING, reach) : null) ?? spot(room, 1.1, reach) ?? spot(room, 0.8) ?? round(room.centre);
+        reserve(place, 1.7);
+        return place;
+      };
+      errand.stops = visited.stops.map((room) => put(room, [0.1, 0.55]));
+      if (post) {
+        errand.seconds = Math.round((visited.tour / PACE) * favors.wind.slack + favors.wind.extra);
+        // O que ninguém mencionou fica encostado à beira de outra clareira.
+        errand.hidden = put(visited.spare!, [0.55, 0.8]);
+      } else {
+        const end = errand.stops.at(-1)!;
+        errand.meets = Array.from({ length: 24 }, (_, i) => round(toward(end, (i / 24) * Math.PI * 2 + 0.7, 2.1))).find((p) => free(p, 0.5)) ?? end;
+      }
+    }
   }
 
   /** Põe um cenário inteiro na sala, fora dos caminhos. Devolve onde ficou o meio dele. */

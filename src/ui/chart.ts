@@ -69,6 +69,17 @@ const MARKS = {
     shape(pen, 'M-3-10H3L1.6 2H-1.6ZM-2 5H2V9H-2Z', GOLD);
   },
   thing: (pen) => shape(pen, 'M0-8 8 0 0 8-8 0Z', GOLD),
+  /** Uma chave de dar corda: parada, ou a trabalhar. */
+  spring: (pen) => shape(pen, 'M-9-5A4 4 0 1 0-1-5A4 4 0 1 0-9-5ZM1-5A4 4 0 1 0 9-5A4 4 0 1 0 1-5ZM-1.4-4H1.4V9H-1.4Z', '#cbb98a'),
+  running: (pen, time) => {
+    pen.scale(Math.cos(time * 3), 1);
+    shape(pen, 'M-9-5A4 4 0 1 0-1-5A4 4 0 1 0-9-5ZM1-5A4 4 0 1 0 9-5A4 4 0 1 0 1-5ZM-1.4-4H1.4V9H-1.4Z', TIME);
+  },
+  clue: (pen, time) => {
+    pen.globalAlpha = 0.75 + 0.25 * Math.sin(time * 4);
+    shape(pen, 'M-6-1C-6-8-1-8-1-1ZM-6 1H-1L-2 4H-5ZM1 3C1-4 6-4 6 3ZM1 5H6L5 8H2Z', TIME);
+    pen.globalAlpha = 1;
+  },
   altar: (pen) => {
     shape(pen, 'M-7 0A7 7 0 1 0 7 0A7 7 0 1 0-7 0Z', '#ffc9a0');
     shape(pen, 'M-1-5H1V0L4 2 3 4-1 1Z', INK);
@@ -106,8 +117,11 @@ export function pinsOf(world: World): Pin[] {
   for (const { at } of zone.caves ?? []) if (seen(at)) pins.push({ mark: state.hollow ? 'hollow' : 'cave', at });
   if (zone.hollow) pins.push({ mark: 'door', at: zone.playerStart });
   for (const { at } of keepsakes) if (seen(at)) pins.push({ mark: 'thing', at, far: true });
-  const { errand } = zone;
-  if (errand && state.errand !== 'kept' && seen(errand.at) && (state.errand === 'new' || state.deed)) pins.push({ mark: 'errand', at: errand.at, far: state.deed });
+  const { errands } = world;
+  if (errands.config && state.errand !== 'kept' && (state.errand === 'new' ? seen(errands.where) : state.deed)) pins.push({ mark: 'errand', at: errands.where, far: state.deed });
+  if (errands.guide) pins.push({ mark: 'clue', at: errands.guide.pos, far: true });
+  // Do que ninguém mencionou, o mapa também não fala.
+  if (state.errand !== 'new') for (const { at, left, secret } of errands.springs) if (secret ? left > 0 : !state.deed && seen(at)) pins.push({ mark: left > 0 ? 'running' : 'spring', at });
   world.happenings.all.forEach(({ kind, at }, i) => {
     // Quem vende continua lá; o resto acaba quando acaba. Um ladrão não tem sítio.
     if (kind !== 'thief' && seen(at) && (kind === 'caravan' || !state.ended.includes(i))) pins.push({ mark: kind, at });
@@ -163,7 +177,7 @@ class Land {
     }
     pen.fillStyle = '#251e4a';
     for (const { a, b = a, radius, model } of zone.obstacles) {
-      if (['sundial', 'hourglass', 'mouth', 'cursed', 'fire'].includes(model)) continue;
+      if (['sundial', 'hourglass', 'mouth', 'cursed', 'fire', 'spring'].includes(model)) continue;
       const [[x0, y0], [x1, y1]] = [turned(a), turned(b)];
       pen.beginPath();
       pen.arc(x0, y0, radius, 0, Math.PI * 2);
@@ -314,20 +328,21 @@ export class ChartView {
   }
 
   /** Por onde anda o que alguém pediu. */
-  #about(pen: CanvasRenderingContext2D, { zone: { errand }, chart: { state } }: World, place: (point: Vec2) => [number, number], scale: number): void {
-    if (!errand || errand.kind === 'stand' || state.errand !== 'asked' || state.deed) return;
-    // Sempre o mesmo desvio, para não se saber que é um desvio.
-    const lean = errand.target.x * 7.3 + errand.target.z * 3.1;
-    const [x, y] = place({ x: errand.target.x + Math.sin(lean) * ABOUT * 0.5, z: errand.target.z + Math.cos(lean) * ABOUT * 0.5 });
-    pen.beginPath();
-    pen.arc(x, y, ABOUT * scale, 0, Math.PI * 2);
-    pen.fillStyle = 'rgb(255 226 150 / 0.2)';
-    pen.fill();
-    pen.setLineDash([5, 4]);
-    pen.lineWidth = 1.6;
-    pen.strokeStyle = GOLD;
-    pen.stroke();
-    pen.setLineDash([]);
+  #about(pen: CanvasRenderingContext2D, { errands: { sought } }: World, place: (point: Vec2) => [number, number], scale: number): void {
+    for (const target of sought) {
+      // Sempre o mesmo desvio, para não se saber que é um desvio.
+      const lean = target.x * 7.3 + target.z * 3.1;
+      const [x, y] = place({ x: target.x + Math.sin(lean) * ABOUT * 0.5, z: target.z + Math.cos(lean) * ABOUT * 0.5 });
+      pen.beginPath();
+      pen.arc(x, y, ABOUT * scale, 0, Math.PI * 2);
+      pen.fillStyle = 'rgb(255 226 150 / 0.2)';
+      pen.fill();
+      pen.setLineDash([5, 4]);
+      pen.lineWidth = 1.6;
+      pen.strokeStyle = GOLD;
+      pen.stroke();
+      pen.setLineDash([]);
+    }
   }
 
   #write(world: World): void {
@@ -337,8 +352,8 @@ export class ChartView {
     const before = new Set([...this.#tasks.children].map((line) => (line as HTMLElement).dataset.text));
     const first = this.#written === '';
     this.#written = written;
-    this.#tasks.replaceChildren(...tasks.map(({ text, side, done, count }) => {
-      const line = el('li', `${side ? 'side' : ''}${done ? ' done' : ''}${first || before.has(text) ? '' : ' new'}`, text, ...(count && !done ? [el('b', '', ` ${count[0]}/${count[1]}`)] : []));
+    this.#tasks.replaceChildren(...tasks.map(({ text, side, done, count, left }) => {
+      const line = el('li', `${side ? 'side' : ''}${done ? ' done' : ''}${first || before.has(text) ? '' : ' new'}`, text, ...(count && !done ? [el('b', '', ` ${count[0]}/${count[1]}`)] : []), ...(left ? [el('i', left <= 8 ? 'short' : '', ` ${left}s`)] : []));
       line.dataset.text = text;
       return line;
     }));

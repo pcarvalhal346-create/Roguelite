@@ -1,4 +1,4 @@
-import type { ErrandKind, HappeningKind, OmenConfig, SkillId, ZoneConfig } from '../config/types.ts';
+import type { ErrandConfig, HappeningKind, OmenConfig, SkillId, ZoneConfig } from '../config/types.ts';
 import type { Sprawl } from './sprawl.ts';
 
 /** O que se decide sobre uma zona. O resto — onde ficam as salas, quem está em cada uma — sai da semente. */
@@ -69,16 +69,7 @@ export const HOURS = ['', 'dawn', 'rain', 'dusk', 'bloom', 'night', 'fog'] as co
 export type Hour = (typeof HOURS)[number];
 
 /** Um pedido feito a meio do caminho. `track` é o que fica escrito por baixo do mapa. */
-export interface ErrandRecipe {
-  kind: ErrandKind;
-  who: string;
-  model: string;
-  ask: string[];
-  thanks: string[];
-  track: string;
-  foe?: readonly [type: string, name: string];
-  thing?: string;
-}
+export type ErrandRecipe = Omit<ErrandConfig, 'at' | 'facing' | 'group' | 'target' | 'stops' | 'meets' | 'seconds' | 'hidden'>;
 
 /** O que cada ambiente põe nas salas e à volta delas. */
 export interface Dressing {

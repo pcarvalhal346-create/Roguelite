@@ -82,10 +82,14 @@ const PATIENCE = 14;
 const CURIOSITY = 27;
 
 /** O que ainda há para apanhar à volta, do mais perto para o mais longe. */
-function treasures({ happenings, chests, nodes, birds, memories, keepsakes, paths, player, zone, chart: { state } }: World, tired: WeakSet<object>, wished?: object): { what: object; at: Vec2 }[] {
+function treasures({ happenings, errands, chests, nodes, birds, memories, keepsakes, paths, player, zone, chart: { state } }: World, tired: WeakSet<object>, wished?: object): { what: object; at: Vec2 }[] {
   const { errand, dials = [], boons = [], caves = [] } = zone;
+  // Com a corda a correr não se para para apanhar flores.
+  if (errands.winding && errands.running.count) return errands.springs.filter(({ left, secret, at }) => !secret && left === 0 && distance(at, player.pos) < CURIOSITY && paths.reaches(at)).map((spring) => ({ what: spring as object, at: spring.at }));
   return [
-    ...(errand && (state.errand === 'new' || (state.errand === 'asked' && state.deed)) ? [{ what: errand as object, at: errand.at }] : []),
+    ...(errand && (state.errand === 'new' || (state.errand === 'asked' && state.deed)) ? [{ what: errand as object, at: errands.where }] : []),
+    ...(errands.trailing ? [{ what: errand!.clues![state.step] as object, at: errand!.stops![state.step]! }] : []),
+    ...(state.errand === 'new' ? [] : errands.springs.filter(({ left, secret }) => left === 0 && (secret || !state.deed)).map((spring) => ({ what: spring as object, at: spring.at }))),
     ...(errand?.kind === 'find' && !state.deed ? [{ what: errand.target as object, at: errand.target }] : []),
     ...dials.filter((_, i) => !state.exit && !state.dials.includes(i)).map((at) => ({ what: at as object, at })),
     ...boons.filter((_, i) => !state.boons.includes(i)).map((boon) => ({ what: boon as object, at: boon.at })),
@@ -103,17 +107,20 @@ function treasures({ happenings, chests, nodes, birds, memories, keepsakes, path
 const held = (world: World): object | null => {
   const reach = world.atHand;
   if (!reach) return null;
-  return reach.kind === 'chest' ? reach.chest : reach.kind === 'cave' ? reach.cave : reach.kind === 'boon' ? reach.boon : reach.kind === 'errand' ? reach.errand : reach.kind === 'tale' ? reach.tale : reach.at;
+  return reach.kind === 'chest' ? reach.chest : reach.kind === 'cave' ? reach.cave : reach.kind === 'boon' ? reach.boon : reach.kind === 'errand' ? reach.errand : reach.kind === 'tale' ? reach.tale : reach.kind === 'clue' ? reach.clue : reach.kind === 'spring' ? reach.spring : reach.at;
 };
 
 /** Num mapa aberto procura-se: primeiro o que se prometeu, depois o que ainda não se viu, e no fim o que ficou para trás. */
 function search(world: World): Vec2[] {
-  const { chart, zone, player: { pos }, ambushes, enemies, waiting, keepsakes } = world;
+  const { chart, zone, player: { pos }, ambushes, enemies, waiting, keepsakes, errands } = world;
   const { errand } = zone;
   const to = (at: Vec2) => [...chart.way(pos, (i) => i === chart.clearingAt(at))!.via, at];
   if (errand && chart.state.errand === 'asked') {
-    if (chart.state.deed) return to(errand.at);
-    if (errand.kind !== 'stand') return to(errand.target);
+    if (chart.state.deed) return to(errands.where);
+    if (errands.trailing) return to(errand.stops![chart.state.step]!);
+    const [still] = errands.springs.filter(({ left, secret }) => !secret && left === 0).sort((a, b) => distance(a.at, pos) - distance(b.at, pos));
+    if (still) return to(still.at);
+    if (errand.kind === 'find' || errand.kind === 'hunt') return to(errand.target);
   }
   if (world.cleared) return to(zone.exit);
   const frontier = chart.frontier(pos);
@@ -210,6 +217,9 @@ export function createBot(skill: Skill, random: () => number): Bot {
         sought.set(chosen.what, (sought.get(chosen.what) ?? 0) + dt);
         if (sought.get(chosen.what)! > PATIENCE) tired.add(chosen.what);
         intent.open = held(world) === chosen.what;
+        // Metade das pessoas vai para casa com ele, a outra metade fica.
+        const { errands: { config }, chart: { state } } = world;
+        if (intent.open && chosen.what === config && state.deed && config.parting) world.errands.settle(random() < 0.5 ? 'home' : 'gone');
         walk(distance(me, chosen.at) < 1.2 || intent.open ? me : chosen.at);
         return intent;
       }

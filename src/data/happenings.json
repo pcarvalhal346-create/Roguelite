@@ -17,6 +17,11 @@
       ["She’d have kept it warm. My mother.", "She’d have put a plate on top."],
       ["When you fix it, the whole thing, don’t rush on my account.", "...Rush a little."]
     ],
+    "homebound": ["Day trip. Ma’s got a stew on, so make it quick.", "I’m not being late twice."],
+    "homecoming": {
+      "trade": "Peddler, Home for Supper",
+      "lines": ["Fifteen minutes late. I told you I’d make it.", "She’d put a plate on top. I said she would. I didn’t eat for a minute. I just held the plate.", "Same prices as the road. Family discount? You’re not family. …Fine. You’re a little bit family."]
+    },
     "after": ["Still fifteen minutes late. Getting closer, though.", "For you? Half off. Don’t check my math."]
   }
 }

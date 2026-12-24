@@ -14,7 +14,7 @@ export interface Ware {
 }
 
 /** A banca de Nell neste sítio: sempre a mesma, para não valer a pena sair e voltar a entrar. */
-export function waresOf({ seed, level = 1 }: ZoneConfig): Ware[] {
+export function waresOf({ seed, level = 1 }: Pick<ZoneConfig, 'seed' | 'level'>): Ware[] {
   const random = createRandom((seed ^ 0x5ec0) >>> 0);
   const tier = tierAt(level);
   const show = (rarity: number): Ware => {
