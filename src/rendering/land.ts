@@ -234,7 +234,7 @@ export class Land {
     this.#cave = cave;
     const solid = capsuleField([...zone.ground, ...extra], 1.6);
     this.#edge = (x, z) => solid(x, z) - RIM - RAGGED * sampleNoise(1, x * 0.11, z * 0.11);
-    this.#road = capsuleField(zone.road.slice(1).map((b, i) => ({ a: zone.road[i]!, b, radius: 0 })), 0);
+    this.#road = capsuleField([zone.road, ...(zone.paths ?? [])].flatMap((way) => way.slice(1).map((b, i) => ({ a: way[i]!, b, radius: 0 }))), 0);
     const all = [...zone.ground, ...extra];
     const reach = (pick: (p: Vec2) => number, side: 1 | -1) =>
       side * Math.max(...all.flatMap((c) => [side * pick(c.a) + c.radius, side * pick(c.b) + c.radius])) + side * 3;

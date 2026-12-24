@@ -274,6 +274,7 @@ test('uma viagem dá experiência, saque e níveis, e a mala não perde nada', (
     const world = new World(configFor(zone, hero));
     journey.attach(world);
     for (const enemy of [...world.enemies]) world.hurtEnemy(enemy, 1e6, vec(0, 1), 0);
+    world.collect();
   }
   assert.ok(levels >= 3 && hero.level === 1 + levels, `subiu ${levels}`);
   const items = finds.flatMap((find) => find.items);

@@ -3,13 +3,16 @@ import type { GameConfig, Rules, SkillId, Whisper, ZoneConfig } from '../config/
 import { add, angleOf, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/campaign.json' with { type: 'json' };
+import errands from '../data/errands.json' with { type: 'json' };
+import hollows from '../data/hollows.json' with { type: 'json' };
 import oaths from '../data/promises.json' with { type: 'json' };
 import scenes from '../data/scenes.json' with { type: 'json' };
 import whispers from '../data/whispers.json' with { type: 'json' };
 import type { Form, Mods } from '../hero/stats.ts';
 import type { Family, Slot } from '../hero/items.ts';
 import { generate } from '../worldgen/generate.ts';
-import type { Recipe } from '../worldgen/recipe.ts';
+import { type ErrandRecipe, HOURS, type Recipe } from '../worldgen/recipe.ts';
+import type { Sprawl } from '../worldgen/sprawl.ts';
 import townsfolk from '../data/evenfall.json' with { type: 'json' };
 import { birdText, haven } from './evenfall.ts';
 
@@ -42,7 +45,10 @@ export interface Place {
   birds: readonly string[];
   /** Pode-se lá ir quando a história chegar a este ponto. */
   opens: number;
-  zone(floor: number): ZoneConfig;
+  /** `times`: quantas vezes já se lá foi. Cada visita tem outro desenho. */
+  zone(floor: number, times?: number): ZoneConfig;
+  /** A gruta que lá se abre, se houver. */
+  cave?(times?: number): ZoneConfig;
 }
 
 interface Stage {
@@ -137,7 +143,7 @@ function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, nu
     road: {},
     bells: { bells: 2 + (level > 15 ? 1 : 0) },
     ambush: { ambush: 0.75 },
-    hunt: {},
+    hunt: { hunt: true },
     siege: { siege: 5 + Math.floor(level / 14) },
     storm: { omen: { every: 3.4 - 0.03 * level, count: 3 + Math.floor(level / 12), radius: 1.6, fuse: 1.15, spread: 5.5, damage: 12 } },
     chasm: { gaps: 2 },
@@ -161,15 +167,50 @@ export function handAt(done: number): GameConfig['hand'] {
 
 const thoughtsAt = (id: string): Whisper[] => ((whispers as Record<string, (string | Whisper)[]>)[id] ?? []).map((said) => (typeof said === 'string' ? { text: said } : said));
 
-const lazily = (make: (floor: number) => ZoneConfig): ((floor: number) => ZoneConfig) => {
-  const made = new Map<number, ZoneConfig>();
-  return (floor) => {
-    const zone = made.get(floor) ?? make(floor);
+type Draw = (floor: number, times: number) => ZoneConfig;
+const lazily = (make: Draw): Draw => {
+  let made: { floor: number; times: number; zone: ZoneConfig } | null = null;
+  return (floor, times = 0) => {
     // Só fica a última: voltar atrás é raro, e refazer demora milésimos.
-    made.clear();
-    made.set(floor, zone);
-    return zone;
+    if (made?.floor !== floor || made.times !== times) made = { floor, times, zone: make(floor, times) };
+    return made.zone;
   };
+};
+
+/** As formas que um mapa aberto pode ter, à vez: duas etapas seguidas nunca têm a mesma. */
+const FORMS: readonly Sprawl[] = ['web', 'hub', 'ring', 'strand'];
+/** O desenho de um sítio nesta visita: a mesma visita dá sempre o mesmo mapa, a seguinte dá outro. */
+const drawnAs = (id: string, turn: number, times: number): Pick<Recipe, 'seed' | 'wide'> => ({ seed: seedOf(id) + times * 1009, wide: FORMS[(turn + times) % FORMS.length]! });
+/** Que horas são lá. Dois sítios seguidos do mesmo capítulo nunca estão à mesma. */
+const hourAt = (turn: number, times: number): Pick<Recipe, 'air'> => ({ air: HOURS[(turn + times * 3) % HOURS.length]! });
+
+interface Hollow { name: string; champion: string; find: [name: string, text: string] }
+const HOLLOWS = hollows as unknown as Record<string, Hollow[]>;
+const ERRANDS = errands as unknown as Record<string, ErrandRecipe[]>;
+
+/** Espalha uma lista pelas etapas de um capítulo. Numa visita seguinte calha outra coisa. */
+function shared<T>(list: readonly T[], stage: number, stages: number, times: number): T | undefined {
+  const at = list.findIndex((_, i) => Math.round((i * (stages - 1)) / Math.max(1, list.length - 1)) === stage);
+  return at < 0 ? undefined : list[(at + times * 3) % list.length];
+}
+
+/** Uma gruta despacha-se depressa: quase nunca vem mais gente. */
+const HOLLOW_WAVES = 1.1;
+
+/** Uma gruta: pequena, escura, com alguém lá no fundo e uma coisa que alguém deixou. */
+function hollowOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, { name, champion, find }: Hollow, times: number): ZoneConfig {
+  const id = `${base.id}-cave`;
+  const lead = leadOf(foes, createRandom(seedOf(id) + times));
+  const drawn = generate({
+    ...recipeFor({ ...base, id, name, objective: 'Reach the bottom.', twist: 'road' }, foes, { rooms: 3, sides: 1, elites: 1, ambush: 0.4, waves: HOLLOW_WAVES, champion: [lead, champion], keepsakes: [find], prize: 2, story: {}, below: true }, base.level + 1),
+    ...drawnAs(id, 3, times), chapter: base.name,
+  });
+  return { ...drawn, below: true, hollow: true, scenery: { ...drawn.scenery, ruins: [] } };
+}
+
+const leadOf = (foes: Record<string, number>, random: () => number): string => {
+  const heavy = Object.keys(foes).filter((name) => bestiary[name]!.maxHealth >= 80);
+  return heavy[Math.floor(random() * heavy.length)] ?? Object.keys(foes)[0]!;
 };
 
 /** A campanha pela ordem em que se atravessa, com as masmorras de cada capítulo no sítio delas. */
@@ -177,9 +218,9 @@ export const story: Place[] = [];
 /** O que fica fora do caminho. */
 export const detours: Place[] = [];
 
-function make(place: Omit<Place, 'zone' | 'opens'>, zone: (floor: number) => ZoneConfig): Place {
+function make(place: Omit<Place, 'zone' | 'opens'>, zone: Draw): Place {
   const thoughts = thoughtsAt(place.id);
-  return { ...place, opens: story.length, zone: lazily((floor) => (thoughts.length ? { ...zone(floor), whispers: thoughts } : zone(floor))) };
+  return { ...place, opens: story.length, zone: lazily((floor, times) => (thoughts.length ? { ...zone(floor, times), whispers: thoughts } : zone(floor, times))) };
 }
 
 const byHand = (zone: ZoneConfig, chapter: number, level: number, more: Partial<Place> = {}): Place =>
@@ -198,12 +239,25 @@ for (const [index, chapter] of CHAPTERS.entries()) {
   for (const [i, stage] of stages.entries()) {
     if (i === DUNGEON_AFTER && dungeon) {
       const base = { id: `${chapter.look}-below`, chapter: number, kind: 'dungeon' as const, name: dungeon.name, objective: dungeon.objective, look: chapter.look, level: levelAt(i), floors: dungeon.champions.length, blurb: dungeon.blurb, birds: [] };
-      story.push(make(base, (floor) => floorOf(base, foes, dungeon.champions, floor)));
+      story.push(make(base, (floor, times) => floorOf(base, foes, dungeon.champions, floor, times)));
     }
     const look = stage.look ?? chapter.look;
     const base = { id: `${chapter.numeral.toLowerCase()}-${i + 1}`, chapter: number, kind: 'story' as const, name: stage.name, objective: stage.objective, look, level: levelAt(i + 0.4), floors: 1, twist: stage.kind as Twist, birds: stage.bird ? [stage.bird] : [] };
     const { champion } = stage;
-    story.push(make(base, () => generate(recipeFor(base, stage.foes ?? foes, { birds: [...base.birds], ...(champion ? { champion: champion as [string, string] } : {}), story: scenesOf(base.id) }, base.level, alsoAt(base, i)))));
+    const guests = stage.foes ?? foes;
+    const hollow = (times: number) => shared(HOLLOWS[chapter.numeral]!, i, stages.length, times);
+    const made = make(base, (_, times) => {
+      const below = hollow(times);
+      const errand = shared(ERRANDS[chapter.numeral]!, i, stages.length, times);
+      return generate(recipeFor(base, guests, {
+        birds: [...base.birds], ...(champion ? { champion: champion as [string, string] } : {}), story: scenesOf(base.id), sides: 2,
+        ...(below ? { caves: 1, cellars: [below.name] } : {}), ...(errand ? { errand } : {}), ...drawnAs(base.id, i + index, times),
+        // O bosque já se atravessou uma vez, ao natural.
+        ...hourAt(number === 1 ? i + 1 : i, times),
+      }, base.level, alsoAt(base, i)));
+    });
+    if (hollow(0)) made.cave = (times = 0) => hollowOf(base, guests, hollow(times)!, times);
+    story.push(made);
   }
 
   if (number === 1) story.push(byHand(churchyard, 1, final, { boss: 'guardian' }));
@@ -220,7 +274,7 @@ for (const [index, chapter] of CHAPTERS.entries()) {
     const base = { id, chapter: number, kind, name, objective, look, level: final, floors: 1, boss, birds: [], blurb, legend: { slot: slot as Slot, ...(form ? { kind: form as Form } : {}) } };
     const guests = look === chapter.look ? foes : { ...foes, errant: 2 };
     // Abre a meio do capítulo; os covis pedem que se siga caminho, as terras bravas que se explore.
-    detours.push({ ...make(base, () => generate(recipeFor(base, guests, { boss, rooms: kind === 'wild' ? 8 : 5, sides: kind === 'wild' ? 5 : 2, gaps: kind === 'wild' ? 1 : 0, elites: 3, story: {} }))), opens: story.length - Math.ceil(stages.length / 2) });
+    detours.push({ ...make(base, (_, times) => generate(recipeFor(base, guests, { boss, rooms: kind === 'wild' ? 8 : 5, sides: kind === 'wild' ? 4 : 2, gaps: 0, elites: 3, story: {}, ...(kind === 'wild' ? { ...drawnAs(id, index, times), ...hourAt(index + 2, times) } : { seed: seedOf(id) + times * 1009 }) }))), opens: story.length - Math.ceil(stages.length / 2) });
   }
 }
 
@@ -232,7 +286,8 @@ export const promises: Place[] = Object.keys(OATHS).flatMap((who) => {
     const foes = look === 'evening' ? CHAPTERS.at(-1)!.stages.at(-1)!.foes! : CHAPTERS.find((chapter) => chapter.look === look)!.foes;
     const base = { id: `${who}-${i + 1}`, chapter: from, kind: 'promise' as const, name, objective, look, level: Math.min(CHAPTERS.length * SPAN, from * SPAN + 2), floors: 1, twist: twist as Twist, birds: [], whose: who };
     const opens = story.findIndex(({ chapter }) => chapter > from);
-    const short = twist === 'race' || twist === 'quiet' ? {} : { rooms: data.rooms.promise, sides: 1 };
+    // A canção corre a direito, e um passeio também; o resto procura-se.
+    const short = twist === 'race' || twist === 'quiet' ? {} : { rooms: data.rooms.promise, sides: 1, ...drawnAs(base.id, i, 0), ...(look === 'evening' ? {} : hourAt(i + from, 0)) };
     const recipe = { ...recipeFor(base, foes, { ...short, keepsakes: finds, ...(champion ? { champion } : {}), ...(twist === 'quiet' ? { company: who } : {}) }), chapter: `A promise to ${called}` };
     return { ...base, opens: opens < 0 ? story.length : opens, zone: lazily(() => generate(recipe)) };
   });
@@ -254,18 +309,15 @@ function lastSeconds(): ZoneConfig {
 }
 
 /** Um andar de masmorra. Depois dos que a história pede continua a haver mais, cada vez mais fundos. */
-function floorOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, champions: readonly string[], floor: number): ZoneConfig {
-  const random = createRandom(seedOf(base.id) + floor * 101);
-  const names = Object.keys(foes);
-  const heavy = names.filter((name) => bestiary[name]!.maxHealth >= 80);
-  const lead = heavy[Math.floor(random() * heavy.length)] ?? names[0]!;
+function floorOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, champions: readonly string[], floor: number, times: number): ZoneConfig {
+  const lead = leadOf(foes, createRandom(seedOf(base.id) + floor * 101 + times));
   const twist = (['road', 'ambush', 'siege', 'storm', 'ambush', 'hunt'] as const)[floor % 6]!;
   const level = base.level + Math.floor(floor / 2);
   const champion = [lead, champions[floor % champions.length]!] as const;
   // Conta-se uma coisa à entrada, e outra ao fim do último andar que a história pede.
   const { start, end } = scenesOf(base.id) ?? {};
   const story = { ...(start && floor === 0 ? { start } : {}), ...(end && floor === base.floors - 1 ? { end } : {}) };
-  const drawn = generate(recipeFor({ ...base, twist }, foes, { rooms: data.rooms.dungeon, sides: 1, ambush: 0.5, elites: 2, seed: seedOf(base.id) + floor * 7, champion, story }, level));
+  const drawn = generate(recipeFor({ ...base, twist }, foes, { rooms: data.rooms.dungeon, sides: 1, ambush: 0.5, elites: 2, champion, story, below: true, ...drawnAs(`${base.id}-${floor}`, floor, times) }, level));
   return {
     ...drawn, below: true, scenery: { ...drawn.scenery, ruins: [] },
     id: `${base.id}-${floor}`, name: `${base.name} · Floor ${floor + 1}`,
@@ -307,13 +359,14 @@ export function twisted(ids: readonly string[]): { rules: Partial<Rules>; luck: 
 /** Com que sorte larga a peça lendária quem já foi vencido uma vez, e o eco dele à solta. */
 const AGAIN = { lair: 0.3, echo: 0.2 };
 
-/** O sítio tal como está hoje. Onde já se venceu, tudo sobe até perto de Lucius e anda um eco à solta. */
-export function visit(place: Place, floor: number, times: number, heroLevel: number, reached = 0): { zone: ZoneConfig; legend?: { slot: Slot; kind?: Form | Family; chance: number } } {
-  const drawn = place.zone(floor);
+/** O sítio tal como está hoje, ou a gruta que lá se abre. Onde já se venceu, tudo sobe até perto de Lucius e anda um eco à solta. */
+export function visit(place: Place, floor: number, times: number, heroLevel: number, reached = 0, below = false): { zone: ZoneConfig; legend?: { slot: Slot; kind?: Form | Family; chance: number } } {
+  const drawn = below && place.cave ? place.cave(times) : place.zone(floor, times);
   // O que se recordou não se volta a esquecer, mesmo num sítio de antes disso.
   const known = reached >= evenfall.opens && !drawn.hand ? { ...drawn, skills: ALL, memories: [] } : drawn;
   // Quem volta a um sítio já lá pensou o que tinha a pensar.
   const zone = times ? { ...known, whispers: [] } : known;
+  if (drawn.hollow) return { zone: times ? raised(zone, heroLevel) : zone };
   if (place.kind === 'promise') return { zone: raised(zone, heroLevel) };
   if (place.kind === 'haven' || place.kind === 'dungeon') return { zone };
   if (place.legend) return { zone: times ? raised(zone, heroLevel) : zone, legend: { ...place.legend, chance: times ? AGAIN.lair : 1 } };

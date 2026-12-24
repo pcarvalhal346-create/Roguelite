@@ -6,12 +6,12 @@
  */
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { handAt, story, visit } from '../../src/campaign/atlas.ts';
-import { configFor, type Difficulty, TRIALS } from '../../src/config/index.ts';
+import { configFor, type Difficulty, TRIALS, type ZoneConfig } from '../../src/config/index.ts';
 import { STEP } from '../../src/core/loop.ts';
 import { createRandom } from '../../src/core/random.ts';
 import { amount, type Hero } from '../../src/hero/hero.ts';
 import { FAMILIES, MATERIALS } from '../../src/hero/items.ts';
-import { Journey } from '../../src/hero/journey.ts';
+import { Journey, type Spoils } from '../../src/hero/journey.ts';
 import { type HeroClass } from '../../src/hero/weave.ts';
 import { World } from '../../src/world/world.ts';
 import { createBot, patient, SKILLS } from './bots.ts';
@@ -38,6 +38,9 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
     const play = (at: number, floor: number, times: number): { seconds: number; deaths: number; won: boolean } => {
       const place = story[at]!;
       const { zone, legend } = visit(place, floor, times, hero.level, at);
+      return clear(zone, at, legend, place.cave?.(times));
+    };
+    const clear = (zone: ZoneConfig, at: number, legend: Spoils['legend'], cave?: ZoneConfig): { seconds: number; deaths: number; won: boolean } => {
       let [seconds, deaths, recalled] = [0, 0, 0];
       let world = new World({ ...configFor(zone, hero), hand: handAt(at) });
       world.trial = trial;
@@ -51,7 +54,18 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
         };
         journey.attach(world);
         let t = 0;
-        for (; t < LIMIT && world.phase === 'playing'; t += STEP) world.step(STEP, bot(world, STEP));
+        let below = false;
+        world.events.on('caveEntered', () => (below = true));
+        for (; t < LIMIT && world.phase === 'playing'; t += STEP) {
+          world.step(STEP, bot(world, STEP));
+          if (!below) continue;
+          // Desce, e volta a sair pelo mesmo sítio: o que está cá em cima espera.
+          below = false;
+          world.chart.state.hollow = true;
+          const down = clear(cave!, at, undefined);
+          seconds += down.seconds;
+          deaths += down.deaths;
+        }
         seconds += t;
         if (world.phase === 'won') break;
         deaths++;

@@ -1,6 +1,10 @@
 import type { Hazard } from '../combat/hazards.ts';
 import type { AttackConfig, EnemyConfig, SpawnConfig } from '../config/index.ts';
 import { copy, type Vec2, vec } from '../core/math.ts';
+import { GIRTH } from '../world/navigation.ts';
+
+/** Até este raio ainda se passa por onde toda a gente passa. */
+const SLIGHT = 0.62;
 
 export type EnemyState = 'idle' | 'patrol' | 'chase' | 'attack' | 'stunned' | 'turning' | 'dead';
 
@@ -129,6 +133,13 @@ export class Enemy {
   /** Entre desaparecer e cair, não há corpo onde acertar. */
   get vanished(): boolean {
     return this.attack?.config.kind === 'blink' && this.attack.phase === 'strike';
+  }
+
+  /** A largura que conta para passar. Cada um esgueira-se por onde os do seu tamanho passam; um guardião, na sala dele, não precisa. */
+  get girth(): number {
+    const { boss, radius } = this.config;
+    if (boss && !this.optional) return radius;
+    return radius > SLIGHT ? GIRTH.broad : Math.min(radius, GIRTH.slim);
   }
 
   /** Pode ser atingido, puxado e empurrado? */

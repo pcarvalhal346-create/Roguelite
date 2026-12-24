@@ -108,7 +108,7 @@ function collapse(world: World, { at, radius, time, duration }: Field, dt: numbe
     for (const enemy of caught) {
       const gap = distance(enemy.pos, at) - CORE;
       if (enemy.config.boss || gap <= 0) continue;
-      world.terrain.move(enemy.pos, scale(normalize(sub(at, enemy.pos)), Math.min(gap, pull * dt)), enemy.config.radius);
+      world.terrain.move(enemy.pos, scale(normalize(sub(at, enemy.pos)), Math.min(gap, pull * dt)), enemy.girth);
     }
     return;
   }

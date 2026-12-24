@@ -1,4 +1,5 @@
-import type { OmenConfig, SkillId, ZoneConfig } from '../config/types.ts';
+import type { ErrandKind, OmenConfig, SkillId, ZoneConfig } from '../config/types.ts';
+import type { Sprawl } from './sprawl.ts';
 
 /** O que se decide sobre uma zona. O resto — onde ficam as salas, quem está em cada uma — sai da semente. */
 export interface Recipe {
@@ -44,6 +45,37 @@ export interface Recipe {
   rush?: number;
   /** Um passeio, e com quem. Não há ninguém contra quem lutar. */
   company?: string;
+  /** Um mapa aberto, com esta forma: o caminho procura-se. */
+  wide?: Sprawl;
+  /** Quem tem nome próprio anda à solta, e não a guardar a saída. */
+  hunt?: boolean;
+  /** Debaixo de terra. */
+  below?: boolean;
+  /** As grutas que lá há, pelo nome. */
+  cellars?: readonly string[];
+  caves?: number;
+  /** Quem lá está parado no tempo, e o que pede. */
+  errand?: ErrandRecipe;
+  /** Quanto vale a arca do fim. */
+  prize?: number;
+  /** Que hora e que tempo faz; ver `airs.ts`. */
+  air?: Hour;
+}
+
+/** As horas e o tempo por que os mapas passam, à vez. A primeira é o ambiente tal como foi desenhado. */
+export const HOURS = ['', 'dawn', 'rain', 'dusk', 'bloom', 'night', 'fog'] as const;
+export type Hour = (typeof HOURS)[number];
+
+/** Um pedido feito a meio do caminho. `track` é o que fica escrito por baixo do mapa. */
+export interface ErrandRecipe {
+  kind: ErrandKind;
+  who: string;
+  model: string;
+  ask: string[];
+  thanks: string[];
+  track: string;
+  foe?: readonly [type: string, name: string];
+  thing?: string;
 }
 
 /** O que cada ambiente põe nas salas e à volta delas. */

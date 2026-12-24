@@ -18,8 +18,9 @@ function reach({ zone, terrain, player }: World, label: string): (at: Vec2) => b
   };
   const reached = (at: Vec2) => banks.some((field) => field.reaches(at));
   land(zone.playerStart);
-  zone.road.slice(1).forEach((to, i) => {
-    const from = zone.road[i]!;
+  const leaps = zone.wide ? zone.wide.flatMap(({ links }) => links.flatMap(({ leap }) => (leap ? [leap] : []))) : zone.road.slice(1).map((to, i) => [zone.road[i]!, to] as const);
+  // Num mapa aberto os vãos não estão por ordem: salta-se enquanto houver para onde.
+  for (let i = 0; i < (zone.wide ? leaps.length : 1); i++) leaps.forEach(([from, to]) => {
     if (!reached(from) || reached(to)) return;
     // A rua para a 0,9 m da borda; um corpo chega a 0,5.
     const gap = distance(from, to) - 0.8;
@@ -48,6 +49,10 @@ function check(place: Place, floor: number): void {
     if (!optional) assert.ok(reached(at), `${label}: não se chega a ${type}`);
   }
   assert.ok(reached(zone.exit), `${label}: não se chega à saída`);
+  const { caves = [], dials = [], boons = [], errand, wide = [] } = zone;
+  wide.forEach(({ at }, i) => assert.ok(reached(at) || !terrain.isFree(at, 0.55), `${label}: não se chega à clareira ${i}`));
+  for (const at of [...caves.map((c) => c.at), ...(errand ? [errand.at, errand.target] : [])]) assert.ok(reached(at), `${label}: não se chega ao que lá há para fazer`);
+  for (const at of [...dials, ...boons.map((b) => b.at)]) assert.ok(distanceToUnion(at, terrain.ground) < -1, `${label}: uma pedra na borda`);
   for (const { at } of [...(zone.chests ?? []), ...(zone.gather ?? []), ...(zone.birds ?? [])]) assert.ok(distanceToUnion(at, terrain.ground) <= -0.3 && !terrain.hitObstacle(at, 0.3), `${label}: há uma coisa pousada no vazio`);
   assert.equal(zone.birds?.length ?? 0, place.kind === 'dungeon' && floor > 0 ? 0 : place.birds.length, `${label}: faltam pássaros`);
   assert.equal(world.boss?.config.model !== undefined, place.boss !== undefined, `${label}: o guardião não está onde se diz`);

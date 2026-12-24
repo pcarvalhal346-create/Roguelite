@@ -1,6 +1,7 @@
-import type { Vec2 } from '../core/math.ts';
+import { distance, type Vec2 } from '../core/math.ts';
 import type { Enemy } from '../entities/enemy.ts';
-import type { World } from '../world/world.ts';
+import { nameOf, RARITIES } from '../hero/items.ts';
+import type { Drop, World } from '../world/world.ts';
 import { el, replay } from './dom.ts';
 
 /** O que a interface precisa da renderização para colar texto ao mundo. */
@@ -17,6 +18,14 @@ interface Label {
 }
 
 const MAX_LABELS = 24;
+/** De que distância se lê o nome do que caiu; o que é raro lê-se de longe. */
+const READ = 9;
+const SHINES = 2;
+/** Um nome só aparece depois de a peça pousar. */
+const LANDED = 0.5;
+/** O tamanho desses nomes, em píxeis: meia letra e uma linha. */
+const LETTER = 4.4;
+const LINE = 29;
 
 /** Barras de vida dos inimigos, números de dano e avisos curtos junto das personagens. */
 export class WorldLabels {
@@ -27,6 +36,7 @@ export class WorldLabels {
   readonly #bars = new Map<Enemy, HTMLElement>();
   /** O relógio de quem vive de tempo emprestado, com o que já deve. */
   readonly #debts = new Map<Enemy, HTMLElement>();
+  readonly #drops = new Map<Drop, HTMLElement>();
   #labels: Label[] = [];
   /** Quem está a pagar agora: o número dele já se disse. */
   #landing: Enemy | null = null;
@@ -39,6 +49,7 @@ export class WorldLabels {
     this.root.replaceChildren();
     this.#bars.clear();
     this.#debts.clear();
+    this.#drops.clear();
     this.#labels = [];
 
     const { events, player } = world;
@@ -105,6 +116,33 @@ export class WorldLabels {
     }
   }
 
+  /** O nome de cada peça caída, na cor do que ela vale. */
+  #showDrops({ drops, player }: World): void {
+    const taken: { x: number; y: number; half: number }[] = [];
+    for (const drop of drops) {
+      if (this.#drops.has(drop)) continue;
+      const node = el('div', `drop-name ${RARITIES[drop.item.rarity]!.id}`, el('span', '', nameOf(drop.item)));
+      this.#drops.set(drop, node);
+      this.root.append(node);
+    }
+    for (const [drop, node] of this.#drops) {
+      if (!drops.includes(drop)) {
+        node.remove();
+        this.#drops.delete(drop);
+        continue;
+      }
+      const near = drop.age > LANDED && (drop.item.rarity >= SHINES || distance(drop.at, player.pos) < READ);
+      node.classList.toggle('on', near);
+      if (!near) continue;
+      const { x, y } = this.#projector.worldToScreen(drop.at, 0.95);
+      // Várias peças caem juntas: os nomes empilham-se em vez de se taparem.
+      const spot = { x, y, half: nameOf(drop.item).length * LETTER + 12 };
+      for (let clash; (clash = taken.find((other) => Math.abs(other.y - spot.y) < LINE && Math.abs(other.x - spot.x) < other.half + spot.half)); ) spot.y = clash.y - LINE;
+      taken.push(spot);
+      node.style.transform = `translate(${x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`;
+    }
+  }
+
   /** Um guardião tem a vida ao alto do ecrã; os outros por cima da cabeça. */
   #addBar(enemy: Enemy): void {
     const node = el('div', `enemy-bar ${enemy.config.model}`, el('i', 'lag'), el('i', 'held'), el('i', 'fill'));
@@ -121,6 +159,7 @@ export class WorldLabels {
       if (visible) this.#place(node, this.#projector.positionOf(enemy), enemy.config.height + 0.25);
     }
     this.#showDebts(world);
+    this.#showDrops(world);
     for (const label of this.#labels) {
       label.left -= dt;
       if (label.left <= 0) label.node.remove();

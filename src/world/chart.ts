@@ -1,0 +1,122 @@
+import type { ZoneConfig } from '../config/types.ts';
+import { copy, distance, type Vec2, vec } from '../core/math.ts';
+
+/** O que já se sabe de um mapa. Cabe numa gravação, e quem cai não o esquece. */
+export interface ChartState {
+  /** De que desenho é: se o mapa mudou entretanto, isto já não serve. */
+  map: string;
+  /** Por onde Lucius passou, um ponto de poucos em poucos metros. */
+  seen: Vec2[];
+  clearings: number[];
+  /** Já se sabe onde fica a saída. */
+  exit: boolean;
+  /** Relógios de sol lidos e ampulhetas viradas. */
+  dials: number[];
+  boons: number[];
+  errand: ErrandState;
+  /** O que se pedia já está feito. */
+  deed: boolean;
+  /** Já não há nada lá em baixo. */
+  hollow: boolean;
+}
+
+/** Por ouvir, aceite, ou agradecido. */
+export type ErrandState = 'new' | 'asked' | 'kept';
+
+/** De quanto em quanto fica marcado por onde se passou, e até onde se vê a partir daí, em metros. */
+const STRIDE = 3;
+export const SIGHT = 14;
+/** A que distância se dá com a saída. */
+const GLIMPSE = 15;
+/** Quanto é preciso entrar numa clareira para a dar por descoberta. */
+const INSIDE = 1;
+
+export const stampOf = ({ id, seed, ground, enemies, exit }: ZoneConfig): string => `${id}/${seed}/${ground.length}/${enemies.length}/${exit.x}/${exit.z}`;
+
+export class Chart {
+  readonly state: ChartState;
+  /** Segundos desde que se descobriu alguma coisa. */
+  stale = 0;
+  readonly #zone: ZoneConfig;
+  readonly #last = vec(Infinity, Infinity);
+
+  constructor(zone: ZoneConfig, state?: ChartState) {
+    this.#zone = zone;
+    this.state = state ?? { map: stampOf(zone), seen: [], clearings: [], exit: false, dials: [], boons: [], errand: 'new', deed: false, hollow: false };
+  }
+
+  /** Lucius passou por aqui. Devolve a clareira que acabou de descobrir, ou `null`. */
+  tread(pos: Vec2, dt: number): number | null {
+    this.stale += dt;
+    if (distance(pos, this.#last) < 1) return null;
+    copy(this.#last, pos);
+    const { seen, clearings } = this.state;
+    if (!seen.some((point) => distance(point, pos) < STRIDE)) seen.push(vec(Math.round(pos.x * 10) / 10, Math.round(pos.z * 10) / 10));
+    if (!this.state.exit && distance(pos, this.#zone.exit) < GLIMPSE) this.reveal();
+    const at = (this.#zone.wide ?? []).findIndex(({ at: centre, radius }, i) => !clearings.includes(i) && distance(centre, pos) < radius - INSIDE);
+    if (at < 0) return null;
+    clearings.push(at);
+    this.stale = 0;
+    return at;
+  }
+
+  reveal(): void {
+    this.state.exit = true;
+    this.stale = 0;
+  }
+
+  /** Já se viu este sítio? */
+  sees(at: Vec2): boolean {
+    return this.state.seen.some((point) => distance(point, at) < SIGHT);
+  }
+
+  /** A clareira onde este ponto está, ou a mais próxima. */
+  clearingAt(pos: Vec2): number {
+    const wide = this.#zone.wide ?? [];
+    let best = 0;
+    let gap = Infinity;
+    wide.forEach(({ at, radius }, i) => {
+      const far = distance(at, pos) - radius;
+      if (far < gap) [best, gap] = [i, far];
+    });
+    return best;
+  }
+
+  /** Por onde se vai daqui até uma destas clareiras: a mais perta, a andar, e os pontos do caminho até lá. */
+  way(pos: Vec2, wanted: (clearing: number) => boolean): { to: number; via: Vec2[] } | null {
+    const wide = this.#zone.wide ?? [];
+    if (wide.length === 0) return null;
+    const start = this.clearingAt(pos);
+    const far = wide.map(() => Infinity);
+    const from = wide.map(() => -1);
+    const done = new Set<number>();
+    far[start] = 0;
+    for (;;) {
+      let at = -1;
+      far.forEach((metres, i) => {
+        if (!done.has(i) && metres < Infinity && (at < 0 || metres < far[at]!)) at = i;
+      });
+      if (at < 0) return null;
+      if (wanted(at)) {
+        const via: Vec2[] = [];
+        for (let i = at; i !== start; i = from[i]!) via.unshift(...(wide[from[i]!]!.links.find(({ to }) => to === i)!.leap ?? []), wide[i]!.at);
+        return { to: at, via: via.length ? via : [wide[at]!.at] };
+      }
+      done.add(at);
+      for (const { to } of wide[at]!.links) {
+        const total = far[at]! + distance(wide[at]!.at, wide[to]!.at);
+        if (total < far[to]!) (far[to] = total), (from[to] = at);
+      }
+    }
+  }
+
+  /** O caminho até à clareira por descobrir que está mais perto. */
+  frontier(pos: Vec2): Vec2[] | null {
+    return this.way(pos, (i) => !this.state.clearings.includes(i))?.via ?? null;
+  }
+}
+
+/** Isto ainda serve para esta zona? As gravações de antes dos mapas abertos, e as de outro desenho, não. */
+export function fits(trail: { chart?: ChartState }, zone: ZoneConfig): boolean {
+  return trail.chart ? trail.chart.map === stampOf(zone) : !zone.wide;
+}

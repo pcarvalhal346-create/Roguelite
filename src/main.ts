@@ -1,5 +1,6 @@
 import './ui/style.css';
 import './ui/hud.css';
+import './ui/chart.css';
 import './ui/touch.css';
 import './ui/menus.css';
 import './ui/cinema.css';

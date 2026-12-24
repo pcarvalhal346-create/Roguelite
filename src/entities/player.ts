@@ -482,7 +482,7 @@ export class Player {
     }
 
     // A direção muda no próprio instante; só o módulo da velocidade é suavizado.
-    const topSpeed = this.config.moveSpeed * (this.slowLeft > 0 ? this.bolt.slow.multiplier : 1);
+    const topSpeed = this.config.moveSpeed * world.swiftness * (this.slowLeft > 0 ? this.bolt.slow.multiplier : 1);
     if (!stick) this.#detour = null;
     const effort = stick ? Math.min(1, length(stick)) : this.moveTarget ? 1 : 0;
     const pace = lerp(length(this.velocity), topSpeed * effort, damp(this.config.acceleration, dt));

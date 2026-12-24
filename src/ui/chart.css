@@ -1,0 +1,55 @@
+/* O mapa: ao canto, como a tampa de um relógio de bolso ------------------- */
+.chart { position: absolute; top: calc(var(--top) + 2px); right: var(--right); --face: 172px; display: none; width: 250px; justify-items: end; gap: 12px; text-shadow: var(--shade); transition: opacity 0.4s; }
+.chart.on { display: grid; }
+.chart-face { width: var(--face); height: var(--face); padding: 0; border: 0; border-radius: 50%; overflow: hidden; pointer-events: auto; cursor: inherit; background: radial-gradient(circle, rgb(23 17 52 / 0.72) 60%, rgb(11 9 25 / 0.86)); box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px #c08f47, 0 0 0 5.5px var(--ink), 0 5px 16px rgb(11 9 25 / 0.6); }
+.chart-face canvas { display: block; width: 100%; height: 100%; }
+.chart > kbd { position: absolute; top: calc(var(--face) - 15px); right: calc(var(--face) / 2); translate: 50% 0; height: 22px; font-size: 14px; }
+.tasks { display: grid; gap: 5px; justify-items: end; margin: 0; padding: 0; list-style: none; text-align: right; }
+.tasks li { font: 500 18px/1.15 var(--plain); color: var(--ivory); text-wrap: balance; }
+.tasks li b { font: 700 18px/1 var(--carved); color: var(--brass-light); font-variant-numeric: lining-nums tabular-nums; }
+.tasks .side { color: #ffe3a6; font-size: 17px; }
+.tasks .done { color: var(--ash); opacity: 0.75; text-decoration: line-through; text-decoration-thickness: 1px; }
+.tasks .new { animation: written 1.6s var(--glide); }
+@keyframes written { from { opacity: 0; transform: translateX(26px); color: #fff; } 40% { opacity: 1; transform: none; color: #fff; } }
+
+/* Grande, por cima do jogo: anda-se com ele aberto. */
+.chart-sheet { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 4px; padding: calc(var(--top) + 26px) 200px calc(var(--bottom) + 118px); opacity: 0; visibility: hidden; transition: opacity 0.16s, visibility 0.16s; background: radial-gradient(ellipse at center, rgb(11 9 25 / 0.62) 30%, rgb(11 9 25 / 0.2) 75%); }
+.chart-sheet.on { opacity: 1; visibility: inherit; }
+.chart-sheet h2 { font: 700 34px/1 var(--carved); text-shadow: var(--shade); }
+.chart-sheet canvas { width: 100%; height: 100%; min-height: 0; opacity: 0.93; }
+.hud:has(.chart-sheet.on) :is(.banner, .compass, .paper) { visibility: hidden; }
+
+/* A ampulheta que está a correr ------------------------------------------- */
+.boon { --share: 1; --tint: var(--time); position: absolute; left: calc(var(--left) + 6px); top: calc(var(--top) + 6px); display: none; grid-template: 'icon name' auto 'icon gives' auto 'bar bar' auto / 30px auto; column-gap: 12px; row-gap: 1px; align-items: center; text-shadow: var(--shade); }
+.boon.on { display: grid; animation: unfold 0.4s var(--glide); }
+.boon[data-kind='keen'] { --tint: #ffd47a; } .boon[data-kind='shell'] { --tint: #b79bff; } .boon[data-kind='well'] { --tint: #8affd8; }
+.boon svg { grid-area: icon; width: 30px; height: 37px; fill: var(--tint); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 7px var(--tint)); }
+.boon b { grid-area: name; font: 700 21px/1 var(--carved); }
+.boon small { grid-area: gives; font-size: 16px; line-height: 1.1; color: #e6dff2; }
+.boon i { grid-area: bar; height: 3px; margin-top: 7px; background: linear-gradient(90deg, var(--tint) calc(var(--share) * 100%), rgb(11 9 25 / 0.55) 0); box-shadow: 0 0 0 1.5px rgb(11 9 25 / 0.6); }
+.boon.late svg { animation: throb 0.5s ease-in-out infinite; }
+
+/* O nome do que caiu ------------------------------------------------------- */
+.drop-name { position: absolute; left: 0; top: 0; visibility: hidden; will-change: transform; }
+.drop-name.on { visibility: inherit; }
+.drop-name span { position: absolute; bottom: 0; translate: -50% 0; width: max-content; padding: 3px 10px 4px; background: rgb(11 9 25 / 0.74); font: 700 18px/1.1 var(--carved); color: var(--metal); border-bottom: 1.5px solid var(--metal); }
+.drop-name.legendary span { font-size: 23px; box-shadow: 0 0 18px rgb(255 207 107 / 0.55); }
+
+.prompt .words { display: grid; gap: 4px; justify-items: start; }
+.prompt small { font: 500 16px/1 var(--plain); color: #d9cff0; }
+.prompt small:empty { display: none; }
+.prompt button:has(small:not(:empty)) { padding-block: 9px 10px; }
+
+/* Telemóvel: o canto é do botão de pausa, e em baixo estão os polegares. */
+.touch .chart { --face: 100px; right: calc(var(--right) + 112px); width: 100px; }
+.touch .chart > kbd { display: none; }
+.touch .tasks { position: fixed; left: var(--left); top: calc(var(--top) + 86px); justify-items: start; text-align: left; width: min(210px, 50vw); gap: 3px; }
+.touch .tasks li { font-size: 15px; } .touch .tasks li b { font-size: 15px; }
+.touch .chart-sheet { padding: calc(var(--top) + 12px) 24px calc(var(--bottom) + 12px); background: rgb(11 9 25 / 0.8); pointer-events: auto; }
+.touch .chart-sheet h2 { font-size: 24px; }
+.touch .boon { left: 50%; translate: -50% 0; top: calc(var(--top) + 6px); grid-template: 'icon name' auto 'bar bar' auto / 22px auto; }
+.touch .boon small { display: none; } .touch .boon b { font-size: 17px; } .touch .boon svg { width: 20px; height: 25px; }
+.touch .drop-name span { font-size: 15px; } .touch .drop-name.legendary span { font-size: 18px; }
+.touch .hud:has(.chart.open) .finds { top: calc(var(--top) + 178px); }
+@media (orientation: portrait) { .touch .chart { right: var(--right); top: calc(var(--top) + 58px); } }
+@media (max-width: 700px) { .hud:has(.boss.on) .chart { opacity: 0; } .touch .boon { top: calc(var(--top) + 112px); } }

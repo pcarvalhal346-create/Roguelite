@@ -116,7 +116,7 @@ export class Keepsake {
   #gone = 0;
   #free = 0;
 
-  constructor({ at }: KeepsakeConfig) {
+  constructor({ at }: Pick<KeepsakeConfig, 'at'>) {
     const [paper, ribbon] = [0xd9bd90, 0x7d6bff];
     const { group, waste } = solid([
       part(bevelBox(0.62, 0.36, 0.46, 0.05), paper, { top: 0xf3dfba, glow: 0.12 }),

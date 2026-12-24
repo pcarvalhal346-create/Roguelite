@@ -1,15 +1,17 @@
-import type { World } from '../world/world.ts';
 import type { Whisper } from '../config/index.ts';
 import { type Hero, MAX_LEVEL, pointsLeft, xpToNext } from '../hero/hero.ts';
 import { type Material, nameOf, RARITIES } from '../hero/items.ts';
 import type { Find } from '../hero/journey.ts';
 import { COLD_VOICE } from '../story/cold-voice.ts';
+import { ChartView } from './chart.ts';
 import { Dial, showDodge, showGrasp, showRewind, showSkill } from './dial.ts';
 import { el, replay } from './dom.ts';
 import { engrave, gauge, rule } from './engraving.ts';
 import { art, artOf, plate } from './folio/art.ts';
 import { materialName } from './folio/shared.ts';
+import { GLASSES } from './prompt.ts';
 import type { Projector } from './world-labels.ts';
+import { BOON, type World } from '../world/world.ts';
 
 /** Vida ou mana, num ponteiro que se esvazia. */
 class Gauge {
@@ -117,6 +119,14 @@ export class Hud {
   onSatchel: () => void = () => {};
   readonly #paper = el('div', 'paper');
   readonly #whisper = el('div', 'whisper');
+  /** O que ainda há para dizer. */
+  readonly #lines: Whisper[] = [];
+  #talking = false;
+  /** Alguém começou a falar. */
+  onSay: (who?: string) => void = () => {};
+  readonly chart = new ChartView();
+  /** A ampulheta que está a correr. */
+  readonly #glass = el('div', 'boon', engrave('-9 -11 18 22', '', '<path d="M-7-10H7V-8L1.2 0 7 8V10H-7V8L-1.2 0-7-8Z"/>'), el('b'), el('small'), el('i'));
   /** Quanto falta para a corrida acabar. */
   readonly #rush = el('div', 'rush', el('b'), el('i'));
   /** Salas por acalmar: uma marca por cada. */
@@ -135,6 +145,10 @@ export class Hud {
       const waiting = this.#next.shift();
       if (waiting) this.announce(...waiting);
     });
+    this.#whisper.addEventListener('animationend', () => {
+      this.#whisper.classList.remove('on');
+      this.#speak();
+    });
     this.root = el(
       'div',
       'hud',
@@ -150,13 +164,18 @@ export class Hud {
       this.#paper,
       this.#whisper,
       this.#satchel,
+      this.#glass,
+      this.chart.root,
+      this.chart.sheet,
     );
   }
 
   attach(world: World): void {
     this.#left = -1;
     this.#rooms = [...new Set([...world.enemies, ...world.waiting].filter(({ optional }) => !optional).map(({ group }) => group))].sort((a, b) => a - b);
-    this.#guards.replaceChildren(...(this.#rooms.length ? [indices(this.#rooms.length)] : []));
+    // Num mapa aberto o que falta está escrito ao pé do mapa.
+    this.#guards.replaceChildren(...(this.#rooms.length && !world.zone.wide ? [indices(this.#rooms.length)] : []));
+    this.chart.attach(world);
     this.#paper.classList.remove('on');
     this.hushed();
     this.#boss.attach(world.boss);
@@ -216,7 +235,28 @@ export class Hud {
   }
 
   /** O que Lucius pensa enquanto anda. */
-  whisper({ text, who }: Whisper): void {
+  whisper(said: Whisper): void {
+    // No meio de uma conversa espera-se pela vez; um pensamento cala o anterior.
+    if (this.#talking) this.#lines.push(said);
+    else this.#utter(said);
+  }
+
+  /** Alguém fala com ele sem o jogo parar: uma frase de cada vez. */
+  talk(who: string, said: readonly string[]): void {
+    this.#talking = true;
+    this.#lines.length = 0;
+    this.#lines.push(...said.map((text) => ({ who, text })));
+    this.#speak();
+  }
+
+  #speak(): void {
+    const next = this.#lines.shift();
+    if (next) this.#utter(next);
+    else this.#talking = false;
+  }
+
+  #utter({ text, who }: Whisper): void {
+    this.onSay(who);
     this.#whisper.replaceChildren(...(who ? [el('b', '', who)] : []), el('p', '', text));
     this.#whisper.style.setProperty('--long', `${(2.2 + text.length / 15).toFixed(1)}s`);
     this.#whisper.classList.toggle('cold', who === COLD_VOICE);
@@ -224,6 +264,8 @@ export class Hud {
   }
 
   hushed(): void {
+    this.#lines.length = 0;
+    this.#talking = false;
     this.#whisper.classList.remove('on');
   }
 
@@ -233,7 +275,7 @@ export class Hud {
     while (this.#finds.childElementCount > 5) this.#finds.firstElementChild!.remove();
   }
 
-  update(world: World): void {
+  update(world: World, dt: number): void {
     const { player } = world;
     const { rewind, maxHealth } = player.config;
     const canRewind = player.alive && player.rewindCooldown <= 0 && player.mana >= rewind.manaCost;
@@ -252,6 +294,19 @@ export class Hud {
     if (!world.boss) this.#showGuards(world);
     this.#showRush(world);
     this.#showWay(world);
+    this.#showGlass(world);
+    this.chart.update(dt);
+  }
+
+  #showGlass({ boon }: World): void {
+    this.#glass.classList.toggle('on', boon !== null);
+    if (!boon) return;
+    const [name, gives] = GLASSES[boon.kind];
+    const [, title, line] = this.#glass.children;
+    if (title!.textContent !== name) [title!.textContent, line!.textContent] = [name, gives];
+    this.#glass.dataset.kind = boon.kind;
+    this.#glass.style.setProperty('--share', (boon.left / BOON.seconds).toFixed(3));
+    this.#glass.classList.toggle('late', boon.left < 6);
   }
 
   #showRush({ rushLeft, zone }: World): void {

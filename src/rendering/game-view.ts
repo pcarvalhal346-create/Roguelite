@@ -7,10 +7,10 @@ import { keyOf, tailor, type Wardrobe } from '../assets/lucius-body.ts';
 import { add, angleOf, damp, distance, fromAngle, normalize, scale, sub, type Vec2 } from '../core/math.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
-import type { AmbushConfig, BirdConfig, ChestConfig, KeepsakeConfig, MemoryConfig, ResidentConfig, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, BirdConfig, BoonConfig, ChestConfig, KeepsakeConfig, MemoryConfig, ResidentConfig, ZoneConfig } from '../config/index.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { Script } from '../story/script.ts';
-import { RETURN, swingOf, type World } from '../world/world.ts';
+import { BOON, type Drop, RETURN, swingOf, type World } from '../world/world.ts';
 import { CameraRig } from './camera-rig.ts';
 import { Cutscene } from './cutscene.ts';
 import { CharacterView, enemyPose, playerPose } from './character-view.ts';
@@ -27,6 +27,8 @@ import { PostProcess, RIPPLES } from './post.ts';
 import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { FoeFx } from './foe-fx.ts';
 import { Coffer, Deposit } from './finds.ts';
+import { CaveMouth, Hourglass, Plea, Rope, Sundial } from './landmarks.ts';
+import { Loot } from './loot.ts';
 import { Shrine } from './shrine.ts';
 import { Belfry, Keepsake, PaperBird } from './tokens.ts';
 import { ZoneView } from './zone-view.ts';
@@ -69,6 +71,13 @@ export class GameView {
   readonly #bells = new Map<AmbushConfig, Belfry>();
   readonly #birds = new Map<BirdConfig, PaperBird>();
   readonly #keepsakes = new Map<KeepsakeConfig, Keepsake>();
+  /** O que há num mapa aberto: bocas de gruta, relógios de sol, ampulhetas, e quem precisa de alguém. */
+  #mouths: CaveMouth[] = [];
+  #dials: Sundial[] = [];
+  readonly #glasses = new Map<BoonConfig, Hourglass>();
+  #rope: Rope | null = null;
+  #plea: { view: CharacterView; mark: Plea; sought: Keepsake | null } | null = null;
+  readonly #loot = new Map<Drop, Loot>();
   readonly #telegraphs: TelegraphLayer;
   readonly #projectiles: ProjectileLayer;
   readonly #sun = new DirectionalLight();
@@ -203,6 +212,7 @@ export class GameView {
     for (const ambush of world.ambushes) if (ambush.bell) this.#bells.set(ambush, new Belfry(ambush));
     for (const bird of world.birds) this.#birds.set(bird, new PaperBird(bird));
     this.#deposits = world.nodes.map(({ config }, i) => new Deposit(config, i));
+    this.#landmarks();
     this.#coffers.clear();
     for (const chest of world.chests) this.#coffers.set(chest, new Coffer(chest));
     for (const thing of this.#tokens) this.#scene.add(thing.root);
@@ -214,8 +224,74 @@ export class GameView {
   }
 
   /** Tudo o que está pousado na zona à espera de Lucius. */
-  get #tokens(): (Deposit | Coffer | Belfry | PaperBird | Keepsake)[] {
-    return [...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values(), ...this.#keepsakes.values()];
+  get #tokens(): (Deposit | Coffer | Belfry | PaperBird | Keepsake | CaveMouth | Sundial | Hourglass | Rope | Plea)[] {
+    const { mark, sought } = this.#plea ?? {};
+    return [...this.#mouths, ...this.#dials, ...this.#glasses.values(), ...(this.#rope ? [this.#rope] : []), ...(mark ? [mark] : []), ...(sought ? [sought] : []), ...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values(), ...this.#keepsakes.values()];
+  }
+
+  #landmarks(): void {
+    const { zone } = this.#world;
+    const { colors, cave } = this.#zone.look;
+    const tones = { rock: cave?.tones.rock ?? colors.rock, rockTop: cave?.tones.rockTop ?? colors.rockLight };
+    const of = (model: string) => zone.obstacles.filter((o) => o.model === model);
+    this.#mouths = of('mouth').map((o) => new CaveMouth(o, tones));
+    this.#dials = of('sundial').map((o) => new Sundial(o, zone.exit));
+    this.#glasses.clear();
+    of('hourglass').forEach((o, i) => this.#glasses.set(zone.boons![i]!, new Hourglass(zone.boons![i]!, o)));
+    this.#rope = zone.hollow ? new Rope(zone.playerStart) : null;
+    this.#plea?.view.rig.dispose();
+    this.#plea = null;
+    const { errand } = zone;
+    if (errand) {
+      const view = this.#spawn(errand.model, (errand.facing * Math.PI) / 180);
+      view.place(errand.at, errand.at, 1, (errand.facing * Math.PI) / 180, 1000, 1);
+      this.#plea = { view, mark: new Plea(errand.at, this.#heightOf(view)), sought: errand.kind === 'find' ? new Keepsake({ at: errand.target }) : null };
+    }
+    for (const thing of this.#loot.values()) thing.dispose();
+    this.#loot.clear();
+  }
+
+  #heightOf({ rig }: CharacterView): number {
+    rig.root.updateWorldMatrix(true, true);
+    const head = rig.body.skeleton.bones.find(({ name }) => name === 'head');
+    return (head?.getWorldPosition(new Vector3()).y ?? 1.5) + 0.25;
+  }
+
+  /** O que só há nos mapas abertos, e o saque que está no chão. */
+  #explore(dt: number, scene: boolean): void {
+    const { chart: { state }, boon, zone, drops } = this.#world;
+    for (const mouth of this.#mouths) mouth.update(this.#time, dt, state.hollow);
+    this.#dials.forEach((dial, i) => dial.update(this.#time, dt, state.dials.includes(i)));
+    [...this.#glasses.values()].forEach((glass, i) => glass.update(this.#time, dt, state.boons.includes(i), boon && state.boons.at(-1) === i ? boon.left / BOON.seconds : 0));
+    if (this.#plea) {
+      const { view, mark, sought } = this.#plea;
+      const { at, facing, target } = zone.errand!;
+      const near = distance(at, this.#player.position);
+      view.place(at, at, 1, near < 4.5 ? angleOf(sub(this.#player.position, at)) : (facing * Math.PI) / 180, 5, dt);
+      view.visible = near < this.camera.visibleRadius + OFFSCREEN;
+      if (view.visible) view.rig.update({ action: 'move', progress: 0, speed: 0, forward: 1 }, dt);
+      mark.update(this.#time, dt, state.errand === 'asked' && state.deed ? 'ready' : state.errand);
+      // Só está lá para quem a foi procurar.
+      if (sought) {
+        sought.update(this.#time, dt, distance(target, this.#player.position) < 30, state.deed);
+        sought.root.visible &&= state.errand !== 'new';
+      }
+    }
+    for (const drop of drops) {
+      if (this.#loot.has(drop)) continue;
+      const loot = new Loot(drop);
+      this.#loot.set(drop, loot);
+      this.#scene.add(loot.root);
+    }
+    for (const [drop, loot] of this.#loot) {
+      if (drops.includes(drop)) {
+        loot.update(this.#time);
+        loot.root.visible = !scene;
+        continue;
+      }
+      loot.dispose();
+      this.#loot.delete(drop);
+    }
   }
 
   #embody(): void {
@@ -383,6 +459,7 @@ export class GameView {
     for (const [ambush, bell] of this.#bells) bell.update(this.#time, dt, ambushes.includes(ambush) ? 'silent' : ringing.includes(ambush) ? 'woken' : 'rung');
     for (const [bird, paper] of this.#birds) paper.update(this.#time, dt, !birds.includes(bird));
     for (const [thing, parcel] of this.#keepsakes) parcel.update(this.#time, dt, !this.#world.guarded((group) => group === thing.after), !this.#world.keepsakes.includes(thing));
+    this.#explore(dt, scene !== null);
     this.#effects.update(dt);
 
     this.camera.update(this.#player.position, aim, dt);

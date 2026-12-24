@@ -1,44 +1,72 @@
-import type { ChestConfig } from '../config/index.ts';
-import type { World } from '../world/world.ts';
+import type { BoonKind } from '../config/index.ts';
+import type { Reach, World } from '../world/world.ts';
 import { el, replay } from './dom.ts';
 import type { Projector } from './world-labels.ts';
 
-/** Altura a que fica o aviso, por cima da tampa. */
-const ABOVE = 1.75;
+/** Altura a que fica o aviso, por cima de cada coisa. */
+const ABOVE: Record<Reach['kind'], number> = { chest: 1.75, cave: 3.1, climb: 2.6, dial: 2, boon: 2.3, errand: 2.7 };
 
-/** O botão que aparece por cima de uma arca quando Lucius lhe chega com a mão. */
+/** O que cada ampulheta dá a quem a vira. */
+export const GLASSES: Record<BoonKind, readonly [name: string, gives: string]> = {
+  swift: ['Glass of Haste', 'Faster feet, faster hands'],
+  keen: ['Glass of Noon', '25% more critical hits'],
+  shell: ['Glass of Dusk', '40% less damage taken'],
+  well: ['Glass of Rain', 'Mana returns three times as fast'],
+};
+
+/** O que se faz com o que está à mão, e o que é. */
+function wording(reach: Reach, world: World): readonly [act: string, what?: string] {
+  switch (reach.kind) {
+    case 'chest': return ['Open'];
+    case 'cave': return ['Go Down', reach.cave.name];
+    case 'climb': return ['Climb Out'];
+    case 'dial': return ['Read the Shadow'];
+    case 'boon': return ['Turn the Glass', GLASSES[reach.boon.kind].join(': ')];
+    case 'errand': return [world.chart.state.deed ? 'It’s Done' : 'Listen', reach.errand.who];
+  }
+}
+
+/** O botão que aparece por cima do que Lucius tem à mão. */
 export class Prompt {
   readonly root = el('div', 'prompt');
-  onOpen: () => void = () => {};
+  onUse: () => void = () => {};
   readonly #projector: Projector;
-  readonly #open = el('button', '', el('kbd', '', 'F'), el('span', '', 'Open'));
+  readonly #act = el('span');
+  readonly #what = el('small');
+  readonly #use = el('button', '', el('kbd', '', 'F'), el('span', 'words', this.#act, this.#what));
   readonly #locked = el('p', '', 'Still guarded');
-  #chest: ChestConfig | null = null;
+  #shown = '';
 
   constructor(projector: Projector) {
     this.#projector = projector;
-    this.#open.type = 'button';
-    this.#open.tabIndex = -1;
+    this.#use.type = 'button';
+    this.#use.tabIndex = -1;
     // Ao tocar, e não ao levantar o dedo: abrir uma arca não é carregar num menu.
-    this.#open.addEventListener('pointerdown', (e) => {
+    this.#use.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      this.onOpen();
+      this.onUse();
     });
-    this.root.append(this.#open, this.#locked);
+    this.root.append(this.#use, this.#locked);
   }
 
   update(world: World): void {
-    const chest = world.chestAtHand;
-    if (chest !== this.#chest) {
-      this.#chest = chest;
-      this.root.classList.toggle('on', chest !== null);
-      if (chest) replay(this.root, 'fresh');
+    const reach = world.atHand;
+    const [act, what = ''] = reach ? wording(reach, world) : [''];
+    const free = reach?.kind !== 'chest' || world.unguarded(reach.chest);
+    const shown = reach ? `${act} ${what} ${free} ${reach.at.x}` : '';
+    if (shown !== this.#shown) {
+      this.#shown = shown;
+      this.root.classList.toggle('on', reach !== null);
+      if (reach) {
+        this.#act.textContent = act;
+        this.#what.textContent = what;
+        this.#use.hidden = !free;
+        this.#locked.hidden = free;
+        replay(this.root, 'fresh');
+      }
     }
-    if (!chest) return;
-    const free = world.unguarded(chest);
-    this.#open.hidden = !free;
-    this.#locked.hidden = free;
-    const { x, y } = this.#projector.worldToScreen(chest.at, ABOVE);
+    if (!reach) return;
+    const { x, y } = this.#projector.worldToScreen(reach.at, ABOVE[reach.kind]);
     this.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }
 }

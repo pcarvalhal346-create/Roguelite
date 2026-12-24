@@ -1,6 +1,7 @@
-import { ALL_BIRDS, episodesOf, evenfall, type Place, placeOf, story } from './campaign/atlas.ts';
+import { ALL_BIRDS, episodesOf, evenfall, type Place, placeOf, story, visit } from './campaign/atlas.ts';
 import { recall, remember } from './core/storage.ts';
 import { type Haul, type Hero, newHaul, newHero } from './hero/hero.ts';
+import { fits } from './world/chart.ts';
 import type { RunStats, Trail } from './world/world.ts';
 
 /** Uma descida a uma masmorra: o que se escolheu à entrada e o que ainda se pode perder. */
@@ -16,6 +17,8 @@ export interface Progress {
   /** Memórias encontradas na zona, e a última sala que ficou em paz. */
   recalled: number;
   trail: Trail | null;
+  /** Lucius desceu a uma gruta: como ficou o mapa lá em cima. */
+  above: Trail | null;
   /** Quantas paragens da história já ficaram para trás. */
   story: number;
   /** Andares vencidos em cada masmorra; nos outros sítios, quantas vezes se chegou ao fim. */
@@ -37,7 +40,7 @@ const FIRST_ZONES = ['fratura', 'bosque', 'adro'];
 export const noStats = (): RunStats => ({ time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0 });
 
 export const newProgress = (): Progress => ({
-  place: story[0]!.id, floor: 0, recalled: 0, trail: null, story: 0, cleared: {}, birds: [], promises: {}, run: null, stats: noStats(), hero: newHero(),
+  place: story[0]!.id, floor: 0, recalled: 0, trail: null, above: null, story: 0, cleared: {}, birds: [], promises: {}, run: null, stats: noStats(), hero: newHero(),
 });
 
 export function sumStats(a: RunStats, b: RunStats): RunStats {
@@ -58,9 +61,13 @@ export function restored(saved: Partial<Progress> & { zone?: number }): Progress
   const stats = sumStats(fresh.stats, { ...fresh.stats, ...saved.stats });
   const floor = place.kind === 'dungeon' ? count(saved.floor, 99) : 0;
   const memories = place.zone(place.kind === 'haven' ? chaptersDone(reached) : floor).memories.length;
-  const trail = saved.trail && Array.isArray(saved.trail.groups) && Number.isFinite(saved.trail.at?.x) ? saved.trail : null;
+  // Um rasto só serve no mapa onde foi feito.
+  const usable = (trail: Trail | null | undefined, below: boolean): Trail | null =>
+    trail && Array.isArray(trail.groups) && Number.isFinite(trail.at?.x) && fits(trail, visit(place, place.kind === 'haven' ? chaptersDone(reached) : floor, count(saved.cleared?.[place.id]), 1, reached, below).zone) ? trail : null;
+  const above = place.cave ? usable(saved.above, false) : null;
+  const trail = saved.above && !above ? null : usable(saved.trail, above !== null);
   const progress: Progress = {
-    place: place.id, floor, recalled: count(saved.recalled, memories), trail, story: reached,
+    place: place.id, floor, recalled: count(saved.recalled, memories), trail, above, story: reached,
     cleared: Object.fromEntries(Object.entries(saved.cleared ?? {}).filter(([id, n]) => placeOf(id) && count(n) > 0)),
     birds: ALL_BIRDS.filter((id) => saved.birds?.includes(id)),
     promises: Object.fromEntries(Object.entries(saved.promises ?? {}).flatMap(([who, n]) => (episodesOf(who).length && count(n) > 0 ? [[who, count(n, episodesOf(who).length * 3)]] : []))),

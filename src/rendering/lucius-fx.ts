@@ -4,6 +4,7 @@ import { PALETTE } from '../assets/palette.ts';
 import type { Guise } from '../assets/unbound.ts';
 import { add, distance, fromAngle, scale, sub, type Vec2 } from '../core/math.ts';
 import type { Effects } from './effects.ts';
+import { RARITY_LIGHT } from './loot.ts';
 
 type Tones = readonly [blue: number, white: number, violet: number, gold: number, paleGold: number];
 const OWN: Tones = [PALETTE.time, PALETTE.timeBright, PALETTE.violet, PALETTE.gold, PALETTE.goldBright];
@@ -13,8 +14,6 @@ const TONES: Record<Guise, Tones> = {
   warm: [0xe9e6ff, 0xfffdf6, 0xc4adff, 0xfff0b8, 0xfffaea],
 };
 let [BLUE, WHITE, VIOLET, GOLD, PALE_GOLD] = OWN;
-/** A luz de cada raridade, da comum à lendária. */
-const RARITY_LIGHT = [0xd8d2e8, 0x8fe6a0, 0x7cbcff, 0xc79bff, PALETTE.goldBright] as const;
 /** Altura do peito, de onde sai a magia. */
 export const CHEST = 1.05;
 

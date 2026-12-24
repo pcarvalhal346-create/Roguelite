@@ -1,7 +1,7 @@
 import { type Hazard, hazardReaches } from '../../src/combat/hazards.ts';
 import { flightTime, timeToHit } from '../../src/combat/imminence.ts';
 import { chooseTarget, escapeDirection, leadShot } from '../../src/controls/targeting.ts';
-import { add, distance, fromAngle, length, normalize, scale, sub, type Vec2, vec } from '../../src/core/math.ts';
+import { add, copy, distance, fromAngle, length, normalize, scale, sub, type Vec2, vec } from '../../src/core/math.ts';
 import type { ActiveAttack, Enemy } from '../../src/entities/enemy.ts';
 import type { SkillId } from '../../src/config/index.ts';
 import type { Player, PlayerIntent } from '../../src/entities/player.ts';
@@ -82,14 +82,43 @@ const PATIENCE = 14;
 const CURIOSITY = 27;
 
 /** O que ainda há para apanhar à volta, do mais perto para o mais longe. */
-function treasures({ chests, nodes, birds, memories, keepsakes, paths, player }: World, tired: WeakSet<object>): { what: object; at: Vec2 }[] {
+function treasures({ chests, nodes, birds, memories, keepsakes, paths, player, zone, chart: { state } }: World, tired: WeakSet<object>, wished?: object): { what: object; at: Vec2 }[] {
+  const { errand, dials = [], boons = [], caves = [] } = zone;
   return [
+    ...(errand && (state.errand === 'new' || (state.errand === 'asked' && state.deed)) ? [{ what: errand as object, at: errand.at }] : []),
+    ...(errand?.kind === 'find' && !state.deed ? [{ what: errand.target as object, at: errand.target }] : []),
+    ...dials.filter((_, i) => !state.exit && !state.dials.includes(i)).map((at) => ({ what: at as object, at })),
+    ...boons.filter((_, i) => !state.boons.includes(i)).map((boon) => ({ what: boon as object, at: boon.at })),
+    ...(state.hollow ? [] : caves.map((cave) => ({ what: cave as object, at: cave.at }))),
     ...chests.map((chest) => ({ what: chest as object, at: chest.at })),
     ...nodes.filter(({ progress }) => progress < 1).map((node) => ({ what: node.config as object, at: node.config.at })),
     ...keepsakes.map((thing) => ({ what: thing as object, at: thing.at })),
     ...birds.map((bird) => ({ what: bird as object, at: bird.at })),
     ...memories.slice(0, 1).map((memory) => ({ what: memory as object, at: memory.at })),
-  ].filter(({ what, at }) => !tired.has(what) && distance(at, player.pos) < CURIOSITY && paths.reaches(at)).sort((a, b) => distance(a.at, player.pos) - distance(b.at, player.pos));
+  ].filter(({ what, at }) => !tired.has(what) && distance(at, player.pos) < (what === wished ? 3 : 1) * CURIOSITY && paths.reaches(at)).sort((a, b) => distance(a.at, player.pos) - distance(b.at, player.pos));
+}
+
+/** O que é que a mão de Lucius alcança agora. */
+const held = (world: World): object | null => {
+  const reach = world.atHand;
+  if (!reach) return null;
+  return reach.kind === 'chest' ? reach.chest : reach.kind === 'cave' ? reach.cave : reach.kind === 'boon' ? reach.boon : reach.kind === 'errand' ? reach.errand : reach.at;
+};
+
+/** Num mapa aberto procura-se: primeiro o que se prometeu, depois o que ainda não se viu, e no fim o que ficou para trás. */
+function search(world: World): Vec2[] {
+  const { chart, zone, player: { pos }, ambushes, enemies, waiting, keepsakes } = world;
+  const { errand } = zone;
+  const to = (at: Vec2) => [...chart.way(pos, (i) => i === chart.clearingAt(at))!.via, at];
+  if (errand && chart.state.errand === 'asked') {
+    if (chart.state.deed) return to(errand.at);
+    if (errand.kind !== 'stand') return to(errand.target);
+  }
+  if (world.cleared) return to(zone.exit);
+  const frontier = chart.frontier(pos);
+  if (frontier) return frontier;
+  const left = keepsakes[0]?.at ?? ambushes.find(({ group }) => waiting.some((w) => w.group === group && !w.optional))?.at ?? enemies.find((e) => e.alive && !e.optional)?.pos;
+  return to(left ?? zone.exit);
 }
 
 export function createBot(skill: Skill, random: () => number): Bot {
@@ -147,7 +176,9 @@ export function createBot(skill: Skill, random: () => number): Bot {
     const { player } = world;
     const me = player.pos;
     // O percurso até à saída é a linha do caminho; quem recomeça a meio apanha-a no ponto mais perto.
-    if (route.length === 0 || (waypoint < route.length && Math.min(distance(me, route[waypoint]!), distance(me, route[Math.max(0, waypoint - 1)]!)) > 17)) {
+    if (world.zone.wide) {
+      if (waypoint >= route.length || distance(me, route[waypoint]!) > 45) [route, waypoint] = [[copy(vec(), me), ...search(world)], 1];
+    } else if (route.length === 0 || (waypoint < route.length && Math.min(distance(me, route[waypoint]!), distance(me, route[Math.max(0, waypoint - 1)]!)) > 17)) {
       route = world.zone.road;
       waypoint = route.reduce((best, p, i) => (distance(p, me) < distance(route[best]!, me) ? i : best), 0);
     }
@@ -167,14 +198,14 @@ export function createBot(skill: Skill, random: () => number): Bot {
     const nearest = awake.sort((a, b) => distance(a.pos, me) - distance(b.pos, me))[0];
 
     if (!nearest && skill.explores && !racing) {
-      const near = treasures(world, tired);
+      const near = treasures(world, tired, wish?.what);
+      // Quem já ia buscar uma coisa não muda de ideias a cada passo.
       const chosen = near.find(({ what }) => what === wish?.what) ?? near[0];
       if (chosen) {
         strayed = true;
         if (chosen.what !== wish?.what) wish = { what: chosen.what, since: time };
         if (time - wish.since > PATIENCE) tired.add(chosen.what);
-        const chest = world.chestAtHand;
-        intent.open = chest === chosen.what;
+        intent.open = held(world) === chosen.what;
         walk(distance(me, chosen.at) < 1.2 || intent.open ? me : chosen.at);
         return intent;
       }
@@ -188,7 +219,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
       // No fim do caminho, se ainda faltar alguém, segue para onde o jogo aponta.
       const goal = route[waypoint] ?? world.goal ?? world.ambushes[0]?.at ?? world.zone.exit;
       // Ficou alguém para trás, do outro lado de um vão: volta pela mesma rua.
-      if (waypoint >= route.length && !world.paths.reaches(goal)) {
+      if (!world.zone.wide && waypoint >= route.length && !world.paths.reaches(goal)) {
         const back = distance(goal, world.zone.road[0]!) < distance(me, world.zone.road[0]!);
         route = back ? [...world.zone.road].reverse() : world.zone.road;
         waypoint = route.reduce((best, p, i) => (distance(p, me) < distance(route[best]!, me) ? i : best), 0);
@@ -281,7 +312,8 @@ export function createBot(skill: Skill, random: () => number): Bot {
     }
 
     const gap = distance(me, nearest.pos);
-    if (gap > 9.5) walk(nearest.pos);
+    // Quem ainda não nos viu pode estar atrás de uma pedra: chega-se mais.
+    if (gap > 9.5 || (!nearest.engaged && gap > 3)) walk(nearest.pos);
     else if (skill.kites && gap < 6) {
       // Recua a contornar o centro da sala, para não acabar encostado à borda.
       const away = normalize(sub(me, nearest.pos));

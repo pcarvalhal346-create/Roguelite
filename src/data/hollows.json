@@ -1,0 +1,79 @@
+{
+  "I": [
+    {"name": "The Fox Hole", "champion": "The One Who Dug", "find": ["A Lunch Tin", "Two sandwiches, cut in triangles. One has a very small bite in it."]},
+    {"name": "Under the Leaning Oak", "champion": "Old Knuckleroot", "find": ["A Carved Heart", "T + M, cut into a root. The roots kept growing. They grew around it."]},
+    {"name": "The Bell Pit", "champion": "The Clapper", "find": ["A Cracked Handbell", "It only rings if you’re the one holding it."]},
+    {"name": "The Miller’s Cellar", "champion": "The Ninth Sack", "find": ["A Tally of Flour", "Forty years of flour, one line a day. The last line says: tomorrow."]},
+    {"name": "The Mushroom Stair", "champion": "The Pale Picker", "find": ["A Forager’s List", "“Not the blue ones. NOT the blue ones.” Someone drew a smile on a blue one."]},
+    {"name": "The Sunken Lantern", "champion": "The Wick Thief", "find": ["A Jar of Fireflies", "They stopped mid-blink. You could read by them, if you were small enough."]},
+    {"name": "The Quiet Burrow", "champion": "Mother Bramble", "find": ["A Wooden Rabbit", "One ear is missing. The other is worn smooth from being held."]}
+  ],
+  "II": [
+    {"name": "The Ink Well", "champion": "The Blot", "find": ["A Dry Quill", "The last word it wrote was “sorry.” The first was “sorry,” too."]},
+    {"name": "The Overdue Stacks", "champion": "The Fine Collector", "find": ["A Library Card", "Seventeen stamps, all the same picture book. All the same month."]},
+    {"name": "The Whispering Vault", "champion": "The Hushed Brother", "find": ["A Confession", "“I kept one memory I was told to burn. It was only somebody laughing.”"]},
+    {"name": "Behind the Third Shelf", "champion": "The Misfiled", "find": ["A Blank Diary", "Locked. There’s nothing in it. Someone was saving it for a good day."]},
+    {"name": "The Candle Room", "champion": "The Wax Sexton", "find": ["A Stub of Candle", "Seven little holes in the wax. It used to be on a cake."]},
+    {"name": "The Copy Cellar", "champion": "The Fourth Draft", "find": ["A Child’s Alphabet", "Every letter is perfect until W. There are eleven tries at W."]},
+    {"name": "The Bindery Well", "champion": "The Needle", "find": ["A Mended Spine", "Whoever fixed this book used a hair ribbon."]},
+    {"name": "The Listening Room", "champion": "The Ear", "find": ["A Folded Note", "“If you can hear this, it’s your turn to hide.”"]}
+  ],
+  "III": [
+    {"name": "The Smugglers’ Drain", "champion": "Two-Boat Sal", "find": ["A Bottle of Nothing", "The label says: AIR FROM THE DAY WE LEFT."]},
+    {"name": "The Bilge", "champion": "The Slow Leak", "find": ["A Tin Whistle", "It plays one note. It’s the note somebody waits for on a dock."]},
+    {"name": "Under the Rope Walk", "champion": "The Long Knot", "find": ["A Sailor’s Knot", "The kind you tie so someone else can undo it."]},
+    {"name": "The Oyster Hole", "champion": "The Shucker", "find": ["A Gray Pearl", "Wrapped in paper: “Not worth much. Neither am I. Marry me anyway.”"]},
+    {"name": "The Harbor Master’s Safe", "champion": "The Unpaid Toll", "find": ["A Logbook", "“7:58, tide going out. 7:59, tide going out. 7:59, tide—”"]},
+    {"name": "The Barnacle Stair", "champion": "The Thing on the Keel", "find": ["A Small Boot", "Left foot. There’s sand in it from a beach that isn’t anywhere now."]},
+    {"name": "The Lamp Store", "champion": "The Last Wick", "find": ["A Box of Matches", "One left. “For the walk home.”"]},
+    {"name": "The Flooded Chapel", "champion": "The Deacon Below", "find": ["A List of Names", "The ones who went out. All of them are crossed off but one."]}
+  ],
+  "IV": [
+    {"name": "The Clinker Pit", "champion": "The Raker", "find": ["A Pair of Gloves", "Burned through at the thumbs. Patched. Burned. Patched again."]},
+    {"name": "The Ash Drop", "champion": "Gray Hob", "find": ["A Tin Soldier", "Cast from the scraps. He’s missing a leg. He’s saluting anyway."]},
+    {"name": "The Dead Bellows", "champion": "The Wheeze", "find": ["A Paycheck", "Never cashed. On the back: “doll, blue dress, shop on Fifth.”"]},
+    {"name": "The Tuning Room", "champion": "The Flat Note", "find": ["A Tuning Fork", "It’s still humming. It never got around to stopping."]},
+    {"name": "The Coal Heart", "champion": "The Seam", "find": ["A Fern in Stone", "A leaf that fell a very long time ago, and was kept."]},
+    {"name": "The Cooling Vault", "champion": "The Hard Edge", "find": ["A Bell the Size of a Thimble", "Too small to sell. Somebody made it anyway, and made it well."]},
+    {"name": "The Old Flue", "champion": "The Sweep", "find": ["A Chalk Tally", "Marks on brick: the days until somebody’s birthday."]},
+    {"name": "The Slag Tunnel", "champion": "The Glazed Man", "find": ["A Dented Lunch Pail", "Inside the lid: “Eat the apple too. I’ll know.”"]}
+  ],
+  "V": [
+    {"name": "The Root House", "champion": "The Gnaw", "find": ["A Jar of Peaches", "Dated. Somebody was planning on a February."]},
+    {"name": "The Snow Tunnel", "champion": "The Digger", "find": ["A Carrot and Two Buttons", "He melted a long time ago. They kept his face."]},
+    {"name": "The Frozen Spring", "champion": "The Still Water", "find": ["A Penny Under Ice", "You can’t reach it. You can see what year somebody made the wish."]},
+    {"name": "The Bear’s Winter", "champion": "The Long Sleeper", "find": ["A Quilt Square", "Yellow, with a W on it. The rest of the quilt must’ve been warm."]},
+    {"name": "The Potting Cellar", "champion": "The Withered Hand", "find": ["A Seed Packet", "“Plant when she’s taller than the gate.”"]},
+    {"name": "The Hive Below", "champion": "The Cold Queen", "find": ["A Piece of Comb", "Still sweet. It’s the first sweet thing in a long time."]},
+    {"name": "The Icicle Hall", "champion": "The Drip", "find": ["A Sled Rope", "Frayed at the end where a grown-up pulls."]},
+    {"name": "The Gardener’s Shed", "champion": "The Pruner", "find": ["Pencil Marks", "A doorframe with heights on it. The top one is barely over your belt."]}
+  ],
+  "VI": [
+    {"name": "The Prop Cellar", "champion": "The Stagehand", "find": ["A Paper Crown", "Size: very small. Inside: “QUEEN OF TUESDAY.”"]},
+    {"name": "Under the Carousel", "champion": "The Thirteenth Horse", "find": ["A Brass Ring", "You’re supposed to give it to whoever’s riding next to you."]},
+    {"name": "The Ticket Vault", "champion": "The Half-Price Man", "find": ["A Roll of Tickets", "ADMIT ONE. ADMIT ONE. ADMIT ONE. Nobody ever printed ADMIT US."]},
+    {"name": "The Mirror Maze Below", "champion": "The Other You", "find": ["A Hand Mirror", "There’s a little fingerprint on it, low down."]},
+    {"name": "The Firework Store", "champion": "The Short Fuse", "find": ["An Unlit Rocket", "“SAVE FOR WHEN DAD GETS HERE.”"]},
+    {"name": "The Strongbox", "champion": "The Bearded Lock", "find": ["A Jar of Prize Goldfish", "He’s fine. He’s swimming. He hasn’t noticed anything."]},
+    {"name": "The Trap Room", "champion": "The Vanishing Man", "find": ["A Magician’s Notebook", "“Trick no. 9: bring them back. (Can’t get this one to work.)”"]},
+    {"name": "The Cotton Mill", "champion": "Sticky Fingers", "find": ["A Paper Cone", "Pink sugar, one bite left. She always saved you the last bite."]}
+  ],
+  "VII": [
+    {"name": "The Stairs That Go Up", "champion": "The Landing", "find": ["A House Key", "It fits a door you haven’t let yourself open."]},
+    {"name": "The Room You Skipped", "champion": "The Dust Sheet", "find": ["A Night-Light", "Still on. It’s been on this whole time."]},
+    {"name": "The Drawer", "champion": "The Unsent", "find": ["Eleven Letters", "All start with her name. None of them get to the second line."]},
+    {"name": "The Inside of a Clock", "champion": "The Escapement", "find": ["A Fingerprint in Oil", "You were showing her how it works. She touched everything."]},
+    {"name": "The Second Before", "champion": "The Hesitation", "find": ["A Dropped Coin", "It’s been falling since 7:59. You could catch it, if you wanted."]},
+    {"name": "The Closet Under Yesterday", "champion": "The Coat That Fits", "find": ["A Fort Made of Blankets", "“NO GROWN-UPS.” Under it, smaller: “except papa.”"]},
+    {"name": "The Well of Almost", "champion": "The Nearly", "find": ["A Wish", "It isn’t yours. It’s about you."]},
+    {"name": "The Lost Hour", "champion": "The Minute Man", "find": ["A Drawing of Three People", "The tall one has a clock for a hat. They’re all holding hands."]}
+  ],
+  "VIII": [
+    {"name": "The Way Back Down", "champion": "The Last Doubt", "find": ["A Lunch Tin, Closed", "Somebody finished the sandwiches this time."]},
+    {"name": "The Returned Stacks", "champion": "The Final Edit", "find": ["A Picture Book", "Stamped eighteen times. The last stamp is today."]},
+    {"name": "The Drain at High Tide", "champion": "The Undertow", "find": ["A Boot That Matches", "Right foot."]},
+    {"name": "The Warm Forge", "champion": "The Last Ember", "find": ["A Bell With a Name", "It’s on the inside, where only the bell can feel it."]},
+    {"name": "The Thawed Spring", "champion": "The Black Ice", "find": ["A Penny, Dry", "You can reach it now. You leave it there. It wasn’t your wish."]},
+    {"name": "The Empty Wings", "champion": "The Curtain", "find": ["A Paper Crown, Mended", "“QUEEN OF TUESDAY.” Somebody added: “and Wednesday.”"]}
+  ]
+}

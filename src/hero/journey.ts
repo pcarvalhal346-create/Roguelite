@@ -5,7 +5,7 @@ import type { Form } from './stats.ts';
 import { earn, gainXp, type Hero, luckOf, modsFor, stow, tierAt, xpFor, xpToNext } from './hero.ts';
 import { type Cost, type Family, type Item, makeItem, type Material, MATERIALS, RARITIES, rollRarity, type Slot } from './items.ts';
 
-/** O que se acabou de ganhar, e onde. */
+/** O que se acabou de ganhar, e onde. As peças vêm uma a uma, quando se apanham do chão. */
 export interface Find {
   at: Vec2;
   tier: number;
@@ -31,6 +31,7 @@ export class Journey {
   onLevel: (levels: number) => void = () => {};
   readonly #random: () => number;
   readonly #spoils: Spoils;
+  #world: World | null = null;
 
   constructor(hero: Hero, random: () => number = Math.random, spoils: Spoils = {}) {
     this.hero = hero;
@@ -39,6 +40,7 @@ export class Journey {
   }
 
   attach(world: World): void {
+    this.#world = world;
     const level = world.zone.level ?? 1;
     const tier = tierAt(level);
     world.events.on('enemyDied', ({ enemy: { config, pos } }) => {
@@ -66,8 +68,21 @@ export class Journey {
       const { items, rarity, materials } = loot.chest[chest.worth]!;
       this.#find(chest.at, tier, { items, rarity, dust: 5 * tier * (chest.worth + 1), materials });
     });
-    // Uma parte certa por chegar ao fim: a história também ensina.
-    world.events.on('zoneCompleted', () => this.learn(xpToNext(level) * data.xp.zone));
+    world.events.on('dropTaken', ({ drop: { item, at } }) => {
+      stow(this.hero, item);
+      this.onFind({ at, tier: item.tier, items: [item], gain: {} });
+    });
+    // Quem agradece dá sempre uma peça das boas.
+    world.events.on('errandKept', ({ errand: { at } }) => {
+      this.learn(xpToNext(level) * data.xp.errand);
+      const { items, rarity, dust, materials } = loot.errand;
+      this.#find(at, tier, { items, rarity, dust: dust * tier, materials });
+    });
+    // Uma parte certa por chegar ao fim: a história também ensina. E nada do que caiu fica para trás.
+    world.events.on('zoneCompleted', () => {
+      world.collect();
+      this.learn(xpToNext(level) * (world.zone.hollow ? data.xp.hollow : data.xp.zone));
+    });
   }
 
   learn(amount: number): void {
@@ -99,8 +114,9 @@ export class Journey {
       gain[kind] = (gain[kind] ?? 0) + 1;
     }
     earn(hero, gain, tier);
-    for (const item of found) stow(hero, item);
-    if (found.length > 0 || Object.keys(gain).length > 0) this.onFind({ at, tier, items: found, gain });
+    if (Object.keys(gain).length > 0) this.onFind({ at, tier, items: [], gain });
+    // As peças saltam para o chão: quem as quer apanha-as.
+    for (const item of found) this.#world?.drop(item, at);
   }
 
   /** Enquanto faltarem peças, metade do que aparece é para o lugar vazio. */

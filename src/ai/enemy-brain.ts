@@ -72,7 +72,7 @@ const behaviours: Record<EnemyState, Behaviour> = {
       return;
     }
     if (gap > enemy.config.radius + 0.4) {
-      walk(enemy, world, world.paths.directionFrom(enemy.pos, enemy.config.radius), enemy.config.chaseSpeed, dt);
+      walk(enemy, world, world.towardPlayer(enemy), enemy.config.chaseSpeed, dt);
     } else face(enemy, toPlayer, dt);
   },
 
@@ -131,7 +131,7 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
     if (cfg.kind === 'blink') {
       if (!attack.hazard) {
         const at = copy(vec(), player.pos);
-        world.terrain.resolve(at, enemy.config.radius);
+        world.terrain.resolve(at, enemy.girth);
         attack.hazard = placeHazard(world, enemy, cfg, at);
         return;
       }
@@ -145,7 +145,7 @@ const attackPhases: Record<'windup' | 'strike' | 'recover', Behaviour> = {
     if (cfg.kind === 'chimes') return ringChimes(enemy, world, cfg);
 
     const travel = Math.min(cfg.speed * dt, cfg.reach - attack.travelled);
-    const progress = world.terrain.move(enemy.pos, scale(attack.dir, travel), enemy.config.radius);
+    const progress = world.terrain.move(enemy.pos, scale(attack.dir, travel), enemy.girth);
     attack.travelled += travel;
     if (!attack.touched && distance(enemy.pos, player.pos) < cfg.width / 2 + player.config.radius) {
       attack.touched = true;
@@ -256,11 +256,11 @@ const seesPlayer = (from: Vec2, { terrain, player }: World): boolean =>
 
 /** Quem luta à distância nunca espera parado: procura linha de vista, foge de perto e muda de sítio entre tiros. */
 function reposition(enemy: Enemy, world: World, toPlayer: Vec2, gap: number, dt: number): void {
-  const { attacks, chaseSpeed, keepAway, radius } = enemy.config;
+  const { attacks, chaseSpeed, keepAway } = enemy.config;
   const range = Math.max(...attacks.map((a) => a.maxRange));
   if (gap > range || !seesPlayer(enemy.pos, world)) {
     enemy.post = null;
-    walk(enemy, world, world.paths.directionFrom(enemy.pos, radius), chaseSpeed, dt);
+    walk(enemy, world, world.towardPlayer(enemy), chaseSpeed, dt);
     return;
   }
   enemy.postLeft -= dt;
@@ -284,11 +284,13 @@ function choosePost(enemy: Enemy, world: World): Vec2 {
     for (let i = 0; i < POST_DIRECTIONS; i++) {
       const dir = fromAngle(away + (i / POST_DIRECTIONS) * Math.PI * 2);
       const spot = add(enemy.pos, scale(dir, stride));
-      if (!terrain.isPathFree(enemy.pos, spot, radius)) continue;
+      if (!terrain.isPathFree(enemy.pos, spot, enemy.girth)) continue;
       let score = -Math.abs(distance(spot, player.pos) - holdDistance);
       if (!seesPlayer(spot, world)) score -= 3;
       if (distance(player.pos, closestOnSegment(player.pos, enemy.pos, spot)) < player.config.radius + radius + 0.4) score -= 4;
       if (world.enemies.some((e) => e !== enemy && e.alive && distance(e.pos, spot) < CROWDED)) score -= 2;
+      // Nem contra quem está pelo meio: os dois ficavam a empurrar-se.
+      if (world.enemies.some((e) => e !== enemy && e.alive && distance(e.pos, closestOnSegment(e.pos, enemy.pos, spot)) < (e.config.radius + radius) * 0.95)) score -= 2;
       // Mantém o sentido em que já circula, para não andar aos ziguezagues.
       if (cross(sub(enemy.pos, player.pos), dir) * enemy.orbit > 0) score += 0.6;
       if (score > bestScore) [best, bestScore] = [spot, score];
@@ -319,6 +321,6 @@ function face(enemy: Enemy, dir: Vec2, dt: number): void {
 }
 
 function walk(enemy: Enemy, world: World, dir: Vec2, speed: number, dt: number, lookAt?: Vec2): void {
-  world.terrain.move(enemy.pos, scale(dir, speed * dt), enemy.config.radius);
+  world.terrain.move(enemy.pos, scale(dir, speed * dt), enemy.girth);
   face(enemy, lookAt ?? dir, dt);
 }

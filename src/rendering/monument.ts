@@ -130,6 +130,53 @@ export function createMotes([gold, blue]: readonly [number, number], count = 150
 }
 
 /**
+ * Chuva que ficou no ar. À volta de Lucius ainda cai, devagar; quando o caminho se abre, cai toda.
+ */
+export function createRain(count = 420): { mesh: Mesh; update(dt: number, x: number, z: number, falling: number): void } {
+  const material = new ShaderMaterial({
+    uniforms: { uFall: { value: 0 }, uNear: { value: 0 }, uFocus: { value: { x: 0, y: 0 } } },
+    vertexShader: /* glsl */ `
+      uniform float uFall; uniform float uNear; uniform vec2 uFocus;
+      varying vec2 vUv; varying float vLight;
+      ${NOISE_GLSL}
+      void main() {
+        vUv = uv * 2.0 - 1.0;
+        float id = float(gl_InstanceID);
+        vec3 seed = vec3(hash(vec2(id, 4.0)), hash(vec2(id, 5.0)), hash(vec2(id, 6.0)));
+        const vec3 BOX = vec3(30.0, 8.0, 30.0);
+        vec3 at = mod(seed * BOX - vec3(uFocus.x, 0.0, uFocus.y) + BOX * vec3(0.5, 0.0, 0.5), BOX) - BOX * vec3(0.5, 0.0, 0.5);
+        // Quem traz tempo consigo fá-la cair à sua volta.
+        float close = smoothstep(4.6, 1.6, length(at.xz));
+        at.y = mod(at.y - uFall - uNear * close, BOX.y);
+        at += vec3(uFocus.x, 0.1, uFocus.y);
+        vLight = smoothstep(0.0, 0.5, at.y) * smoothstep(8.0, 6.0, at.y) * (0.45 + 0.55 * seed.x) + close * 0.25;
+        vec4 view = viewMatrix * vec4(at, 1.0);
+        vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+        view.xyz += up * position.y * (0.15 + 0.16 * seed.z) + vec3(position.x * 0.016, 0.0, 0.0);
+        gl_Position = projectionMatrix * view;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; varying float vLight;
+      void main() {
+        float drop = smoothstep(1.0, 0.2, abs(vUv.x)) * smoothstep(1.0, 0.1, abs(vUv.y));
+        gl_FragColor = vec4(vec3(0.82, 0.93, 1.0), drop * vLight * 0.75);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
+  });
+  const mesh = new InstancedMesh(new PlaneGeometry(2, 2), material, count);
+  mesh.frustumCulled = false;
+  return {
+    mesh,
+    update(dt, x, z, falling) {
+      material.uniforms.uFall!.value += dt * 9 * falling;
+      material.uniforms.uNear!.value += dt * 3.2;
+      material.uniforms.uFocus!.value = { x, y: z };
+    },
+  };
+}
+
+/**
  * Folhas que ficaram paradas a meio da queda. Lucius traz tempo consigo: as que estão perto dele
  * rodam e afastam-se. Quando o caminho se abre, caem todas.
  */

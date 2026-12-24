@@ -1,4 +1,5 @@
 import type { Vec2 } from '../core/math.ts';
+import type { Hour } from '../worldgen/recipe.ts';
 
 export interface PlayerConfig {
   radius: number;
@@ -303,6 +304,8 @@ export interface Capsule {
 }
 
 export interface ObstacleConfig {
+  /** Para onde está virado, em graus. Sem isto, calha. */
+  facing?: number;
   model: string;
   a: Vec2;
   b?: Vec2;
@@ -476,6 +479,19 @@ export interface ZoneConfig {
   rush?: number;
   /** Um passeio: aqui também não se luta. Quem vai ao lado de Lucius. */
   company?: string;
+  /** Que hora é e que tempo faz; ver `src/rendering/airs.ts`. */
+  air?: Hour;
+  /** Um mapa aberto: as clareiras e por onde se passa de uma a outra. A saída está escondida até se dar com ela. */
+  wide?: ClearingConfig[];
+  /** Os caminhos que não são o da saída. */
+  paths?: Vec2[][];
+  caves?: CaveConfig[];
+  /** Uma gruta: sai-se por onde se entrou, ou pelo fundo. */
+  hollow?: boolean;
+  /** Relógios de sol: a sombra deles aponta para a Fratura. */
+  dials?: Vec2[];
+  boons?: BoonConfig[];
+  errand?: ErrandConfig;
   /** Evenfall: aqui ninguém luta. Não conta como partida. */
   haven?: HavenConfig;
   /** O fim: três segundos sem inimigos, e uma mão para dar. */
@@ -508,6 +524,46 @@ export interface KeepsakeConfig {
   name: string;
   text: string;
   after: number;
+}
+
+/** Uma clareira de um mapa aberto. `leap`: de onde e para onde se salta, se pelo meio houver um vão. */
+export interface ClearingConfig {
+  at: Vec2;
+  radius: number;
+  links: { to: number; leap?: [Vec2, Vec2] }[];
+}
+
+/** A boca de uma gruta. `at` é onde se para antes de descer. */
+export interface CaveConfig {
+  at: Vec2;
+  name: string;
+}
+
+/** Uma ampulheta que se vira uma vez só. */
+export interface BoonConfig {
+  at: Vec2;
+  kind: BoonKind;
+}
+export type BoonKind = 'swift' | 'keen' | 'shell' | 'well';
+
+/** Vencer alguém, trazer uma coisa, ou não deixar ninguém sozinho. */
+export type ErrandKind = 'hunt' | 'find' | 'stand';
+
+/** Um eco de alguém, preso num sítio, e o que pede a quem passa. */
+export interface ErrandConfig {
+  kind: ErrandKind;
+  who: string;
+  model: string;
+  at: Vec2;
+  facing: number;
+  ask: string[];
+  thanks: string[];
+  track: string;
+  /** Quem é preciso vencer, e onde está o que se pede. */
+  group: number;
+  target: Vec2;
+  foe?: readonly [type: string, name: string];
+  thing?: string;
 }
 
 /** Uma arca: abre-se quando o grupo que a guarda cai. */

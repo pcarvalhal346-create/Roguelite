@@ -2,6 +2,8 @@ import { Color } from 'three';
 import { PALETTE } from '../assets/palette.ts';
 import type { CaveKind, CaveTones } from '../assets/cavern.ts';
 import type { TreeKind } from '../assets/plants.ts';
+import type { Hour } from '../worldgen/recipe.ts';
+import { inAir } from './airs.ts';
 
 /** O ambiente de uma zona: tudo o que faz um sítio parecer outro sem mexer nas regras. */
 export interface Look {
@@ -51,6 +53,8 @@ export interface LookSettings {
   motes: readonly [number, number];
   /** Folhas paradas no ar, à espera de que o tempo volte. */
   leaves?: readonly number[];
+  /** Chuva parada a meio da queda. */
+  rain?: true;
   /** Debaixo de terra: o que lá nasce, que altura têm as paredes, e a cor da luz que Lucius leva. */
   cave?: Cave;
 }
@@ -368,13 +372,14 @@ function depthOf(name: string, above: LookSettings): LookSettings {
   };
 }
 
-export function lookOf(name: string, below = false): LookSettings {
+export function lookOf(name: string, below = false, air: Hour = ''): LookSettings {
   const look = LOOKS[name];
   if (!look) throw new Error(`Ambiente desconhecido: "${name}"`);
-  if (!below) return look;
-  let deep = cache.get(name);
-  if (!deep) cache.set(name, (deep = depthOf(name, look)));
-  return deep;
+  if (!below && !air) return look;
+  const key = `${name}/${below ? 'below' : air}`;
+  let made = cache.get(key);
+  if (!made) cache.set(key, (made = below || !air ? depthOf(name, look) : inAir(look, air)));
+  return made;
 }
 
 const NAMES = Object.keys(street.colors) as (keyof Look)[];

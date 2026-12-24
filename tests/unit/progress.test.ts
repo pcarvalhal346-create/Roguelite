@@ -80,6 +80,7 @@ test('o guardião de um covil larga sempre a peça lendária à primeira', () =>
       if (i % 20 === 0 && world.boss!.state !== 'turning') world.hurtEnemy(world.boss!, 1e9, { x: 0, z: 1 }, 0);
       world.step(STEP, idle());
     }
+    world.collect();
     const best = finds.find(({ rarity }) => rarity === 4);
     assert.equal(best?.slot, place.legend!.slot, place.id);
     if (place.legend!.kind) assert.equal(best?.kind, place.legend!.kind, place.id);
@@ -102,7 +103,7 @@ test('uma sala em paz fica em paz: recomeça-se nela', () => {
   const zone = placeOf('ii-2')!.zone(0);
   const config = configFor(zone);
   const world = new World(config);
-  assert.equal(world.trail, null);
+  assert.deepEqual(world.trail?.groups ?? [], []);
   const first = Math.min(...zone.enemies.filter(({ optional }) => !optional).map(({ group }) => group));
   for (let i = 0; i < 600 && world.guarded((group) => group === first); i++) {
     world.player.health = 100;

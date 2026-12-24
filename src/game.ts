@@ -98,7 +98,7 @@ export class Game {
     this.#pad = new TouchPad(projector);
     this.#talk = new Talk(projector);
     this.#prompt = new Prompt(projector);
-    this.#prompt.onOpen = () => this.#controls.open();
+    this.#prompt.onUse = () => this.#controls.open();
     this.#talk.onOpen = (page, who) => this.#openFolio(page, who);
     this.#talk.errandOf = (who) => {
       const { stage, place } = standingOf(this.#progress, who);
@@ -116,6 +116,7 @@ export class Game {
       else this.#screens.back() || this.#togglePause();
     };
     this.#hud.onSatchel = () => this.#openFolio();
+    this.#hud.onSay = (who) => this.#sound.speak(who);
     this.#folio.onClose = () => this.#closeFolio();
     this.#folio.onPortrait = (at) => (this.view.camera.portrait = at);
     this.#folio.onSound = (name) => this.#sound.menu(name === 'denied' ? 'select' : name);
@@ -151,6 +152,11 @@ export class Game {
     });
     this.#screens.onSound = (name) => this.#sound.menu(name);
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'Tab' && this.#mode === 'playing') {
+        e.preventDefault();
+        if (!e.repeat) this.#hud.chart.toggle();
+        return;
+      }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyM') this.#toggleSound();
       const page = FOLIO_KEYS[e.code];
@@ -219,12 +225,14 @@ export class Game {
   }
 
   /** Entra na campanha onde `from` disser; sem nada, começa do princípio. */
-  play(from: Partial<Progress> = {}): void {
+  play(from: Partial<Progress> = {}, quietly = false): void {
     this.#progress = { ...newProgress(), ...from };
     saveProgress(this.#progress);
-    const { floor, recalled, trail, cleared, birds, run, hero } = this.#progress;
+    const { floor, trail, above, cleared, birds, run, hero } = this.#progress;
+    // Numa gruta não há memórias: as que se contam são as de cima.
+    const recalled = above ? 0 : this.#progress.recalled;
     const place = this.#place;
-    const { zone, legend } = visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story);
+    const { zone, legend } = visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null);
     const { rules, luck } = twisted(run?.paradoxes ?? []);
     this.#spoils = { luck, ...(legend ? { legend } : {}) };
     const hand = handAt(this.#progress.story);
@@ -244,7 +252,7 @@ export class Game {
     this.#screens.close();
     const { story, name, objective, chapter } = this.world.zone;
     // Quem recomeça a meio já viu a chegada.
-    this.#tell(recalled || trail || cleared[place.id] ? undefined : story.start, () => this.#hud.announce(name, objective, chapter));
+    this.#tell(recalled || trail || cleared[place.id] ? undefined : story.start, () => quietly || this.#hud.announce(name, objective, chapter));
   }
 
   /** Volta à última sala que ficou em paz. O tempo perdido também conta. */
@@ -254,7 +262,25 @@ export class Game {
 
   /** Segue para outro sítio do mapa. */
   #goTo(place: Place, floor = 0, paradoxes: string[] = [], haul = newHaul()): void {
-    this.play({ ...this.#progress, stats: this.#spent, place: place.id, floor, recalled: 0, trail: null, run: place.kind === 'dungeon' ? { paradoxes, haul } : null });
+    // Quem parte pelo próprio pé leva o que tinha à volta.
+    if (this.world.player.alive) this.world.collect();
+    this.play({ ...this.#progress, stats: this.#spent, place: place.id, floor, recalled: 0, trail: null, above: null, run: place.kind === 'dungeon' ? { paradoxes, haul } : null });
+  }
+
+  /** Desce à gruta deste mapa. O que ficou lá em cima espera por ele. */
+  #descend(at: Vec2): void {
+    this.world.mark(at);
+    const above = this.world.trail!;
+    this.play({ ...this.#progress, stats: this.#spent, above, trail: above.below ?? null });
+  }
+
+  /** Volta à luz: a meio, para tornar a descer depois, ou com a gruta vencida. */
+  #climb(done: boolean): void {
+    const { above, ...rest } = this.#progress;
+    const { below: _, ...trail } = above!;
+    if (done) trail.chart!.hollow = true;
+    this.world.mark(this.world.zone.playerStart);
+    this.play({ ...rest, stats: this.#spent, above: null, trail: done ? trail : { ...trail, below: this.world.trail! } }, true);
   }
 
   /** Para onde se vai quando não há mais nada a fazer aqui: casa, se já houver uma. */
@@ -274,6 +300,7 @@ export class Game {
 
   /** Um sítio acabou: a história anda, a descida continua, ou volta-se a casa. */
   #advance(): void {
+    if (this.world.zone.hollow) return this.#climb(true);
     const place = this.#place;
     this.#progress.stats = this.#spent;
     Object.assign(this.world.stats, noStats());
@@ -531,6 +558,7 @@ export class Game {
     });
     events.on('timeRanOut', () => this.#end(DEFEAT_DELAY));
     events.on('zoneCleared', () => {
+      if (this.world.zone.hollow) return this.#hud.announce('Nothing Left Down Here', 'The way up is open.');
       const run = () => this.#place.whose ? this.#hud.announce('That’s Everything', 'Take it home.') : this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.'));
       // Primeiro vê-se o guardião cair.
       if (this.world.boss && !this.world.boss.alive) this.#soon = { left: view.slowMotion.scene, run };
@@ -542,15 +570,8 @@ export class Game {
       this.#sound.cue('gather');
       this.#hud.paper(birdText(bird.id, chaptersDone(this.#progress.story)), this.#progress.birds.length, ALL_BIRDS.length);
     });
-    events.on('whispered', (thought) => {
-      this.#hud.whisper(thought);
-      this.#sound.speak(thought.who);
-    });
-    const tell = (said: Whisper | null) => {
-      if (!said) return;
-      this.#hud.whisper(said);
-      this.#sound.speak(said.who);
-    };
+    events.on('whispered', (thought) => this.#hud.whisper(thought));
+    const tell = (said: Whisper | null) => said && this.#hud.whisper(said);
     const { player } = this.world;
     const done = chaptersDone(this.#progress.story);
     const teach = () => {
@@ -586,7 +607,7 @@ export class Game {
       this.#hud.found(find);
       const best = Math.max(-1, ...find.items.map(({ rarity }) => rarity));
       if (best >= 0) this.#hud.fresh = true;
-      this.#sound.cue(best >= 2 ? 'relic' : 'loot');
+      this.#sound.cue('loot');
       this.view.gain(find.at, best);
       this.#save();
     };
@@ -601,6 +622,25 @@ export class Game {
     events.on('enemyDied', () => this.#hud.showHero(this.hero));
     events.on('gatherStarted', () => this.#sound.cue('gatherNode'));
     events.on('chestOpened', () => this.#sound.cue('chest'));
+    events.on('dropFell', ({ drop: { item } }) => item.rarity >= 2 && this.#sound.cue('relic'));
+    this.#wander();
+  }
+
+  /** O que se encontra num mapa aberto: grutas, relógios de sol, ampulhetas e quem precisa de alguma coisa. */
+  #wander(): void {
+    const { events, zone } = this.world;
+    events.on('caveEntered', ({ cave }) => this.#descend(cave.at));
+    events.on('climbedOut', () => this.#climb(false));
+    events.on('exitFound', ({ dial }) => {
+      if (zone.hollow || this.world.cleared || !zone.wide) return;
+      this.#sound.cue('littleBell');
+      this.#hud.announce(this.#place.whose ? 'The Way Home' : 'The Fracture', dial ? 'The shadow points the way.' : 'There it is.', dial ? 'The sundial still remembers' : '');
+    });
+    events.on('boonTaken', () => this.#sound.cue('perfect'));
+    events.on('boonEnded', () => this.#sound.cue('tock'));
+    events.on('errandAsked', ({ errand: { who, ask } }) => this.#hud.talk(who, ask));
+    events.on('errandDone', () => this.#sound.cue('littleBell'));
+    events.on('errandKept', ({ errand: { who, thanks } }) => this.#hud.talk(who, thanks));
   }
 
   /** O aviso de nível novo só aparece com calma. */
@@ -669,7 +709,7 @@ export class Game {
       this.#cinema.update();
       if (this.view.cutscene?.finished) this.#endStory();
     }
-    this.#hud.update(this.world);
+    this.#hud.update(this.world, this.#mode === 'paused' ? 0 : frameDt);
     if (playing) this.#pad.update(this.world, this.#controls.touch);
     this.#labels.update(this.world, dt);
     this.#talk.update();

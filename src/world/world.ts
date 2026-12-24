@@ -3,8 +3,9 @@ import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, stepFields } from '../combat/skills.ts';
 import { TRIALS } from '../config/index.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, Capsule, ChestConfig, GameConfig, GatherConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, Capsule, CaveConfig, ChestConfig, ErrandConfig, GameConfig, GatherConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
+import type { Item } from '../hero/items.ts';
 import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
 import { angleDelta, normalize, add, angleOf, copy, distance, fromAngle, length, scale, sub, type Vec2, vec } from '../core/math.ts';
@@ -12,9 +13,10 @@ import { type ActiveAttack, Enemy } from '../entities/enemy.ts';
 import { Player, type PlayerIntent } from '../entities/player.ts';
 import { arrowFrom, Projectile } from '../entities/projectile.ts';
 import { threatAt } from '../hero/hero.ts';
+import { Chart, type ChartState } from './chart.ts';
 import { chestBody, Terrain } from './collision.ts';
 import { LastSeconds } from './last-seconds.ts';
-import { FlowField, NavGrid } from './navigation.ts';
+import { BROAD, FlowField, GIRTH, NavGrid } from './navigation.ts';
 
 export interface GameEvents {
   /** `finisher`: é o golpe que fecha a sequência. */
@@ -96,7 +98,23 @@ export interface GameEvents {
   /** Em Evenfall: Lucius chegou-se a alguém, ou afastou-se. */
   greeted: { resident: ResidentConfig | null };
   gateReached: undefined;
-  /** Último inimigo derrotado: a saída abre. */
+  /** Descobriu mais uma clareira de um mapa aberto. */
+  clearingFound: { index: number };
+  /** Já se sabe onde está a saída. `dial`: foi a sombra de um relógio de sol que o disse. */
+  exitFound: { dial: Vec2 | null };
+  boonTaken: { boon: BoonConfig };
+  boonEnded: { kind: BoonKind };
+  /** Vai descer, ou voltou à luz antes de chegar ao fundo. */
+  caveEntered: { cave: CaveConfig };
+  climbedOut: void;
+  /** Alguém preso no tempo pediu-lhe uma coisa; já está feita; e agradeceu. */
+  errandAsked: { errand: ErrandConfig };
+  errandDone: { errand: ErrandConfig };
+  errandKept: { errand: ErrandConfig };
+  /** Uma peça saltou para o chão, e Lucius apanhou-a. */
+  dropFell: { drop: Drop };
+  dropTaken: { drop: Drop };
+  /** Lucius pensa alto. */
   whispered: Whisper;
   zoneCleared: void;
   zoneCompleted: void;
@@ -109,6 +127,24 @@ export interface GatherNode {
   /** O que lá está enquanto não se recolhe. */
   body: Capsule;
 }
+
+/** Uma peça caída no chão, à espera de quem a apanhe. */
+export interface Drop {
+  item: Item;
+  /** De onde saltou e onde pousou. */
+  from: Vec2;
+  at: Vec2;
+  age: number;
+}
+
+/** O que está ao alcance da mão de Lucius. */
+export type Reach =
+  | { kind: 'chest'; at: Vec2; chest: ChestConfig }
+  | { kind: 'cave'; at: Vec2; cave: CaveConfig }
+  | { kind: 'climb'; at: Vec2 }
+  | { kind: 'dial'; at: Vec2; index: number }
+  | { kind: 'boon'; at: Vec2; index: number; boon: BoonConfig }
+  | { kind: 'errand'; at: Vec2; errand: ErrandConfig };
 
 export type WorldPhase = 'playing' | 'lost' | 'won';
 
@@ -130,6 +166,17 @@ const NODE_RADIUS = 0.55;
 const GATHER_TIME = 0.9;
 const GATHER_PACE = 1.2;
 const CHEST_REACH = 2.1;
+/** A que distância se chega à boca de uma gruta, a um relógio de sol e a quem pede alguma coisa. */
+const STEP_REACH = 1.9;
+const ERRAND_REACH = 2.6;
+/** O saque no chão: quanto demora a pousar, a que distância se apanha, e a que distância cai. */
+const DROP = { land: 0.55, reach: 1.5, spread: [0.9, 2.2] } as const;
+/** Quanto dura uma ampulheta virada, e o que cada uma vale. */
+export const BOON = { seconds: 45, swift: { move: 1.18, haste: 1 }, keen: 0.25, shell: 0.6, well: 3 };
+/** Quanto tempo se anda às voltas num mapa aberto até o jogo apontar para onde ainda não se foi. */
+const HINT_AFTER = 40;
+/** Quem está a esta distância da saída está a guardá-la. */
+const GUARDS = 12;
 const BIRD_REACH = 1.7;
 const KEEPSAKE_REACH = 1.9;
 /** Quanto silêncio é preciso depois de um combate para Lucius pensar alto. */
@@ -163,6 +210,11 @@ export interface Trail {
   nodes: number[];
   chests: number[];
   keepsakes?: number[];
+  /** O que já se sabe do mapa, e o que ficou no chão. */
+  chart?: ChartState;
+  drops?: Drop[];
+  /** Por onde se ia na gruta, para quem subiu a meio. */
+  below?: Trail;
 }
 
 /** Estado completo de uma tentativa. Não sabe o que é um ecrã. */
@@ -172,6 +224,9 @@ export class World {
   readonly terrain: Terrain;
   /** Caminhos até Lucius, partilhados por todos os inimigos. */
   readonly paths: FlowField;
+  readonly #grid: NavGrid;
+  /** O mesmo, para quem não cabe em todo o lado. Só se faz se houver alguém assim. */
+  #broad: FlowField | null = null;
   readonly player: Player;
   /** Memórias ainda por encontrar. */
   readonly memories: MemoryConfig[];
@@ -202,6 +257,11 @@ export class World {
   projectiles: Projectile[] = [];
   hazards: Hazard[] = [];
   fields: Field[] = [];
+  /** Peças por apanhar. */
+  drops: Drop[];
+  readonly chart: Chart;
+  /** A ampulheta que está a correr. */
+  boon: { kind: BoonKind; left: number } | null = null;
   phase: WorldPhase = 'playing';
   /** Quantos inimigos estão a preparar ou a executar um golpe. */
   attackers = 0;
@@ -241,7 +301,7 @@ export class World {
     const found = config.zone.memories.slice(0, recalled);
     const last = found.at(-1);
     this.memories = config.zone.memories.slice(recalled);
-    const grid = new NavGrid(this.terrain);
+    const grid = (this.#grid = new NavGrid(this.terrain));
     this.paths = new FlowField(grid);
     this.random = createRandom(config.zone.seed + 7);
     this.rules = { ...plainRules, ...config.rules };
@@ -265,6 +325,12 @@ export class World {
     this.enemies = foes.filter(({ wave }) => !wave).map((spawn) => this.#embody(spawn));
     this.enemyTotal = foes.filter((spawn) => !spawn.optional).length;
     this.#omenLeft = config.zone.omen?.every ?? 0;
+    this.chart = new Chart(config.zone, trail?.chart);
+    this.drops = trail?.drops ?? [];
+    // Quem caiu a proteger alguém volta a oferecer-se.
+    if (config.zone.errand?.kind === 'stand' && this.chart.state.errand === 'asked' && !this.chart.state.deed) this.chart.state.errand = 'new';
+    // Num mapa aberto o que se descobriu fica, mesmo sem ter vencido ninguém.
+    if (config.zone.wide && !trail) this.#mark();
     this.boss = this.enemies.find((e) => e.config.boss) ?? null;
   }
 
@@ -287,6 +353,12 @@ export class World {
     this.#mark();
   }
 
+  /** Guarda por onde se vai. */
+  mark(at: Vec2 = this.player.pos): void {
+    this.#mark();
+    if (this.trail) this.trail.at = copy(vec(), at);
+  }
+
   #mark(): void {
     // Uma corrida faz-se de uma vez só.
     if (this.zone.rush) return;
@@ -296,6 +368,7 @@ export class World {
       nodes: nodes.flatMap(({ progress }, i) => (progress >= 1 ? [i] : [])),
       chests: (zone.chests ?? []).flatMap((chest, i) => (chests.includes(chest) ? [] : [i])),
       ...(zone.keepsakes ? { keepsakes: zone.keepsakes.flatMap((thing, i) => (keepsakes.includes(thing) ? [] : [i])) } : {}),
+      chart: this.chart.state, drops: this.drops, ...(this.trail?.below ? { below: this.trail.below } : {}),
     };
   }
 
@@ -323,11 +396,33 @@ export class World {
     const memory = this.memories[0];
     if (memory && !this.guarded((group) => group <= memory.after)) return memory.at;
     if (this.cleared) return this.zone.exit;
+    if (this.zone.wide) return this.#lead;
     const thing = this.keepsakes.find(({ after }) => !this.guarded((group) => group === after));
     if (thing) return thing.at;
     if (this.#quiet < LOST_AFTER) return null;
     const left = [...this.enemies.filter((e) => e.alive && !e.optional).map(({ pos, group }) => ({ at: pos, group })), ...this.ambushes].filter(({ group }) => !memory || group <= memory.after);
     return left.reduce<Vec2 | null>((best, { at }) => (!best || distance(at, this.player.pos) < distance(best, this.player.pos) ? at : best), null);
+  }
+
+  /** Num mapa aberto só se aponta para o que já se viu. Quem se perde recebe uma pista. */
+  get #lead(): Vec2 | null {
+    const { chart, player: { pos } } = this;
+    const near = (all: readonly Vec2[]) => all.reduce<Vec2 | null>((best, at) => (!best || distance(at, pos) < distance(best, pos) ? at : best), null);
+    const things = this.keepsakes.filter(({ after, at }) => chart.sees(at) && !this.guarded((group) => group === after)).map(({ at }) => at);
+    if (things.length) return near(things);
+    if (this.#quiet < LOST_AFTER) return null;
+    const bells = this.ambushes.filter(({ bell, at }) => bell && chart.sees(at)).map(({ at }) => at);
+    const foes = this.enemies.filter((e) => e.alive && !e.optional && chart.sees(e.pos)).map((e) => e.pos);
+    const known = near([...bells, ...foes]);
+    if (known) return known;
+    if (chart.state.exit && this.keepsakes.length === 0 && ![...this.enemies, ...this.waiting].some((e) => !e.optional && !this.#byExit.has(e.group))) return this.zone.exit;
+    return chart.stale > HINT_AFTER ? (chart.frontier(pos)?.at(-1) ?? null) : null;
+  }
+
+  /** Os grupos que guardam a saída. */
+  get #byExit(): Set<number> {
+    const { zone: { enemies, exit } } = this;
+    return new Set(enemies.filter(({ at }) => distance(at, exit) < GUARDS).map(({ group }) => group));
   }
 
   /** Velocidade a que corre tudo o que não é de Lucius. */
@@ -377,7 +472,9 @@ export class World {
     this.#meetBoss();
     this.#findMemory();
     this.#gather(dt);
-    this.#openChest(intent.open);
+    this.#explore(dt);
+    this.#useHand(intent.open);
+    this.#stepDrops(dt);
     this.#findBird();
     this.#findKeepsake();
     this.#checkExit();
@@ -584,7 +681,7 @@ export class World {
     const { player } = this;
     if (!player.alive) return false;
     const { armor } = player.traits;
-    const softened = (amount * this.trial.damage * 100) / (100 + armor) * (player.shelterLeft > 0 ? PERK.shelter : 1) * (player.has('holdTheLine') && this.fields.some((f) => f.kind === 'stasis') ? PERK.holdTheLine : 1);
+    const softened = (amount * this.trial.damage * 100) / (100 + armor) * (player.shelterLeft > 0 ? PERK.shelter : 1) * (this.boon?.kind === 'shell' ? BOON.shell : 1) * (player.has('holdTheLine') && this.fields.some((f) => f.kind === 'stasis') ? PERK.holdTheLine : 1);
     // A armadura nunca chega a zero, e as contas fazem-se em números inteiros, como se veem.
     amount = Math.max(1, Math.round(softened));
     if (!player.hurt(amount, this)) {
@@ -606,7 +703,8 @@ export class World {
     if (!enemy.solid || enemy.state === 'turning') return false;
     const { boss, maxHealth } = enemy.config;
     const { traits } = this.player;
-    const critical = traits.crit > 0 && this.random() < traits.crit;
+    const crit = traits.crit + (this.boon?.kind === 'keen' ? BOON.keen : 0);
+    const critical = crit > 0 && this.random() < crit;
     amount = Math.round(amount * (critical ? traits.critPower : 1) * (this.player.has('shatterpoint') && this.paceAt(enemy.pos) === 0 ? PERK.shatterpoint : 1));
     if (boss?.vigil && this.player.cold.held) {
       // A mão é a dele. Bater-lhe com ela é dar-lhe mais uma razão para não parar.
@@ -719,16 +817,18 @@ export class World {
       if (!enemy.optional) this.enemyTotal++;
     }
     if (!this.enemies.some((e) => e.alive && e.group === group) && !this.#raise(group)) this.#settle(group);
-    if (this.enemiesLeft > 0) return;
+    if (enemy.spawn.champion && this.zone.errand?.kind === 'hunt' && group === this.zone.errand.group) this.#fulfil();
+    if (this.enemiesLeft > 0 || enemy.optional) return;
     // Com o último guarda vão-se as flechas dele: ninguém morre depois de ganhar.
     this.shatterArrows();
-    if (this.cleared && !enemy.optional) this.events.emit('zoneCleared', undefined);
+    if (this.cleared) this.events.emit('zoneCleared', undefined);
   }
 
   /** O grupo acabou: se foi um sino que o chamou, já pode tocar até ao fim. */
   #settle(group: number): void {
     const at = this.ringing.findIndex((bell) => bell.group === group);
     if (at >= 0) this.events.emit('bellRung', { ambush: this.ringing.splice(at, 1)[0]! });
+    if (this.zone.errand?.kind === 'stand' && group === this.zone.errand.group) this.#fulfil();
     this.#leaveBehind(group);
   }
 
@@ -787,6 +887,17 @@ export class World {
     }
   }
 
+  /** Para que lado anda quem persegue Lucius. Os mais largos vão por onde cabem. */
+  towardPlayer(enemy: Enemy): Vec2 {
+    const { pos, girth } = enemy;
+    if (girth > GIRTH.slim) {
+      this.#broad ??= new FlowField(new NavGrid(this.terrain, BROAD, this.#grid));
+      this.#broad.setGoal(this.player.pos);
+      if (this.#broad.reaches(pos)) return this.#broad.directionFrom(pos, girth);
+    }
+    return this.paths.directionFrom(pos, girth);
+  }
+
   /** Quem ronda longe de Lucius não se mexe: ninguém o vê, e uma zona tem mais de cem. */
   #awake(enemy: Enemy): boolean {
     return enemy.config.boss !== undefined || (enemy.state !== 'idle' && enemy.state !== 'patrol') || distance(enemy.pos, this.player.pos) < ASLEEP;
@@ -810,7 +921,7 @@ export class World {
       this.#stepDebt(enemy, dt);
       thinkEnemy(enemy, this, dt * enemy.pace);
       if (length(enemy.push) > 0) {
-        this.terrain.move(enemy.pos, enemy.push, enemy.config.radius);
+        this.terrain.move(enemy.pos, enemy.push, enemy.girth);
         copy(enemy.push, vec());
       }
     }
@@ -830,7 +941,7 @@ export class World {
         pushApart(player.pos, player.config.radius, enemy.pos, enemy.config.radius, enemy.config.boss ? 1 : 0.5);
       }
     });
-    for (const enemy of living) this.terrain.resolve(enemy.pos, enemy.config.radius);
+    for (const enemy of living) this.terrain.resolve(enemy.pos, enemy.girth);
     // A voltar atrás, o caminho pode passar por cima de um vão que ele atravessou com o Time Skip.
     if (!player.rewinding) this.terrain.resolve(player.pos, player.config.radius);
   }
@@ -931,9 +1042,116 @@ export class World {
     return this.chests.find((chest) => distance(chest.at, this.player.pos) < CHEST_REACH) ?? null;
   }
 
-  #openChest(asked: boolean): void {
-    const chest = asked ? this.chestAtHand : null;
-    if (!chest || !this.unguarded(chest)) return;
+  /** Quanto mais depressa anda Lucius com a ampulheta certa a correr. */
+  get swiftness(): number {
+    return this.boon?.kind === 'swift' ? BOON.swift.move : 1;
+  }
+
+  /** Tudo o que se pode fazer aqui com a mão livre, a começar pelo que está mais perto. */
+  get atHand(): Reach | null {
+    const chest = this.chestAtHand;
+    if (chest) return { kind: 'chest', at: chest.at, chest };
+    if (this.inCombat || !this.player.alive || this.phase !== 'playing') return null;
+    const { zone, player: { pos }, chart: { state } } = this;
+    const within = (at: Vec2, reach: number) => distance(at, pos) < reach;
+    const { errand } = zone;
+    if (errand && within(errand.at, ERRAND_REACH) && (state.errand === 'new' || (state.errand === 'asked' && state.deed))) return { kind: 'errand', at: errand.at, errand };
+    const cave = state.hollow ? undefined : zone.caves?.find(({ at }) => within(at, STEP_REACH));
+    if (cave) return { kind: 'cave', at: cave.at, cave };
+    const dial = zone.dials?.findIndex((at, i) => !state.dials.includes(i) && within(at, STEP_REACH + 0.4)) ?? -1;
+    if (dial >= 0) return { kind: 'dial', at: zone.dials![dial]!, index: dial };
+    const glass = zone.boons?.findIndex(({ at }, i) => !state.boons.includes(i) && within(at, STEP_REACH + 0.3)) ?? -1;
+    if (glass >= 0) return { kind: 'boon', at: zone.boons![glass]!.at, index: glass, boon: zone.boons![glass]! };
+    if (zone.hollow && within(zone.playerStart, STEP_REACH)) return { kind: 'climb', at: zone.playerStart };
+    return null;
+  }
+
+  #useHand(asked: boolean): void {
+    const reach = asked ? this.atHand : null;
+    if (!reach) return;
+    if (reach.kind === 'chest') return this.#openChest(reach.chest);
+    const { chart: { state } } = this;
+    this.player.halt();
+    if (reach.kind !== 'climb') this.player.facing = angleOf(sub(reach.at, this.player.pos));
+    if (reach.kind === 'cave') this.events.emit('caveEntered', { cave: reach.cave });
+    if (reach.kind === 'climb') this.events.emit('climbedOut', undefined);
+    if (reach.kind === 'dial') {
+      state.dials.push(reach.index);
+      this.chart.reveal();
+      this.events.emit('exitFound', { dial: reach.at });
+    }
+    if (reach.kind === 'boon') {
+      state.boons.push(reach.index);
+      this.boon = { kind: reach.boon.kind, left: BOON.seconds };
+      this.events.emit('boonTaken', { boon: reach.boon });
+    }
+    if (reach.kind === 'errand') this.#listen(reach.errand);
+    this.#mark();
+  }
+
+  /** Ouve o que lhe pedem, ou entrega o que lhe pediram. */
+  #listen(errand: ErrandConfig): void {
+    const { state } = this.chart;
+    if (state.deed) {
+      state.errand = 'kept';
+      this.events.emit('errandKept', { errand });
+      return;
+    }
+    state.errand = 'asked';
+    this.events.emit('errandAsked', { errand });
+    if (errand.kind === 'stand') this.#raise(errand.group);
+  }
+
+  #fulfil(): void {
+    const { chart: { state }, zone: { errand } } = this;
+    if (state.deed) return;
+    state.deed = true;
+    this.events.emit('errandDone', { errand: errand! });
+  }
+
+  /** O que Lucius descobre só por andar. */
+  #explore(dt: number): void {
+    if (this.boon && (this.boon.left -= dt) <= 0) {
+      const { kind } = this.boon;
+      this.boon = null;
+      this.events.emit('boonEnded', { kind });
+    }
+    if (this.boon?.kind === 'swift') this.player.hasten(BOON.swift.haste * dt);
+    if (this.boon?.kind === 'well') this.player.gainMana(this.player.config.manaRegen * (BOON.well - 1) * dt);
+    if (this.phase !== 'playing' || !this.player.alive || this.player.rewinding) return;
+    const { errand } = this.zone;
+    const { state } = this.chart;
+    if (errand?.kind === 'find' && !state.deed && !this.inCombat && distance(errand.target, this.player.pos) < KEEPSAKE_REACH) this.#fulfil();
+    const known = state.exit;
+    const index = this.chart.tread(this.player.pos, dt);
+    if (index !== null) this.events.emit('clearingFound', { index });
+    if (!known && state.exit) this.events.emit('exitFound', { dial: null });
+  }
+
+  /** Uma peça salta de onde estava e pousa ali ao pé, sempre em chão firme. */
+  drop(item: Item, from: Vec2): void {
+    const [low, high] = DROP.spread;
+    const at = add(from, scale(fromAngle(this.random() * Math.PI * 2), low + this.random() * (high - low)));
+    this.terrain.resolve(at, 0.5);
+    const drop: Drop = { item, from: copy(vec(), from), at, age: 0 };
+    this.drops.push(drop);
+    this.events.emit('dropFell', { drop });
+  }
+
+  #stepDrops(dt: number): void {
+    if (this.drops.length === 0) return;
+    for (const drop of this.drops) drop.age += dt;
+    if (this.phase === 'playing' && this.player.alive && !this.player.rewinding) this.collect(({ at, age }) => age > DROP.land && distance(at, this.player.pos) < DROP.reach);
+  }
+
+  /** Apanha o que está no chão. Sem dizer quais, apanha tudo: nada fica para trás. */
+  collect(which: (drop: Drop) => boolean = () => true): void {
+    // A lista é a mesma que está na gravação: muda-se, não se troca.
+    for (let i = this.drops.length - 1; i >= 0; i--) if (which(this.drops[i]!)) this.events.emit('dropTaken', { drop: this.drops.splice(i, 1)[0]! });
+  }
+
+  #openChest(chest: ChestConfig): void {
+    if (!this.unguarded(chest)) return;
     this.chests.splice(this.chests.indexOf(chest), 1);
     this.player.halt();
     this.player.facing = angleOf(sub(chest.at, this.player.pos));

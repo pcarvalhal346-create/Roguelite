@@ -5,6 +5,7 @@ import { STEP } from '../../src/core/loop.ts';
 import { fromAngle, scale, vec } from '../../src/core/math.ts';
 import { createRandom } from '../../src/core/random.ts';
 import { distanceToUnion } from '../../src/world/collision.ts';
+import type { Enemy } from '../../src/entities/enemy.ts';
 import { World } from '../../src/world/world.ts';
 import { count, intent } from './helpers.ts';
 
@@ -43,10 +44,12 @@ test('com entradas ao acaso, ninguém sai do chão, entra num pilar ou fica com 
       assert.ok(world.slowLeft >= 0 && world.slowLeft <= player.config.dodge.perfect.slowDuration, where);
       assert.ok(player.echo === null || world.terrain.isFree(player.echo.pos, player.config.radius - 0.05), where);
       for (const body of [player, ...world.enemies.filter((e) => e.alive)]) {
-        const { pos, config } = body;
+        const { pos } = body;
+        // Quem é largo esgueira-se: conta a cintura, e não o corpo todo.
+        const width = body === player ? player.config.radius : (body as Enemy).girth;
         assert.ok(Number.isFinite(pos.x + pos.z), where);
-        assert.ok(distanceToUnion(pos, world.terrain.ground) <= -config.radius + 0.02, `${where}: fora do chão`);
-        assert.ok(!world.terrain.hitObstacle(pos, config.radius - 0.05), `${where}: dentro de um obstáculo`);
+        assert.ok(distanceToUnion(pos, world.terrain.ground) <= -width + 0.02, `${where}: fora do chão`);
+        assert.ok(!world.terrain.hitObstacle(pos, width - 0.05), `${where}: dentro de um obstáculo`);
       }
     }
     for (const key of Object.keys(total) as (keyof typeof total)[]) total[key] += seen[key];
