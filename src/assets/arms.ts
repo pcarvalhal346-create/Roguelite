@@ -1,10 +1,10 @@
 import { BoxGeometry, type BufferGeometry, CylinderGeometry, IcosahedronGeometry, OctahedronGeometry, SphereGeometry, TorusGeometry } from 'three';
 import type { Item } from '../hero/items.ts';
 import { arcOutline, bevelPrism, lathe, part, type PartOptions, taperedTube } from './geometry.ts';
-import { PALETTE } from './palette.ts';
+import { METALS, PALETTE } from './palette.ts';
 
 /** O que se vê de uma peça: não interessa o que ela dá. */
-export type Look = Pick<Item, 'kind' | 'tier' | 'rarity'>;
+export type Look = Pick<Item, 'kind' | 'tier' | 'rarity' | 'legend'>;
 
 type Outline = [number, number][];
 type Piece = BufferGeometry[];
@@ -12,11 +12,6 @@ type Piece = BufferGeometry[];
 const TURN = Math.PI * 2;
 const LEGENDARY = 4;
 
-/** O metal de cada tier, do estanho à luz das estrelas: base e brilho. */
-export const METALS: readonly [base: number, light: number][] = [
-  [0x8d93a8, 0xc3c9d8], [0xb0705a, 0xe0a88c], [0xa98146, 0xe2bd7c], [0xd19a3c, 0xffdf92],
-  [0x7f8fb5, 0xd3def5], [0xb9c4de, 0xf6f9ff], [0xf0b73c, 0xfff0b0], [0x7fa8ff, 0xf0f8ff],
-];
 /** A luz que corre dentro da lâmina diz a raridade. O laranja continua a ser só perigo. */
 export const LIGHTS = [0x6fa8d8, 0x74e0a0, PALETTE.time, 0xb07cff, PALETTE.gold] as const;
 
@@ -26,6 +21,11 @@ const LEGENDS: Record<string, { base: number; light: number; glow: number }> = {
   hands: { base: 0x2b2650, light: 0x8f86c8, glow: PALETTE.goldBright },
   pendulum: { base: 0x3d6f73, light: 0xb9ead9, glow: 0x9ff5dc },
   astrolabe: { base: 0x243a86, light: 0x9fc3ff, glow: 0xe8f4ff },
+  // As segundas de cada forma: outra liga, outra luz.
+  sip: { base: 0xc08f38, light: 0xffe9b0, glow: 0xbfe8ff },
+  verdigris: { base: 0x7d5f3e, light: 0xd9b27c, glow: 0x5fd6b8 },
+  toll: { base: 0x6b6350, light: 0xe8dcc0, glow: 0xffdf9a },
+  compass: { base: 0x94702f, light: 0xf0d79c, glow: 0xf4f8ff },
 };
 
 interface Finish {
@@ -36,8 +36,8 @@ interface Finish {
   rarity: number;
 }
 
-const finishOf = ({ kind, tier, rarity }: Look): Finish => {
-  const legend = rarity === LEGENDARY ? LEGENDS[kind] : undefined;
+const finishOf = ({ kind, tier, rarity, legend: perk }: Look): Finish => {
+  const legend = rarity === LEGENDARY ? (LEGENDS[perk ?? ''] ?? LEGENDS[kind]) : undefined;
   const [base, light] = METALS[tier - 1]!;
   return { base: legend?.base ?? base, light: legend?.light ?? light, glow: legend?.glow ?? LIGHTS[rarity]!, tier, rarity };
 };

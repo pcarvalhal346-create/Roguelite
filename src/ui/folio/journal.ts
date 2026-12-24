@@ -7,13 +7,14 @@ import items from '../../data/items.json' with { type: 'json' };
 import data from '../../data/journal.json' with { type: 'json' };
 import oaths from '../../data/promises.json' with { type: 'json' };
 import { familyCount } from '../../hero/hero.ts';
-import { ALL_LEGENDS, FAMILIES, type Family, type Legend, SETS, type Slot } from '../../hero/items.ts';
+import { ALL_LEGENDS, FAMILIES, type Family, type Legend, makeItem, RARITIES, SETS, type Slot, TOP_TIER } from '../../hero/items.ts';
 import { PERKS, type Stat, STATS } from '../../hero/stats.ts';
 import { calledBy, dyeOf, DYES, type Honor, HONORS, honorOf, towards } from '../../honors.ts';
 import { spentHere } from '../../progress.ts';
 import { el } from '../dom.ts';
 import { engrave } from '../engraving.ts';
 import { clock } from '../time.ts';
+import { plate } from './art.ts';
 import { deed, type Desk, type Shown, type Tab } from './shared.ts';
 
 type Section = 'deeds' | 'foes' | 'guardians' | 'legends' | 'things' | 'count';
@@ -213,8 +214,9 @@ export class Journal implements Tab {
     // A primeira de cada lugar tem dono; as outras andam por aí.
     const carrier = detours.find(({ legend }) => legend?.slot === slot && (!form || legend.kind === form) && LEGENDS.find((one) => one.slot === slot && (!form || one.form === form))?.name === name);
     const where = deep ? 'You won’t find it on the road. Look in the Unwritten Hours.' : carrier ? `${bestiary[carrier.boss!]!.name} is carrying it, in ${carrier.name.replace(/^The /, 'the ')}.` : 'Anybody could be carrying it. Elders and guardians are your best bet.';
+    const face = plate(makeItem({ id: 0, tier: TOP_TIER, rarity: RARITIES.length - 1, slot, kind: form ?? 'scholar', legend: perk }, () => 0.5), 'hood');
     return el(
-      'div', 'detail legendary', el('h3', '', held ? name : 'Somebody Has It'), el('p', 'kind', kind),
+      'div', `detail legendary shown${held ? '' : ' unmet'}`, face, el('h3', '', held ? name : 'Somebody Has It'), el('p', 'kind', kind),
       ...(held ? [el('p', 'perk', PERKS[perk]), el('p', 'flavor', flavor), el('p', 'why', 'You’ve held it, so you can make it again. Workshop, From Memory.')] : [el('p', 'said', where)]),
     );
   }

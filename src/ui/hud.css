@@ -68,10 +68,12 @@
 /* O Rewind recarrega ao contrário, como o tempo que devolve. */
 .dial.rewind .charge { scale: 1 -1; }
 .medallion .glow { fill: var(--tint); opacity: 0; transition: opacity 0.2s; }
-.dial.ready .glow { opacity: 0.13; }
-.dial > .icon { position: absolute; inset: 24%; width: 52%; height: 52%; transition: opacity 0.2s, color 0.2s; }
+.dial.ready .glow { opacity: 0.22; }
+.dial > .icon { position: absolute; inset: 20%; width: 60%; height: 60%; transition: opacity 0.2s, color 0.2s; }
+/* Duas tintas: a frente quase branca, e o que fica atrás na cor da habilidade. */
+.dial > .icon [opacity] { fill: var(--tint); }
 .dial:not(.ready) > .icon { opacity: 0.38; }
-.dial.ready > .icon { color: color-mix(in srgb, var(--tint) 45%, #fff); filter: drop-shadow(0 0 5px var(--tint)); }
+.dial.ready > .icon { color: color-mix(in srgb, var(--tint) 14%, #fff); filter: drop-shadow(0 1px 1px #0b0919) drop-shadow(0 0 5px var(--tint)); }
 .dial.counting > .icon { opacity: 0.16; }
 .dial .count {
   position: absolute; inset: 0; display: grid; place-items: center; color: var(--ivory);

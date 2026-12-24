@@ -195,15 +195,18 @@ const skim = (page: any, to: number): Promise<void> =>
     while (cutscene.time < t) cutscene.update(1 / 30);
   }, to);
 
+/** Carrega num botão pelo seletor, venha o dedo ou o rato. */
+const presser = (page: any, touch: boolean) => async (selector: string): Promise<void> => {
+  const button = page.locator(selector).first();
+  await button.waitFor();
+  await button.evaluate((node: HTMLElement) => node.scrollIntoView({ block: 'center' }));
+  await button[touch ? 'tap' : 'click']({ force: true });
+};
+
 /** Depois do fim: uma gravação antiga, Maren, e uma noite do princípio ao prémio. */
 async function nights(width: number, height: number, touch = false): Promise<void> {
   const { page, problems } = await open(width, height, touch);
-  const press = async (selector: string): Promise<void> => {
-    const button = page.locator(selector).first();
-    await button.waitFor();
-    await button.evaluate((node: HTMLElement) => node.scrollIntoView({ block: 'center' }));
-    await button[touch ? 'tap' : 'click']({ force: true });
-  };
+  const press = presser(page, touch);
   const hours = () => page.evaluate(() => structuredClone((window as any).lucius.progress.hours));
   const place = () => page.evaluate(() => (window as any).lucius.progress.place);
   const atlas = async (): Promise<void> => {
@@ -305,30 +308,33 @@ async function nights(width: number, height: number, touch = false): Promise<voi
   else await page.keyboard.press('f');
   await page.waitForFunction(() => (window as any).lucius.progress.place === 'unwritten', null, { timeout: 40000 });
   assert.equal((await hours()).now.found, true);
-  await later(page, press, `${width}x${height}`, touch);
   await page.close();
   assert.deepEqual(problems, []);
-  console.log(`✓ ${width}×${height}: noites por acabar — a conversa, entrar, largar, cair, acabar e escolher; o quadro, os anos, uma porta, o calendário, o diário e contar outra vez`);
+  console.log(`✓ ${width}×${height}: noites por acabar — a conversa, entrar, largar, cair, acabar e escolher; o quadro, os anos e uma porta`);
 }
 
 /** O resto do que há depois do fim: a folha de hoje, o diário, e a história contada numa gravação à parte. */
-async function later(page: any, press: (selector: string) => Promise<void>, size: string, touch: boolean): Promise<void> {
+async function later(width: number, height: number, touch = false): Promise<void> {
+  const { page, problems } = await open(width, height, touch);
+  const size = `${width}x${height}`;
+  const press = presser(page, touch);
   const progress = () => page.evaluate(() => structuredClone((window as any).lucius.progress));
-  const open = async (tab: string): Promise<void> => {
+  const turnTo = async (tab: string): Promise<void> => {
+    await page.waitForFunction(() => ['playing', 'paused'].includes((window as any).lucius.mode), null, { timeout: 30000 });
     if (!(await page.locator('.folio.open').count())) {
       if (touch) await page.locator('.folio-button').tap();
       else await page.keyboard.press('i');
     }
     await press(`[data-key="tab-${tab}"]`);
   };
-  const home = () => page.evaluate(() => {
+  await page.evaluate((over: number) => {
     const game = (window as any).lucius;
-    game.play({ ...game.progress, place: 'evenfall', floor: 0, trail: null, hours: { ...game.progress.hours, now: null } });
-  });
-  await home();
+    const { progress } = game;
+    game.play({ ...progress, story: over, place: 'evenfall', trail: null, hero: { ...progress.hero, level: 40, tier: 8 }, hours: { ...progress.hours, told: true, depth: 2 } });
+  }, story.length);
   // A folha de hoje assina-se ao acabar, e só paga uma vez.
   for (const paid of [true, false]) {
-    await open('atlas');
+    await turnTo('atlas');
     await press('[data-key="hour-eleventh"]');
     await page.locator('.month .today').waitFor();
     if (paid) await page.screenshot({ path: `${SHOTS}/calendario-${size}.png` });
@@ -351,7 +357,7 @@ async function later(page: any, press: (selector: string) => Promise<void>, size
     memoir.foes.warrior = 12;
     honors.push('birds');
   });
-  await open('journal');
+  await turnTo('journal');
   await press('[data-key="entry-birds"]');
   for (const _ of [0, 1]) await press('.honor .deed.main');
   assert.deepEqual([(await progress()).title, (await progress()).dye], ['birds', 'paper']);
@@ -361,7 +367,7 @@ async function later(page: any, press: (selector: string) => Promise<void>, size
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${SHOTS}/diario-${size}.png` });
   // Contar outra vez começa do princípio, e a vida dele fica onde estava.
-  await open('atlas');
+  await turnTo('atlas');
   await press('[data-key="hour-0"]');
   await press('[data-key="spot-evenfall-telling"]');
   await page.screenshot({ path: `${SHOTS}/contar-${size}.png` });
@@ -378,11 +384,14 @@ async function later(page: any, press: (selector: string) => Promise<void>, size
   await page.getByRole('button', { name: 'The First Time' }).click();
   const life = await progress();
   assert.deepEqual([life.place, life.telling, life.hours.closed], ['evenfall', 0, hours.closed]);
-  await open('atlas');
+  await turnTo('atlas');
   await press('[data-key="hour-0"]');
   await press('[data-key="spot-evenfall-telling"]');
   await press('.detail .deed:not(.main)');
   assert.deepEqual([(await progress()).telling, (await progress()).place], [1, 'fratura'], 'e volta-se à que se estava a contar');
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ ${size}: o calendário, o diário e contar outra vez`);
 }
 
 /** As cutscenes tocam até ao fim, saltam-se, e não se repetem a cada tentativa. */
@@ -622,6 +631,7 @@ const GROUPS: Record<string, (() => Promise<void>)[]> = {
   menus: [menus, () => phone(667, 375), () => phone(390, 844)],
   habilidades: [() => skillsPage(1024, 576), () => skillsPage(667, 375, true), () => skillsPage(390, 844, true)],
   noites: [() => nights(1024, 576), () => nights(667, 375, true)],
+  depois: [() => later(1024, 576), () => later(667, 375, true)],
   cenas: [scenes, soundSwitch],
   quieto: [stillness],
   sons: [soundLevels],

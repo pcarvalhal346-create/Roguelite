@@ -39,7 +39,14 @@
 
 /* Peças */
 .plate { display: block; width: 100%; overflow: visible; color: color-mix(in srgb, var(--metal) 62%, #fff); }
-.plate .shape { fill: currentColor; }
+.plate .shape, .icon .shape { fill: var(--body, currentColor); }
+/* Num ícone de uma cor só, o metal vê-se por ser mais escuro. */
+.icon .shape { --trim: color-mix(in srgb, currentColor 58%, #0b0919); --glow: color-mix(in srgb, currentColor 45%, #fff); }
+.shape .line { fill: none; stroke: var(--body, currentColor); stroke-linejoin: round; stroke-linecap: round; }
+.shape .t { fill: var(--trim, currentColor); } .shape .line.t { fill: none; stroke: var(--trim, currentColor); }
+.shape .g { fill: var(--glow, #fff); } .shape .line.g { fill: none; stroke: var(--glow, #fff); }
+.shape .k { fill: #0b0919; } .shape .line.k { fill: none; stroke: #0b0919; }
+.shape .s { opacity: 0.62; } .shape .d { opacity: 0.32; }
 .plate .rim { fill: none; stroke: var(--metal); stroke-width: 4; }
 .plate .teeth { stroke: #0b0919; stroke-width: 1; opacity: 0.5; }
 .plate .tier { font: 700 13px var(--carved); text-anchor: middle; fill: color-mix(in srgb, var(--metal) 45%, #fff); }
@@ -537,6 +544,9 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .journal-page .chapter-page { align-self: center; max-height: 100%; }
 .journal-page .chapter-page h3 { margin-bottom: 8px; }
 .spot.undone { color: #9d94b8; } .spot.undone .sign { color: #6b6199; }
+.detail.shown { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; } .detail.shown > * { grid-column: 1 / -1; }
+.detail.shown > .plate { grid-column: 1; grid-row: 1 / 3; width: clamp(74px, 13vh, 116px); margin-bottom: 10px; } .detail.shown > :is(h3, .kind) { grid-column: 2; margin: 0; } .detail.shown > h3 { align-self: end; }
+.unmet .plate { filter: brightness(0.32) saturate(0.4); }
 .journal-page .detail { --metal: #fffaf0; align-self: center; max-height: 100%; }
 .journal-page .legendary { --metal: #ffcf6b; }
 .journal-page .said { font-size: 19px; line-height: 1.32; text-wrap: pretty; color: #e6dff2; }

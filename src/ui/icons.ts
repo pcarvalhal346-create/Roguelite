@@ -6,15 +6,15 @@ const ICONS = {
   attack: `<path d="M42 6 31 30 24 24Z"/><path d="M42 6 24 24 17.5 16.5Z" opacity=".6"/><path d="M24 24 31 30 12 36Z" opacity=".8"/><path d="M24 24 12 36 17.5 16.5Z" opacity=".42"/>
     <path d="M10 25.5 13.6 20l.9 3.2ZM20 40.5l5.8-3-.4 3.2ZM5 43l5.6-6 .8 1.6Z" opacity=".7"/>`,
   /** Uma lâmina de luz que atravessa o rasgão e já vai do outro lado. */
-  dodge: `<path d="M22 3c4 7-3 11 1 18s-4 12 1 24c1-9 6-12 3-22S28 11 22 3Z" opacity=".55"/><path d="M3 27l15-5.5.5 4.200Z" opacity=".45"/><path d="M29 17.5 46 13 33 26.500l-1.5-5Z"/><path d="M4 35l13-6 .8 3Z" opacity=".25"/><path d="M31 24.5 41 27l-9.5 3Z" opacity=".6"/>`,
+  dodge: `<path d="M20 1c5 8-4 13 1 22s-5 14 1 24c2-11 8-14 4-25S28 10 20 1Z" opacity=".6"/><path d="M1 28l17-7.500.8 6.500Z" opacity=".5"/><path d="M27.500 16 47 10.500 32.500 28l-2.200-6.500Z"/><path d="M3 38l14.500-7.500 1 4.500Z" opacity=".35"/><path d="M29.500 27 43 31l-13 4.500Z" opacity=".8"/>`,
   /** O ponteiro a voltar para trás. */
   rewind: `<path d="M9.5 6.5 8 21.5l14-4.6-5-2.6A13.6 13.6 0 1 1 10.6 27l-4.4.6A18 18 0 1 0 14 10.6Z"/><path d="M22.6 13h2.8l.9 11.3L33 31l-2.2 2.2-8.6-7.6Z" opacity=".6"/>`,
-  /** Um mostrador rachado: falta-lhe um pedaço, e é esse que se há de pagar. */
-  debt: `<path d="M24 3a21 21 0 1 0 21 21h-3.200A17.800 17.800 0 1 1 24 6.200Z" opacity=".6"/><path d="M28 2.500A21 21 0 0 1 45.500 20l-4.600.8L31.500 24 28 20l1-6.500Z"/><path d="M23 24 25.800 22 24 10.500ZM24 26.500l-1-4-11 7.500Z" opacity=".85"/><path d="M24 24l-3 5.500 3.500 2.500-4 9 8.500-10-3.500-2.500 2-4.500Z"/>`,
+  /** Quatro riscos na parede e um que os corta: o que se deve, contado. */
+  debt: `<path d="M8 9l4-3.500 1 34-4.500 3ZM17.500 8l4-3 .5 35-4 3ZM27 7.500l4-3v35l-4 3.500ZM36.500 7l4-3-.8 35-4 3.500Z" opacity=".62"/><path d="M2 38.500 20 25l1.500 3.500L46 11 29 27.500l-1.800-3.300L3.500 42.500Z"/>`,
   /** Uma ampulheta com a areia suspensa a meio. */
   stasis: `<path d="M11 4h26v4.500H11ZM11 39.500h26V44H11Z"/><path d="M14 10h20c0 7-6.5 9.5-6.5 14S34 31 34 38H14c0-7 6.5-9.5 6.5-14S14 17 14 10Zm3.2 2.600c1.2 5 6.3 7 6.3 11.400s-5.1 6.4-6.3 11.400h13.600c-1.2-5-6.3-7-6.3-11.400s5.1-6.4 6.3-11.400Z" fill-rule="evenodd" opacity=".55"/><path d="M18 14.500h12l-6 6.500Z"/><path d="M24 23.200l1.8 1.8-1.8 1.8-1.8-1.800ZM24 28.500l1.5 1.5-1.5 1.5-1.5-1.500Z" opacity=".85"/>`,
-  /** Tudo a cair em espiral para o mesmo ponto. */
-  collapse: `<circle cx="24" cy="24" r="5.5"/><path d="M24 3a21 21 0 0 1 20 14.500l-4.3 1.300A17 17 0 0 0 24 8.500a14 14 0 0 1-3.6-.6Z"/><path d="M45 26a21 21 0 0 1-22.5 19l.6-4.500A17 17 0 0 0 39 29.500a14 14 0 0 1 2.4-2.700Z" opacity=".75"/><path d="M12.5 41.500A21 21 0 0 1 7.5 11.500L11 14.300A17 17 0 0 0 13.5 36a14 14 0 0 1 1.2 3.500Z" opacity=".5"/><path d="M24 12.500l1.7 4.2-3.2.2ZM34.5 30l-4.5.2 1.5-2.900ZM13.8 30.500l2.7-3.6 1.8 2.700Z" opacity=".85"/>`,
+  /** Quatro estilhaços a cair para o mesmo ponto. */
+  collapse: `<path d="M24 16.500l7.500 7.500-7.500 7.500-7.500-7.500Z"/>${[45, 135, 225, 315].map((turn) => `<path transform="rotate(${turn} 24 24)" d="M24 13.500 18.800 1.500l5.200-3 5.200 3Z" opacity=".7"/><path transform="rotate(${turn + 45} 24 24)" d="M24 12.500l-2.200-8L24 2.500l2.200 2Z" opacity=".45"/>`).join('')}`,
   /** A mão que nunca largou: uma palma, e ponteiros em vez de dedos. */
   grasp: `<path d="M15.500 27.500 32.500 27 31 38.500c-.7 4.200-3.200 6-7 6s-6.300-1.800-7-6Z"/><path d="M16 26.500 11.600 18.500 9.500 6l5.300 10.500ZM22 25l-2.600-9.500L20 2.500l2.900 12.500ZM27.800 25l-1-10L30 3l.6 12.800ZM32.600 26.500l1-9.500L39.500 7.500l-2.400 11.300Z" opacity=".78"/><path d="M15.500 36 9 31.500 3 23l8.500 5.500 5 3Z" opacity=".55"/>`,
   /** Os ponteiros todos, cada um para seu lado. */

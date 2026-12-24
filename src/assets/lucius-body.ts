@@ -3,11 +3,12 @@ import {
 } from 'three';
 import { clamp } from '../core/math.ts';
 import type { Slot } from '../hero/items.ts';
-import { armsOf, LIGHTS, type Look, METALS } from './arms.ts';
+import { armsOf, LIGHTS, type Look } from './arms.ts';
 import type { CapeOptions } from './cape.ts';
 import { CharacterBlueprint } from './character-model.ts';
 import { BLUE, eye, feature, GOLD, HEAD, lock } from './face.ts';
 import { ellipse, faceDecal, lathe, part, taperedTube, type Triple } from './geometry.ts';
+import { METALS } from './palette.ts';
 import { gear } from './props.ts';
 import journal from '../data/journal.json' with { type: 'json' };
 import { type Guise, GUISES, sewUnbound } from './unbound.ts';
@@ -168,7 +169,7 @@ const cut = new Map<string, CharacterBlueprint>();
 const WARDROBE: readonly Slot[] = ['weapon', 'coat', 'hood', 'boots', 'amulet', 'ring'];
 
 export const keyOf = (worn: Wardrobe): string =>
-  WARDROBE.map((slot) => { const look = worn[slot]; return look ? `${look.kind}${look.tier}${look.rarity}` : '-'; }).join('|') + (worn.dye ? ` ${worn.dye}` : '');
+  WARDROBE.map((slot) => { const look = worn[slot]; return look ? `${look.kind}${look.tier}${look.rarity}${look.legend ?? ''}` : '-'; }).join('|') + (worn.dye ? ` ${worn.dye}` : '');
 
 /** Lucius à medida: o mesmo corpo com o que tem vestido, ou o outro. As últimas roupas ficam feitas. */
 export function tailor(worn: Wardrobe, guise?: Guise): CharacterBlueprint {

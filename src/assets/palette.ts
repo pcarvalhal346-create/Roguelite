@@ -44,3 +44,9 @@ export const PALETTE = {
 
   outline: 0x1e1640,
 } as const;
+
+/** O metal de cada tier, do estanho à luz das estrelas: base e brilho. */
+export const METALS: readonly [base: number, light: number][] = [
+  [0x8d93a8, 0xc3c9d8], [0xb0705a, 0xe0a88c], [0xa98146, 0xe2bd7c], [0xd19a3c, 0xffdf92],
+  [0x7f8fb5, 0xd3def5], [0xb9c4de, 0xf6f9ff], [0xf0b73c, 0xfff0b0], [0x7fa8ff, 0xf0f8ff],
+];
