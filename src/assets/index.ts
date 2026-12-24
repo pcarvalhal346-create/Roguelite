@@ -1,4 +1,6 @@
 import { ArcherRig } from './archer.ts';
+import { CAST } from './cast.ts';
+import { type Folk, FolkRig } from './folk.ts';
 import { ErrantRig } from './errant.ts';
 import { GuardianRig } from './guardian.ts';
 import { LuciusRig } from './lucius.ts';
@@ -13,7 +15,10 @@ const CHARACTERS: Record<string, (worn?: Wardrobe) => CharacterRig> = {
   archer: () => new ArcherRig(),
   errant: () => new ErrantRig(),
   guardian: () => new GuardianRig(),
+  ...Object.fromEntries(Object.entries(CAST as Record<string, Folk>).map(([name, folk]) => [name, () => new FolkRig(folk)])),
 };
+
+export const characterNames = (): string[] => Object.keys(CHARACTERS);
 
 export function createCharacter(name: string, worn?: Wardrobe): CharacterRig {
   const create = CHARACTERS[name];

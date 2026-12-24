@@ -12,6 +12,18 @@ export type * from './types.ts';
 const ATTACK_KINDS = ['cone', 'charge', 'shot', 'blink', 'chimes'];
 const SKILLS = ['shift', 'stasis', 'collapse'];
 
+/** Um inimigo pode ser igual a outro em tudo menos no nome, na cor e no que mais disser. */
+type Listed = EnemyConfig | (Partial<EnemyConfig> & { like: string });
+
+/** Todos os inimigos do jogo, já com o que herdam. */
+export const bestiary: Record<string, EnemyConfig> = Object.fromEntries(
+  Object.entries(enemies as unknown as Record<string, Listed>).map(([id, listed], _i, all) => {
+    if (!('like' in listed)) return [id, listed];
+    const { like, ...own } = listed;
+    return [id, { ...(Object.fromEntries(all)[like] as EnemyConfig), ...own }];
+  }),
+);
+
 /** O TypeScript não garante uniões literais vindas de JSON; isto falha cedo e com uma mensagem útil. */
 export function validate(config: GameConfig): GameConfig {
   for (const [id, enemy] of Object.entries(config.enemies)) {
@@ -39,6 +51,6 @@ export const baseLucius = { player, abilities };
 
 /** Tudo o que uma partida precisa de saber para se jogar numa zona, com o Lucius dado. */
 export const configFor = (zone: ZoneConfig, lucius: Hero = newHero()): GameConfig =>
-  validate({ ...outfitOf(lucius, baseLucius), enemies: enemies as Record<string, EnemyConfig>, zone });
+  validate({ ...outfitOf(lucius, baseLucius), enemies: bestiary, zone });
 
 export const gameConfig: GameConfig = configFor(campaign[0]!);

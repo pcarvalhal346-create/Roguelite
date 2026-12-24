@@ -1,189 +1,268 @@
 {
   "warrior": {
-    "name": "Forgotten Guard",
-    "model": "warrior",
-    "maxHealth": 96,
-    "radius": 0.6,
-    "height": 2.3,
-    "patrolSpeed": 1.5,
-    "chaseSpeed": 5,
-    "turnSpeed": 9,
-    "aggroRange": 9.5,
-    "reactionTime": 0.35,
-    "holdDistance": 3.6,
-    "dyingTime": 1.3,
+    "name": "Forgotten Guard", "model": "warrior", "maxHealth": 96, "radius": 0.6, "height": 2.3, "patrolSpeed": 1.5, "chaseSpeed": 5, "turnSpeed": 9, "aggroRange": 9.5, "reactionTime": 0.35, "holdDistance": 3.6, "dyingTime": 1.3, "worth": 10,
     "attacks": [
-      {
-        "id": "slash",
-        "kind": "cone",
-        "minRange": 0,
-        "maxRange": 2.4,
-        "reach": 3.1,
-        "angle": 115,
-        "windup": 0.62,
-        "trackFraction": 0.45,
-        "recover": 0.7,
-        "cooldown": 0.3,
-        "damage": 16
-      },
-      {
-        "id": "lunge",
-        "kind": "charge",
-        "minRange": 3,
-        "maxRange": 6.8,
-        "reach": 9.5,
-        "width": 1.5,
-        "speed": 21,
-        "windup": 0.75,
-        "trackFraction": 0.65,
-        "recover": 0.8,
-        "cooldown": 4.5,
-        "damage": 24,
-        "wallStun": 1.7
-      }
+      {"id": "slash", "kind": "cone", "minRange": 0, "maxRange": 2.4, "reach": 3.1, "angle": 115, "windup": 0.62, "trackFraction": 0.45, "recover": 0.7, "cooldown": 0.3, "damage": 16},
+      {"id": "lunge", "kind": "charge", "minRange": 3, "maxRange": 6.8, "reach": 9.5, "width": 1.5, "speed": 21, "windup": 0.75, "trackFraction": 0.65, "recover": 0.8, "cooldown": 4.5, "damage": 24, "wallStun": 1.7}
     ]
   },
   "archer": {
-    "name": "Forgotten Watchman",
-    "model": "archer",
-    "maxHealth": 60,
-    "radius": 0.5,
-    "height": 2.1,
-    "patrolSpeed": 1.4,
-    "chaseSpeed": 4.6,
-    "turnSpeed": 7,
-    "aggroRange": 10.5,
-    "reactionTime": 0.45,
-    "holdDistance": 7.5,
-    "keepAway": 4.5,
-    "dyingTime": 1.3,
+    "name": "Forgotten Watchman", "model": "archer", "maxHealth": 60, "radius": 0.5, "height": 2.1, "patrolSpeed": 1.4, "chaseSpeed": 4.6, "turnSpeed": 7, "aggroRange": 10.5, "reactionTime": 0.45, "holdDistance": 7.5, "keepAway": 4.5, "dyingTime": 1.3, "worth": 9,
     "attacks": [
-      {
-        "id": "arrow",
-        "kind": "shot",
-        "minRange": 0,
-        "maxRange": 10.5,
-        "reach": 13,
-        "width": 0.7,
-        "speed": 17,
-        "windup": 0.95,
-        "trackFraction": 0.75,
-        "recover": 0.5,
-        "cooldown": 1.6,
-        "damage": 14
-      }
+      {"id": "arrow", "kind": "shot", "minRange": 0, "maxRange": 10.5, "reach": 13, "width": 0.7, "speed": 17, "windup": 0.95, "trackFraction": 0.75, "recover": 0.5, "cooldown": 1.6, "damage": 14}
     ]
   },
   "errant": {
-    "name": "Wandering Echo",
-    "model": "errant",
-    "maxHealth": 54,
-    "radius": 0.5,
-    "height": 2.2,
-    "patrolSpeed": 1.8,
-    "chaseSpeed": 5.6,
-    "turnSpeed": 10,
-    "aggroRange": 10,
-    "reactionTime": 0.35,
-    "holdDistance": 5.5,
-    "keepAway": 3.5,
-    "dyingTime": 1.1,
+    "name": "Wandering Echo", "model": "errant", "maxHealth": 54, "radius": 0.5, "height": 2.2, "patrolSpeed": 1.8, "chaseSpeed": 5.6, "turnSpeed": 10, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 5.5, "keepAway": 3.5, "dyingTime": 1.1, "worth": 9,
     "attacks": [
-      {
-        "id": "pounce",
-        "kind": "blink",
-        "minRange": 0,
-        "maxRange": 9,
-        "reach": 9,
-        "radius": 1.7,
-        "fuse": 0.62,
-        "windup": 0.45,
-        "trackFraction": 1,
-        "recover": 1.15,
-        "cooldown": 2.4,
-        "damage": 18
-      }
+      {"id": "pounce", "kind": "blink", "minRange": 0, "maxRange": 9, "reach": 9, "radius": 1.7, "fuse": 0.62, "windup": 0.45, "trackFraction": 1, "recover": 1.15, "cooldown": 2.4, "damage": 18}
     ]
   },
   "guardian": {
-    "name": "The Midnight Warden",
-    "model": "guardian",
-    "maxHealth": 860,
-    "radius": 1.1,
-    "height": 4.4,
-    "patrolSpeed": 1.5,
-    "chaseSpeed": 3.9,
-    "turnSpeed": 5,
-    "aggroRange": 40,
-    "reactionTime": 0.5,
-    "holdDistance": 4,
-    "dyingTime": 2.4,
-    "boss": { "title": "The bell-ringer who would not let the day end", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4 },
+    "name": "The Midnight Warden", "model": "guardian", "maxHealth": 860, "radius": 1.1, "height": 4.4, "patrolSpeed": 1.5, "chaseSpeed": 3.9, "turnSpeed": 5, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "boss": {"title": "The bell-ringer who would not let the day end", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4}, "worth": 160,
     "attacks": [
-      {
-        "id": "hours",
-        "kind": "chimes",
-        "pattern": "ring",
-        "phase": 2,
-        "minRange": 0,
-        "maxRange": 12,
-        "reach": 6,
-        "count": 12,
-        "every": 0.14,
-        "fuse": 0.95,
-        "radius": 1.9,
-        "ring": 5.6,
-        "windup": 0.8,
-        "trackFraction": 0.5,
-        "recover": 1.5,
-        "cooldown": 13,
-        "damage": 16
-      },
-      {
-        "id": "rush",
-        "kind": "charge",
-        "minRange": 5,
-        "maxRange": 13,
-        "reach": 14,
-        "width": 2.4,
-        "speed": 19,
-        "windup": 0.95,
-        "trackFraction": 0.7,
-        "recover": 1.1,
-        "cooldown": 7,
-        "damage": 22,
-        "wallStun": 2.4
-      },
-      {
-        "id": "chase",
-        "kind": "chimes",
-        "pattern": "chase",
-        "minRange": 3.5,
-        "maxRange": 14,
-        "reach": 14,
-        "count": 5,
-        "every": 0.42,
-        "fuse": 0.85,
-        "radius": 2,
-        "windup": 0.7,
-        "trackFraction": 0.5,
-        "recover": 1,
-        "cooldown": 8,
-        "damage": 14
-      },
-      {
-        "id": "hammer",
-        "kind": "cone",
-        "minRange": 0,
-        "maxRange": 3.6,
-        "reach": 4.6,
-        "angle": 130,
-        "windup": 0.85,
-        "trackFraction": 0.45,
-        "recover": 0.9,
-        "cooldown": 0.6,
-        "damage": 19
-      }
+      {"id": "hours", "kind": "chimes", "pattern": "ring", "phase": 2, "minRange": 0, "maxRange": 12, "reach": 6, "count": 12, "every": 0.14, "fuse": 0.95, "radius": 1.9, "ring": 5.6, "windup": 0.8, "trackFraction": 0.5, "recover": 1.5, "cooldown": 13, "damage": 16},
+      {"id": "rush", "kind": "charge", "minRange": 5, "maxRange": 13, "reach": 14, "width": 2.4, "speed": 19, "windup": 0.95, "trackFraction": 0.7, "recover": 1.1, "cooldown": 7, "damage": 22, "wallStun": 2.4},
+      {"id": "chase", "kind": "chimes", "pattern": "chase", "minRange": 3.5, "maxRange": 14, "reach": 14, "count": 5, "every": 0.42, "fuse": 0.85, "radius": 2, "windup": 0.7, "trackFraction": 0.5, "recover": 1, "cooldown": 8, "damage": 14},
+      {"id": "hammer", "kind": "cone", "minRange": 0, "maxRange": 3.6, "reach": 4.6, "angle": 130, "windup": 0.85, "trackFraction": 0.45, "recover": 0.9, "cooldown": 0.6, "damage": 19}
+    ]
+  },
+  "scribe": {
+    "name": "Blind Scribe", "model": "scribe", "maxHealth": 58, "radius": 0.5, "height": 2.5, "patrolSpeed": 1.5, "chaseSpeed": 4.2, "turnSpeed": 7, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 7.5, "dyingTime": 1.2, "worth": 10, "keepAway": 4.5,
+    "attacks": [
+      {"id": "cast-ink", "kind": "chimes", "minRange": 0, "maxRange": 11, "reach": 11, "windup": 0.6, "trackFraction": 0.5, "recover": 0.7, "cooldown": 4.2, "damage": 14, "pattern": "chase", "count": 3, "every": 0.45, "fuse": 0.9, "radius": 1.5},
+      {"id": "throw-lines", "kind": "shot", "minRange": 0, "maxRange": 10.5, "reach": 14, "windup": 0.8, "trackFraction": 0.7, "recover": 0.6, "cooldown": 2, "damage": 10, "speed": 13, "width": 0.6, "count": 3, "spread": 28}
+    ]
+  },
+  "page": {
+    "name": "Loose Page", "model": "page", "maxHealth": 22, "radius": 0.36, "height": 1.5, "patrolSpeed": 2, "chaseSpeed": 6.4, "turnSpeed": 11, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 2.6, "dyingTime": 0.8, "worth": 3,
+    "attacks": [
+      {"id": "swing-cut", "kind": "cone", "minRange": 0, "maxRange": 1.3, "reach": 1.9, "windup": 0.42, "trackFraction": 0.45, "recover": 0.6, "cooldown": 0.7, "damage": 8, "angle": 95}
+    ]
+  },
+  "drowned": {
+    "name": "Drowned Sailor", "model": "drowned", "maxHealth": 150, "radius": 0.68, "height": 2.6, "patrolSpeed": 1.5, "chaseSpeed": 3.5, "turnSpeed": 6, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.8, "dyingTime": 1.2, "worth": 14,
+    "attacks": [
+      {"id": "throw-chain", "kind": "shot", "minRange": 3.4, "maxRange": 9, "reach": 10.5, "windup": 0.9, "trackFraction": 0.7, "recover": 0.9, "cooldown": 5, "damage": 16, "speed": 15, "width": 0.9},
+      {"id": "swing-anchor", "kind": "cone", "minRange": 0, "maxRange": 2.7, "reach": 3.6, "windup": 0.9, "trackFraction": 0.45, "recover": 1, "cooldown": 0.5, "damage": 22, "angle": 160}
+    ]
+  },
+  "lantern": {
+    "name": "Lamplighter’s Echo", "model": "lantern", "maxHealth": 34, "radius": 0.42, "height": 1.8, "patrolSpeed": 1.9, "chaseSpeed": 6.6, "turnSpeed": 11, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 2, "dyingTime": 0.7, "worth": 5,
+    "attacks": [
+      {"id": "burst", "kind": "chimes", "minRange": 0, "maxRange": 1.5, "reach": 1.5, "windup": 0.35, "trackFraction": 0.5, "recover": 0.3, "cooldown": 1, "damage": 26, "pattern": "self", "count": 1, "every": 0, "fuse": 0.75, "radius": 2.9, "spent": true}
+    ]
+  },
+  "smith": {
+    "name": "Unmade Smith", "model": "smith", "maxHealth": 205, "radius": 0.78, "height": 2.9, "patrolSpeed": 1.5, "chaseSpeed": 3.6, "turnSpeed": 5.5, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.8, "dyingTime": 1.2, "worth": 18,
+    "attacks": [
+      {"id": "smash-line", "kind": "chimes", "minRange": 3, "maxRange": 9, "reach": 9, "windup": 0.75, "trackFraction": 0.5, "recover": 1, "cooldown": 5, "damage": 18, "pattern": "line", "count": 5, "every": 0.13, "fuse": 0.55, "radius": 1.35},
+      {"id": "smash-hammer", "kind": "cone", "minRange": 0, "maxRange": 2.6, "reach": 3.4, "windup": 0.85, "trackFraction": 0.45, "recover": 1, "cooldown": 0.6, "damage": 26, "angle": 95}
+    ]
+  },
+  "cinder": {
+    "name": "Cinderling", "model": "cinder", "maxHealth": 30, "radius": 0.4, "height": 1.5, "patrolSpeed": 2, "chaseSpeed": 6, "turnSpeed": 10, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3, "dyingTime": 0.8, "worth": 4,
+    "attacks": [
+      {"id": "rush", "kind": "charge", "minRange": 1.4, "maxRange": 6.5, "reach": 7, "windup": 0.55, "trackFraction": 0.68, "recover": 0.8, "cooldown": 2, "damage": 12, "width": 1, "speed": 17, "wallStun": 1.5},
+      {"id": "swing-poker", "kind": "cone", "minRange": 0, "maxRange": 1.2, "reach": 1.8, "windup": 0.45, "trackFraction": 0.45, "recover": 0.6, "cooldown": 0.8, "damage": 9, "angle": 90}
+    ]
+  },
+  "reaper": {
+    "name": "Frost Reaper", "model": "reaper", "maxHealth": 120, "radius": 0.55, "height": 2.7, "patrolSpeed": 1.5, "chaseSpeed": 4.6, "turnSpeed": 7, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.8, "dyingTime": 1.2, "worth": 14,
+    "attacks": [
+      {"id": "leap-snow", "kind": "blink", "minRange": 4.5, "maxRange": 9, "reach": 9, "windup": 0.45, "trackFraction": 1, "recover": 1, "cooldown": 7, "damage": 18, "radius": 1.9, "fuse": 0.65},
+      {"id": "swing-reap", "kind": "cone", "minRange": 0, "maxRange": 2.9, "reach": 3.9, "windup": 0.8, "trackFraction": 0.45, "recover": 0.9, "cooldown": 0.4, "damage": 20, "angle": 200}
+    ]
+  },
+  "thorn": {
+    "name": "Orchard Husk", "model": "thorn", "maxHealth": 84, "radius": 0.52, "height": 2.5, "patrolSpeed": 1.5, "chaseSpeed": 4, "turnSpeed": 6, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 6, "dyingTime": 1.2, "worth": 11, "keepAway": 3.6,
+    "attacks": [
+      {"id": "cast-roots", "kind": "chimes", "minRange": 0, "maxRange": 9, "reach": 9, "windup": 0.7, "trackFraction": 0.5, "recover": 0.8, "cooldown": 3.2, "damage": 15, "pattern": "line", "count": 6, "every": 0.1, "fuse": 0.6, "radius": 1.05, "lanes": 3, "spread": 44}
+    ]
+  },
+  "juggler": {
+    "name": "Paper Juggler", "model": "juggler", "maxHealth": 62, "radius": 0.46, "height": 2.1, "patrolSpeed": 1.5, "chaseSpeed": 5.4, "turnSpeed": 9, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 7, "dyingTime": 1.2, "worth": 11, "keepAway": 4,
+    "attacks": [
+      {"id": "throw-twist", "kind": "shot", "minRange": 0, "maxRange": 10, "reach": 14, "windup": 0.8, "trackFraction": 0.7, "recover": 0.7, "cooldown": 7, "damage": 9, "speed": 10, "width": 0.5, "count": 4, "spread": 360, "volleys": 4, "every": 0.22, "twist": 20},
+      {"id": "throw-fan", "kind": "shot", "minRange": 0, "maxRange": 10.5, "reach": 14, "windup": 0.75, "trackFraction": 0.7, "recover": 0.6, "cooldown": 2.2, "damage": 11, "speed": 11.5, "width": 0.55, "count": 5, "spread": 56}
+    ]
+  },
+  "stilt": {
+    "name": "Stilt Walker", "model": "stilt", "maxHealth": 130, "radius": 0.5, "height": 3.6, "patrolSpeed": 1.5, "chaseSpeed": 4.5, "turnSpeed": 7, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.8, "dyingTime": 1.2, "worth": 14,
+    "attacks": [
+      {"id": "leap-stride", "kind": "blink", "minRange": 4, "maxRange": 10, "reach": 10, "windup": 0.5, "trackFraction": 1, "recover": 1, "cooldown": 5, "damage": 20, "radius": 2.1, "fuse": 0.7},
+      {"id": "smash-stomp", "kind": "chimes", "minRange": 0, "maxRange": 2.2, "reach": 2.2, "windup": 0.6, "trackFraction": 0.5, "recover": 0.9, "cooldown": 0.6, "damage": 22, "pattern": "self", "count": 1, "every": 0, "fuse": 0.4, "radius": 2.7}
+    ]
+  },
+  "hollow": {
+    "name": "Hollow Hour", "model": "hollow", "maxHealth": 110, "radius": 0.5, "height": 2.3, "patrolSpeed": 1.5, "chaseSpeed": 5.6, "turnSpeed": 10, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.8, "dyingTime": 1.2, "worth": 14,
+    "attacks": [
+      {"id": "leap-shift", "kind": "blink", "minRange": 3, "maxRange": 9, "reach": 9, "windup": 0.35, "trackFraction": 1, "recover": 0.8, "cooldown": 5, "damage": 16, "radius": 1.6, "fuse": 0.5},
+      {"id": "throw-shard", "kind": "shot", "minRange": 4, "maxRange": 11, "reach": 14, "windup": 0.55, "trackFraction": 0.7, "recover": 0.5, "cooldown": 2.8, "damage": 12, "speed": 19, "width": 0.5},
+      {"id": "swing-hand", "kind": "cone", "minRange": 0, "maxRange": 2.1, "reach": 2.9, "windup": 0.5, "trackFraction": 0.45, "recover": 0.6, "cooldown": 0.3, "damage": 15, "angle": 130}
+    ]
+  },
+  "sentry": {"like": "warrior", "name": "Sanctuary Guard", "tint": "#c2bcff"},
+  "vigil": {"like": "archer", "name": "Choir Bowman", "tint": "#cfc6ff"},
+  "tidal": {"like": "errant", "name": "Tide Echo", "tint": "#8ed6e6"},
+  "deckhand": {"like": "archer", "name": "Harbor Watch", "tint": "#9fe4d2"},
+  "stoker": {"like": "archer", "name": "Slag Thrower", "tint": "#ffc4a6"},
+  "ironclad": {"like": "warrior", "name": "Cooling Guard", "tint": "#e0b0a0"},
+  "rime": {"like": "errant", "name": "Frost Echo", "tint": "#cfe4ff"},
+  "frostguard": {"like": "warrior", "name": "Winter Guard", "tint": "#c8e6ff"},
+  "usher": {"like": "warrior", "name": "Ticket Taker", "tint": "#ffb4e2"},
+  "halfway": {"like": "warrior", "name": "Half-Remembered Guard", "tint": "#a99cff"},
+  "unsaid": {"like": "archer", "name": "Unsaid Word", "tint": "#b4a6ff"},
+  "oriel": {
+    "name": "Sister Oriel", "model": "oriel", "maxHealth": 820, "radius": 0.95, "height": 4.6, "patrolSpeed": 1.5, "chaseSpeed": 3.6, "turnSpeed": 5, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 160, "boss": {"title": "The archivist who would not lose a page", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4}, "keepAway": 5,
+    "attacks": [
+      {"id": "cast-psalm", "kind": "shot", "minRange": 0, "maxRange": 16, "reach": 16, "windup": 1, "trackFraction": 0.7, "recover": 1.6, "cooldown": 14, "damage": 11, "speed": 8.5, "width": 0.6, "count": 3, "spread": 360, "volleys": 12, "every": 0.17, "twist": 13, "phase": 2},
+      {"id": "cast-lines", "kind": "chimes", "minRange": 0, "maxRange": 12, "reach": 12, "windup": 0.9, "trackFraction": 0.5, "recover": 1.1, "cooldown": 10, "damage": 14, "pattern": "line", "count": 8, "every": 0.08, "fuse": 0.8, "radius": 1.3, "lanes": 3, "spread": 64},
+      {"id": "cast-chapters", "kind": "chimes", "minRange": 0, "maxRange": 16, "reach": 16, "windup": 0.7, "trackFraction": 0.5, "recover": 1, "cooldown": 8, "damage": 14, "pattern": "chase", "count": 6, "every": 0.36, "fuse": 0.85, "radius": 1.8},
+      {"id": "swing-quill", "kind": "cone", "minRange": 0, "maxRange": 3.2, "reach": 4.4, "windup": 0.85, "trackFraction": 0.45, "recover": 0.9, "cooldown": 0.8, "damage": 17, "angle": 130},
+      {"id": "throw-pages", "kind": "shot", "minRange": 0, "maxRange": 16, "reach": 17, "windup": 0.8, "trackFraction": 0.7, "recover": 0.8, "cooldown": 2.4, "damage": 12, "speed": 10.5, "width": 0.6, "count": 7, "spread": 80}
+    ]
+  },
+  "ferryman": {
+    "name": "The Ferryman", "model": "ferryman", "maxHealth": 1000, "radius": 1.1, "height": 4.6, "patrolSpeed": 1.5, "chaseSpeed": 3.9, "turnSpeed": 5, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 160, "boss": {"title": "He never docks. Nobody has to leave.", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "smash-undertow", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 1, "trackFraction": 0.5, "recover": 1.6, "cooldown": 13, "damage": 15, "pattern": "spiral", "count": 11, "every": 0.13, "fuse": 0.95, "radius": 1.5, "lanes": 2, "ring": 10.5, "phase": 2},
+      {"id": "rush-boat", "kind": "charge", "minRange": 5, "maxRange": 13, "reach": 14, "windup": 0.95, "trackFraction": 0.68, "recover": 1.1, "cooldown": 7, "damage": 22, "width": 2.3, "speed": 18, "wallStun": 2.4},
+      {"id": "cast-tide", "kind": "chimes", "minRange": 0, "maxRange": 11, "reach": 11, "windup": 0.95, "trackFraction": 0.5, "recover": 1.1, "cooldown": 9, "damage": 15, "pattern": "line", "count": 6, "every": 0.13, "fuse": 0.75, "radius": 1.5, "lanes": 5, "spread": 140},
+      {"id": "swing-oar", "kind": "cone", "minRange": 0, "maxRange": 4, "reach": 5.2, "windup": 0.95, "trackFraction": 0.45, "recover": 1, "cooldown": 0.6, "damage": 20, "angle": 170},
+      {"id": "throw-lantern", "kind": "shot", "minRange": 3.5, "maxRange": 14, "reach": 15, "windup": 0.85, "trackFraction": 0.7, "recover": 0.9, "cooldown": 5, "damage": 16, "speed": 9, "width": 1.1, "count": 3, "spread": 44}
+    ]
+  },
+  "halloran": {
+    "name": "Halloran", "model": "halloran", "maxHealth": 1150, "radius": 1.25, "height": 4.6, "patrolSpeed": 1.5, "chaseSpeed": 3.3, "turnSpeed": 4.4, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 160, "boss": {"title": "The bell-founder who unmakes everything", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "smash-mold", "kind": "chimes", "minRange": 0, "maxRange": 6, "reach": 6, "windup": 1, "trackFraction": 0.5, "recover": 1.5, "cooldown": 12, "damage": 28, "pattern": "self", "count": 1, "every": 0, "fuse": 1.05, "radius": 5.2, "phase": 2},
+      {"id": "cast-rain", "kind": "chimes", "minRange": 0, "maxRange": 15, "reach": 15, "windup": 0.9, "trackFraction": 0.5, "recover": 1.2, "cooldown": 9, "damage": 16, "pattern": "rain", "count": 9, "every": 0.16, "fuse": 1, "radius": 1.7, "ring": 6.5},
+      {"id": "smash-crack", "kind": "chimes", "minRange": 3, "maxRange": 14, "reach": 14, "windup": 0.9, "trackFraction": 0.5, "recover": 1, "cooldown": 4.5, "damage": 20, "pattern": "line", "count": 10, "every": 0.09, "fuse": 0.6, "radius": 1.6},
+      {"id": "rush-slag", "kind": "charge", "minRange": 6, "maxRange": 14, "reach": 14, "windup": 1, "trackFraction": 0.68, "recover": 1.2, "cooldown": 8, "damage": 24, "width": 2.6, "speed": 17, "wallStun": 2.6},
+      {"id": "smash-bell", "kind": "cone", "minRange": 0, "maxRange": 3.8, "reach": 4.9, "windup": 1, "trackFraction": 0.45, "recover": 1.1, "cooldown": 0.7, "damage": 26, "angle": 115}
+    ]
+  },
+  "gardener": {
+    "name": "The Gardener", "model": "gardener", "maxHealth": 1050, "radius": 1, "height": 4.7, "patrolSpeed": 1.5, "chaseSpeed": 4.1, "turnSpeed": 5, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 160, "boss": {"title": "She kept one apple so autumn could not end", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "cast-orchard", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 1, "trackFraction": 0.5, "recover": 1.6, "cooldown": 13, "damage": 15, "pattern": "spiral", "count": 12, "every": 0.12, "fuse": 0.95, "radius": 1.35, "lanes": 3, "ring": 11, "phase": 2},
+      {"id": "leap-bloom", "kind": "blink", "minRange": 5, "maxRange": 15, "reach": 15, "windup": 0.55, "trackFraction": 1, "recover": 1.1, "cooldown": 7, "damage": 22, "radius": 3, "fuse": 0.8},
+      {"id": "cast-roots", "kind": "chimes", "minRange": 0, "maxRange": 15, "reach": 15, "windup": 0.7, "trackFraction": 0.5, "recover": 1, "cooldown": 8, "damage": 14, "pattern": "chase", "count": 7, "every": 0.3, "fuse": 0.8, "radius": 1.8},
+      {"id": "swing-reap", "kind": "cone", "minRange": 0, "maxRange": 4, "reach": 5.1, "windup": 0.95, "trackFraction": 0.45, "recover": 1, "cooldown": 0.6, "damage": 20, "angle": 220},
+      {"id": "throw-thorns", "kind": "shot", "minRange": 3, "maxRange": 14, "reach": 15, "windup": 0.85, "trackFraction": 0.7, "recover": 0.9, "cooldown": 5, "damage": 12, "speed": 10, "width": 0.6, "count": 9, "spread": 130}
+    ]
+  },
+  "barker": {
+    "name": "The Barker", "model": "barker", "maxHealth": 980, "radius": 0.8, "height": 4.4, "patrolSpeed": 1.5, "chaseSpeed": 4.8, "turnSpeed": 7, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 160, "boss": {"title": "One more hour. Who will give me one more hour?", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "cast-finale", "kind": "shot", "minRange": 0, "maxRange": 16, "reach": 16, "windup": 1, "trackFraction": 0.7, "recover": 1.7, "cooldown": 14, "damage": 11, "speed": 8, "width": 0.6, "count": 5, "spread": 360, "volleys": 9, "every": 0.2, "twist": 11, "phase": 2},
+      {"id": "leap-trapdoor", "kind": "blink", "minRange": 4, "maxRange": 15, "reach": 15, "windup": 0.45, "trackFraction": 1, "recover": 0.9, "cooldown": 6, "damage": 20, "radius": 2.4, "fuse": 0.65},
+      {"id": "cast-fireworks", "kind": "chimes", "minRange": 0, "maxRange": 15, "reach": 15, "windup": 0.8, "trackFraction": 0.5, "recover": 1.1, "cooldown": 9, "damage": 15, "pattern": "rain", "count": 12, "every": 0.12, "fuse": 0.95, "radius": 1.6, "ring": 7.5},
+      {"id": "swing-cane", "kind": "cone", "minRange": 0, "maxRange": 3, "reach": 4.1, "windup": 0.7, "trackFraction": 0.45, "recover": 0.8, "cooldown": 0.5, "damage": 18, "angle": 150},
+      {"id": "throw-cards", "kind": "shot", "minRange": 0, "maxRange": 15, "reach": 16, "windup": 0.7, "trackFraction": 0.7, "recover": 0.8, "cooldown": 3, "damage": 11, "speed": 12, "width": 0.6, "count": 5, "spread": 50, "volleys": 3, "every": 0.3, "twist": 8}
+    ]
+  },
+  "stranger": {
+    "name": "The Stranger", "model": "stranger", "maxHealth": 900, "radius": 0.75, "height": 4, "patrolSpeed": 1.5, "chaseSpeed": 5.4, "turnSpeed": 8, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 160, "boss": {"title": "What you asked me to carry", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4, "rewindsAt": [0.72, 0.34]},
+    "attacks": [
+      {"id": "cast-midnight", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 0.8, "trackFraction": 0.5, "recover": 1.4, "cooldown": 13, "damage": 16, "pattern": "ring", "count": 12, "every": 0.1, "fuse": 0.9, "radius": 1.9, "ring": 5.8, "phase": 2},
+      {"id": "cast-collapse", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 0.6, "trackFraction": 0.5, "recover": 0.9, "cooldown": 10, "damage": 26, "pattern": "chase", "count": 1, "every": 0, "fuse": 1.15, "radius": 4.1},
+      {"id": "leap-shift", "kind": "blink", "minRange": 4, "maxRange": 14, "reach": 14, "windup": 0.35, "trackFraction": 1, "recover": 0.8, "cooldown": 5, "damage": 18, "radius": 2.2, "fuse": 0.5},
+      {"id": "swing-hand", "kind": "cone", "minRange": 0, "maxRange": 2.8, "reach": 3.8, "windup": 0.55, "trackFraction": 0.45, "recover": 0.7, "cooldown": 0.4, "damage": 17, "angle": 140},
+      {"id": "throw-shards", "kind": "shot", "minRange": 0, "maxRange": 14, "reach": 15, "windup": 0.55, "trackFraction": 0.7, "recover": 0.7, "cooldown": 2.4, "damage": 12, "speed": 17, "width": 0.6, "count": 3, "spread": 24, "volleys": 3, "every": 0.2}
+    ]
+  },
+  "father": {
+    "name": "The Father", "model": "father", "maxHealth": 760, "radius": 0.6, "height": 2.6, "patrolSpeed": 1.5, "chaseSpeed": 6, "turnSpeed": 9, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 160, "boss": {"title": "Three seconds. He only ever goes back three seconds.", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4, "vigil": {"radius": 2.4, "seconds": 4}},
+    "attacks": [
+      {"id": "cast-collapse", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 0.6, "trackFraction": 0.5, "recover": 0.9, "cooldown": 10, "damage": 24, "pattern": "chase", "count": 1, "every": 0, "fuse": 1.15, "radius": 4.1},
+      {"id": "leap-shift", "kind": "blink", "minRange": 4, "maxRange": 14, "reach": 14, "windup": 0.35, "trackFraction": 1, "recover": 0.8, "cooldown": 5, "damage": 16, "radius": 2, "fuse": 0.5},
+      {"id": "swing-hand", "kind": "cone", "minRange": 0, "maxRange": 2.6, "reach": 3.4, "windup": 0.5, "trackFraction": 0.45, "recover": 0.6, "cooldown": 0.4, "damage": 15, "angle": 140},
+      {"id": "throw-shards", "kind": "shot", "minRange": 0, "maxRange": 14, "reach": 15, "windup": 0.5, "trackFraction": 0.7, "recover": 0.6, "cooldown": 2, "damage": 12, "speed": 18, "width": 0.6, "count": 1, "volleys": 3, "every": 0.28}
+    ]
+  },
+  "understudy": {
+    "name": "The Understudy", "model": "understudy", "maxHealth": 860, "radius": 0.7, "height": 3.7, "patrolSpeed": 1.5, "chaseSpeed": 5.6, "turnSpeed": 8, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 220, "boss": {"title": "He learned your part. He says it twice.", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "cast-encore", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 0.8, "trackFraction": 0.5, "recover": 1.3, "cooldown": 12, "damage": 15, "pattern": "ring", "count": 12, "every": 0.09, "fuse": 0.9, "radius": 1.8, "ring": 5.4, "phase": 2},
+      {"id": "leap-cue", "kind": "blink", "minRange": 4, "maxRange": 14, "reach": 14, "windup": 0.4, "trackFraction": 1, "recover": 0.8, "cooldown": 5.5, "damage": 18, "radius": 2.1, "fuse": 0.55},
+      {"id": "swing-hand", "kind": "cone", "minRange": 0, "maxRange": 2.7, "reach": 3.7, "windup": 0.6, "trackFraction": 0.45, "recover": 0.7, "cooldown": 0.4, "damage": 17, "angle": 140},
+      {"id": "throw-lines", "kind": "shot", "minRange": 0, "maxRange": 14, "reach": 15, "windup": 0.6, "trackFraction": 0.7, "recover": 0.7, "cooldown": 2.2, "damage": 13, "speed": 16, "width": 0.6, "count": 3, "spread": 30, "volleys": 2, "every": 0.55}
+    ]
+  },
+  "eight": {
+    "name": "Mister Eight", "model": "eight", "maxHealth": 800, "radius": 0.7, "height": 3.6, "patrolSpeed": 1.5, "chaseSpeed": 6.2, "turnSpeed": 9, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 220, "boss": {"title": "He is always eight minutes late", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "cast-eight", "kind": "shot", "minRange": 0, "maxRange": 15, "reach": 15, "windup": 0.9, "trackFraction": 0.7, "recover": 1.4, "cooldown": 12, "damage": 11, "speed": 9, "width": 0.6, "count": 8, "spread": 360, "volleys": 4, "every": 0.32, "twist": 22, "phase": 2},
+      {"id": "rush", "kind": "charge", "minRange": 4, "maxRange": 11, "reach": 12, "windup": 0.6, "trackFraction": 0.68, "recover": 0.8, "cooldown": 4.5, "damage": 18, "width": 1.8, "speed": 22, "wallStun": 2},
+      {"id": "swing-left", "kind": "cone", "minRange": 0, "maxRange": 2.6, "reach": 3.4, "windup": 0.42, "trackFraction": 0.45, "recover": 0.35, "cooldown": 0.1, "damage": 12, "angle": 150},
+      {"id": "swing-right", "kind": "cone", "minRange": 0, "maxRange": 2.6, "reach": 3.4, "windup": 0.42, "trackFraction": 0.45, "recover": 0.5, "cooldown": 0.3, "damage": 12, "angle": 150}
+    ]
+  },
+  "uncast": {
+    "name": "The Uncast Bell", "model": "uncast", "maxHealth": 1400, "radius": 1.4, "height": 4.9, "patrolSpeed": 1.5, "chaseSpeed": 2.9, "turnSpeed": 4, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 220, "boss": {"title": "It was poured, but it never rang", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "smash-toll", "kind": "chimes", "minRange": 0, "maxRange": 8, "reach": 8, "windup": 1.1, "trackFraction": 0.5, "recover": 1.4, "cooldown": 9, "damage": 30, "pattern": "self", "count": 1, "every": 0, "fuse": 1.2, "radius": 6.4},
+      {"id": "cast-slag", "kind": "chimes", "minRange": 0, "maxRange": 15, "reach": 15, "windup": 0.9, "trackFraction": 0.5, "recover": 1.3, "cooldown": 11, "damage": 17, "pattern": "rain", "count": 14, "every": 0.12, "fuse": 1.05, "radius": 1.7, "ring": 8, "phase": 2},
+      {"id": "smash-crack", "kind": "chimes", "minRange": 3, "maxRange": 14, "reach": 14, "windup": 1, "trackFraction": 0.5, "recover": 1, "cooldown": 5, "damage": 20, "pattern": "line", "count": 9, "every": 0.1, "fuse": 0.6, "radius": 1.7, "lanes": 2, "spread": 34},
+      {"id": "smash-bell", "kind": "cone", "minRange": 0, "maxRange": 4, "reach": 5.2, "windup": 1.05, "trackFraction": 0.45, "recover": 1.2, "cooldown": 0.8, "damage": 28, "angle": 130}
+    ]
+  },
+  "astronomer": {
+    "name": "The Astronomer", "model": "astronomer", "maxHealth": 820, "radius": 0.9, "height": 4.3, "patrolSpeed": 1.5, "chaseSpeed": 4, "turnSpeed": 5, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 220, "boss": {"title": "She mapped a sky that is not there anymore", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4}, "keepAway": 5.5,
+    "attacks": [
+      {"id": "cast-comets", "kind": "shot", "minRange": 0, "maxRange": 16, "reach": 17, "windup": 1, "trackFraction": 0.7, "recover": 1.5, "cooldown": 13, "damage": 11, "speed": 8, "width": 0.6, "count": 4, "spread": 360, "volleys": 12, "every": 0.17, "twist": 17, "phase": 2},
+      {"id": "cast-orbit", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 0.9, "trackFraction": 0.5, "recover": 1.1, "cooldown": 10, "damage": 15, "pattern": "ring", "count": 12, "every": 0.08, "fuse": 1, "radius": 1.9, "ring": 5},
+      {"id": "cast-meteors", "kind": "chimes", "minRange": 0, "maxRange": 16, "reach": 16, "windup": 0.8, "trackFraction": 0.5, "recover": 1, "cooldown": 7, "damage": 15, "pattern": "rain", "count": 10, "every": 0.14, "fuse": 1, "radius": 1.7, "ring": 6.5},
+      {"id": "swing-baton", "kind": "cone", "minRange": 0, "maxRange": 3, "reach": 4, "windup": 0.75, "trackFraction": 0.45, "recover": 0.9, "cooldown": 0.8, "damage": 16, "angle": 140},
+      {"id": "throw-stars", "kind": "shot", "minRange": 0, "maxRange": 16, "reach": 17, "windup": 0.7, "trackFraction": 0.7, "recover": 0.7, "cooldown": 2.2, "damage": 12, "speed": 12, "width": 0.6, "count": 5, "spread": 60}
+    ]
+  },
+  "quiet": {
+    "name": "The Quiet Ringer", "model": "quiet", "maxHealth": 1080, "radius": 1.1, "height": 4.4, "patrolSpeed": 1.5, "chaseSpeed": 3.7, "turnSpeed": 5, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 220, "boss": {"title": "He holds the rope so it cannot swing", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "cast-hush", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 1, "trackFraction": 0.5, "recover": 1.5, "cooldown": 12, "damage": 15, "pattern": "spiral", "count": 11, "every": 0.12, "fuse": 0.95, "radius": 1.5, "lanes": 3, "ring": 10, "phase": 2},
+      {"id": "cast-eleven", "kind": "chimes", "minRange": 0, "maxRange": 12, "reach": 12, "windup": 0.85, "trackFraction": 0.5, "recover": 1.2, "cooldown": 9, "damage": 16, "pattern": "ring", "count": 11, "every": 0.13, "fuse": 0.95, "radius": 1.9, "ring": 5.4},
+      {"id": "rush", "kind": "charge", "minRange": 5, "maxRange": 13, "reach": 14, "windup": 0.95, "trackFraction": 0.68, "recover": 1.1, "cooldown": 7, "damage": 22, "width": 2.4, "speed": 18, "wallStun": 2.4},
+      {"id": "smash-hammer", "kind": "cone", "minRange": 0, "maxRange": 3.6, "reach": 4.7, "windup": 0.85, "trackFraction": 0.45, "recover": 0.9, "cooldown": 0.6, "damage": 21, "angle": 130}
+    ]
+  },
+  "tailor": {
+    "name": "The Tailor", "model": "tailor", "maxHealth": 900, "radius": 0.75, "height": 5.4, "patrolSpeed": 1.5, "chaseSpeed": 5, "turnSpeed": 8, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 220, "boss": {"title": "He has been letting out the same coat for years", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "cast-seams", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 0.9, "trackFraction": 0.5, "recover": 1.2, "cooldown": 11, "damage": 15, "pattern": "line", "count": 11, "every": 0.06, "fuse": 0.8, "radius": 1.2, "lanes": 5, "spread": 170, "phase": 2},
+      {"id": "leap-stride", "kind": "blink", "minRange": 5, "maxRange": 15, "reach": 15, "windup": 0.45, "trackFraction": 1, "recover": 0.9, "cooldown": 5.5, "damage": 20, "radius": 2.6, "fuse": 0.65},
+      {"id": "swing-shears", "kind": "cone", "minRange": 0, "maxRange": 3.2, "reach": 4.4, "windup": 0.55, "trackFraction": 0.45, "recover": 0.6, "cooldown": 0.3, "damage": 18, "angle": 110},
+      {"id": "throw-needles", "kind": "shot", "minRange": 0, "maxRange": 15, "reach": 16, "windup": 0.6, "trackFraction": 0.7, "recover": 0.7, "cooldown": 2.6, "damage": 11, "speed": 17, "width": 0.45, "count": 7, "spread": 46, "volleys": 2, "every": 0.35, "twist": 4}
+    ]
+  },
+  "runner": {
+    "name": "The Runner", "model": "runner", "maxHealth": 760, "radius": 0.65, "height": 3.2, "patrolSpeed": 1.5, "chaseSpeed": 7.4, "turnSpeed": 11, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 220, "boss": {"title": "Nobody ever caught her. Nobody ever stopped her, either.", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "rush-home", "kind": "charge", "minRange": 3, "maxRange": 14, "reach": 15, "windup": 0.55, "trackFraction": 0.68, "recover": 0.45, "cooldown": 1.4, "damage": 17, "width": 1.8, "speed": 25, "wallStun": 2.6},
+      {"id": "leap-fence", "kind": "blink", "minRange": 4, "maxRange": 14, "reach": 14, "windup": 0.35, "trackFraction": 1, "recover": 0.7, "cooldown": 6, "damage": 17, "radius": 2.2, "fuse": 0.55},
+      {"id": "smash-dust", "kind": "chimes", "minRange": 0, "maxRange": 4, "reach": 4, "windup": 0.6, "trackFraction": 0.5, "recover": 0.9, "cooldown": 7, "damage": 20, "pattern": "self", "count": 1, "every": 0, "fuse": 0.6, "radius": 3.6, "phase": 2},
+      {"id": "swing-kick", "kind": "cone", "minRange": 0, "maxRange": 2.4, "reach": 3.2, "windup": 0.42, "trackFraction": 0.45, "recover": 0.5, "cooldown": 0.5, "damage": 14, "angle": 160}
+    ]
+  },
+  "patient": {
+    "name": "The Patient", "model": "patient", "maxHealth": 1240, "radius": 1.15, "height": 4.4, "patrolSpeed": 1.5, "chaseSpeed": 3.2, "turnSpeed": 5, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 220, "boss": {"title": "His heart is still waiting for the doctor", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "burst-pulse", "kind": "chimes", "minRange": 0, "maxRange": 12, "reach": 12, "windup": 0.7, "trackFraction": 0.5, "recover": 1, "cooldown": 10, "damage": 16, "pattern": "ring", "count": 9, "every": 0, "fuse": 1, "radius": 2.4, "ring": 6.2, "phase": 2},
+      {"id": "burst-beat", "kind": "chimes", "minRange": 0, "maxRange": 6, "reach": 6, "windup": 0.7, "trackFraction": 0.5, "recover": 0.8, "cooldown": 4.5, "damage": 24, "pattern": "self", "count": 1, "every": 0, "fuse": 0.85, "radius": 4.6},
+      {"id": "cast-drops", "kind": "chimes", "minRange": 0, "maxRange": 15, "reach": 15, "windup": 0.7, "trackFraction": 0.5, "recover": 0.9, "cooldown": 7, "damage": 15, "pattern": "chase", "count": 8, "every": 0.28, "fuse": 0.85, "radius": 1.7},
+      {"id": "swing-arm", "kind": "cone", "minRange": 0, "maxRange": 3.4, "reach": 4.4, "windup": 0.9, "trackFraction": 0.45, "recover": 1, "cooldown": 0.7, "damage": 21, "angle": 170}
+    ]
+  },
+  "counter": {
+    "name": "The Counter", "model": "counter", "maxHealth": 940, "radius": 0.85, "height": 4, "patrolSpeed": 1.5, "chaseSpeed": 4.6, "turnSpeed": 7, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 220, "boss": {"title": "One. Two. Three. She has never said the next one.", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4},
+    "attacks": [
+      {"id": "cast-one", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 0.7, "trackFraction": 0.5, "recover": 0.5, "cooldown": 9, "damage": 14, "pattern": "line", "count": 7, "every": 0.09, "fuse": 0.7, "radius": 1.4, "lanes": 4, "spread": 360},
+      {"id": "cast-two", "kind": "chimes", "minRange": 0, "maxRange": 14, "reach": 14, "windup": 0.7, "trackFraction": 0.5, "recover": 0.5, "cooldown": 9, "damage": 14, "pattern": "ring", "count": 8, "every": 0.1, "fuse": 0.85, "radius": 2, "ring": 5},
+      {"id": "cast-three", "kind": "chimes", "minRange": 0, "maxRange": 15, "reach": 15, "windup": 0.6, "trackFraction": 0.5, "recover": 0.8, "cooldown": 9, "damage": 14, "pattern": "chase", "count": 4, "every": 0.4, "fuse": 0.8, "radius": 2.2},
+      {"id": "cast-silence", "kind": "shot", "minRange": 0, "maxRange": 16, "reach": 16, "windup": 1, "trackFraction": 0.7, "recover": 1.6, "cooldown": 15, "damage": 12, "speed": 9, "width": 0.6, "count": 4, "spread": 360, "volleys": 11, "every": 0.18, "twist": 30, "phase": 2},
+      {"id": "swing-cane", "kind": "cone", "minRange": 0, "maxRange": 3, "reach": 4.1, "windup": 0.65, "trackFraction": 0.45, "recover": 0.8, "cooldown": 0.4, "damage": 18, "angle": 150}
     ]
   }
 }

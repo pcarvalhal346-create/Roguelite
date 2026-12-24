@@ -241,6 +241,8 @@ export interface EnemyConfig {
   /** Distância a que espera a sua vez quando já há atacantes suficientes. */
   holdDistance: number;
   dyingTime: number;
+  /** Experiência que rende, com um guarda a valer 10. */
+  worth?: number;
   /** Quem luta à distância recua quando Lucius está mais perto do que isto. */
   keepAway?: number;
   boss?: BossConfig;

@@ -30,7 +30,7 @@ export class Journey {
     const level = world.zone.level ?? 1;
     const tier = tierAt(level);
     world.events.on('enemyDied', ({ enemy: { config, pos } }) => {
-      this.learn(xpFor(config.model, level, this.hero.level, config.elite));
+      this.learn(xpFor(config.worth ?? 10, level, this.hero.level, config.elite));
       // Os de elite e os guardiões largam sempre melhor; os outros, só com sorte.
       if (config.boss) this.#find(pos, tier, { items: loot.boss.items, rarity: loot.boss.rarity, dust: 12 * tier, materials: 8 });
       else {
@@ -46,7 +46,7 @@ export class Journey {
       const amount = (low + this.#random() * (high - low + 1)) * (1 + (modsFor(this.hero).yield ?? 0) / 100);
       const gain: Cost = { [config.kind as Material]: Math.floor(amount) };
       earn(this.hero, gain, tier);
-      this.learn(xpFor('gather', level, this.hero.level) / 4);
+      this.learn(xpFor(2.5, level, this.hero.level));
       this.onFind({ at: config.at, tier, items: [], gain });
     });
     world.events.on('chestOpened', ({ chest }) => {

@@ -2,7 +2,7 @@
   "maxLevel": 40,
   "levelsPerTier": 5,
   "perLevel": {"health": 7, "power": 1.5, "mana": 0.5},
-  "xp": {"warrior": 10, "archer": 9, "errant": 9, "guardian": 160, "growth": 0.12, "first": 12, "last": 120, "curve": 0.8},
+  "xp": {"growth": 0.12, "first": 12, "last": 120, "curve": 0.8},
   "threat": {"health": 1.072, "damage": 1.058},
   "elite": {"health": 2.6, "damage": 1.25, "xp": 4, "scale": 1.18},
   "startingGear": "hand",

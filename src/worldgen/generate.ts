@@ -1,0 +1,351 @@
+import type { AmbushConfig, Capsule, ChestConfig, GatherConfig, ObstacleConfig, SpawnConfig, ZoneConfig } from '../config/types.ts';
+import { add, angleOf, distance, fromAngle, lerpVec, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
+import { createRandom } from '../core/random.ts';
+import { distanceToCapsule, distanceToUnion, Terrain } from '../world/collision.ts';
+import { DRESSING, type Recipe } from './recipe.ts';
+
+type Random = () => number;
+
+type Kind = 'start' | 'fight' | 'ambush' | 'bell' | 'rest' | 'last' | 'side';
+
+interface Room {
+  kind: Kind;
+  shape: Capsule;
+  centre: Vec2;
+  /** Por onde se segue, em radianos. */
+  heading: number;
+  group: number;
+  /** Corredores que aqui chegam. */
+  doors: Capsule[];
+}
+
+/** Para cima no ecrã. O caminho anda sempre mais ou menos para aqui: assim vê-se o que vem. */
+const UPWARDS = angleOf(vec(-1, -1));
+const DRIFT = 1.15;
+/** Metros de vazio entre duas salas que não se tocam. */
+const APART = 4.2;
+const CORRIDOR = { length: [5, 9], radius: [2.9, 3.5] } as const;
+/** Um vão que se salta com o Time Shift (alcance 7) e não se passa a esquivar (4 e tal). */
+const GAP = 5.2;
+const TRIES = 60;
+const BODY = 0.6;
+
+const between = (random: Random, [low, high]: readonly [number, number]): number => low + random() * (high - low);
+const pick = <T>(random: Random, from: readonly T[]): T => from[Math.floor(random() * from.length)]!;
+const round = ({ x, z }: Vec2): Vec2 => vec(Math.round(x * 100) / 100, Math.round(z * 100) / 100);
+const toward = (from: Vec2, angle: number, by: number): Vec2 => add(from, scale(fromAngle(angle), by));
+
+/** Faz uma zona inteira a partir da receita. A mesma semente dá sempre a mesma zona. */
+export function generate(recipe: Recipe): ZoneConfig {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const plan = layOut(recipe, createRandom(recipe.seed + attempt * 7919));
+    if (plan) return furnish(recipe, plan, createRandom(recipe.seed * 31 + attempt));
+  }
+  throw new Error(`Não coube nenhum desenho para "${recipe.id}"`);
+}
+
+interface Plan {
+  rooms: Room[];
+  corridors: Capsule[];
+  /** O caminho principal, pelo meio das salas. */
+  road: Vec2[];
+}
+
+/** Que salas há, por ordem. */
+function sequence(recipe: Recipe, random: Random): Kind[] {
+  const { rooms, bells = 0, ambush = 0.25 } = recipe;
+  const kinds: Kind[] = Array.from({ length: rooms }, () => (random() < ambush ? 'ambush' : 'fight'));
+  // Os sinos ficam espaçados; a primeira sala é sempre um combate à vista.
+  kinds[0] = 'fight';
+  for (let i = 0; i < bells; i++) kinds[Math.round(((i + 1) * rooms) / (bells + 0.6)) - 1] = 'bell';
+  if (rooms > 5) kinds.splice(Math.ceil(rooms / 2), 0, 'rest');
+  return ['start', ...kinds, 'last'];
+}
+
+const SIZES: Record<Kind, readonly [number, number]> = {
+  start: [5.4, 6.2], fight: [7, 8.8], ambush: [7.2, 8.6], bell: [8, 9.2], rest: [5.2, 6.2], last: [9, 10], side: [5.6, 7.2],
+};
+
+function layOut(recipe: Recipe, random: Random): Plan | null {
+  const rooms: Room[] = [];
+  const corridors: Capsule[] = [];
+  const road: Vec2[] = [];
+  const kinds = sequence(recipe, random);
+  let gaps = recipe.gaps ?? 0;
+  let heading = UPWARDS + (random() - 0.5) * 0.8;
+  let group = 0;
+
+  const shapeAt = (kind: Kind, centre: Vec2, along: number): Capsule => {
+    const radius = kind === 'last' && recipe.boss ? 13 : between(random, SIZES[kind]);
+    // Algumas salas são compridas em vez de redondas.
+    const stretch = kind === 'fight' && random() < 0.45 ? between(random, [2, 5]) : 0;
+    const side = scale(fromAngle(along + (random() < 0.5 ? 0 : Math.PI / 2)), stretch / 2);
+    return { a: sub(centre, side), b: add(centre, side), radius: stretch ? radius * 0.86 : radius };
+  };
+  const clear = (shape: Capsule, but: readonly Capsule[] = []) => [...rooms.map((r) => r.shape), ...corridors].every((other) => but.includes(other) || gapBetween(shape, other) > APART);
+
+  for (const [index, kind] of kinds.entries()) {
+    const before = rooms.at(-1);
+    if (!before) {
+      const shape = shapeAt(kind, vec(), heading);
+      rooms.push({ kind, shape, centre: vec(), heading, group: 0, doors: [] });
+      road.push(toward(vec(), heading + Math.PI, 3), vec());
+      continue;
+    }
+    let placed = false;
+    for (let i = 0; i < TRIES && !placed; i++) {
+      const bend = UPWARDS + Math.max(-DRIFT, Math.min(DRIFT, heading - UPWARDS + (random() - 0.5) * 2.1));
+      const jump = gaps > 0 && index > 2 && kind !== 'last' && random() < 0.5;
+      const length = jump ? GAP : between(random, CORRIDOR.length);
+      const probe = shapeAt(kind, vec(), bend);
+      const centre = toward(before.centre, bend, edgeOf(before, bend) + length + edgeAlong(probe, bend));
+      const shape = { a: add(probe.a, centre), b: add(probe.b, centre), radius: probe.radius };
+      // Um corredor vai do meio de uma sala ao meio da outra: assim a passagem nunca aperta.
+      const corridor: Capsule = { a: toward(before.centre, bend, edgeOf(before, bend) - 2.5), b: toward(centre, bend + Math.PI, edgeAlong(probe, bend) - 2.5), radius: between(random, CORRIDOR.radius) };
+      if (!clear(shape) || (!jump && !clear(corridor, [before.shape, ...before.doors]))) continue;
+      heading = bend;
+      if (jump) gaps--;
+      else {
+        corridors.push(corridor);
+        before.doors.push(corridor);
+      }
+      if (kind !== 'rest') group++;
+      rooms.push({ kind, shape, centre, heading, group: kind === 'rest' ? 0 : group, doors: jump ? [] : [corridor] });
+      if (jump) road.push(toward(before.centre, bend, edgeOf(before, bend) - 0.9), toward(centre, bend + Math.PI, edgeAlong(probe, bend) - 0.9));
+      else road.push(lerpVec(corridor.a, corridor.b, 0.5));
+      road.push(centre);
+      placed = true;
+    }
+    if (!placed) return null;
+  }
+
+  // Salas laterais: becos com alguma coisa que valha a pena.
+  const spine = rooms.slice(1, -1).filter(({ kind }) => kind !== 'rest');
+  for (let made = 0, i = 0; made < (recipe.sides ?? 0) && i < TRIES * 4; i++) {
+    const from = pick(random, spine);
+    const angle = from.heading + (random() < 0.5 ? 1 : -1) * between(random, [0.9, 1.9]);
+    const probe = shapeAt('side', vec(), angle);
+    const centre = toward(from.centre, angle, edgeOf(from, angle) + between(random, [3.5, 6]) + probe.radius);
+    const shape = { a: centre, b: centre, radius: probe.radius };
+    const corridor: Capsule = { a: toward(from.centre, angle, edgeOf(from, angle) - 2.5), b: toward(centre, angle + Math.PI, probe.radius - 2.5), radius: 2.7 };
+    if (!clear(shape) || !clear(corridor, [from.shape, ...from.doors])) continue;
+    corridors.push(corridor);
+    from.doors.push(corridor);
+    rooms.push({ kind: 'side', shape, centre, heading: angle, group: 100 + made, doors: [corridor] });
+    made++;
+  }
+  const last = rooms.find(({ kind }) => kind === 'last')!;
+  road.push(toward(last.centre, heading, last.shape.radius - 2.4));
+  return { rooms, corridors, road };
+}
+
+/** Do centro da sala à borda, nesta direção. */
+const edgeOf = ({ shape, centre }: Room, angle: number): number => edgeAlong({ a: sub(shape.a, centre), b: sub(shape.b, centre), radius: shape.radius }, angle);
+function edgeAlong(shape: Capsule, angle: number): number {
+  let far = 0;
+  while (distanceToCapsule(toward(vec(), angle, far + 0.25), shape) < 0) far += 0.25;
+  return far;
+}
+
+/** Metros de vazio entre duas cápsulas. Negativo: tocam-se. */
+function gapBetween(a: Capsule, b: Capsule): number {
+  let best = Infinity;
+  for (let i = 0; i <= 6; i++) best = Math.min(best, distanceToCapsule(lerpVec(a.a, a.b, i / 6), b) - a.radius, distanceToCapsule(lerpVec(b.a, b.b, i / 6), a) - b.radius);
+  return best;
+}
+
+/** Mobília, gente, luz e tudo o que se encontra. */
+function furnish(recipe: Recipe, { rooms, corridors, road }: Plan, random: Random): ZoneConfig {
+  const ground = [...rooms.map((r) => r.shape), ...corridors];
+  const dressing = DRESSING[recipe.look] ?? DRESSING.woods!;
+  const last = rooms.find(({ kind }) => kind === 'last')!;
+  const exit = road.at(-1)!;
+  const roadSegments: Capsule[] = road.slice(1).map((b, i) => ({ a: road[i]!, b, radius: 0 }));
+  const obstacles: ObstacleConfig[] = [];
+  const taken: Capsule[] = [];
+  const free = (at: Vec2, radius: number) => new Terrain(ground, obstacles.map((o) => ({ a: o.a, b: o.b ?? o.a, radius: o.radius }))).isFree(at, radius) && taken.every((t) => distanceToCapsule(at, t) > radius);
+
+  /** Um sítio livre dentro da sala, longe do que já lá está. */
+  const spot = (room: Room, radius: number, reach: readonly [number, number] = [0, 0.8], tries = 80): Vec2 | null => {
+    for (let i = 0; i < tries; i++) {
+      const angle = random() * Math.PI * 2;
+      const at = round(toward(lerpVec(room.shape.a, room.shape.b, random()), angle, room.shape.radius * Math.sqrt(between(random, [reach[0] ** 2, reach[1] ** 2]))));
+      if (free(at, radius) && distance(at, exit) > 3) return at;
+    }
+    return null;
+  };
+  const reserve = (at: Vec2, radius: number) => taken.push({ a: at, b: at, radius });
+
+  for (const room of rooms) {
+    if (room.kind === 'bell') reserve(room.centre, 1.6);
+    const wanted = room.kind === 'start' ? 1 : room.kind === 'rest' ? 1 : room.kind === 'last' ? (recipe.boss ? 5 : 3) : room.kind === 'side' ? 1 : 2 + Math.floor(random() * 2);
+    for (let i = 0, made = 0; i < 50 && made < wanted; i++) {
+      const [model, radius, height, length = 0] = pick(random, dressing.obstacles);
+      const at = spot(room, radius + 1.5, recipe.boss && room.kind === 'last' ? [0.6, 0.75] : [0.35, 0.8], 12);
+      if (!at) continue;
+      const half = scale(fromAngle(random() * Math.PI), length / 2);
+      const [a, b] = [round(sub(at, half)), round(add(at, half))];
+      const shape: Capsule = { a, b, radius };
+      // Contorna-se sempre: há espaço para um corpo entre isto e a borda, e a rua fica livre.
+      const roomy = [a, b].every((p) => distanceToUnion(p, ground) < -(radius + 1.5));
+      const offRoad = roadSegments.every((s) => gapBetween(shape, { ...s, radius: 0 }) > 1.5);
+      const alone = obstacles.every((o) => gapBetween(shape, { a: o.a, b: o.b ?? o.a, radius: o.radius }) > 1.6);
+      if (!roomy || !offRoad || !alone || distance(at, exit) < 4) continue;
+      obstacles.push({ model, a, ...(length ? { b } : {}), radius, height: Math.round(height * between(random, [0.85, 1.15]) * 10) / 10 });
+      made++;
+    }
+  }
+
+  const enemies: SpawnConfig[] = [];
+  const ambushes: AmbushConfig[] = [];
+  const chests: ChestConfig[] = [];
+  const gather: GatherConfig[] = [];
+  const party = createParty(recipe, random);
+  let elites = recipe.elites ?? Math.max(1, Math.round(recipe.rooms / 3));
+  const spine = rooms.filter(({ kind }) => kind !== 'side');
+  for (const room of rooms) {
+    const { kind, group } = room;
+    if (kind === 'start' || kind === 'rest') continue;
+    const optional = kind === 'side' ? { optional: true } : {};
+    if (kind === 'last' && recipe.boss) {
+      enemies.push({ type: recipe.boss, group, at: round(toward(room.centre, room.heading, 3)), patrol: [], facing: Math.round(((room.heading + Math.PI) * 180) / Math.PI) });
+      continue;
+    }
+    const deep = spine.indexOf(room) / spine.length;
+    const load = (recipe.weight ?? 3) * (kind === 'side' ? 0.8 : 0.85 + 0.35 * deep) * (kind === 'last' ? 1.25 : 1);
+    const waves = kind === 'side' ? 1 : Math.max(kind === 'bell' ? 3 : kind === 'last' ? 2 : 1, Math.round((recipe.waves ?? 1.7) + (random() - 0.5) * 0.9));
+    const sprung = kind === 'ambush' || kind === 'bell';
+    if (sprung) ambushes.push({ group, at: round(room.centre), radius: kind === 'bell' ? 2.2 : 4, ...(kind === 'bell' ? { bell: true } : {}) });
+    const leads = kind === 'last' || kind === 'side' || (elites > 0 && kind === 'fight' && deep > 0.25 && random() < 0.6);
+    if (leads && kind === 'fight') elites--;
+    for (let wave = 0; wave < waves; wave++) {
+      for (const [i, type] of party(load * (wave ? 0.85 : 1)).entries()) {
+        const at = spot(room, BODY + 0.65, sprung ? [0.35, 0.8] : [0.15, 0.75]);
+        if (!at) continue;
+        const elder = leads && wave === (waves > 1 ? waves - 1 : 0) && i === 0;
+        const named = elder && kind === 'last' && recipe.champion;
+        const beat = !sprung && wave === 0 && random() < 0.45 ? spot(room, BODY + 0.65, [0.1, 0.7]) : null;
+        const patrol = beat && distance(beat, at) < 7 && pathFree(at, beat, ground, obstacles) ? [beat, at] : [];
+        enemies.push({
+          type: named || type, group, at, patrol, ...optional, ...(elder && !named ? { elite: true } : {}),
+          ...(wave + (sprung ? 1 : 0) > 0 ? { wave: wave + (sprung ? 1 : 0) } : {}),
+        });
+        if (wave === 0) reserve(at, 0.5);
+      }
+    }
+  }
+  taken.length = 0;
+  for (const room of rooms) if (room.kind === 'bell') reserve(room.centre, 2.2);
+
+  const place = (room: Room, radius: number, reach: readonly [number, number]): Vec2 | null => {
+    const at = spot(room, radius, reach);
+    if (at) reserve(at, 1);
+    return at;
+  };
+  // Cada sala lateral guarda uma arca boa; no caminho há mais uma ou duas, pequenas.
+  for (const room of rooms) {
+    if (room.kind !== 'side' && !(room.kind === 'last' && !recipe.boss) && !(room.kind === 'bell') && random() > 0.18) continue;
+    if (room.kind === 'start' || room.kind === 'rest' || (room.kind === 'last' && recipe.boss)) continue;
+    const at = place(room, 1.1, [0.55, 0.85]);
+    if (at) chests.push({ at, after: room.group, worth: room.kind === 'side' ? (random() < 0.35 ? 2 : 1) : room.kind === 'last' ? 1 : 0 });
+  }
+  for (const room of rooms) {
+    const share = room.kind === 'rest' ? 3 : room.kind === 'last' && recipe.boss ? 0 : random() < 0.6 ? 1 : 0;
+    for (let i = 0; i < share; i++) {
+      const at = place(room, 0.9, [0.6, 0.9]);
+      if (at) gather.push({ kind: pick(random, ['metal', 'cloth', 'glass']), at });
+    }
+  }
+  const hideouts = [...rooms.filter(({ kind }) => kind === 'side'), ...rooms.filter(({ kind }) => kind === 'rest'), ...rooms.filter(({ kind }) => kind === 'fight')];
+  const birds = (recipe.birds ?? []).flatMap((id, i) => {
+    const at = place(hideouts[i % hideouts.length]!, 0.8, [0.65, 0.9]);
+    return at ? [{ id, at }] : [];
+  });
+
+  const summons = (recipe.summons ?? []).map((type, i, all) => ({ type, at: round(toward(last.centre, last.heading + Math.PI + ((i + 0.5) / all.length - 0.5) * 3.6, 8)) }))
+    .map((s) => ({ ...s, at: nudge(s.at, ground, obstacles) }));
+  return {
+    id: recipe.id, chapter: recipe.chapter, name: recipe.name, objective: recipe.objective, look: recipe.look, skills: recipe.skills, memories: [],
+    ...(recipe.boss && summons.length + (recipe.turnStory ? 1 : 0) > 0 ? { turn: { skill: 'collapse' as const, summons } } : {}),
+    story: recipe.story, level: recipe.level, seed: recipe.seed, maxAttackers: recipe.maxAttackers ?? 2,
+    playerStart: round(road[1]!), exit: { ...round(exit), radius: 2 }, road: road.map(round), ground: ground.map(({ a, b, radius }) => ({ a: round(a), b: round(b), radius: Math.round(radius * 100) / 100 })),
+    obstacles, enemies, ambushes, gather, chests, birds, ...(recipe.omen ? { omen: recipe.omen } : {}),
+    scenery: dress(recipe, rooms, ground, road, last, random),
+  };
+}
+
+const pathFree = (a: Vec2, b: Vec2, ground: readonly Capsule[], obstacles: readonly ObstacleConfig[]): boolean =>
+  new Terrain(ground, obstacles.map((o) => ({ a: o.a, b: o.b ?? o.a, radius: o.radius }))).isPathFree(a, b, BODY);
+
+function nudge(at: Vec2, ground: readonly Capsule[], obstacles: readonly ObstacleConfig[]): Vec2 {
+  const to = vec(at.x, at.z);
+  new Terrain(ground, obstacles.map((o) => ({ a: o.a, b: o.b ?? o.a, radius: o.radius }))).resolve(to, 0.8);
+  return round(to);
+}
+
+/** Quanto pesa cada inimigo numa sala. Quem não está aqui pesa 1. */
+const BURDEN: Record<string, number> = { smith: 1.8, stilt: 1.6, drowned: 1.3, reaper: 1.4, page: 0.5, cinder: 0.5, lantern: 0.6, hollow: 1.3 };
+
+/** Junta gente até encher a sala, sem deixar uma sala só com quem luta de longe. */
+function createParty({ foes }: Recipe, random: Random): (load: number) => string[] {
+  const names = Object.keys(foes);
+  const total = Object.values(foes).reduce((a, b) => a + b, 0);
+  const draw = () => {
+    let roll = random() * total;
+    return names.find((name) => (roll -= foes[name]!) < 0) ?? names[0]!;
+  };
+  return (load) => {
+    const party: string[] = [];
+    for (let left = load; left > 0.35 && party.length < 9;) {
+      const type = draw();
+      // Os pequenos andam aos três.
+      const count = (BURDEN[type] ?? 1) <= 0.5 ? 3 : 1;
+      for (let i = 0; i < count; i++) party.push(type);
+      left -= (BURDEN[type] ?? 1) * count;
+    }
+    return party.sort((a, b) => (BURDEN[b] ?? 1) - (BURDEN[a] ?? 1));
+  };
+}
+
+/** Matas, luzes e destroços. Nada disto tapa o caminho: a câmara olha de baixo do ecrã para cima. */
+function dress({ look, boss }: Recipe, rooms: readonly Room[], ground: readonly Capsule[], road: readonly Vec2[], last: Room, random: Random): ZoneConfig['scenery'] {
+  const { ruins: models, groves: thick, lampEvery } = DRESSING[look] ?? DRESSING.woods!;
+  const outline = ground.flatMap((g) => {
+    const count = Math.max(6, Math.round((g.radius * 6.3) / 2.2));
+    return Array.from({ length: count }, (_, i) => {
+      const angle = (i / count) * Math.PI * 2;
+      return { at: toward(angle > Math.PI ? g.a : g.b, angle, g.radius), angle };
+    });
+  }).filter(({ at }) => distanceToUnion(at, ground) > -0.3);
+  const exit = road.at(-1)!;
+  const beyond = normalize(sub(exit, last.centre));
+  const clock = add(exit, scale(beyond, boss ? 6.4 : 5.4));
+  const groves: ZoneConfig['scenery']['groves'] = [];
+  const lamps: Vec2[] = [];
+  for (const { at, angle } of outline) {
+    // De frente para a câmara, uma árvore tapava quem passa.
+    const front = Math.cos(angle - UPWARDS - Math.PI);
+    const radius = between(random, [2.2, 3.2]);
+    const centre = round(toward(at, angle, radius * 0.72));
+    if (front < 0.25 && random() < thick * 0.75 && distance(centre, clock) > 7.5 && distance(centre, exit) > 6 && distanceToUnion(centre, ground) > radius - 1.3
+      && groves.every((g) => distance(g, centre) > g.radius + radius * 0.8)) groves.push({ ...centre, radius: Math.round(radius * 10) / 10 });
+  }
+  for (const { at, angle } of outline) {
+    const spot = round(toward(at, angle, -0.05));
+    if (lamps.every((l) => distance(l, spot) > lampEvery) && groves.every((g) => distance(g, spot) > g.radius * 0.6) && distance(spot, exit) > 4 && distanceToUnion(spot, ground) > -0.3) lamps.push(spot);
+  }
+  const ruins: ZoneConfig['scenery']['ruins'] = [];
+  for (let i = 0; i < 260 && ruins.length < rooms.length * 1.6; i++) {
+    const from = pick(random, rooms);
+    const angle = random() * Math.PI * 2;
+    const at = toward(from.centre, angle, from.shape.radius + between(random, [4, 14]));
+    const gap = distanceToUnion(at, ground);
+    const front = Math.cos(angle - UPWARDS - Math.PI);
+    if (gap < 3.6 || gap > 13 || distance(at, clock) < 9 || ruins.some((r) => distance(r, at) < 9) || groves.some((g) => distance(g, at) < g.radius + 2.6)) continue;
+    // Do lado da câmara, só bem lá em baixo.
+    const y = front > 0.1 ? between(random, [-5.5, -3.6]) : between(random, [-3, -0.6]);
+    if (front > 0.1 && gap < 6) continue;
+    ruins.push({ model: pick(random, models), ...round(at), y: Math.round(y * 10) / 10, yaw: Math.round(random() * 360), tilt: Math.round((random() - 0.5) * 34), scale: Math.round(between(random, [0.95, 1.35]) * 100) / 100 });
+  }
+  return { groves, lamps, ruins, clock: { ...round(clock), y: boss ? 2.4 : 1.4, radius: boss ? 6.4 : 4.4 }, dial: { ...round(last.centre), radius: boss ? 7.2 : 3.8 } };
+}

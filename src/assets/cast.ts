@@ -1,0 +1,59 @@
+import type { Folk } from './folk.ts';
+import { PALETTE } from './palette.ts';
+
+const EMBER = PALETTE.ember;
+const HOT = 0xff5a3c;
+const BRASS = PALETTE.brass;
+const PALE = 0xcfc4d6;
+const ASH = 0x8b84a4;
+
+/** O elenco de Evenfall. Laranja só em quem magoa; quem voltou à cidade tem outra luz. */
+export const CAST = {
+  // II · O santuário partido
+  scribe: { size: 1.05, lower: 'robe', upper: 'robe', head: 'scroll', right: 'quill', left: 'book', cloth: [0x2c2a52, 0x4b4a86, 0x7d80b8], skin: PALE, trim: BRASS, glow: EMBER },
+  page: { size: 0.68, lower: 'legs', upper: 'ribs', head: 'scroll', back: 'pages', cloth: [0x6d6480, 0xb3a68f, 0xe6d9bf], skin: 0xd9ccb2, trim: 0xf0e6d0, glow: EMBER, gait: 'quick' },
+  // III · O porto parado
+  drowned: { size: 1.2, girth: 1.22, lower: 'legs', upper: 'coat', head: 'hood', back: 'net', right: 'anchor', cloth: [0x173848, 0x2b6370, 0x62a39b], skin: 0x7fa8a4, trim: 0xb8a070, glow: EMBER, gait: 'heavy' },
+  lantern: { size: 0.86, girth: 0.9, lower: 'legs', upper: 'coat', head: 'lamp', cloth: [0x20304e, 0x3d5478, 0x7a93a8], skin: 0x4a4668, trim: 0xa9875a, glow: 0xffa04a, gait: 'quick' },
+  // IV · A fundição
+  smith: { size: 1.34, girth: 1.42, lower: 'legs', upper: 'apron', head: 'welder', right: 'hammer', cloth: [0x33262f, 0x5a3b3f, 0x8c5f4a], skin: 0x8a6a68, trim: 0xa3745a, glow: HOT, gait: 'heavy' },
+  cinder: { size: 0.72, girth: 1.05, lower: 'legs', upper: 'ribs', head: 'welder', back: 'boiler', cloth: [0x2c2430, 0x4b3438, 0x7a5148], skin: 0x3a3040, trim: 0x8f6a50, glow: HOT, gait: 'quick' },
+  // V · O longo inverno
+  reaper: { size: 1.16, lower: 'robe', upper: 'robe', head: 'wreath', right: 'scythe', cloth: [0x35456a, 0x6b83a8, 0xc3d4e2], skin: 0x8d7a86, trim: 0xb9c9d6, glow: EMBER },
+  thorn: { size: 0.98, girth: 1.1, lower: 'legs', upper: 'ribs', head: 'wreath', back: 'branches', cloth: [0x2f3a56, 0x55658a, 0xa9bccf], skin: 0x6f6074, trim: 0x9fb6c0, glow: EMBER },
+  // VI · O carnaval de papel
+  juggler: { size: 0.98, girth: 0.92, lower: 'legs', upper: 'coat', head: 'jester', right: 'clubs', cloth: [0x4a1f5c, 0x8b3f86, 0xe0b45e], skin: PALE, trim: 0xf0c56a, glow: HOT, gait: 'quick' },
+  stilt: { size: 1.06, lower: 'stilts', upper: 'coat', head: 'tophat', right: 'cane', cloth: [0x31204f, 0x6a4a9c, 0xc48a5a], skin: PALE, trim: 0xf0c56a, glow: HOT },
+  // VII · O avesso
+  hollow: { size: 1.08, lower: 'legs', upper: 'coat', head: 'faceless', back: 'cloak', right: 'hand', cloth: [0x15122c, 0x2f2858, 0x5a4f94], skin: 0x2a2452, trim: ASH, glow: EMBER, gait: 'quick' },
+
+  // Guardiões
+  oriel: { size: 2.05, girth: 1.05, lower: 'robe', upper: 'robe', head: 'scroll', back: 'pages', right: 'quill', left: 'book', cloth: [0x232046, 0x44407c, 0x8a86c4], skin: PALE, trim: PALETTE.gold, glow: EMBER },
+  ferryman: { size: 2.1, girth: 1.2, lower: 'robe', upper: 'coat', head: 'hood', back: 'net', right: 'oar', left: 'lantern', cloth: [0x12303f, 0x24566a, 0x5f9fa6], skin: 0x6f9a98, trim: BRASS, glow: EMBER, gait: 'heavy' },
+  halloran: { size: 2.2, girth: 1.55, lower: 'legs', upper: 'apron', head: 'welder', back: 'boiler', right: 'bell', cloth: [0x2c2029, 0x54343a, 0x99613f], skin: 0x9c7468, trim: PALETTE.gold, glow: HOT, gait: 'heavy' },
+  gardener: { size: 2.15, girth: 1.1, lower: 'robe', upper: 'robe', head: 'wreath', back: 'branches', right: 'scythe', cloth: [0x2c3f66, 0x5f7fa6, 0xd3e2ec], skin: 0x7d6a70, trim: 0xdfe9f0, glow: HOT },
+  barker: { size: 2, lower: 'legs', upper: 'coat', head: 'tophat', back: 'balloons', right: 'cane', cloth: [0x3a1238, 0x8a2f58, 0xf0b85a], skin: PALE, trim: PALETTE.gold, glow: HOT, gait: 'quick' },
+  stranger: { size: 1.72, lower: 'robe', upper: 'robe', head: 'faceless', back: 'cloak', right: 'hand', cloth: [0x1b1637, 0x2f2860, 0x4a3f86], skin: 0x241e48, trim: BRASS, glow: 0xffb35a },
+
+  // Fora da campanha: ecos que ficaram para trás
+  understudy: { size: 1.75, lower: 'legs', upper: 'coat', head: 'jester', back: 'cloak', right: 'hand', cloth: [0x24305e, 0x4a5fa8, 0xb8c4e8], skin: PALE, trim: PALETTE.gold, glow: HOT, gait: 'quick' },
+  eight: { size: 1.7, girth: 0.92, lower: 'legs', upper: 'coat', head: 'dial', right: 'hand', left: 'hand', cloth: [0x201c34, 0x47406a, 0x8f86b8], skin: PALE, trim: PALETTE.gold, glow: HOT, gait: 'quick' },
+  uncast: { size: 2.3, girth: 1.6, lower: 'robe', upper: 'plates', head: 'bell', right: 'bell', cloth: [0x3a2a30, 0x6a4a40, 0xb0804a], skin: 0x6a4a40, trim: 0xd0954a, glow: HOT, gait: 'heavy' },
+  astronomer: { size: 1.9, lower: 'robe', upper: 'robe', head: 'dial', back: 'gear', right: 'baton', left: 'book', cloth: [0x161a48, 0x2c3a86, 0x7f98e0], skin: PALE, trim: PALETTE.gold, glow: EMBER },
+  quiet: { size: 2, girth: 1.15, lower: 'robe', upper: 'plates', head: 'bell', right: 'hammer', cloth: [0x20224a, 0x3a3f7a, 0x7a84c8], skin: 0x3a3f7a, trim: BRASS, glow: EMBER, gait: 'heavy' },
+  tailor: { size: 1.85, girth: 0.9, lower: 'stilts', upper: 'coat', head: 'faceless', right: 'shears', left: 'shears', cloth: [0x2a1f3d, 0x5d3f70, 0xc89a7a], skin: 0x3a3050, trim: 0xe0d2c0, glow: HOT },
+  runner: { size: 1.5, girth: 0.88, lower: 'legs', upper: 'ribs', head: 'jester', cloth: [0x5a2430, 0xb04a44, 0xf0c070], skin: PALE, trim: 0xf0e0c0, glow: HOT, gait: 'quick' },
+  patient: { size: 1.95, girth: 1.3, lower: 'robe', upper: 'ribs', head: 'lamp', back: 'gear', cloth: [0x3a2030, 0x7a3a4c, 0xc88a80], skin: 0x8a6a78, trim: BRASS, glow: HOT, gait: 'heavy' },
+  counter: { size: 1.8, lower: 'robe', upper: 'coat', head: 'dial', back: 'cloak', right: 'cane', left: 'lantern', cloth: [0x1c1a30, 0x3f3a60, 0xa89cc8], skin: PALE, trim: PALETTE.gold, glow: EMBER },
+
+  // Quem volta a Evenfall
+  tamsin: { size: 0.98, girth: 1.08, lower: 'legs', upper: 'apron', head: 'bun', right: 'hammer', cloth: [0x3d3354, 0x6d4f6a, 0xb98a62], skin: 0xb98468, trim: BRASS, glow: PALETTE.gold, hair: 0x3a2230 },
+  almond: { size: 1, girth: 1.35, lower: 'legs', upper: 'apron', head: 'short', left: 'basket', cloth: [0x4a4a6a, 0x8f86a4, 0xf0e6d4], skin: 0xe0b090, trim: 0xe0a860, glow: PALETTE.gold, hair: 0x9a9aa8 },
+  oriole: { size: 1, lower: 'robe', upper: 'robe', head: 'bun', left: 'book', cloth: [0x2c2a52, 0x5a5a9a, 0xb8bce8], skin: 0xd0a088, trim: PALETTE.gold, glow: PALETTE.time, hair: 0xc8c0d0 },
+  finch: { size: 1.02, lower: 'legs', upper: 'coat', head: 'cap', right: 'lantern', cloth: [0x2a3a5a, 0x4a6a8a, 0x9ab8c0], skin: 0x9a6a54, trim: BRASS, glow: PALETTE.gold, hair: 0x2a2030 },
+  june: { size: 0.95, lower: 'robe', upper: 'apron', head: 'bun', left: 'basket', cloth: [0x3a5a5a, 0x6a9a7a, 0xe0e8c8], skin: 0xecc0a0, trim: 0xe05a7a, glow: PALETTE.gold, hair: 0xb0603a },
+  pell: { size: 1.02, girth: 0.9, lower: 'legs', upper: 'coat', head: 'short', right: 'broom', cloth: [0x4a2f4a, 0x7a4f6a, 0xc8a0a0], skin: 0xd8a888, trim: BRASS, glow: PALETTE.gold, hair: 0x5a3a2a },
+  tick: { size: 0.66, girth: 0.95, lower: 'legs', upper: 'coat', head: 'cap', cloth: [0x3a4a6a, 0x5a7ab0, 0xe0c88a], skin: 0xc89478, trim: BRASS, glow: PALETTE.gold, hair: 0x3a2a2a, gait: 'quick' },
+  maren: { size: 1, girth: 0.95, lower: 'robe', upper: 'coat', head: 'bun', cloth: [0x2a2a5a, 0x4a5a9a, 0xe0c080], skin: 0xd8a890, trim: PALETTE.gold, glow: PALETTE.time, hair: 0x4a2a30 },
+  wren: { size: 0.6, girth: 1, lower: 'robe', upper: 'coat', head: 'bun', cloth: [0x8a3a4a, 0xd06a5a, 0xf5d6a0], skin: 0xe0b098, trim: PALETTE.gold, glow: PALETTE.gold, hair: 0x5a3430, gait: 'quick' },
+} as const satisfies Record<string, Folk>;

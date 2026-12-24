@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Elenco</title>
+<style>body { margin: 0; background: #2a2560; } canvas { display: block; width: 100vw; height: 100vh; }</style>
+<script type="module">
+  // Banco de prova do elenco: `lineup(['smith', 'page'], 'windup:swing:0.8')`. Só para quem faz o jogo.
+  import { Color, DirectionalLight, HemisphereLight, Mesh, MeshToonMaterial, OrthographicCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
+  import { createCharacter } from '/src/assets/index.ts';
+  const canvas = document.body.appendChild(document.createElement('canvas'));
+  const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, stencil: true });
+  renderer.shadowMap.enabled = true;
+  renderer.setSize(innerWidth, innerHeight, false);
+  window.lineup = (names, how = 'move::0') => {
+    const [action, attackId, progress] = how.split(':');
+    const scene = new Scene();
+    scene.background = new Color(0x3a3478);
+    const sun = new DirectionalLight(0xffe0b0, 2.9);
+    sun.position.set(-5, 14, 12); sun.castShadow = true;
+    Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
+    sun.shadow.mapSize.set(2048, 2048);
+    const floor = new Mesh(new PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new MeshToonMaterial({ color: 0x5a8a78 }));
+    floor.receiveShadow = true;
+    scene.add(new HemisphereLight(0x9fb0ff, 0x5a4478, 1.5), sun, floor);
+    const rigs = names.map((name) => createCharacter(name));
+    let x = 0;
+    rigs.forEach((rig, i) => {
+      const width = 1.5 * rig.root.scale.x + 0.5;
+      x += width / 2; rig.root.position.x = x; x += width / 2;
+      rig.root.rotation.y = 0.5;
+      scene.add(rig.root); if (rig.loose) scene.add(rig.loose);
+    });
+    for (let i = 0; i < 40; i++) for (const rig of rigs) rig.update({ action, attackId, progress: +progress, speed: action === 'move' ? +progress : 0, forward: 1, phase: 1 }, 1 / 30);
+    const half = x / 2 + 0.3;
+    const tall = (half * innerHeight) / innerWidth;
+    const camera = new OrthographicCamera(-half, half, tall, -tall, 0.1, 100);
+    const mid = Math.max(...rigs.map((r) => r.root.scale.x)) * 1.05;
+    camera.position.set(x / 2, mid + 9, 24); camera.lookAt(x / 2, mid, 0);
+    renderer.render(scene, camera);
+  };
+</script>

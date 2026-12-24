@@ -52,10 +52,9 @@ export function xpToNext(level: number): number {
 }
 
 /** Quanto vale um inimigo. Abaixo do nível de Lucius rende cada vez menos: não compensa ficar para trás a moer. */
-export function xpFor(model: string, zoneLevel: number, heroLevel: number, elite = false): number {
-  const base = (data.xp as unknown as Record<string, number>)[model] ?? 10;
+export function xpFor(worth: number, zoneLevel: number, heroLevel: number, elite = false): number {
   const stale = Math.max(0.1, Math.min(1, 1 - 0.18 * (heroLevel - zoneLevel - 2)));
-  return Math.max(1, Math.round(base * growth(zoneLevel) * (elite ? data.elite.xp : 1) * stale));
+  return Math.max(1, Math.round(worth * growth(zoneLevel) * (elite ? data.elite.xp : 1) * stale));
 }
 
 /** Devolve quantos níveis subiu. */

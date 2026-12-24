@@ -1,0 +1,517 @@
+import {
+  BoxGeometry, type BufferGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry,
+} from 'three';
+import { clamp, smoothstep } from '../core/math.ts';
+import { CharacterBlueprint } from './character-model.ts';
+import { arcOutline, bevelBox, bevelPrism, lathe, part, taperedTube, type Triple } from './geometry.ts';
+import { HumanoidRig } from './humanoid.ts';
+import { PALETTE } from './palette.ts';
+import type { CharacterPose } from './rig.ts';
+
+/** Uma personagem descrita pelas peças que a fazem. Cada nome escolhe uma peça das tabelas abaixo. */
+export interface Folk {
+  /** Tamanho do corpo inteiro, e largura em relação a uma pessoa normal. */
+  size: number;
+  girth?: number;
+  lower: 'legs' | 'robe' | 'stilts';
+  upper: 'coat' | 'robe' | 'apron' | 'plates' | 'ribs';
+  head: HeadName;
+  back?: BackName;
+  right?: ToolName;
+  left?: ToolName;
+  /** Escuro, médio e claro do tecido. */
+  cloth: readonly [number, number, number];
+  skin: number;
+  trim: number;
+  glow: number;
+  hair?: number;
+  /** `heavy` anda devagar e com peso; `quick` aos saltinhos; `calm` como gente. */
+  gait?: 'heavy' | 'quick' | 'calm';
+}
+
+type Paint = Required<Pick<Folk, 'cloth' | 'skin' | 'trim' | 'glow'>> & { hair: number; girth: number };
+type Pieces = (p: Paint) => BufferGeometry[];
+
+const IRON = 0x4a4668;
+const WOOD = 0x6b4a4e;
+const PAPER = 0xefe4cc;
+const PAPER_DARK = 0xc7b79f;
+const INK = 0x1a1530;
+
+const eyes = (glow: number, y: number, z: number, gap = 0.055, size = 0.022): BufferGeometry[] =>
+  [-1, 1].map((side) => part(new SphereGeometry(size, 8, 6), glow, { at: [side * gap, y, z], glow: 1, scale: [1, 0.7, 0.6] }));
+
+/** Mostrador liso, sem ponteiros a horas: serve de cara a quem já não tem uma. */
+const dialFace = (radius: number, y: number, z: number, glow: number): BufferGeometry[] => [
+  part(new CylinderGeometry(radius, radius, 0.04, 22), PAPER, { at: [0, y, z], rotate: [Math.PI / 2, 0, 0] }),
+  part(new TorusGeometry(radius, radius * 0.11, 6, 24), PALETTE.brass, { at: [0, y, z + 0.02], metal: 1 }),
+  ...Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2;
+    return part(new BoxGeometry(radius * (i % 3 ? 0.12 : 0.24), radius * 0.06, 0.01), INK, { at: [Math.cos(a) * radius * 0.76, y + Math.sin(a) * radius * 0.76, z + 0.025], rotate: [0, 0, a] });
+  }),
+  part(new BoxGeometry(radius * 0.08, radius * 0.62, 0.012), glow, { at: [0, y + radius * 0.28, z + 0.034], glow: 1 }),
+  part(new BoxGeometry(radius * 0.08, radius * 0.42, 0.012), glow, { at: [radius * 0.17, y - radius * 0.06, z + 0.034], rotate: [0, 0, 1.9], glow: 1 }),
+];
+
+const leaf = (at: Triple, rotate: Triple, size: number, color: number): BufferGeometry =>
+  part(new ConeGeometry(size * 0.42, size, 4), color, { at, rotate, scale: [1, 1, 0.3], flat: true });
+
+const branch = (path: Triple[], radius: number, color: number, top: number): BufferGeometry =>
+  part(taperedTube(path, (t) => radius * (1 - t * 0.82), { segments: 9, sides: 6 }), color, { top });
+
+const HEADS = {
+  /** Capuz fundo, sem cara lá dentro. */
+  hood: ({ cloth, glow }) => [
+    part(new SphereGeometry(0.2, 16, 12), cloth[1], { at: [0, 0.14, -0.02], scale: [1, 1.18, 1.08], top: cloth[2] }),
+    part(new ConeGeometry(0.1, 0.26, 10), cloth[1], { at: [0, 0.34, -0.14], rotate: [-0.9, 0, 0] }),
+    part(new SphereGeometry(0.155, 12, 9), 0x07050f, { at: [0, 0.12, 0.075], scale: [0.88, 1.08, 0.9] }),
+    ...eyes(glow, 0.14, 0.205),
+  ],
+  /** Folhas de papel enroladas em bico, com uma linha escrita onde deviam estar os olhos. */
+  scroll: ({ glow, trim }) => [
+    part(lathe([[0.1, -0.06], [0.15, 0.04], [0.16, 0.2], [0.1, 0.46], [0.03, 0.78], [0.0, 0.8]], 14), PAPER, { top: PAPER_DARK, rotate: [-0.1, 0, 0] }),
+    part(lathe([[0.17, 0.02], [0.2, 0.05], [0.165, 0.09]], 14), trim, { metal: 0.9 }),
+    ...[0.12, 0.17, 0.22, 0.27].map((y, i) => part(new BoxGeometry(0.17 - i * 0.02, 0.014, 0.02), i === 1 ? glow : INK, { at: [0, y, 0.158 - i * 0.012], ...(i === 1 ? { glow: 1 } : {}) })),
+  ],
+  /** Lanterna acesa em vez de cabeça. */
+  lamp: ({ glow, trim }) => [
+    part(new SphereGeometry(0.12, 12, 10), glow, { at: [0, 0.16, 0], glow: 1 }),
+    part(new CylinderGeometry(0.17, 0.19, 0.05, 6), trim, { at: [0, 0, 0], metal: 1 }),
+    part(new ConeGeometry(0.21, 0.17, 6), trim, { at: [0, 0.4, 0], metal: 1 }),
+    part(new TorusGeometry(0.05, 0.014, 5, 12), trim, { at: [0, 0.52, 0], metal: 1 }),
+    ...Array.from({ length: 6 }, (_, i) => {
+      const a = (i / 6) * Math.PI * 2;
+      return part(new CylinderGeometry(0.012, 0.012, 0.34, 4), trim, { at: [Math.cos(a) * 0.165, 0.17, Math.sin(a) * 0.165], metal: 1 });
+    }),
+  ],
+  /** Cartola e máscara de sorriso largo. */
+  tophat: ({ cloth, trim, glow }) => [
+    part(new SphereGeometry(0.16, 16, 12), PAPER, { at: [0, 0.1, 0.01], scale: [0.95, 1.12, 1] }),
+    part(taperedTube([[-0.1, 0.07, 0.13], [-0.05, 0.025, 0.165], [0.05, 0.025, 0.165], [0.1, 0.07, 0.13]], () => 0.012, { sides: 5 }), INK),
+    ...eyes(glow, 0.13, 0.155, 0.058, 0.026),
+    part(new CylinderGeometry(0.27, 0.27, 0.025, 22), cloth[0], { at: [0, 0.24, -0.01], rotate: [-0.08, 0, 0.06] }),
+    part(new CylinderGeometry(0.19, 0.16, 0.38, 20), cloth[0], { at: [0.012, 0.43, -0.025], rotate: [-0.08, 0, 0.06], top: cloth[1] }),
+    part(new CylinderGeometry(0.17, 0.168, 0.07, 20), trim, { at: [0, 0.29, -0.012], rotate: [-0.08, 0, 0.06] }),
+  ],
+  /** Máscara de soldador, com uma fenda em brasa. */
+  welder: ({ trim, glow }) => [
+    part(lathe([[0.13, -0.06], [0.185, 0.02], [0.2, 0.16], [0.17, 0.3], [0.07, 0.37], [0, 0.38]], 16), IRON, { metal: 0.9, top: trim }),
+    part(bevelPrism([[-0.15, -0.1], [0.15, -0.1], [0.19, 0.12], [0.13, 0.27], [-0.13, 0.27], [-0.19, 0.12]], 0.05, 0.015), IRON, { at: [0, 0.03, 0.165], metal: 0.9, top: trim }),
+    part(new BoxGeometry(0.22, 0.04, 0.03), glow, { at: [0, 0.17, 0.215], glow: 1 }),
+    ...[-1, 1].map((side) => part(new CylinderGeometry(0.035, 0.035, 0.05, 8), trim, { at: [side * 0.2, 0.15, 0.02], rotate: [0, 0, Math.PI / 2], metal: 1 })),
+  ],
+  /** Coroa de ramos secos sobre uma cara de madeira. */
+  wreath: ({ skin, trim, glow }) => [
+    part(lathe([[0.05, -0.12], [0.12, -0.04], [0.15, 0.1], [0.13, 0.24], [0.05, 0.3]], 11), skin, { scale: [0.92, 1, 1], flat: true }),
+    ...eyes(glow, 0.1, 0.13, 0.06, 0.026),
+    part(taperedTube([[-0.05, -0.02, 0.125], [0, -0.04, 0.135], [0.05, -0.02, 0.125]], () => 0.008, { sides: 4 }), INK),
+    ...Array.from({ length: 9 }, (_, i) => {
+      const a = (i / 9) * Math.PI * 2;
+      const tall = 0.24 + 0.16 * ((i * 7) % 5) / 5;
+      return branch([[Math.cos(a) * 0.12, 0.2, Math.sin(a) * 0.12], [Math.cos(a) * 0.2, 0.32, Math.sin(a) * 0.2], [Math.cos(a + 0.4) * 0.24, 0.3 + tall, Math.sin(a + 0.4) * 0.24]], 0.024, skin, trim);
+    }),
+    ...[0.6, 2.2, 3.9, 5.2].map((a) => part(new SphereGeometry(0.03, 8, 6), glow, { at: [Math.cos(a) * 0.23, 0.46, Math.sin(a) * 0.23], glow: 0.6 })),
+  ],
+  /** Máscara branca com dois bicos de guizo. */
+  jester: ({ cloth, trim, glow }) => [
+    part(new SphereGeometry(0.155, 16, 12), PAPER, { at: [0, 0.1, 0.015], scale: [0.95, 1.12, 1] }),
+    ...eyes(glow, 0.12, 0.155, 0.055, 0.024),
+    part(new ConeGeometry(0.02, 0.05, 3), glow, { at: [0, 0.03, 0.165], rotate: [Math.PI, 0, 0], glow: 0.4 }),
+    part(new SphereGeometry(0.175, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), cloth[1], { at: [0, 0.13, -0.02] }),
+    ...[-1, 1].flatMap((side) => [
+      part(taperedTube([[side * 0.08, 0.24, -0.02], [side * 0.26, 0.42, -0.02], [side * 0.4, 0.3, 0], [side * 0.42, 0.16, 0.02]], (t) => 0.085 * (1 - t * 0.8), { segments: 10, sides: 8 }), side > 0 ? cloth[1] : cloth[2]),
+      part(new SphereGeometry(0.035, 9, 7), trim, { at: [side * 0.42, 0.13, 0.02], metal: 1 }),
+    ]),
+  ],
+  /** Um sino virado para baixo, com a boca acesa. */
+  bell: ({ trim, glow }) => [
+    part(lathe([[0.27, -0.06], [0.24, 0.02], [0.17, 0.16], [0.14, 0.32], [0.07, 0.42], [0, 0.43]], 20), trim, { metal: 1 }),
+    part(new TorusGeometry(0.262, 0.018, 6, 24), PALETTE.goldBright, { at: [0, -0.05, 0], rotate: [Math.PI / 2, 0, 0], metal: 1 }),
+    part(new SphereGeometry(0.075, 10, 8), glow, { at: [0, -0.06, 0.02], glow: 1 }),
+    ...eyes(glow, 0.12, 0.2, 0.07, 0.028),
+  ],
+  /** Mostrador inteiro por cara. */
+  dial: ({ cloth, glow }) => [
+    part(new SphereGeometry(0.17, 14, 10), cloth[0], { at: [0, 0.14, -0.04] }),
+    ...dialFace(0.21, 0.15, 0.09, glow),
+  ],
+  /** Cara lisa, com dois ponteiros onde devia haver um rosto. */
+  faceless: ({ cloth, glow }) => [
+    part(new SphereGeometry(0.21, 18, 12), cloth[0], { at: [0, 0.16, -0.03], scale: [1, 1.18, 1.05], top: cloth[2] }),
+    part(new ConeGeometry(0.1, 0.26, 12), cloth[1], { at: [0, 0.38, -0.14], rotate: [-0.9, 0, 0] }),
+    part(new SphereGeometry(0.165, 12, 9), 0x05040c, { at: [0, 0.14, 0.07], scale: [0.9, 1.1, 0.9] }),
+    part(new BoxGeometry(0.018, 0.17, 0.018), glow, { at: [0, 0.2, 0.225], glow: 1 }),
+    part(new BoxGeometry(0.018, 0.11, 0.018), glow, { at: [0.038, 0.1, 0.225], rotate: [0, 0, 0.8], glow: 1 }),
+    part(new TorusGeometry(0.42, 0.013, 6, 28, Math.PI * 0.42), glow, { at: [0, 0.16, -0.26], rotate: [0, 0, 1.7], glow: 1 }),
+    part(new TorusGeometry(0.34, 0.008, 6, 28, Math.PI * 0.55), glow, { at: [0, 0.16, -0.26], rotate: [0, 0, 1.2], glow: 1 }),
+  ],
+  /** Gente: cabelo curto, comprido, boné. */
+  short: (p) => [...person(p), part(new SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), p.hair, { at: [0, 0.14, -0.015], scale: [1, 1.05, 1.05] })],
+  bun: (p) => [
+    ...person(p), part(new SphereGeometry(0.168, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), p.hair, { at: [0, 0.14, -0.02], scale: [1, 1.05, 1.05] }),
+    part(new SphereGeometry(0.08, 10, 8), p.hair, { at: [0, 0.29, -0.11] }),
+  ],
+  cap: (p) => [
+    ...person(p), part(new SphereGeometry(0.17, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), p.cloth[1], { at: [0, 0.15, -0.01], scale: [1.04, 0.95, 1.08] }),
+    part(new CylinderGeometry(0.14, 0.14, 0.02, 14), p.cloth[0], { at: [0, 0.16, 0.1], scale: [1, 1, 0.8] }),
+  ],
+} satisfies Record<string, Pieces>;
+
+function person({ skin }: Paint): BufferGeometry[] {
+  return [
+    part(new SphereGeometry(0.155, 16, 12), skin, { at: [0, 0.1, 0.01], scale: [0.95, 1.1, 0.98] }),
+    ...[-1, 1].map((side) => part(new SphereGeometry(0.017, 8, 6), INK, { at: [side * 0.055, 0.11, 0.152], scale: [1, 1.5, 0.5] })),
+    part(new SphereGeometry(0.02, 6, 5), skin, { at: [0, 0.07, 0.165] }),
+  ];
+}
+
+const BACKS = {
+  /** Páginas soltas a pairar. */
+  pages: () => Array.from({ length: 9 }, (_, i) => {
+    const a = (i / 9) * Math.PI * 2;
+    return part(new BoxGeometry(0.15, 0.2, 0.008), i % 3 ? PAPER : PAPER_DARK, { at: [Math.cos(a) * 0.62, 0.35 + Math.sin(a * 2) * 0.22, Math.sin(a) * 0.62], rotate: [0.3 * Math.sin(a * 3), -a, 0.4 * Math.cos(a * 2)] });
+  }),
+  /** Caldeira com chaminé. */
+  boiler: ({ trim, glow }) => [
+    part(new CylinderGeometry(0.2, 0.22, 0.5, 14), IRON, { at: [0, 0.08, -0.38], metal: 0.9, top: trim }),
+    ...[-0.1, 0.2].map((y) => part(new TorusGeometry(0.215, 0.018, 6, 18), trim, { at: [0, y, -0.38], rotate: [Math.PI / 2, 0, 0], metal: 1 })),
+    part(new CylinderGeometry(0.055, 0.07, 0.42, 9), IRON, { at: [0.08, 0.5, -0.4], metal: 0.8 }),
+    part(new SphereGeometry(0.05, 8, 6), glow, { at: [0.08, 0.72, -0.4], glow: 1 }),
+    part(new BoxGeometry(0.14, 0.12, 0.03), glow, { at: [0, 0.02, -0.6], glow: 1 }),
+  ],
+  /** Ramos que nascem das costas. */
+  branches: ({ skin, trim, glow }) => [-1, 1].flatMap((side) => [
+    branch([[side * 0.1, 0.1, -0.16], [side * 0.36, 0.5, -0.32], [side * 0.62, 0.86, -0.2], [side * 0.9, 1, -0.1]], 0.05, skin, trim),
+    branch([[side * 0.3, 0.42, -0.3], [side * 0.34, 0.8, -0.42], [side * 0.2, 1.16, -0.36]], 0.034, skin, trim),
+    branch([[side * 0.6, 0.84, -0.2], [side * 0.62, 1.1, -0.06], [side * 0.78, 1.32, 0]], 0.024, skin, trim),
+    ...[[0.9, 1.02, -0.1], [0.2, 1.2, -0.36], [0.78, 1.34, 0]].map(([x, y, z], i) => leaf([side * x!, y!, z!], [0.4, i, side * -0.6], 0.2, i === 1 ? glow : trim)),
+  ]),
+  /** Rede e bóias. */
+  net: ({ trim, cloth }) => [
+    part(taperedTube([[-0.3, 0.3, 0.05], [-0.1, 0.12, -0.3], [0.2, -0.1, -0.3], [0.3, -0.3, 0]], () => 0.03, { sides: 6 }), 0xb7a88c),
+    ...[[-0.18, 0.2, -0.24], [0.06, 0.02, -0.34], [0.26, -0.18, -0.22]].map(([x, y, z], i) => part(new SphereGeometry(0.09, 10, 8), i === 1 ? trim : cloth[2], { at: [x!, y!, z!] })),
+  ],
+  /** Balões presos por um fio. */
+  balloons: ({ cloth, trim, glow }) => [[-0.3, 1.5, -0.3, cloth[2]], [0.12, 1.75, -0.42, trim], [0.38, 1.35, -0.26, glow]].flatMap(([x, y, z, color], i) => [
+    part(new SphereGeometry(0.2, 12, 10), color!, { at: [x!, y!, z!], scale: [1, 1.2, 1], ...(i === 2 ? { glow: 0.5 } : {}) }),
+    part(taperedTube([[0, 0.1, -0.2], [x! * 0.5, y! * 0.5, z!], [x!, y! - 0.24, z!]], () => 0.006, { sides: 4 }), PAPER_DARK),
+  ]),
+  /** Meia roda dentada atrás da cabeça. */
+  gear: ({ trim, glow }) => [
+    part(new TorusGeometry(0.52, 0.05, 6, 32, Math.PI * 1.4), trim, { at: [0, 0.35, -0.3], rotate: [0, 0, -0.63], metal: 1 }),
+    ...Array.from({ length: 11 }, (_, i) => {
+      const a = -0.6 + (i / 10) * Math.PI * 1.38;
+      return part(bevelBox(0.12, 0.09, 0.08, 0.02), trim, { at: [Math.cos(a) * 0.6, 0.35 + Math.sin(a) * 0.6, -0.3], rotate: [0, 0, a], metal: 1 });
+    }),
+    part(new TorusGeometry(0.42, 0.012, 5, 30, Math.PI * 1.3), glow, { at: [0, 0.35, -0.29], rotate: [0, 0, -0.5], glow: 1 }),
+  ],
+  /** Capa rasgada. */
+  cloak: ({ cloth }) => Array.from({ length: 5 }, (_, i) => {
+    const x = (i - 2) * 0.14;
+    return part(taperedTube([[x * 0.8, 0.26, -0.16], [x * 1.3, -0.2, -0.3], [x * 1.7, -0.75 - (i % 2) * 0.16, -0.36]], (t) => 0.11 * (1 - t ** 3 * 0.8), { segments: 8, sides: 6, squash: 0.3 }), i % 2 ? cloth[0] : cloth[1], { top: cloth[2] });
+  }),
+} satisfies Record<string, Pieces>;
+
+const shaft = (length: number, radius: number, color: number, from = -0.3): BufferGeometry =>
+  part(new CylinderGeometry(radius * 0.85, radius, length, 8), color, { at: [0, 0, from + length / 2], rotate: [Math.PI / 2, 0, 0] });
+
+/** Ferramentas: saem da mão para a frente (+Z). */
+const TOOLS = {
+  quill: ({ trim, glow }) => [
+    shaft(1.5, 0.022, trim), part(new ConeGeometry(0.045, 0.2, 6), INK, { at: [0, 0, 1.28], rotate: [Math.PI / 2, 0, 0] }), part(new SphereGeometry(0.03, 8, 6), glow, { at: [0, 0, 1.38], glow: 1 }),
+    ...Array.from({ length: 8 }, (_, i) => [-1, 1].map((side) => part(new BoxGeometry(0.2 - i * 0.012, 0.012, 0.15), i % 2 ? PAPER : PAPER_DARK, { at: [side * 0.1, 0, -0.28 + i * 0.12], rotate: [0, side * 0.55, 0] }))).flat(),
+  ],
+  hook: ({ trim }) => [shaft(1.9, 0.032, WOOD, -0.6), part(taperedTube([[0, 0, 1.25], [0, 0.03, 1.5], [0, -0.16, 1.6], [0, -0.28, 1.46]], (t) => 0.05 * (1 - t * 0.7), { sides: 7 }), trim, { metal: 1 })],
+  oar: ({ trim, glow }) => [
+    shaft(2.3, 0.045, WOOD, -0.8), part(bevelBox(0.09, 0.42, 0.85, 0.03), WOOD, { at: [0, 0, 1.8], top: trim }),
+    ...[1.42, 1.5].map((z) => part(new TorusGeometry(0.07, 0.02, 5, 12), trim, { at: [0, 0, z], metal: 1 })), part(new BoxGeometry(0.1, 0.03, 0.6), glow, { at: [0, 0.12, 1.82], glow: 0.9 }),
+  ],
+  lantern: ({ trim, glow }) => [
+    part(new TorusGeometry(0.09, 0.012, 5, 14), trim, { at: [0, -0.02, 0.05], rotate: [0, Math.PI / 2, 0], metal: 1 }), part(new SphereGeometry(0.085, 10, 8), glow, { at: [0, -0.3, 0.05], glow: 1 }),
+    part(new ConeGeometry(0.13, 0.11, 6), trim, { at: [0, -0.14, 0.05], metal: 1 }), part(new CylinderGeometry(0.11, 0.12, 0.04, 6), trim, { at: [0, -0.42, 0.05], metal: 1 }),
+    ...[0, 1, 2, 3].map((i) => part(new CylinderGeometry(0.008, 0.008, 0.26, 4), trim, { at: [Math.cos(i * 1.57) * 0.1, -0.29, 0.05 + Math.sin(i * 1.57) * 0.1] })),
+  ],
+  hammer: ({ trim, glow }) => [
+    shaft(1.5, 0.05, WOOD, -0.45), part(bevelBox(0.34, 0.62, 0.36, 0.05), IRON, { at: [0, 0, 1.1], metal: 0.9, top: trim }),
+    ...[-1, 1].map((s) => part(bevelBox(0.38, 0.1, 0.4, 0.03), trim, { at: [0, s * 0.27, 1.1], metal: 1 })), part(new BoxGeometry(0.36, 0.05, 0.1), glow, { at: [0, 0, 1.1], glow: 1 }),
+  ],
+  /** Um sino inteiro na ponta de um cabo. */
+  bell: ({ trim, glow }) => [
+    shaft(1.6, 0.06, WOOD, -0.5), part(lathe([[0.42, -0.4], [0.37, -0.26], [0.27, 0], [0.23, 0.24], [0.1, 0.36], [0, 0.37]], 20), trim, { at: [0, 0, 1.2], rotate: [Math.PI, 0, 0], metal: 1 }),
+    part(new TorusGeometry(0.41, 0.03, 6, 26), PALETTE.goldBright, { at: [0, 0.39, 1.2], rotate: [Math.PI / 2, 0, 0], metal: 1 }), part(new SphereGeometry(0.13, 10, 8), glow, { at: [0, 0.4, 1.2], glow: 1 }),
+  ],
+  shears: ({ trim, glow }) => [-1, 1].flatMap((side) => [
+    part(bevelPrism([[0, 0], [0.09, 0.06], [0.07, 0.66], [0, 0.92], [-0.02, 0.4]], 0.03, 0.008), trim, { at: [side * 0.02, 0, 0.24], rotate: [Math.PI / 2, side > 0 ? 0 : Math.PI, side * 0.16], metal: 1 }),
+    part(new TorusGeometry(0.07, 0.018, 6, 14), IRON, { at: [side * 0.08, 0, -0.04], rotate: [Math.PI / 2, 0, 0], metal: 0.8 }),
+  ]).concat(part(new SphereGeometry(0.03, 8, 6), glow, { at: [0, 0, 0.26], glow: 1 })),
+  scythe: ({ trim, glow }) => [
+    shaft(2.1, 0.034, WOOD, -0.8), part(bevelPrism(arcOutline(0.72, 0.9, 0.25, 1.9, 14), 0.035, 0.01), trim, { at: [0, -0.62, 1.26], rotate: [0, Math.PI / 2, 0], metal: 1 }),
+    part(new TorusGeometry(0.9, 0.012, 4, 20, 1.5), glow, { at: [0, -0.62, 1.26], rotate: [0, Math.PI / 2, 0.3], glow: 1 }),
+  ],
+  cane: ({ trim, glow }) => [shaft(1.15, 0.024, INK, -0.12), part(new SphereGeometry(0.06, 10, 8), glow, { at: [0, 0, -0.14], glow: 1 }), part(new TorusGeometry(0.035, 0.012, 5, 12), trim, { at: [0, 0, -0.06], metal: 1 }), part(new ConeGeometry(0.03, 0.14, 6), trim, { at: [0, 0, 1.08], rotate: [Math.PI / 2, 0, 0], metal: 1 })],
+  /** Três clavas em leque. */
+  clubs: ({ cloth, trim, glow }) => [-1, 0, 1].map((i) => part(lathe([[0.02, 0], [0.025, 0.2], [0.075, 0.42], [0.03, 0.56], [0, 0.57]], 9), i ? cloth[2] : trim, { rotate: [Math.PI / 2, 0, i * 0.4], at: [i * 0.03, 0, 0] })).concat(part(new SphereGeometry(0.03, 8, 6), glow, { at: [0, 0, 0.6], glow: 1 })),
+  book: ({ cloth, trim, glow }) => [
+    part(bevelBox(0.3, 0.05, 0.4, 0.012), cloth[0], { at: [0, 0, 0.16] }), part(bevelBox(0.27, 0.06, 0.37, 0.01), PAPER, { at: [0, 0.03, 0.16] }), part(new BoxGeometry(0.2, 0.01, 0.02), glow, { at: [0, 0.066, 0.2], glow: 1 }),
+    part(new BoxGeometry(0.04, 0.07, 0.4), trim, { at: [-0.15, 0.015, 0.16], metal: 1 }),
+  ],
+  anchor: ({ trim }) => [
+    shaft(1.3, 0.05, IRON, -0.35), part(new TorusGeometry(0.1, 0.03, 6, 14), trim, { at: [0, 0, -0.42], rotate: [0, Math.PI / 2, 0], metal: 1 }), part(new CylinderGeometry(0.03, 0.03, 0.5, 7), IRON, { at: [0, 0, 0], metal: 0.9 }),
+    part(new TorusGeometry(0.42, 0.055, 7, 20, Math.PI), trim, { at: [0, 0, 0.55], rotate: [Math.PI / 2, Math.PI / 2, 0], metal: 1 }), ...[-1, 1].map((s) => part(new ConeGeometry(0.1, 0.24, 4), trim, { at: [0, s * 0.42, 0.5], rotate: [-Math.PI / 2, 0, 0], metal: 1, flat: true })),
+  ],
+  /** Ponteiro-lâmina como o de Lucius, mas em brasa. */
+  hand: ({ trim, glow }) => [
+    shaft(0.5, 0.03, INK, -0.3), part(new TorusGeometry(0.11, 0.025, 6, 18), trim, { at: [0, 0, 0.28], rotate: [0, Math.PI / 2, 0], metal: 1 }),
+    part(bevelPrism([[0, 0], [0.13, 0.34], [0.05, 0.6], [0, 1.4], [-0.05, 0.6], [-0.13, 0.34]], 0.035, 0.012), trim, { at: [0.018, 0, 0.38], rotate: [Math.PI / 2, Math.PI / 2, 0], metal: 1 }), part(new BoxGeometry(0.05, 0.02, 1), glow, { at: [0, 0, 0.95], glow: 1 }),
+  ],
+  baton: ({ trim, glow }) => [shaft(0.7, 0.02, trim, -0.1), part(new SphereGeometry(0.045, 8, 6), glow, { at: [0, 0, 0.62], glow: 1 })],
+  broom: () => [shaft(1.5, 0.022, WOOD, -0.7), ...[-2, -1, 0, 1, 2].map((i) => part(new ConeGeometry(0.03, 0.34, 5), 0xc79a5a, { at: [i * 0.03, 0, 0.94], rotate: [-Math.PI / 2, 0, i * 0.12] }))],
+  basket: ({ trim }) => [part(lathe([[0.1, 0], [0.16, 0.06], [0.18, 0.16]], 12), 0xb98a55, { at: [0, -0.24, 0.06] }), part(new TorusGeometry(0.15, 0.012, 5, 16, Math.PI), 0xb98a55, { at: [0, -0.09, 0.06] }), ...[0, 2, 4].map((a) => part(new SphereGeometry(0.06, 8, 6), trim, { at: [Math.cos(a) * 0.07, -0.07, 0.06 + Math.sin(a) * 0.07] }))],
+} satisfies Record<string, Pieces>;
+
+export type HeadName = keyof typeof HEADS;
+export type BackName = keyof typeof BACKS;
+export type ToolName = keyof typeof TOOLS;
+
+/** Medidas de um corpo de gente, antes de `size`. */
+const LEGS = { drop: 0.04, thigh: 0.42, shin: 0.4, sole: 0.08 };
+const STILTS = { drop: 0.04, thigh: 0.78, shin: 0.86, sole: 0.06 };
+
+function build(folk: Folk): CharacterBlueprint {
+  const { girth = 1, lower, upper, cloth, skin, trim, glow } = folk;
+  const [dark, mid, light] = cloth;
+  const paint: Paint = { cloth, skin, trim, glow, girth, hair: folk.hair ?? dark };
+  const legs = lower === 'stilts' ? STILTS : LEGS;
+  const w = girth;
+  const model = new CharacterBlueprint()
+    .bone('hips', null, 0, legs.drop + legs.thigh + legs.shin + legs.sole, 0)
+    .bone('spine', 'hips', 0, 0.1, 0)
+    .bone('chest', 'spine', 0, 0.24, 0)
+    .bone('head', 'chest', 0, 0.4, 0.03)
+    .bone('back', 'chest', 0, 0.1, 0)
+    .bone('skirt', 'hips', 0, 0.06, 0);
+  for (const side of ['L', 'R'] as const) {
+    const sign = side === 'L' ? 1 : -1;
+    model.bone(`arm${side}`, 'chest', sign * 0.3 * w, 0.22, 0).bone(`fore${side}`, `arm${side}`, 0, -0.33, 0).bone(`held${side}`, `fore${side}`, 0, -0.34, 0.03)
+      .bone(`leg${side}`, 'hips', sign * 0.12 * w, -legs.drop, 0).bone(`shin${side}`, `leg${side}`, 0, -legs.thigh, 0).bone(`foot${side}`, `shin${side}`, 0, -legs.shin, 0);
+  }
+
+  // Tronco.
+  model.add('hips', [part(lathe([[0.14 * w, -0.12], [0.2 * w, -0.03], [0.19 * w, 0.1], [0.15 * w, 0.16]], 14), dark, { scale: [1, 1, 0.8] })]);
+  const trunk: BufferGeometry[] = [part(lathe([[0.17 * w, -0.2], [0.21 * w, -0.05], [0.28 * w, 0.14], [0.26 * w, 0.27], [0.12 * w, 0.35]], 16), upper === 'plates' ? IRON : mid, { scale: [1, 1, 0.76], top: upper === 'plates' ? trim : light, ...(upper === 'plates' ? { metal: 0.9 } : {}) })];
+  if (upper === 'coat') {
+    trunk.push(
+      ...[-1, 1].map((side) => part(taperedTube([[side * 0.1 * w, 0.33, 0.12], [side * 0.11 * w, 0.12, 0.215 * w], [side * 0.03 * w, -0.16, 0.18 * w]], () => 0.034, { sides: 5, squash: 0.5 }), light)),
+      ...[0.06, -0.04, -0.14].map((y) => part(new SphereGeometry(0.02, 7, 5), trim, { at: [0.04, y, 0.205 * w], metal: 1 })),
+      part(lathe([[0.15 * w, 0.3], [0.2 * w, 0.36], [0.19 * w, 0.44]], 14, Math.PI * 0.2, Math.PI * 1.6), dark, { rotate: [0, Math.PI, 0] }),
+    );
+  } else if (upper === 'apron') {
+    trunk.push(part(bevelPrism([[-0.17 * w, -0.24], [0.17 * w, -0.24], [0.13 * w, 0.2], [-0.13 * w, 0.2]], 0.02, 0.008), light, { at: [0, 0, 0.195 * w] }), part(taperedTube([[-0.12 * w, 0.2, 0.2 * w], [-0.16 * w, 0.34, 0], [-0.1 * w, 0.1, -0.2 * w]], () => 0.018, { sides: 4 }), light), part(taperedTube([[0.12 * w, 0.2, 0.2 * w], [0.16 * w, 0.34, 0], [0.1 * w, 0.1, -0.2 * w]], () => 0.018, { sides: 4 }), light));
+  } else if (upper === 'plates') {
+    trunk.push(...[-1, 1].map((side) => part(new SphereGeometry(0.17, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.55), trim, { at: [side * 0.32 * w, 0.22, 0], rotate: [0, 0, -side * 0.4], metal: 1 })), part(taperedTube([[-0.1, 0.18, 0.21 * w], [0, 0.06, 0.225 * w], [0.12, 0.12, 0.2 * w]], () => 0.014, { sides: 4 }), glow, { glow: 1 }));
+  } else if (upper === 'ribs') {
+    trunk.push(part(new IcosahedronGeometry(0.1, 0), glow, { at: [0, 0.06, 0.14 * w], glow: 1 }), ...[-0.08, 0.04, 0.16].flatMap((y) => [-1, 1].map((side) => part(taperedTube([[0, y, -0.17 * w], [side * 0.25 * w, y - 0.02, 0], [side * 0.05, y - 0.05, 0.225 * w]], (t) => 0.026 - 0.008 * t, { segments: 8, sides: 5 }), trim))));
+  } else {
+    trunk.push(part(taperedTube([[-0.2 * w, 0.3, 0.05], [0, 0.04, 0.22 * w], [0.2 * w, 0.3, 0.05]], () => 0.04, { sides: 5, squash: 0.6 }), light), part(new SphereGeometry(0.035, 9, 7), glow, { at: [0, 0.04, 0.235 * w], glow: 0.9 }));
+  }
+  model.add('chest', trunk);
+  model.add('spine', [part(new CylinderGeometry(0.17 * w, 0.18 * w, 0.24, 14), dark, { at: [0, 0.03, 0], scale: [1, 1, 0.78] }), part(new TorusGeometry(0.178 * w, 0.02, 5, 18), trim, { at: [0, -0.04, 0], rotate: [Math.PI / 2, 0, 0], scale: [1, 0.78, 1], metal: 1 })]);
+  model.add('chest', [part(new CylinderGeometry(0.07, 0.085, 0.14, 10), skin, { at: [0, 0.37, 0.015] })]);
+
+  // Saia: um manto fechado, ou abas de casaco.
+  const floor = legs.thigh + legs.shin + legs.sole + legs.drop;
+  if (lower === 'robe') {
+    model.add('skirt', [
+      part(lathe([[0.42 * w, -floor + 0.03], [0.36 * w, -floor * 0.7], [0.26 * w, -floor * 0.3], [0.2 * w, 0.06]], 20), mid, { scale: [1, 1, 0.92], top: light }),
+      part(new TorusGeometry(0.415 * w, 0.018, 5, 26), trim, { at: [0, -floor + 0.06, 0], rotate: [Math.PI / 2, 0, 0], scale: [1, 0.92, 1], metal: 0.8 }),
+    ]);
+  } else {
+    model.add('skirt', Array.from({ length: 6 }, (_, i) => {
+      const a = Math.PI * (0.22 + (i / 5) * 1.56) + Math.PI / 2;
+      const [x, z] = [Math.cos(a) * 0.19 * w, Math.sin(a) * 0.16 * w];
+      const hang = upper === 'coat' ? 0.62 : 0.34;
+      return part(taperedTube([[x, 0, z], [x * 1.35, -hang * 0.55, z * 1.45], [x * 1.55, -hang - (i % 2) * 0.06, z * 1.75]], (t) => 0.1 * w * (1 - t ** 3 * 0.45), { segments: 6, sides: 6, squash: 0.28 }), i % 2 ? mid : dark, { top: light });
+    }));
+  }
+
+  for (const side of ['L', 'R'] as const) {
+    const sign = side === 'L' ? 1 : -1;
+    const elbow = { bone: `fore${side}`, weight: (_x: number, y: number) => clamp((-y - 0.25) / 0.14, 0, 1) };
+    const sleeve = upper === 'apron' ? skin : mid;
+    const thick = 0.7 + 0.3 * w;
+    model.add(`arm${side}`, [
+      part(new SphereGeometry(0.108 * thick, 12, 9), sleeve, { at: [sign * -0.012, 0.0, 0], scale: [1, 1.02, 1], top: upper === 'apron' ? skin : light }),
+      part(taperedTube([[0, 0, 0], [sign * 0.01, -0.16, 0], [0, -0.33, 0], [0, -0.52, 0]], (t) => (0.09 - 0.02 * t) * thick, { segments: 10, sides: 9 }), sleeve),
+    ], elbow);
+    model.add(`fore${side}`, [
+      part(lathe([[0.085 * w, -0.25], [lower === 'robe' ? 0.125 : 0.08 * w, -0.22], [0.075 * w, 0]], 12), upper === 'apron' ? WOOD : dark, { top: mid }),
+      part(new SphereGeometry(0.072 * (0.6 + 0.4 * w), 10, 8), skin, { at: [0, -0.33, 0.015], scale: [0.85, 1.1, 1.05] }),
+    ]);
+    const tool = side === 'R' ? folk.right : folk.left;
+    if (tool) model.add(`held${side}`, TOOLS[tool](paint));
+    const knee = { bone: `shin${side}`, weight: (_x: number, y: number) => clamp((-y - legs.thigh + 0.07) / 0.13, 0, 1) };
+    if (lower === 'stilts') {
+      model.add(`leg${side}`, [part(taperedTube([[0, 0.04, 0], [0, -0.3, 0.01], [0, -0.78, 0], [0, -0.92, 0]], (t) => 0.1 - 0.045 * t, { segments: 10, sides: 8 }), sign > 0 ? mid : light)], knee);
+      model.add(`shin${side}`, [part(new CylinderGeometry(0.045, 0.032, 0.86, 8), WOOD, { at: [0, -0.43, 0] }), ...[0, -0.3, -0.6].map((y) => part(new TorusGeometry(0.05, 0.014, 5, 12), trim, { at: [0, y, 0], rotate: [Math.PI / 2, 0, 0], metal: 1 }))]);
+      model.add(`foot${side}`, [part(new CylinderGeometry(0.05, 0.075, 0.07, 9), IRON, { at: [0, -0.02, 0] })]);
+      continue;
+    }
+    model.add(`leg${side}`, [part(taperedTube([[0, 0.04, 0], [0, -0.18, 0.01], [0, -0.42, 0], [0, -0.58, 0]], (t) => (0.115 - 0.035 * t) * (0.7 + 0.3 * w), { segments: 10, sides: 9 }), dark)], knee);
+    model.add(`shin${side}`, [part(lathe([[0.085, -0.4], [0.088, -0.3], [0.108, -0.1], [0.098, 0]], 12), upper === 'plates' ? IRON : WOOD, { scale: [0.8 + 0.2 * w, 1, 0.8 + 0.2 * w] })]);
+    model.add(`foot${side}`, [part(new SphereGeometry(0.09, 12, 8), upper === 'plates' ? IRON : WOOD, { at: [0, -0.02, 0.06], scale: [1.05, 0.68, 1.75] })]);
+  }
+  model.add('head', HEADS[folk.head](paint));
+  if (folk.back) model.add('back', BACKS[folk.back](paint));
+  return model;
+}
+
+const blueprints = new Map<Folk, CharacterBlueprint>();
+
+/** Que gesto pede cada golpe. O nome do golpe começa por um destes. */
+type Gesture = 'swing' | 'smash' | 'throw' | 'cast' | 'rush' | 'burst' | 'leap';
+const gestureOf = (id = ''): Gesture => (['swing', 'smash', 'throw', 'cast', 'rush', 'burst', 'leap'] as const).find((name) => id.startsWith(name)) ?? 'swing';
+
+const HELD_R = ['hips', 'spine', 'chest', 'armR', 'foreR'];
+const HELD_L = ['hips', 'spine', 'chest', 'armL', 'foreL'];
+
+/** Anima qualquer `Folk`. Os gestos são os mesmos; o peso, o tamanho e a ferramenta fazem o resto. */
+export class FolkRig extends HumanoidRig {
+  readonly #folk: Folk;
+  readonly #pace: number;
+
+  constructor(folk: Folk) {
+    if (!blueprints.has(folk)) blueprints.set(folk, build(folk));
+    const legs = folk.lower === 'stilts' ? STILTS : LEGS;
+    super(blueprints.get(folk)!, { outline: 0.013, silhouette: 0xff9a66 }, folk.size, legs);
+    this.#folk = folk;
+    this.#pace = { heavy: 6.6, quick: 13, calm: 8.4 }[folk.gait ?? 'calm'] / Math.sqrt(folk.lower === 'stilts' ? 2.2 : 1);
+  }
+
+  protected animate(pose: CharacterPose, dt: number): number {
+    const { speed, action, progress } = pose;
+    const { gait = 'calm', lower } = this.#folk;
+    this.stride += dt * this.#pace * speed * (pose.forward < -0.2 ? -1 : 1);
+    const swing = Math.sin(this.stride) * speed;
+    const step = Math.cos(this.stride);
+    const settle = Math.sin(this.time * (gait === 'heavy' ? 1.3 : 1.9));
+    const { uHeat } = this.model.material.toon;
+    uHeat.value = action === 'windup' || action === 'turning' ? 1 + progress * 0.9 : 0.85 + 0.15 * settle;
+
+    const gesture = gestureOf(pose.attackId);
+    const robed = lower === 'robe' ? 0.45 : 1;
+    const legs = (left: number, leftBend: number, right: number, rightBend: number, rate = 24) => {
+      this.limb('leg', 'L', [[left * robed, 0.07, 0.05], leftBend * robed], rate, dt);
+      this.limb('leg', 'R', [[right * robed, -0.07, -0.05], rightBend * robed], rate, dt);
+    };
+    const arm = (side: 'L' | 'R', x: number, y: number, z: number, bend: number, rate = 18) => this.limb('arm', side, [[x, y, side === 'L' ? z : -z], bend], rate, dt);
+    const body = (hips: Triple, chest: Triple, rate = 18) => {
+      this.turn('hips', hips, rate, dt);
+      this.turn('chest', chest, rate, dt);
+    };
+    let [right, left, rate] = [0.55, 0.5, 14];
+    let lift = 0;
+
+    if (action === 'windup' || action === 'turning') {
+      const t = smoothstep(progress * 1.5);
+      const shake = Math.sin(this.time * 44) * 0.03 * smoothstep(progress * 2 - 0.8);
+      if (action === 'turning' || gesture === 'cast') {
+        // Braços ao alto, a puxar o tempo para si.
+        body([-0.1 * t, 0, 0], [-0.28 * t, shake, 0]);
+        arm('R', -2.5 * t, 0, 0.45 * t, -0.35);
+        arm('L', -2.5 * t, 0, 0.45 * t, -0.35);
+        legs(-0.15 * t, 0.2, 0.15 * t, 0.1);
+        [right, left] = [-1.15, -1.15];
+        lift = 0.1 * t * (lower === 'robe' ? 1.6 : 0.6);
+      } else if (gesture === 'smash') {
+        body([-0.12 * t, 0, 0], [-0.42 * t, 0.12 * t, shake]);
+        arm('R', -2.95 * t, 0, 0.12, -0.5 * t);
+        arm('L', -2.8 * t, 0, -0.2 * t, -0.6 * t);
+        legs(-0.5 * t, 0.3 * t, 0.4 * t, 0.3 * t);
+        right = -2.4;
+      } else if (gesture === 'throw') {
+        body([0, -0.35 * t, 0], [0.05, -0.7 * t, shake]);
+        arm('R', -1.9 * t, 0, 0.7 * t, -1.3 * t);
+        arm('L', -1.45 * t, 0, 0.1, -0.15);
+        legs(-0.5 * t, 0.35 * t, 0.4 * t, 0.2 * t);
+        right = -1.2;
+      } else if (gesture === 'rush' || gesture === 'leap' || gesture === 'burst') {
+        body([0.55 * t, shake, 0], [0.22 * t, 0, shake]);
+        arm('R', 0.9 * t, 0, 0.4, -0.7);
+        arm('L', 0.9 * t, 0, 0.4, -0.7);
+        legs(-1.15 * t, 1.5 * t, -0.5 * t, 1.4 * t);
+        if (gesture === 'burst') lift = Math.abs(Math.sin(this.time * 30)) * 0.05 * t;
+        right = 0.2;
+      } else {
+        // Golpe largo: roda o corpo todo para trás.
+        body([0, -0.5 * t, 0], [-0.08 * t, -0.95 * t, shake]);
+        arm('R', -1.5 * t, -0.3 * t, 0.95 * t, -0.5);
+        arm('L', -1.1 * t, 0.4 * t, 0.2, -0.8);
+        legs(-0.5 * t, 0.4 * t, 0.42 * t, 0.35 * t);
+        right = -0.2;
+      }
+      rate = 20;
+    } else if (action === 'strike') {
+      if (gesture === 'cast') {
+        body([0, 0, 0], [-0.2, 0, 0], 26);
+        arm('R', -2.2, 0, 0.8, -0.2, 26);
+        arm('L', -2.2, 0, 0.8, -0.2, 26);
+        legs(-0.1, 0.15, 0.1, 0.1);
+        [right, left] = [-1.15, -1.15];
+        lift = lower === 'robe' ? 0.16 : 0;
+      } else {
+        body([0.5, 0, 0], [0.08, 0.35, 0], 40);
+        arm('R', -1.75, 0, 0, -0.08, 44);
+        arm('L', 0.8, 0, 0.35, -0.5, 30);
+        legs(0.7, 0.7, -1.2, 0.5, 38);
+        right = 0;
+      }
+      rate = 44;
+    } else if (action === 'recover') {
+      const hold = 1 - smoothstep((progress - 0.4) / 0.6);
+      if (gesture === 'smash') {
+        body([0.5 * hold, 0, 0], [0.55 * hold, 0, 0], 40);
+        arm('R', -0.95 * hold, 0, 0.1, -0.2, 44);
+        arm('L', -0.85 * hold, 0, 0, -0.35, 44);
+        legs(-0.85 * hold, 0.9 * hold, 0.45 * hold, 0.6 * hold);
+        right = 0.1 * hold + 0.5 * (1 - hold);
+      } else if (gesture === 'throw' || gesture === 'cast') {
+        body([0.12 * hold, 0.3 * hold, 0], [0.12 * hold, 0.45 * hold, 0], 32);
+        arm('R', -1.6 * hold, 0, 0.05, -0.1, 40);
+        arm('L', 0.4 * hold, 0, 0.3, -0.4);
+        legs(0.25 * hold, 0.2, -0.45 * hold, 0.3 * hold);
+        right = 0.1;
+      } else {
+        body([0.18 * hold, 0.45 * hold, 0], [0.14 * hold, 1.15 * hold, 0], 40);
+        arm('R', -1.2 * hold - 0.2, 0.5 * hold, -0.55 * hold, -0.25, 44);
+        arm('L', 0.35 * hold, 0, 0.4, -0.4);
+        legs(0.4 * hold, 0.3 * hold, -0.6 * hold, 0.5 * hold);
+        right = 0.1 * hold + 0.5 * (1 - hold);
+      }
+      rate = 36;
+    } else if (action === 'stunned') {
+      body([0.22, 0, Math.sin(this.time * 5) * 0.09], [0.34, 0, 0], 13);
+      arm('R', -0.3, 0, 0.2, -0.25, 12);
+      arm('L', -0.35, 0, 0.2, -0.3, 12);
+      legs(-0.45, 0.6, -0.2, 0.15);
+      right = left = 0.9;
+    } else {
+      const idle = 1 - speed;
+      const heavy = gait === 'heavy' ? 1 : 0;
+      body([(0.1 + 0.08 * heavy) * speed, swing * 0.12, swing * 0.05 * heavy], [0.03 * settle, -swing * 0.2, -swing * 0.06 * heavy], 14);
+      arm('R', -0.22 + swing * 0.45 - 0.35 * idle * (this.#folk.right ? 1 : 0), 0, 0.16, -0.45 - 0.2 * speed, 14);
+      arm('L', -0.15 - swing * 0.5 - 0.3 * idle * (this.#folk.left ? 1 : 0), 0, 0.16, -0.4 - 0.25 * speed, 14);
+      const reach = gait === 'quick' ? 0.95 : 0.7;
+      legs(-swing * reach - 0.06 * idle, (0.12 + Math.max(0, step)) * speed + 0.06 * idle, swing * reach + 0.06 * idle, (0.12 + Math.max(0, -step)) * speed + 0.06 * idle);
+      lift = (Math.abs(step) * (gait === 'quick' ? 0.09 : 0.045) - 0.01) * speed;
+    }
+    // Uma lanterna ou um cesto pendem sempre a direito; o resto aponta para onde o golpe manda.
+    const hangs = (tool?: ToolName) => tool === 'lantern' || tool === 'basket';
+    if (this.#folk.right) this.aimHeld('heldR', hangs(this.#folk.right) ? 0.1 * swing : right, HELD_R, rate, dt);
+    if (this.#folk.left) this.aimHeld('heldL', hangs(this.#folk.left) ? 0.1 * swing : left, HELD_L, rate, dt);
+    this.turn('head', [action === 'stunned' ? 0.4 : settle * 0.03 - this.bone('chest').rotation.x * 0.5, -this.bone('chest').rotation.y * 0.7, 0], 16, dt);
+    this.turn('skirt', [lower === 'robe' ? 0.1 * speed : 0.18 * speed - this.bone('hips').rotation.x * 0.6, 0, swing * 0.05], 9, dt);
+    if (this.#folk.back === 'pages') this.bone('back').rotation.y += dt * (action === 'windup' ? 5 : 0.9);
+    else this.turn('back', [0.12 * speed + 0.03 * settle, 0, 0], 7, dt);
+    return lift;
+  }
+}
