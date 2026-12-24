@@ -3,8 +3,8 @@ import data from '../data/hero.json' with { type: 'json' };
 import happenings from '../data/happenings.json' with { type: 'json' };
 import type { World } from '../world/world.ts';
 import type { Form } from './stats.ts';
-import { earn, gainXp, type Hero, luckOf, modsFor, stow, tierAt, xpFor, xpToNext } from './hero.ts';
-import { type Cost, type Family, type Item, makeItem, type Material, MATERIALS, RARITIES, rollRarity, type Slot } from './items.ts';
+import { earn, familyCount, gainXp, type Hero, luckOf, modsFor, scrap, stow, tierAt, xpFor, xpToNext } from './hero.ts';
+import { type Cost, FAMILIES, type Family, type Item, legendsFor, makeItem, type Material, MATERIALS, RARITIES, rollRarity, salvageOf, type Slot, SLOTS } from './items.ts';
 
 /** O que se acabou de ganhar, e onde. As peças vêm uma a uma, quando se apanham do chão. */
 export interface Find {
@@ -19,6 +19,8 @@ const { thief } = happenings;
 /** Quem vem de uma fenda ensina pouco: são muitos, e vêm à pressa. */
 const THIN = 0.35;
 const LEGENDARY = RARITIES.length - 1;
+/** Que parte do que cai é da forma ou da família que ele já usa: sem isto, um conjunto nunca se acabava. */
+const LEANING = 0.4;
 
 /** O que muda no que se encontra, conforme o sítio. */
 export interface Spoils {
@@ -26,6 +28,8 @@ export interface Spoils {
   luck?: number;
   /** A peça lendária que o guardião deste sítio tem, e a sorte de a largar. */
   legend?: { slot: Slot; kind?: Form | Family; chance: number };
+  /** Aqui também há as lendárias que não há em mais lado nenhum. */
+  deep?: boolean;
 }
 
 /** Junta uma partida a quem a joga: experiência, saque e recolha. Não sabe o que é um ecrã. */
@@ -90,8 +94,11 @@ export class Journey {
       this.#find(chest.at, tier, { items, rarity, dust: 5 * tier * (chest.worth + 1), materials });
     });
     world.events.on('dropTaken', ({ drop: { item, at } }) => {
-      stow(this.hero, item);
-      this.onFind({ at, tier: item.tier, items: [item], gain: {} });
+      const { hero } = this;
+      const gain = scrap(hero, item) ? salvageOf(item) : null;
+      if (gain) earn(hero, gain, item.tier);
+      else stow(hero, item);
+      this.onFind({ at, tier: item.tier, items: gain ? [] : [item], gain: gain ?? {} });
     });
     // Quem agradece dá sempre uma peça das boas.
     world.events.on('errandKept', ({ errand: { at } }) => {
@@ -120,14 +127,17 @@ export class Journey {
     const { legend } = this.#spoils;
     if (!legend || this.#random() >= legend.chance) return [];
     const { slot, kind } = legend;
-    return [makeItem({ id: this.hero.nextId++, tier, rarity: LEGENDARY, slot, ...(kind ? { kind } : {}) }, this.#random)];
+    return [makeItem({ id: this.hero.nextId++, tier, rarity: LEGENDARY, slot, ...(kind ? { kind } : {}), legend: legendsFor(slot, kind)[0]!.perk }, this.#random)];
   }
 
   #find(at: Vec2, tier: number, { items, rarity, dust, materials }: { items: number; rarity: number; dust: number; materials: number }, sure: Item[] = []): void {
     const { hero } = this;
     const luck = luckOf(hero) + (this.#spoils.luck ?? 0);
-    const found = [...sure, ...Array.from({ length: items }, () =>
-      makeItem({ id: hero.nextId++, tier, rarity: rollRarity(this.#random, luck, rarity), slot: this.#missing() }, this.#random))];
+    const found = [...sure, ...Array.from({ length: items }, () => {
+      const slot = this.#missing() ?? SLOTS[Math.floor(this.#random() * SLOTS.length)]!;
+      const kind = this.#usual(slot);
+      return makeItem({ id: hero.nextId++, tier, rarity: rollRarity(this.#random, luck, rarity), slot, ...(kind ? { kind } : {}), ...(this.#spoils.deep ? { deep: true } : {}) }, this.#random);
+    })];
     const gain: Cost = {};
     if (dust > 0) gain.dust = dust;
     for (let i = 0; i < materials; i++) {
@@ -138,6 +148,15 @@ export class Journey {
     if (Object.keys(gain).length > 0) this.onFind({ at, tier, items: [], gain });
     // As peças saltam para o chão: quem as quer apanha-as.
     for (const item of found) this.#world?.drop(item, at);
+  }
+
+  /** Às vezes calha do género que ele já escolheu: a mesma arma, ou a família de que tem mais peças. */
+  #usual(slot: Slot): Form | Family | undefined {
+    if (this.#random() >= LEANING) return undefined;
+    if (slot === 'weapon') return this.hero.worn.weapon?.kind;
+    const count = familyCount(this.hero);
+    const best = Math.max(...Object.values(count));
+    return best > 1 ? FAMILIES.find((family) => count[family] === best) : undefined;
   }
 
   /** Enquanto faltarem peças, metade do que aparece é para o lugar vazio. */

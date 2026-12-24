@@ -33,6 +33,9 @@
 .drop-name { position: absolute; left: 0; top: 0; visibility: hidden; will-change: transform; }
 .drop-name.on { visibility: inherit; }
 .drop-name span { position: absolute; bottom: 0; translate: -50% 0; width: max-content; padding: 3px 10px 4px; background: rgb(11 9 25 / 0.74); font: 700 18px/1.1 var(--carved); color: var(--metal); border-bottom: 1.5px solid var(--metal); }
+.drop-name.better span::after { content: '▲'; margin-left: 7px; color: var(--time, #8fd4ff); font-size: 0.8em; }
+/* O que se vai desfazer em pó mal se apanhe não disputa o olhar. */
+.drop-name.scrap span { padding: 2px 7px 3px; background: rgb(11 9 25 / 0.5); font-size: 14px; opacity: 0.6; border-bottom-width: 0; }
 .drop-name.legendary span { font-size: 23px; box-shadow: 0 0 18px rgb(255 207 107 / 0.55); }
 
 .prompt .words { display: grid; gap: 4px; justify-items: start; }

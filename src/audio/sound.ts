@@ -178,6 +178,9 @@ export class Sound {
         this.#play('stone', { ...this.#at(pos), pitch: 1.5 });
         if (broke) this.#play('stasisBroke', this.#at(pos));
       }),
+      events.on('blowStopped', () => this.#play('stone', { pitch: 1.7 })),
+      events.on('tolled', ({ at }) => this.#play('impact', { ...this.#at(at), pitch: 0.6 })),
+      events.on('answered', ({ at }) => this.#play('impact', { ...this.#at(at), pitch: 1.3 })),
       events.on('enemySkipped', ({ to }) => this.#play('blinkIn', { ...this.#at(to), pitch: 1.35 })),
       events.on('enemyDied', ({ enemy }) => this.#gesture(enemy, 'death', { clip: CAST[enemy.config.model]?.death })),
       events.on('zoneCleared', () => this.#play('fracture')),

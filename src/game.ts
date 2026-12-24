@@ -5,7 +5,8 @@ import { baseLucius, configFor, gameConfig, type SkillId, TRIALS, type Whisper }
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
-import { forfeit, type Hero, newHaul, outfitOf, pocket } from './hero/hero.ts';
+import { forfeit, type Hero, newHaul, outfitOf, pocket, scrap } from './hero/hero.ts';
+import { ratingOf } from './hero/items.ts';
 import { Journey, type Spoils } from './hero/journey.ts';
 import happenings from './data/happenings.json' with { type: 'json' };
 import view from './data/view.json' with { type: 'json' };
@@ -124,6 +125,7 @@ export class Game {
     this.#hud.onSay = (who) => this.#sound.speak(who);
     this.#folio.onClose = () => this.#closeFolio();
     this.#folio.onPortrait = (at) => (this.view.camera.portrait = at);
+    this.#labels.verdict = (item) => (scrap(this.hero, item) ? 'scrap' : !this.hero.worn[item.slot] || ratingOf(item) > ratingOf(this.hero.worn[item.slot]!) ? 'better' : 'worse');
     this.#folio.onSound = (name) => this.#sound.menu(name === 'denied' ? 'select' : name);
     this.#folio.onChange = () => {
       this.#retune();

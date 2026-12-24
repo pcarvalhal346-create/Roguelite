@@ -1,3 +1,4 @@
+import relics from '../data/relics.json' with { type: 'json' };
 import type { SkillId } from '../config/index.ts';
 import { add, copy, distance, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import type { World } from '../world/world.ts';
@@ -11,6 +12,10 @@ export interface Field {
   duration: number;
   /** O vidro parte-se no fim, com este dano: só de mão dada. */
   breaks?: number;
+  /** Anda com Lucius: o centro é onde ele estiver. */
+  follows?: boolean;
+  /** É a segunda vez, e vale esta parte da primeira. */
+  again?: number;
 }
 
 /** De quanto em quanto se procura chão onde pousar. */
@@ -33,7 +38,9 @@ export function useSkill(world: World, id: SkillId, wish: Vec2): Vec2 {
   }
   const duration = id === 'stasis' ? player.abilities.stasis.duration : player.abilities.collapse.windup;
   const { breaks } = player.abilities.stasis;
-  world.fields.push({ kind: id, at, radius, time: 0, duration, ...(id === 'stasis' && breaks ? { breaks } : {}) });
+  const follows = id === 'stasis' && player.has('entourage');
+  if (follows) copy(at, player.pos);
+  world.fields.push({ kind: id, at, radius, time: 0, duration, ...(id === 'stasis' && breaks ? { breaks } : {}), ...(follows ? { follows } : {}) });
   return at;
 }
 
@@ -87,6 +94,8 @@ export function releaseGrasp(world: World): number {
 export function stepFields(world: World, dt: number): void {
   for (const field of world.fields) {
     field.time += dt;
+    // É o mesmo ponto que o desenho segue.
+    if (field.follows) copy(field.at, world.player.pos);
     if (field.kind === 'collapse') collapse(world, field, dt);
     else if (field.breaks && field.time >= field.duration) shatter(world, field, field.breaks);
   }
@@ -101,7 +110,7 @@ function shatter(world: World, { at, radius }: Field, damage: number): void {
   world.events.emit('stasisBroke', { at, radius });
 }
 
-function collapse(world: World, { at, radius, time, duration }: Field, dt: number): void {
+function collapse(world: World, { at, radius, time, duration, again = 1 }: Field, dt: number): void {
   const { pull, damage, knockback, stun } = world.player.abilities.collapse;
   const caught = world.enemies.filter((e) => e.solid && distance(e.pos, at) < radius + e.config.radius);
   if (time < duration) {
@@ -114,9 +123,14 @@ function collapse(world: World, { at, radius, time, duration }: Field, dt: numbe
   }
   world.shatterArrows((p) => distance(p.pos, at) < radius);
   for (const enemy of caught) {
-    world.hurtEnemy(enemy, damage, normalize(sub(enemy.pos, at)), knockback);
+    world.hurtEnemy(enemy, damage * again, normalize(sub(enemy.pos, at)), knockback);
     if (enemy.alive && !enemy.config.boss) world.stunEnemy(enemy, stun);
   }
-  if (world.player.has('undertow')) world.fields.push({ kind: 'stasis', at, radius: radius * 0.7, time: 0, duration: UNDERTOW_TIME });
+  if (again === 1 && world.player.has('aftershock')) {
+    const { share, windup } = relics.aftershock;
+    world.fields.push({ kind: 'collapse', at: copy(vec(), at), radius, time: 0, duration: windup, again: share });
+    world.events.emit('collapseAgain', { at, radius, windup });
+  }
+  if (again === 1 && world.player.has('undertow')) world.fields.push({ kind: 'stasis', at, radius: radius * 0.7, time: 0, duration: UNDERTOW_TIME });
   world.events.emit('collapseBurst', { at });
 }

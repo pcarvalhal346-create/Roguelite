@@ -65,6 +65,8 @@ interface GhostOptions {
   /** Espera antes de aparecer, para encadear vários. */
   delay?: number;
   opacity?: number;
+  /** Que parte da vida fica inteiro, antes de se começar a apagar. */
+  hold?: number;
   pose?: PoseSnapshot;
 }
 
@@ -319,7 +321,7 @@ export class Effects {
   }
 
   /** Eco: uma cópia imóvel de uma pose que se apaga. Sem `pose`, usa a atual. */
-  ghost(body: SkinnedMesh, color: number, { life = 0.42, delay = 0, opacity = 0.75, pose }: GhostOptions = {}): void {
+  ghost(body: SkinnedMesh, color: number, { life = 0.42, delay = 0, opacity = 0.75, hold = 0, pose }: GhostOptions = {}): void {
     if (this.#ghosts >= MAX_GHOSTS) return;
     this.#ghosts++;
     const material = echoMaterial(color, 0);
@@ -332,7 +334,7 @@ export class Effects {
       life: total,
       update: (t) => {
         const age = t * total - delay;
-        material.opacity = age < 0 ? 0 : opacity * (1 - smoothstep(age / life));
+        material.opacity = age < 0 ? 0 : opacity * (1 - smoothstep((age / life - hold) / (1 - hold)));
       },
       end: () => {
         ghost.dispose();
@@ -354,6 +356,8 @@ export class Effects {
       life: total,
       update: (t) => {
         const age = t * total;
+        // Há uma Stasis que anda com Lucius: `at` é o próprio centro dela.
+        dome.mesh.position.set(at.x, 0.05, at.z);
         dome.show(this.#time, 1 - (1 - clamp(age / 0.3, 0, 1)) ** 3, clamp((age - life) / DOME_BREAK, 0, 1));
       },
       end: () => dome.dispose(),

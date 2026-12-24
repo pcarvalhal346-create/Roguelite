@@ -2,8 +2,8 @@ import data from '../data/hero.json' with { type: 'json' };
 import { workOf } from './works.ts';
 import oaths from '../data/promises.json' with { type: 'json' };
 import {
-  type Cost, craftCost, type Item, makeItem, type Material, MAX_UPGRADE, modsOf, type Order, perkOf, powerOf, reforgeCost,
-  rollRarity, salvageOf, type Slot, TOP_TIER, upgradeCost,
+  type Cost, craftCost, FAMILIES, type Family, type Item, makeItem, type Material, MAX_UPGRADE, modsOf, type Order, perkOf, powerOf, ratingOf, reforgeCost,
+  rollRarity, salvageOf, SETS, type SetStep, type Slot, TOP_TIER, upgradeCost,
 } from './items.ts';
 import { addMods, type Form, type Mods, type Outfit, outfit, type Perk } from './stats.ts';
 import { nodeOf, priceOf, reachable, spentOn } from './weave.ts';
@@ -27,6 +27,8 @@ export interface Hero {
   heirlooms: string[];
   /** Até onde se reconstruiu cada casa de Evenfall; ver `works.ts`. */
   works: Record<string, number>;
+  /** O que for pior do que o que traz vestido, e de raridade abaixo desta, desfaz-se ao apanhar. */
+  sift: number;
 }
 
 export const MAX_LEVEL = data.maxLevel;
@@ -34,7 +36,7 @@ export const MAX_LEVEL = data.maxLevel;
 export const BAG_SIZE = 40;
 
 export function newHero(): Hero {
-  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {} };
+  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, sift: 1 };
   hero.worn.weapon = { id: hero.nextId++, slot: 'weapon', kind: data.startingGear as Form, tier: 1, rarity: 0, plus: 0, affixes: [] };
   return hero;
 }
@@ -155,6 +157,12 @@ export function stow(hero: Hero, item: Item): boolean {
   return false;
 }
 
+/** Pior do que o que ele já veste, e tão comum que não vale o lugar na mala? */
+export function scrap(hero: Hero, item: Item): boolean {
+  const worn = hero.worn[item.slot];
+  return worn !== undefined && item.rarity < hero.sift && ratingOf(item) <= ratingOf(worn);
+}
+
 function takeOut(hero: Hero, id: number): Item | null {
   const at = hero.bag.findIndex((item) => item.id === id);
   return at < 0 ? null : hero.bag.splice(at, 1)[0]!;
@@ -212,7 +220,20 @@ export function reforge(hero: Hero, id: number): boolean {
   return true;
 }
 
-/** Tudo somado: nível, grelha e equipamento. */
+/** Quantas peças de cada família traz vestidas. A arma não tem família. */
+export function familyCount(hero: Hero): Record<Family, number> {
+  const count = Object.fromEntries(FAMILIES.map((family) => [family, 0])) as Record<Family, number>;
+  for (const { slot, kind } of Object.values(hero.worn)) if (slot !== 'weapon') count[kind as Family]++;
+  return count;
+}
+
+/** Os degraus de conjunto que já tem. */
+export function setSteps(hero: Hero): SetStep[] {
+  const count = familyCount(hero);
+  return FAMILIES.flatMap((family) => SETS[family].filter(({ pieces }) => count[family] >= pieces));
+}
+
+/** Tudo somado: nível, grelha, equipamento e conjuntos. */
 export function modsFor(hero: Hero): Mods {
   const mods = addMods({}, data.perLevel, hero.level - 1);
   for (const id of hero.weave) addMods(mods, nodeOf(id)?.mods ?? {});
@@ -222,13 +243,14 @@ export function modsFor(hero: Hero): Mods {
     const { own, extra } = modsOf(item);
     addMods(addMods(mods, own), extra);
   }
+  for (const { mods: more } of setSteps(hero)) if (more) addMods(mods, more);
   return mods;
 }
 
 export const luckOf = (hero: Hero): number => modsFor(hero).luck ?? 0;
 
 export function perksOf(hero: Hero): Perk[] {
-  const perks = [...hero.weave.map((id) => nodeOf(id)?.perk), ...Object.values(hero.worn).map(perkOf)];
+  const perks = [...hero.weave.map((id) => nodeOf(id)?.perk), ...Object.values(hero.worn).map(perkOf), ...setSteps(hero).map(({ perk }) => perk)];
   return perks.filter((perk) => perk !== undefined && perk !== null);
 }
 

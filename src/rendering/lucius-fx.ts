@@ -14,6 +14,8 @@ const TONES: Record<Guise, Tones> = {
   warm: [0xe9e6ff, 0xfffdf6, 0xc4adff, 0xfff0b8, 0xfffaea],
 };
 let [BLUE, WHITE, VIOLET, GOLD, PALE_GOLD] = OWN;
+/** O verde do cobre à chuva: a única cor de Lucius que não é luz, é tempo que passou. */
+const VERDIGRIS = 0x5fd6b8;
 /** Altura do peito, de onde sai a magia. */
 export const CHEST = 1.05;
 
@@ -226,6 +228,68 @@ export class LuciusFx {
     this.#fx.particles.emit({ at: at3(at, height * 0.25), shape: Math.random() < 0.35 ? 'shard' : 'glow', count: 1, color: PALE_GOLD, fade: VIOLET, force: 1.5, size: [0.07, 0.15], grow: 0.3, life: [0.6, 1.1], radius: 0.55, speed: [0.1, 0.4], gravity: -2.6, swirl: 2.2 });
   }
 
+  /** Verdete: lascas de cobre velho que caem de quem o tem. */
+  rusting(who: object, at: Vec2, height: number, dt: number): void {
+    const left = (this.#wisps.get(who) ?? 0) - dt;
+    this.#wisps.set(who, left > 0 ? left : 0.12);
+    if (left > 0) return;
+    this.#fx.particles.emit({ at: at3(at, height * 0.55), shape: Math.random() < 0.5 ? 'shard' : 'glow', count: 1, color: VERDIGRIS, fade: BLUE, force: 1.2, size: [0.06, 0.14], grow: 0.5, life: [0.5, 0.9], radius: 0.5, speed: [0.1, 0.5], gravity: 3 });
+  }
+
+  bite(at: Vec2, height: number): void {
+    this.#fx.particles.emit({ at: at3(at, height * 0.5), shape: 'shard', count: 5, color: VERDIGRIS, fade: BLUE, force: 1.4, size: [0.07, 0.17], grow: 0.4, life: [0.3, 0.55], speed: [1.5, 4], gravity: 8, drag: 2 });
+  }
+
+  /** Ficou alguém no sítio de onde ele saiu, e vai continuar a conversa. */
+  standIn(at: Vec2, seconds: number, pose: PoseSnapshot): void {
+    this.#fx.ghost(this.#body(), BLUE, { pose, life: seconds, hold: 0.8, opacity: 0.55 });
+    this.#fx.sigil(at, { radius: 0.95, life: seconds, rim: GOLD, core: BLUE, draw: 0.08, fade: 0.15, from: 0.8, spin: 1.6, pool: 0.35, force: 0.7 });
+  }
+
+  /** O golpe pesado soa como um sino: a onda sai do chão, à volta dele. */
+  ring(at: Vec2, radius: number): void {
+    this.#fx.wave(at, radius, WHITE, BLUE, 0.42, { force: 0.9 });
+    this.#fx.ripple(at, 0.6, radius * 1.1, 0.02, 0.4);
+    this.#fx.particles.emit({ at: at3(at, 0.25), shape: 'spark', count: 16, color: PALE_GOLD, fade: VIOLET, force: 1.3, size: [0.08, 0.16], life: [0.25, 0.45], speed: [8, 13], flat: 1, drag: 4 });
+  }
+
+  /** O casaco responde a quem lhe tocou. */
+  answer(at: Vec2, radius: number): void {
+    this.#fx.wave(at, radius, WHITE, VIOLET, 0.3, { height: 0.6, force: 0.9 });
+    this.#fx.particles.emit({ at: at3(at, CHEST), shape: 'shard', count: 20, color: WHITE, fade: VIOLET, force: 1.5, size: [0.1, 0.24], grow: 0.3, life: [0.22, 0.42], radius: 0.4, speed: [7, 12], flat: 0.85, drag: 4 });
+  }
+
+  /** O golpe parou a um palmo dele. */
+  stop(): void {
+    const at = this.#where();
+    this.#fx.sigil(at, { radius: 1.25, life: 0.6, height: CHEST, rim: GOLD, core: WHITE, draw: 0.06, fade: 0.7, from: 1.15, spin: 0, pool: 0.3, follow: this.#where });
+    this.#fx.flash(at, CHEST, PALE_GOLD, 1.6, 0.16);
+    this.#fx.ripple(at, CHEST, 2.6, 0.022, 0.35);
+    this.#fx.particles.emit({ at: at3(at, CHEST), shape: 'shard', count: 14, color: PALE_GOLD, fade: GOLD, force: 1.4, size: [0.08, 0.2], life: [0.35, 0.7], speed: [2, 6], gravity: 8, drag: 2 });
+  }
+
+  /** Volta a haver um golpe que não vai acontecer. */
+  guard(): void {
+    this.#fx.sigil(this.#where(), { radius: 0.9, life: 0.7, rim: GOLD, core: WHITE, draw: 0.5, fade: 0.4, from: 1.6, to: 0.9, spin: 2, pool: 0.2, force: 0.8, follow: this.#where });
+  }
+
+  /** O fio acaba aqui. */
+  cutShort(at: Vec2, height: number): void {
+    const way = fromAngle(Math.random() * Math.PI);
+    this.#fx.streak(add(at, scale(way, -2.2)), add(at, scale(way, 2.2)), height * 0.55, { core: WHITE, edge: VIOLET, thread: GOLD, width: 0.5, force: 1 }, 0.28);
+    this.#fx.flash(at, height * 0.55, WHITE, 1.8, 0.14);
+  }
+
+  /** A dívida muda de mãos. */
+  handOver(from: Vec2, to: () => Vec2): void {
+    this.#fx.streak(from, to, CHEST, { core: WHITE, edge: VIOLET, thread: GOLD, width: 0.45, force: 0.8 }, 0.3);
+  }
+
+  /** O buraco volta a abrir-se onde já esteve. */
+  collapseAgain(at: Vec2, radius: number, windup: number): void {
+    this.#fx.during(0.12, () => {}, () => this.collapse(at, radius, windup - 0.12));
+  }
+
   /** Um golpe passou por ele sem lhe tocar. */
   evade(): void {
     const at = this.#where();
@@ -429,7 +493,7 @@ export class LuciusFx {
   stasis(at: Vec2, radius: number, life: number): void {
     const { particles } = this.#fx;
     this.#fx.dome(at, radius, life);
-    this.#fx.sigil(at, { radius, life: life + 0.35, rim: GOLD, core: BLUE, draw: 0.1, fade: 0.14, from: 0.92, spin: 0, pool: 0.6, force: 0.75 });
+    this.#fx.sigil(at, { radius, life: life + 0.35, rim: GOLD, core: BLUE, draw: 0.1, fade: 0.14, from: 0.92, spin: 0, pool: 0.6, force: 0.75, follow: () => at });
     this.#fx.wave(at, radius * 1.35, WHITE, BLUE, 0.5);
     this.#fx.ripple(at, 0.6, radius * 1.5, 0.018, 0.5);
     this.#fx.light(at, 2.6, BLUE, 8, radius * 3, 0.9);

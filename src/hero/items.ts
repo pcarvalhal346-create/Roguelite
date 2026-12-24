@@ -33,17 +33,38 @@ export interface Item {
   /** Quantas vezes foi melhorada. */
   plus: number;
   affixes: Affix[];
+  /** Sendo lendária, qual delas é: a regra que traz. As mais antigas não o dizem, e são a primeira do seu lugar. */
+  legend?: Perk;
 }
 
-interface Legend {
-  form?: string;
+export interface Legend {
+  form?: Form;
   name: string;
-  perk: string;
+  perk: Perk;
   flavor: string;
+  /** Só aparece nas horas por escrever. */
+  deep?: boolean;
 }
 
-const legendOf = ({ slot, kind, rarity }: Item): Legend | null =>
-  rarity === LEGENDARY ? ((data.legends[slot] as Legend[]).find(({ form }) => !form || form === kind) ?? null) : null;
+/** Todas as lendárias deste lugar que cabem nesta forma. A primeira é a que os guardiões têm. */
+export const legendsFor = (slot: Slot, kind?: Form | Family): Legend[] =>
+  (data.legends[slot] as Legend[]).filter(({ form }) => !form || kind === undefined || form === kind);
+
+export const ALL_LEGENDS = SLOTS.flatMap((slot) => legendsFor(slot).map((legend) => ({ ...legend, slot })));
+
+export const legendOf = ({ slot, kind, rarity, legend }: Item): Legend | null => {
+  if (rarity !== LEGENDARY) return null;
+  const all = legendsFor(slot, kind);
+  return all.find(({ perk }) => perk === legend) ?? all[0] ?? null;
+};
+
+/** O que um conjunto dá a partir de cada número de peças: números, ou uma regra. */
+export interface SetStep {
+  pieces: number;
+  mods?: Mods;
+  perk?: Perk;
+}
+export const SETS = data.sets as Record<Family, SetStep[]>;
 
 /** Quanto vale um atributo num tier, com a sorte dada. */
 function valueOf(stat: Stat, tier: number, share: number): number {
@@ -70,7 +91,7 @@ export function modsOf(item: Item): { own: Mods; extra: Mods } {
 export const powerOf = ({ tier, rarity, plus }: Item): number =>
   data.weaponGrowth ** (tier - 1) * (1 + (RARITIES[rarity]!.worth - 1) * 0.45) * (1 + plus * data.upgrade.worth * 0.8);
 
-export const perkOf = (item: Item): Perk | null => (legendOf(item)?.perk as Perk | undefined) ?? null;
+export const perkOf = (item: Item): Perk | null => legendOf(item)?.perk ?? null;
 export const flavorOf = (item: Item): string => legendOf(item)?.flavor ?? '';
 
 export function nameOf(item: Item): string {
@@ -103,9 +124,12 @@ export interface Order {
   rarity: number;
   slot?: Slot;
   kind?: Form | Family;
+  /** Sendo lendária: esta, ou uma das que só há no fundo. */
+  legend?: Perk;
+  deep?: boolean;
 }
 
-export function makeItem({ id, tier, rarity, slot, kind }: Order, random: () => number): Item {
+export function makeItem({ id, tier, rarity, slot, kind, legend, deep }: Order, random: () => number): Item {
   const where = slot ?? pick(SLOTS, random);
   const what = kind ?? pick<Form | Family>(where === 'weapon' ? FORMS : FAMILIES, random);
   const pool = [...(data.affixes[where] as Stat[])];
@@ -113,7 +137,9 @@ export function makeItem({ id, tier, rarity, slot, kind }: Order, random: () => 
     const [stat] = pool.splice(Math.floor(random() * pool.length), 1);
     return { stat: stat!, roll: random() };
   });
-  return { id, slot: where, kind: what, tier, rarity, plus: 0, affixes };
+  const item: Item = { id, slot: where, kind: what, tier, rarity, plus: 0, affixes };
+  if (rarity === LEGENDARY) item.legend = legend ?? pick(legendsFor(where, what).filter((each) => deep || !each.deep), random).perk;
+  return item;
 }
 
 export type Cost = Partial<Record<Material | 'dust', number>>;

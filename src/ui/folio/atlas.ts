@@ -1,7 +1,6 @@
 import { birdText, chapters, detours, evenfall, MAX_PARADOXES, paradoxes, type Place, placeOf, roamerOf, story } from '../../campaign/atlas.ts';
-import items from '../../data/items.json' with { type: 'json' };
 import { bestiary } from '../../config/index.ts';
-import type { Slot } from '../../hero/items.ts';
+import { legendsFor } from '../../hero/items.ts';
 import { chaptersDone, isOpen, type Progress } from '../../progress.ts';
 import { el } from '../dom.ts';
 import { engrave, rosette, ticks } from '../engraving.ts';
@@ -137,7 +136,7 @@ export class Atlas implements Tab {
     const times = progress.cleared[place.id] ?? 0;
     const lines: Node[] = [];
     if (legend) {
-      const { name: piece } = (items.legends[legend.slot as Slot] as { name: string; form?: string }[]).find(({ form }) => !form || form === legend.kind)!;
+      const { name: piece } = legendsFor(legend.slot, legend.kind)[0]!;
       lines.push(el('p', 'perk', times ? `${bestiary[boss!]!.name} may still be carrying ${piece}.` : `${bestiary[boss!]!.name} is carrying something legendary.`));
     }
     const roamer = kind === 'story' && times > 0 && !boss ? roamerOf(place, times) : null;

@@ -1,3 +1,4 @@
+import relics from '../data/relics.json' with { type: 'json' };
 import { ColdHand, unbridled } from '../combat/cold-hand.ts';
 import { releaseGrasp, releaseRewind, skip, useSkill } from '../combat/skills.ts';
 import type { AbilitiesConfig, GameConfig, PlayerConfig, ProjectileAbility, SkillId, Traits } from '../config/index.ts';
@@ -179,6 +180,11 @@ export class Player {
     return this.abilities.temporalBolt;
   }
 
+  /** Um golpe, agora, acertava-lhe? */
+  get exposed(): boolean {
+    return this.alive && !this.rewinding && this.invulnerableLeft <= 0;
+  }
+
   get alive(): boolean {
     return this.health > 0;
   }
@@ -244,12 +250,14 @@ export class Player {
     this.shelterLeft = Math.max(0, this.shelterLeft - dt);
     this.#repeatShots(world);
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
-    this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
+    // Com a vida a acabar, há quem se lembre de tudo mais depressa.
+    const rest = this.has('lateHour') && this.health < this.config.maxHealth * relics.lateHour.below ? dt * relics.lateHour.haste : dt;
+    this.dodgeCooldown = Math.max(0, this.dodgeCooldown - rest);
     // Conta no tempo dos inimigos: com o mundo abrandado, o golpe esquivado também chega mais tarde.
     this.invulnerableLeft = Math.max(0, this.invulnerableLeft - world.enemyTime(dt));
     this.slowLeft = Math.max(0, this.slowLeft - dt);
-    this.rewindCooldown = Math.max(0, this.rewindCooldown - dt);
-    for (const id of this.skills) this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - dt);
+    this.rewindCooldown = Math.max(0, this.rewindCooldown - rest);
+    for (const id of this.skills) this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - rest);
     this.sinceHurt += dt;
     this.sinceActed += dt;
     this.#comboLeft -= dt;
@@ -391,6 +399,7 @@ export class Player {
         // Sai do outro lado já em corrida, sem travagem brusca.
         copy(this.velocity, scale(this.#dodgeDir, this.config.moveSpeed));
         world.events.emit('playerDodged', { from, to: copy(vec(), this.pos), dir: this.#dodgeDir });
+        world.relics.skipped(from, this.facing);
       }
     }
 
@@ -419,6 +428,7 @@ export class Player {
     this.facing = angleOf(normalize(sub(wish.at, from), fromAngle(this.facing)));
     this.slowLeft = this.bolt.slow.duration;
     const at = useSkill(world, wish.id, wish.at);
+    world.relics.cast();
     world.events.emit('skillUsed', { id: wish.id, from, at });
   }
 
@@ -443,8 +453,10 @@ export class Player {
     this.windupLeft -= dt;
     if (this.windupLeft <= 0) {
       this.windupLeft = null;
+      world.relics.draw();
       world.cut(dir, this.#finishing);
       world.spawnBolt(add(this.pos, scale(dir, 0.5)), dir, 1, this.#finishing);
+      world.relics.sheathe();
       if (this.has('echoShots') && !this.cold.held) this.#shots.push({ at: this.#clock, dir });
     }
   }

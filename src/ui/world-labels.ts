@@ -1,7 +1,7 @@
 import { GIFTS, wardShare } from '../combat/gifts.ts';
 import { distance, type Vec2 } from '../core/math.ts';
 import type { Enemy } from '../entities/enemy.ts';
-import { nameOf, RARITIES } from '../hero/items.ts';
+import { type Item, nameOf, RARITIES } from '../hero/items.ts';
 import type { Drop, World } from '../world/world.ts';
 import { el, replay } from './dom.ts';
 
@@ -34,6 +34,8 @@ export class WorldLabels {
   readonly #projector: Projector;
   /** O jogador pode preferir não ver números. */
   showDamage = true;
+  /** O que esta peça vale ao lado da que ele traz vestida: melhor, pior, ou nem para a mala vai. */
+  verdict: (item: Item) => 'better' | 'worse' | 'scrap' = () => 'worse';
   readonly #bars = new Map<Enemy, HTMLElement>();
   /** O relógio de quem vive de tempo emprestado, com o que já deve. */
   readonly #debts = new Map<Enemy, HTMLElement>();
@@ -70,6 +72,9 @@ export class WorldLabels {
       const jitter = (Math.random() - 0.5) * 0.7;
       this.#say(String(amount), critical ? 'damage critical' : 'damage', { x: enemy.pos.x + jitter, z: enemy.pos.z - jitter }, enemy.config.height, 0.65);
     });
+    events.on('enemySeeped', ({ enemy, amount }) => this.showDamage && this.#say(String(amount), 'damage rust', { x: enemy.pos.x + 0.4, z: enemy.pos.z + 0.4 }, enemy.config.height * 0.6, 0.55));
+    events.on('enemyCutShort', ({ enemy }) => this.#say('Cut Short', 'taken', enemy.pos, enemy.config.height + 0.4, 1.1));
+    events.on('blowStopped', () => this.#say('Not This One', 'perfect', player.pos, 2.3, 1));
     events.on('wardStruck', ({ enemy, amount, broke }) => {
       if (this.showDamage) this.#say(String(amount), 'damage glass', { x: enemy.pos.x, z: enemy.pos.z }, enemy.config.height, 0.6);
       if (broke) this.#say('Shattered', 'good', enemy.pos, enemy.config.height + 0.7, 1.2);
@@ -127,6 +132,7 @@ export class WorldLabels {
     for (const drop of drops) {
       if (this.#drops.has(drop)) continue;
       const node = el('div', `drop-name ${RARITIES[drop.item.rarity]!.id}`, el('span', '', nameOf(drop.item)));
+      node.classList.add(this.verdict(drop.item));
       this.#drops.set(drop, node);
       this.root.append(node);
     }

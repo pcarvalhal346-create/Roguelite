@@ -6,7 +6,10 @@ import data from '../../data/items.json' with { type: 'json' };
 import { el } from '../dom.ts';
 import { crown } from '../engraving.ts';
 import { type ArtName, plate, ROMAN } from './art.ts';
-import { costList, deed, type Desk, itemLines, type Tab } from './shared.ts';
+import { costList, deed, type Desk, itemLines, setLines, type Tab } from './shared.ts';
+
+/** Até que raridade se desfaz ao apanhar o que for pior do que o que traz vestido; ver `scrap`. */
+const SIFTS = ['Off', 'Common', 'Uncommon', 'Rare'];
 
 /** As horas do mostrador onde fica cada peça. */
 const HOURS: Record<Slot, number> = { hood: 0, amulet: 2, ring: 4, boots: 6, weapon: 8, coat: 10 };
@@ -90,18 +93,25 @@ export class Gear implements Tab {
       if (!worn || ratingOf(item) > ratingOf(worn)) button.append(el('i', 'better', '▲'));
       return button;
     });
-    const plain = items.filter((item) => item.rarity === 0 && hero.worn[item.slot] && ratingOf(item) <= ratingOf(hero.worn[item.slot]!));
-    const clear = deed(`Salvage ${plain.length} common`, plain.length > 0, () => {
+    const limit = Math.max(1, hero.sift);
+    const plain = items.filter((item) => item.rarity < limit && hero.worn[item.slot] && ratingOf(item) <= ratingOf(hero.worn[item.slot]!));
+    const clear = deed(`Salvage ${plain.length} ${limit === 1 ? 'common' : 'lesser'}`, plain.length > 0, () => {
       for (const { id } of plain) salvage(hero, id);
       this.#desk.changed('craft');
     }, this.#desk.refuse, 'quiet');
-    clear.title = 'Breaks down common pieces that are worse than what you wear.';
+    clear.title = 'Breaks down pieces that are worse than what you wear.';
+    // De raridade em raridade, e de volta ao princípio.
+    const sift = deed(`Auto-salvage: ${SIFTS[hero.sift]}`, true, () => {
+      hero.sift = (hero.sift + 1) % SIFTS.length;
+      this.#desk.changed('select');
+    }, this.#desk.refuse, 'quiet');
+    sift.title = 'What you pick up turns to dust on its own if it is worse than what you wear, up to this rarity.';
     return el(
       'div', 'bag',
       this.#figures(),
       el('header', '', el('h3', '', 'Bag'), el('small', '', `${hero.bag.length} / ${BAG_SIZE}`)),
       items.length > 0 ? el('div', 'pieces', ...rows) : el('p', 'nothing', 'Nothing yet. Enemies, chests, and your own two hands will fill it.'),
-      ...(plain.length > 1 ? [clear] : []),
+      el('div', 'sifting', sift, ...(plain.length > 1 ? [clear] : [])),
     );
   }
 
@@ -138,6 +148,7 @@ export class Gear implements Tab {
       el('p', 'kind', `${rarity.name} · Tier ${ROMAN[item.tier - 1]}${item.plus ? ` · +${item.plus}` : ''}${wearing ? ' · Equipped' : ''}`),
       ...(wear ? [wear] : []),
       ...itemLines(item, wearing ? item : worn),
+      ...setLines(hero, item),
       el('div', 'deeds', ...deeds),
     );
   }

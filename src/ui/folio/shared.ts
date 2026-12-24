@@ -1,7 +1,7 @@
 import type { Place } from '../../campaign/atlas.ts';
 import type { Progress } from '../../progress.ts';
-import { amount, type Hero } from '../../hero/hero.ts';
-import { type Cost, flavorOf, type Item, type Material, modsOf, perkOf, powerOf } from '../../hero/items.ts';
+import { amount, familyCount, type Hero } from '../../hero/hero.ts';
+import { type Cost, type Family, flavorOf, type Item, type Material, modsOf, perkOf, powerOf, SETS } from '../../hero/items.ts';
 import { addMods, type Form, type Mods, PERKS, type Stat, STATS } from '../../hero/stats.ts';
 import data from '../../data/items.json' with { type: 'json' };
 import { el } from '../dom.ts';
@@ -81,6 +81,22 @@ export function itemLines(item: Item, worn: Item | undefined): HTMLElement[] {
     ...(perk ? [el('p', 'perk', PERKS[perk])] : []),
     ...(flavorOf(item) ? [el('p', 'flavor', flavorOf(item))] : []),
   ];
+}
+
+/** O conjunto a que a peça pertence: quantas já há, e o que cada degrau dá. `more`: quantas haveria com ela vestida. */
+export function setLines(hero: Hero, item: Item): HTMLElement[] {
+  if (item.slot === 'weapon') return [];
+  const family = item.kind as Family;
+  const count = familyCount(hero);
+  const worn = hero.worn[item.slot];
+  const wearing = worn?.id === item.id;
+  const have = count[family];
+  const would = have + (wearing || worn?.kind === family ? 0 : 1);
+  const steps = SETS[family].map(({ pieces, mods, perk }) => {
+    const text = perk ? PERKS[perk] : (Object.entries(mods!) as [Stat, number][]).map(([stat, value]) => `+${value}${STATS[stat].unit} ${STATS[stat].name}`).join(', ');
+    return el('li', have >= pieces ? 'on' : would >= pieces ? 'next' : '', el('b', '', String(pieces)), el('span', '', text));
+  });
+  return [el('div', 'set', el('h4', '', `${data.families[family].name}’s Set`, el('small', '', `${have} worn`)), el('ul', '', ...steps))];
 }
 
 export const materialName = (name: string): string => (name === 'dust' ? 'Time Dust' : data.materials[name as Material].name);

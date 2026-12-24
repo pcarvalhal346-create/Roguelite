@@ -1,3 +1,4 @@
+import { Relics } from '../combat/relics.ts';
 import { thinkEnemy } from '../ai/enemy-brain.ts';
 import { drink, giftsFor, lastWord, shelterOf, stepGifts, throughWard } from '../combat/gifts.ts';
 import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
@@ -40,6 +41,22 @@ export interface GameEvents {
   /** `at`: onde pousou, ou o centro da área. */
   skillUsed: { id: SkillId; from: Vec2; at: Vec2 };
   collapseBurst: { at: Vec2 };
+  /** O buraco volta a fechar-se no mesmo sítio, dentro de `windup` segundos. */
+  collapseAgain: { at: Vec2; radius: number; windup: number };
+  /** Ficou alguém no sítio de onde Lucius saltou, durante `seconds`. */
+  stoodIn: { at: Vec2; seconds: number };
+  /** Dor de quem o verdete rói. Não é um golpe. */
+  enemySeeped: { enemy: Enemy; amount: number };
+  /** A arma bateu como um sino; ou o casaco respondeu a quem lhe tocou. */
+  tolled: { at: Vec2; radius: number };
+  answered: { at: Vec2; radius: number };
+  /** Um golpe que não chegou a acontecer; e já pode voltar a não acontecer outro. */
+  blowStopped: void;
+  guardReady: void;
+  /** Um golpe crítico que levou o resto. */
+  enemyCutShort: { enemy: Enemy };
+  /** A dívida de um passou para outro. */
+  debtMoved: { from: Vec2; to: Enemy };
   /** Lucius deu a mão ao que nunca largou. */
   handTaken: { at: Vec2; struck: number };
   /** `chosen`: foi ele que a largou. */
@@ -277,6 +294,8 @@ export class World {
   drops: Drop[];
   readonly chart: Chart;
   readonly happenings: Happenings;
+  /** O que as peças lendárias e os conjuntos fazem. */
+  readonly relics = new Relics(this);
   /** A ampulheta que está a correr. */
   boon: { kind: BoonKind; left: number } | null = null;
   phase: WorldPhase = 'playing';
@@ -472,6 +491,7 @@ export class World {
 
   step(dt: number, intent: PlayerIntent): void {
     if (this.phase === 'playing') this.stats.time += dt;
+    this.relics.step(dt);
     this.player.step(dt, this.peaceful ? { ...intent, attack: false, skill: null, grasp: false } : intent, this);
     stepFields(this, dt);
     const enemyDt = this.enemyTime(dt);
@@ -665,6 +685,7 @@ export class World {
     this.player.gainMana(manaRefund);
     if (this.player.has('afterglow')) this.player.heal(this.player.config.maxHealth * PERK.afterglow);
     if (this.player.has('flicker')) this.player.skillCooldowns.debt = 0;
+    this.relics.perfect();
     this.#fillHand(this.player.config.cold.onPerfect);
     this.events.emit('perfectDodge', { from: copy(vec(), this.player.pos) });
   }
@@ -675,7 +696,7 @@ export class World {
     const { projectile, finish } = player.bolt;
     const cut = swingOf(player.bolt, finisher);
     const facing = angleOf(dir);
-    let struck = 0;
+    const struck = new Set<Enemy>();
     for (const enemy of [...this.enemies]) {
       if (!enemy.solid) continue;
       const to = sub(enemy.pos, player.pos);
@@ -683,11 +704,12 @@ export class World {
       if (gap > cut.reach) continue;
       // Encostado, acerta sempre: o corpo tapa o arco todo.
       if (gap > 0.15 && Math.abs(angleDelta(facing, angleOf(to))) > (cut.angle * Math.PI) / 360) continue;
-      this.hurtEnemy(enemy, projectile.damage * cut.share, normalize(to, dir), cut.knockback);
+      this.hurtEnemy(enemy, projectile.damage * cut.share * this.relics.force, normalize(to, dir), cut.knockback);
       if (finisher && finish.stun > 0 && enemy.solid && !enemy.config.boss && enemy.state !== 'turning') this.stunEnemy(enemy, finish.stun);
-      struck++;
+      struck.add(enemy);
     }
-    this.events.emit('playerCut', { dir, struck, finisher });
+    this.events.emit('playerCut', { dir, struck: struck.size, finisher });
+    this.relics.reaped(struck, finisher);
   }
 
   /** `share`: que parte do dano leva, para os disparos do holograma. */
@@ -697,7 +719,7 @@ export class World {
     const count = player.bolt.count + (finisher ? finish.shards : 0);
     const spread = finisher && finish.shards > 0 ? finish.spread : player.bolt.spread;
     const gaps = spread >= 360 ? count : count - 1;
-    const force = (finisher ? finish.damage : 1) * share * (player.has('overflow') && player.mana >= player.config.maxMana - 0.5 ? PERK.overflow : 1);
+    const force = (finisher ? finish.damage : 1) * share * (share === 1 ? this.relics.force : 1) * (player.has('overflow') && player.mana >= player.config.maxMana - 0.5 ? PERK.overflow : 1);
     for (let i = 0; i < count; i++) {
       const turn = count > 1 ? (((i / gaps - 0.5) * spread) * Math.PI) / 180 : 0;
       this.#shard(origin, turn ? fromAngle(angleOf(dir) + turn) : dir, force);
@@ -722,10 +744,11 @@ export class World {
   hurtPlayer(amount: number, by: Enemy | null = null): boolean {
     const { player } = this;
     if (!player.alive) return false;
+    if (player.exposed && this.relics.stops()) return false;
     const { armor } = player.traits;
     const softened = (amount * this.trial.damage * 100) / (100 + armor) * (player.shelterLeft > 0 ? PERK.shelter : 1) * (this.boon?.kind === 'shell' ? BOON.shell : 1) * (player.has('holdTheLine') && this.fields.some((f) => f.kind === 'stasis') ? PERK.holdTheLine : 1);
     // A armadura nunca chega a zero, e as contas fazem-se em números inteiros, como se veem.
-    amount = Math.max(1, Math.round(softened));
+    amount = Math.max(1, Math.round(player.exposed ? this.relics.spare(softened) : softened));
     if (!player.hurt(amount, this)) {
       if (player.evading) this.events.emit('playerEvaded', undefined);
       return false;
@@ -734,6 +757,7 @@ export class World {
     this.#fillHand(player.config.cold.onHurt);
     if (by) drink(by, this);
     this.events.emit('playerHurt', { amount });
+    if (player.alive) this.relics.wounded();
     if (!player.alive) {
       this.phase = 'lost';
       this.events.emit('playerDied', undefined);
@@ -747,8 +771,8 @@ export class World {
     const { boss, maxHealth } = enemy.config;
     const { traits } = this.player;
     const crit = traits.crit + (this.boon?.kind === 'keen' ? BOON.keen : 0);
-    const critical = crit > 0 && this.random() < crit;
-    amount = Math.round(amount * (critical ? traits.critPower : 1) * (this.player.has('shatterpoint') && this.paceAt(enemy.pos) === 0 ? PERK.shatterpoint : 1) * shelterOf(enemy, this));
+    const critical = this.relics.sure() || (crit > 0 && this.random() < crit);
+    amount = Math.round(amount * this.relics.might * (critical ? traits.critPower : 1) * (this.player.has('shatterpoint') && this.paceAt(enemy.pos) === 0 ? PERK.shatterpoint : 1) * shelterOf(enemy, this));
     if (boss?.vigil && this.player.cold.held) {
       // A mão é a dele. Bater-lhe com ela é dar-lhe mais uma razão para não parar.
       enemy.health = Math.min(maxHealth, enemy.health + amount);
@@ -767,7 +791,19 @@ export class World {
       enemy.debt.hits++;
       this.events.emit('debtGrew', { enemy });
     }
+    this.relics.struck(enemy, amount, critical, dir);
     return critical;
+  }
+
+  /** O verdete tira vida sem ser um golpe: não empurra, não soma à dívida, e passa por baixo do vidro. */
+  seep(enemy: Enemy, amount: number): void {
+    this.#wound(enemy, amount, vec(), false, true);
+  }
+
+  /** Um golpe crítico em quem já estava no fim. */
+  cutShort(enemy: Enemy, dir: Vec2): void {
+    this.events.emit('enemyCutShort', { enemy });
+    this.#wound(enemy, Math.ceil(enemy.health), dir, true);
   }
 
   /** Empresta-lhe tempo. A quem já deve, dá mais prazo e não perdoa nada. */
@@ -799,6 +835,7 @@ export class World {
     this.events.emit('debtDue', { enemy, amount, hits: debt.hits, taken });
     this.#wound(enemy, amount, normalize(sub(at, this.player.pos)), false);
     const { spill, spillRadius } = this.player.abilities.debt;
+    if (taken) this.relics.collected(enemy, amount);
     if (spill === 0) return;
     for (const other of this.enemies) {
       const gap = distance(other.pos, at);
@@ -806,13 +843,14 @@ export class World {
     }
   }
 
-  #wound(enemy: Enemy, amount: number, dir: Vec2, critical: boolean): void {
+  #wound(enemy: Enemy, amount: number, dir: Vec2, critical: boolean, seeping = false): void {
     const { boss, maxHealth } = enemy.config;
     enemy.health -= amount;
     const turns = boss !== undefined && enemy.phase === 1 && enemy.health <= maxHealth * boss.turnsAt;
     // Por muito forte que seja o golpe, a segunda fase nunca se salta.
     if (turns) enemy.health = Math.max(enemy.health, maxHealth * boss.turnsAt);
-    this.events.emit('enemyHurt', { enemy, amount, dir, critical });
+    if (seeping) this.events.emit('enemySeeped', { enemy, amount });
+    else this.events.emit('enemyHurt', { enemy, amount, dir, critical });
     if (turns) this.#turn(enemy);
     else if (boss && this.#comesBack(enemy)) return;
     if (enemy.health <= 0) this.#fall(enemy);
@@ -826,6 +864,7 @@ export class World {
     if (!endless && (next === undefined || enemy.health > maxHealth * next)) return false;
     const past = enemy.past[0] ?? { pos: enemy.pos, health: enemy.health };
     const from = copy(vec(), enemy.pos);
+    enemy.rust = null;
     if (endless) {
       enemy.health = maxHealth;
       enemy.debt = null;
@@ -860,6 +899,7 @@ export class World {
     const { group, config } = enemy;
     this.#kill(enemy);
     lastWord(enemy, this);
+    if (!enemy.spent) this.relics.fell(enemy);
     // Quem o guardião trouxe de volta só existe enquanto ele existir.
     if (config.boss && !enemy.optional) {
       this.waiting = [];
@@ -994,6 +1034,7 @@ export class World {
       // Parado no tempo: os empurrões acumulam-se e só se sentem quando ele volta a andar.
       if (enemy.pace === 0) continue;
       this.#stepDebt(enemy, dt);
+      this.relics.gnaw(enemy, dt);
       stepGifts(enemy, this, dt * enemy.pace);
       thinkEnemy(enemy, this, dt * enemy.pace);
       if (length(enemy.push) > 0) {
@@ -1028,6 +1069,7 @@ export class World {
       const pace = p.hostile ? this.paceAt(p.pos) : 1;
       // Suspensa em Stasis, uma flecha não anda nem magoa.
       if (pace === 0) continue;
+      if (!p.hostile) this.relics.bend(p, dt);
       p.advance(p.hostile ? enemyDt : dt);
       const target = p.hostile ? undefined : this.#firstEnemyTouching(p);
       if (this.#strikesPlayer(p)) {

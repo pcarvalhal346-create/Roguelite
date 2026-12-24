@@ -1,3 +1,4 @@
+import type { Rust } from '../combat/relics.ts';
 import type { Gift } from '../combat/gifts.ts';
 import type { Hazard } from '../combat/hazards.ts';
 import type { AttackConfig, EnemyConfig, SpawnConfig } from '../config/index.ts';
@@ -87,6 +88,8 @@ export class Enemy {
   pace = 1;
   /** O tempo que Lucius lhe emprestou, e o que já deve. */
   debt: Debt | null = null;
+  /** O verdete que o vai roendo; ver `src/combat/relics.ts`. */
+  rust: Rust | null = null;
   /** Fase do combate, para os guardiões. */
   phase = 1;
   /** Desapareceu por vontade própria. */

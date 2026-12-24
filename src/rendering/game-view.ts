@@ -17,6 +17,7 @@ import { CharacterView, enemyPose, playerPose } from './character-view.ts';
 import { EchoTrail } from './echo.ts';
 import { Vanguard } from './vanguard.ts';
 import { Effects } from './effects.ts';
+import { capturePose } from '../assets/character-model.ts';
 import { PALETTE } from '../assets/palette.ts';
 import type { Guise } from '../assets/unbound.ts';
 import { CHEST, LuciusFx } from './lucius-fx.ts';
@@ -475,6 +476,7 @@ export class GameView {
       if (!character.visible) continue;
       const pose = scene?.foePose(enemyPose(enemy)) ?? enemyPose(enemy);
       character.rig.update(pose, worldDt * enemy.pace, dt);
+      if (enemy.rust && enemy.solid) this.#magic.rusting(enemy.rust, this.positionOf(enemy), enemy.config.height, enemy.pace === 0 ? 0 : worldDt);
       if (enemy.debt && enemy.solid) this.#magic.owing(enemy, this.positionOf(enemy), enemy.config.height, enemy.pace === 0 ? 0 : worldDt);
       if (character.stepped() && pose.action === 'move' && pose.speed > 0.15) this.onStep(enemy.config.model, enemy.pos, pose.speed);
     }
@@ -686,6 +688,18 @@ export class GameView {
       magic.collapseBurst(at, player.abilities.collapse.radius);
       this.camera.shake(shake.collapse);
     });
+    events.on('collapseAgain', ({ at, radius, windup }) => magic.collapseAgain(at, radius, windup));
+    events.on('enemySeeped', ({ enemy }) => magic.bite(this.positionOf(enemy), enemy.config.height));
+    events.on('stoodIn', ({ at, seconds }) => magic.standIn(at, seconds, capturePose(this.#player.rig.body)));
+    events.on('tolled', ({ at, radius }) => magic.ring(at, radius));
+    events.on('answered', ({ at, radius }) => magic.answer(at, radius));
+    events.on('blowStopped', () => {
+      magic.stop();
+      this.camera.shake(shake.stun);
+    });
+    events.on('guardReady', () => magic.guard());
+    events.on('enemyCutShort', ({ enemy }) => magic.cutShort(enemy.pos, enemy.config.height));
+    events.on('debtMoved', ({ from, to }) => magic.handOver(from, () => to.pos));
     events.on('projectileEnded', ({ pos, dir, reason, hostile }) => {
       if (!hostile) {
         if (reason === 'range') magic.boltFade(pos, dir);

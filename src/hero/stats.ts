@@ -1,5 +1,6 @@
 import type { AbilitiesConfig, FinishConfig, PlayerConfig, Traits } from '../config/types.ts';
 import items from '../data/items.json' with { type: 'json' };
+import relics from '../data/relics.json' with { type: 'json' };
 
 /** Tudo o que o equipamento, a grelha e o nível podem mudar. */
 export const STATS = {
@@ -38,7 +39,10 @@ export type Stat = keyof typeof STATS;
 export type Mods = Partial<Record<Stat, number>>;
 export type Form = keyof typeof items.forms;
 
-/** Regras novas, e não números: vêm da grelha e das peças lendárias. */
+const pct = (share: number) => `${Math.round(share * 100)}%`;
+const { sip, verdigris, toll, lateHour, nerve, answer, deepGlass, standIn, certainty, patina, hourglass, compound, aftershock, guillotine, marginalia, tenthSecond } = relics;
+
+/** Regras novas, e não números: vêm da grelha, das peças lendárias e dos conjuntos. */
 export const PERKS = {
   splinter: 'Critical hits throw two more shards.',
   overflow: 'At full mana, your shards hit 30% harder.',
@@ -54,6 +58,26 @@ export const PERKS = {
   doubleSkip: 'Time Skip can be used twice in a row.',
   everyonePays: 'When Borrowed Time runs out, enemies nearby take half of it.',
   undertow: 'Time Collapse leaves Stasis behind.',
+  // Daqui para baixo só vêm no equipamento; ver `src/combat/relics.ts`.
+  sip: `Your blade heals you for ${(sip.heal * 100).toFixed(1)}% of your health for each enemy it cuts, up to ${sip.most} at once.`,
+  verdigris: `Your hits leave verdigris: ${pct(verdigris.share)} of the damage again over ${verdigris.seconds} seconds. It adds up, it eats under glass, and nothing heals while it works.`,
+  toll: `Your finishing blow rings: everyone within ${toll.radius} meters takes ${pct(toll.share)} of a shard.`,
+  compass: 'Your shards bend toward whoever is in front of them.',
+  lateHour: `Below ${pct(lateHour.below)} health, all your cooldowns run ${pct(lateHour.haste - 1)} faster.`,
+  nerve: `After a Perfect Skip you hit ${pct(nerve.force - 1)} harder for ${nerve.seconds} seconds.`,
+  answer: `When something hits you, everyone close takes a full shard back. Every ${answer.armor} points of Armor add another.`,
+  deepGlass: `${pct(deepGlass.share)} of the damage you take is paid in mana instead, while there is any.`,
+  standIn: `Time Skip leaves an echo where you stood. For ${standIn.seconds} seconds it throws your shards at ${pct(standIn.share)} strength.`,
+  certainty: `Your first hit within ${certainty.seconds} seconds of a Time Skip is always critical.`,
+  patina: `Whatever falls leaves verdigris on everyone nearby: ${pct(patina.share)} of its own health.`,
+  hourglass: `Each elite you defeat leaves you an hourglass blessing for ${hourglass.seconds} seconds.`,
+  compound: `When Borrowed Time takes someone, it moves on to the nearest enemy with ${pct(compound.share)} of the debt already owed.`,
+  aftershock: `Time Collapse happens twice. The second time it hits for ${pct(aftershock.share)}.`,
+  guillotine: `Critical hits finish anyone below ${pct(guillotine.below)} health. Guardians only flinch.`,
+  entourage: 'Stasis gathers around you, and walks with you.',
+  marginalia: `After you use a skill, your next ${marginalia.attacks} attacks hit ${pct(marginalia.force - 1)} harder.`,
+  tenthSecond: `Every ${tenthSecond.every} seconds, one blow does nothing at all.`,
+  followThrough: 'Every critical hit takes half a second off Time Skip.',
 } as const;
 
 export type Perk = keyof typeof PERKS;

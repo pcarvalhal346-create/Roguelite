@@ -1,0 +1,20 @@
+{
+  "sip": {"heal": 0.012, "most": 4},
+  "verdigris": {"share": 0.45, "seconds": 4, "every": 0.8},
+  "toll": {"radius": 5, "share": 0.5},
+  "compass": {"sight": 7.5, "cone": 75, "turn": 3.4},
+  "lateHour": {"below": 0.4, "haste": 1.6},
+  "nerve": {"force": 1.3, "seconds": 6},
+  "answer": {"radius": 3.4, "armor": 60},
+  "deepGlass": {"share": 0.5},
+  "standIn": {"seconds": 4, "every": 0.65, "share": 0.5, "sight": 10, "most": 2},
+  "certainty": {"seconds": 1.6},
+  "patina": {"share": 0.12, "radius": 4.5},
+  "hourglass": {"seconds": 20},
+  "compound": {"share": 0.5, "radius": 7},
+  "aftershock": {"share": 0.6, "windup": 0.7},
+  "guillotine": {"below": 0.15},
+  "marginalia": {"force": 1.6, "attacks": 3},
+  "tenthSecond": {"every": 10, "grace": 0.5},
+  "followThrough": {"seconds": 0.5}
+}
