@@ -80,10 +80,11 @@ const PATIENCE = 14;
 const CURIOSITY = 27;
 
 /** O que ainda há para apanhar à volta, do mais perto para o mais longe. */
-function treasures({ chests, nodes, birds, memories, paths, player }: World, tired: WeakSet<object>): { what: object; at: Vec2 }[] {
+function treasures({ chests, nodes, birds, memories, keepsakes, paths, player }: World, tired: WeakSet<object>): { what: object; at: Vec2 }[] {
   return [
     ...chests.map((chest) => ({ what: chest as object, at: chest.at })),
     ...nodes.filter(({ progress }) => progress < 1).map((node) => ({ what: node.config as object, at: node.config.at })),
+    ...keepsakes.map((thing) => ({ what: thing as object, at: thing.at })),
     ...birds.map((bird) => ({ what: bird as object, at: bird.at })),
     ...memories.slice(0, 1).map((memory) => ({ what: memory as object, at: memory.at })),
   ].filter(({ what, at }) => !tired.has(what) && distance(at, player.pos) < CURIOSITY && paths.reaches(at)).sort((a, b) => distance(a.at, player.pos) - distance(b.at, player.pos));
@@ -147,10 +148,12 @@ export function createBot(skill: Skill, random: () => number): Bot {
       else intent.moveTo = to;
     };
 
-    const awake = world.enemies.filter((e) => e.alive && (e.engaged || distance(e.pos, me) < 11));
+    // Numa corrida contra o tempo não se para a lutar.
+    const racing = world.rushLeft !== null;
+    const awake = racing ? [] : world.enemies.filter((e) => e.alive && (e.engaged || distance(e.pos, me) < 11));
     const nearest = awake.sort((a, b) => distance(a.pos, me) - distance(b.pos, me))[0];
 
-    if (!nearest && skill.explores) {
+    if (!nearest && skill.explores && !racing) {
       const near = treasures(world, tired);
       const chosen = near.find(({ what }) => what === wish?.what) ?? near[0];
       if (chosen) {
@@ -189,6 +192,12 @@ export function createBot(skill: Skill, random: () => number): Bot {
       const gap = player.skills.has('shift') && distance(me, goal) <= shift.range && !world.terrain.isPathFree(me, goal, player.config.radius);
       if (gap && player.skillCooldowns.shift <= 0 && player.mana >= shift.manaCost) intent.skill = { id: 'shift', at: goal };
       walk(goal);
+      // A correr, foge-se para a frente.
+      const [threat] = racing ? threats(world) : [];
+      if (threat && skill.dodgeAt && player.mana >= player.config.dodge.manaCost && player.dodgeCooldown <= 0 && threat.left <= notice(threat.blow).dodgeAt) {
+        intent.dodge = true;
+        intent.dodgeDir = normalize(sub(goal, me));
+      }
       return intent;
     }
 

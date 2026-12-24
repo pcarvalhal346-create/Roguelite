@@ -38,6 +38,12 @@ export interface Recipe {
   /** Quantas vagas tem a última sala, quando é ela que se tem de aguentar. */
   siege?: number;
   birds?: string[];
+  /** Coisas que alguém pediu, pela ordem em que se encontram: [nome, o que se vê]. */
+  keepsakes?: readonly (readonly [name: string, text: string])[];
+  /** Uma corrida: quanto tempo há a mais do que é preciso a andar sem parar. */
+  rush?: number;
+  /** Um passeio, e com quem. Não há ninguém contra quem lutar. */
+  company?: string;
 }
 
 /** O que cada ambiente põe nas salas e à volta delas. */

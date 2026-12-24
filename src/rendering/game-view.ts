@@ -4,10 +4,10 @@ import {
 import { glowOf } from '../assets/arms.ts';
 import { createCharacter } from '../assets/index.ts';
 import { keyOf, type Wardrobe } from '../assets/lucius-body.ts';
-import { add, angleOf, damp, distance, scale, sub, type Vec2 } from '../core/math.ts';
+import { add, angleOf, damp, distance, fromAngle, normalize, scale, sub, type Vec2 } from '../core/math.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
-import type { AmbushConfig, BirdConfig, ChestConfig, MemoryConfig, ResidentConfig, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, BirdConfig, ChestConfig, KeepsakeConfig, MemoryConfig, ResidentConfig, ZoneConfig } from '../config/index.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { Script } from '../story/script.ts';
 import { RETURN, swingOf, type World } from '../world/world.ts';
@@ -26,7 +26,7 @@ import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { FoeFx } from './foe-fx.ts';
 import { Coffer, Deposit } from './finds.ts';
 import { Shrine } from './shrine.ts';
-import { Belfry, PaperBird } from './tokens.ts';
+import { Belfry, Keepsake, PaperBird } from './tokens.ts';
 import { ZoneView } from './zone-view.ts';
 
 /** Luz baixa, da frente-esquerda do ecrã: ilumina o lado das personagens que a câmara vê. */
@@ -63,6 +63,7 @@ export class GameView {
   readonly #coffers = new Map<ChestConfig, Coffer>();
   readonly #bells = new Map<AmbushConfig, Belfry>();
   readonly #birds = new Map<BirdConfig, PaperBird>();
+  readonly #keepsakes = new Map<KeepsakeConfig, Keepsake>();
   readonly #telegraphs: TelegraphLayer;
   readonly #projectiles: ProjectileLayer;
   readonly #sun = new DirectionalLight();
@@ -78,6 +79,8 @@ export class GameView {
   readonly #enemies = new Map<Enemy, CharacterView>();
   /** Quem voltou a Evenfall. */
   readonly #folk = new Map<ResidentConfig, CharacterView>();
+  /** Quem veio a pé com Lucius, um passo atrás dele. */
+  #company: { view: CharacterView; at: Vec2; facing: number } | null = null;
   #player!: CharacterView;
   #echo!: EchoTrail;
   #world!: World;
@@ -155,6 +158,12 @@ export class GameView {
     for (const { rig } of this.#folk.values()) rig.dispose();
     this.#folk.clear();
     for (const resident of world.zone.haven?.residents ?? []) this.#folk.set(resident, this.#spawn(resident.model, (resident.facing * Math.PI) / 180));
+    this.#company?.view.rig.dispose();
+    this.#company = null;
+    if (world.zone.company) {
+      const behind = add(world.player.pos, scale(fromAngle(world.player.facing + 2.6), 1.6));
+      this.#company = { view: this.#spawn(world.zone.company, world.player.facing), at: behind, facing: world.player.facing };
+    }
     this.#memory?.dispose();
     this.#memory = world.last && new Memory(this.#scene, world, () => this.onSound('tock'));
     this.#embody();
@@ -168,6 +177,8 @@ export class GameView {
     for (const thing of this.#tokens) thing.dispose();
     this.#bells.clear();
     this.#birds.clear();
+    this.#keepsakes.clear();
+    for (const thing of world.keepsakes) this.#keepsakes.set(thing, new Keepsake(thing));
     for (const ambush of world.ambushes) if (ambush.bell) this.#bells.set(ambush, new Belfry(ambush));
     for (const bird of world.birds) this.#birds.set(bird, new PaperBird(bird));
     this.#deposits = world.nodes.map(({ config }, i) => new Deposit(config, i));
@@ -182,8 +193,8 @@ export class GameView {
   }
 
   /** Tudo o que está pousado na zona à espera de Lucius. */
-  get #tokens(): (Deposit | Coffer | Belfry | PaperBird)[] {
-    return [...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values()];
+  get #tokens(): (Deposit | Coffer | Belfry | PaperBird | Keepsake)[] {
+    return [...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values(), ...this.#keepsakes.values()];
   }
 
   #embody(): void {
@@ -310,11 +321,12 @@ export class GameView {
     }
     for (const [resident, character] of this.#folk) {
       // Quem tem Lucius ao pé vira-se para ele.
-      const facing = this.#world.near === resident ? angleOf(sub(this.#player.position, resident.at)) : (resident.facing * Math.PI) / 180;
+      const facing = this.#world.near === resident || (scene && distance(resident.at, this.#player.position) < 3) ? angleOf(sub(this.#player.position, resident.at)) : (resident.facing * Math.PI) / 180;
       character.place(resident.at, resident.at, 1, facing, 5, dt);
       character.visible = distance(resident.at, scene ? scene.focus : this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
       if (character.visible) character.rig.update({ action: 'move', progress: 0, speed: 0, forward: 1 }, dt);
     }
+    this.#follow(dt, scene !== null);
     this.#projectiles.update(this.#world.projectiles, alpha, this.#time);
     this.#telegraphs.update(this.#world.enemies, this.#world.hazards, (e) => this.positionOf(e));
     const { goal } = this.#world;
@@ -324,6 +336,7 @@ export class GameView {
     const { ambushes, ringing, birds } = this.#world;
     for (const [ambush, bell] of this.#bells) bell.update(this.#time, dt, ambushes.includes(ambush) ? 'silent' : ringing.includes(ambush) ? 'woken' : 'rung');
     for (const [bird, paper] of this.#birds) paper.update(this.#time, dt, !birds.includes(bird));
+    for (const [thing, parcel] of this.#keepsakes) parcel.update(this.#time, dt, !this.#world.guarded((group) => group === thing.after), !this.#world.keepsakes.includes(thing));
     this.#effects.update(dt);
 
     this.camera.update(this.#player.position, aim, dt);
@@ -334,6 +347,39 @@ export class GameView {
     this.#setMood(frameDt, stopped);
     this.#bend();
     this.#post.render(this.#scene, this.camera.active);
+  }
+
+  /** Quem vem com ele não corre: fica um passo atrás, para o lado de cá da câmara. */
+  #follow(dt: number, held: boolean): void {
+    const mate = this.#company;
+    if (!mate || dt === 0) return;
+    const { player } = this.#world;
+    const from = mate.at;
+    if (!held) {
+      const spot = add(this.#player.position, scale(fromAngle(player.facing + 2.3), 1.35));
+      const gap = distance(spot, from);
+      const pace = Math.min(player.config.moveSpeed * 1.08, Math.max(0, gap - 0.25) * 3.2);
+      if (gap > 0.3) mate.at = add(from, scale(normalize(sub(spot, from)), Math.min(gap, pace * dt)));
+      mate.facing = distance(mate.at, from) > 0.01 ? angleOf(sub(mate.at, from)) : angleOf(sub(this.#player.position, from));
+    }
+    const speed = distance(mate.at, from) / dt / player.config.moveSpeed;
+    mate.view.place(mate.at, mate.at, 1, mate.facing, 9, dt);
+    mate.view.rig.update({ action: 'move', progress: 0, speed: Math.min(1, speed), forward: 1 }, dt);
+    if (mate.view.stepped() && speed > 0.15) this.onStep(this.#world.zone.company!, mate.at, speed * 0.7);
+  }
+
+  /** Põe quem veio com Lucius à frente dele, para falarem. */
+  seat(at: Vec2, facing: number): void {
+    if (this.#company) Object.assign(this.#company, { at: { ...at }, facing });
+  }
+
+  /** A que altura tem os olhos esta pessoa: é para aí que se aponta a câmara. */
+  eyesOf(model: string): number {
+    const view = [...this.#folk].find(([resident]) => resident.model === model)?.[1] ?? this.#company?.view;
+    const { root, body } = view?.rig ?? this.#player.rig;
+    root.updateWorldMatrix(true, true);
+    const head = body.skeleton.bones.find(({ name }) => name === 'head');
+    return (head?.getWorldPosition(new Vector3()).y ?? 1.5) + 0.12;
   }
 
   #setMood(dt: number, stopped: boolean): void {

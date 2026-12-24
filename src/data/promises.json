@@ -24,7 +24,7 @@
         "kept": ["Tamsin: Well?", "Lucius: He carried soup. The winter of the fever. Forty houses.", "Tamsin: Forty-one. He went to forty-one.", "Tamsin: So it was already over. Before the sky, before any of it. He was already gone.", "Lucius: I’m sorry. I made you lose him twice.", "Tamsin: No. You don’t get it. For one whole week, I got to have him back."]
       },
       {
-        "from": 3, "name": "The Last Rivet",
+        "from": 3, "name": "The Last Rivet", "echo": "wren",
         "ask": ["Tamsin: He was working on something, that winter. At night, so I wouldn’t see.", "Tamsin: He said it was for a customer. He was a terrible liar. His ears went red.", "Lucius: Where would he hide it?", "Tamsin: Down at the docks. We had a locker for the salt iron.", "Tamsin: Whatever it is, I want to finish it."],
         "place": {"name": "Locker Nine", "objective": "Find what Bram never got to finish.", "look": "harbor", "twist": "siege"},
         "finds": [["A locker key", "Tied to a string, tied to a note: “TAMSIN DO NOT.”"], ["A drawing", "A shoe with a blade under it. In the corner: “Smaller! She’s only five!”"], ["A tiny buckle", "It’s the size of a fingernail. He would have needed tweezers."], ["A bundle in oilcloth", "One pair of ice skates. Child’s size. One rivet missing."]],
@@ -57,7 +57,7 @@
         "kept": ["Mr. Almond: Did you find it? Whose was it?", "Lucius: …It was wet. I couldn’t read it.", "Mr. Almond: Oh. That’s a shame.", "Mr. Almond: I hope she got her cake somewhere.", "Lucius: Hey. What kind was it?", "Mr. Almond: Chocolate, I think. Funny. I remember somebody arguing with me about lemon."]
       },
       {
-        "from": 5, "name": "Chocolate, Not Lemon",
+        "from": 5, "name": "Chocolate, Not Lemon", "echo": "wren",
         "ask": ["Mr. Almond: You read that slip. That day. You read it just fine.", "Lucius: Yeah.", "Mr. Almond: You had her name in your hand, and you told me it was wet.", "Lucius: I didn’t have her name. I just knew I was supposed to.", "Mr. Almond: Well. I took an order, and I’m a man of my word. I need sugar, I need cocoa, and I need the good vanilla. It’s all up at the ice house."],
         "place": {"name": "The Ice House Pantry", "objective": "Get what a birthday cake needs.", "look": "winter", "twist": "bells"},
         "finds": [["Sugar", "Frozen in one big block. She would have licked it."], ["Cocoa", "The tin says “Not for Tick.” Somebody drew a sad face under it."], ["Vanilla", "Mr. Almond hid it behind the turnips. Nobody ever looks behind the turnips."], ["A birthday hat", "Paper, pointed, and very, very small."]],
@@ -90,9 +90,9 @@
         "kept": ["Finch: “My boat got turned around in the fog, and I saw you.”", "Finch: Eleven years, I thought she was waiting for him.", "Lucius: Maybe she was. At first.", "Finch: No ships. She wrote “no ships,” and there was one. There was probably a hundred.", "Finch: It’s lit. You can see it from here now. Look at that.", "Lucius: You’re crying on your matches.", "Finch: I’ve got forty."]
       },
       {
-        "from": 6, "name": "Four Was for Later",
+        "from": 6, "name": "Four Was for Later", "echo": "wren",
         "ask": ["Finch: She used to count the lamps with me. Your girl. One, two, three, five.", "Lucius: She skipped four.", "Finch: Every time. I said, “You missed one, kid.” She said, “No I didn’t. Four’s for later.”", "Finch: So I never lit it. It’s been out since the fair. It’s still out there, up by the big top.", "Finch: It’s later, isn’t it?"],
-        "place": {"name": "The Fourth Lamp", "objective": "Find the lamp she always skipped.", "look": "carnival", "twist": "hunt", "champion": "The Snuffer"},
+        "place": {"name": "The Fourth Lamp", "objective": "Find the lamp she always skipped.", "look": "carnival", "twist": "hunt", "champion": ["usher", "The Snuffer"]},
         "finds": [["The first lamp", "Scratched into the post, knee-high: “1.”"], ["The second lamp", "“2.” There’s a gum wrapper stuck to it."], ["The third lamp", "“3.” The last leg of the 3 is backward."], ["The fourth lamp", "No number. There’s a paper bird folded up inside the glass, where the flame would go. “DON’T LIGHT THIS ONE FINCH. I LIVE HERE.”"]],
         "kept": ["Finch: She lives there. She says she lives there.", "Lucius: I can see why you’d never have guessed.", "Finch: If I’d lit it, I’d have burned it up. I’d never have known.", "Lucius: So what do we do?", "Finch: One, two, three, five. Same as always.", "Finch: You hang on to the wick, though. In case it’s ever later."]
       }
@@ -123,7 +123,7 @@
         "kept": ["Pell: I was going to ask her at the fair.", "Lucius: Did you?", "Pell: I was standing right there. I had it in my hand. I thought, I’ll wait until after the fireworks.", "Lucius: …Yeah.", "Pell: Everybody always thinks there’s an after.", "Lucius: She isn’t back yet, Pell. But she’s going to be."]
       },
       {
-        "from": 7, "name": "Good Morning",
+        "from": 7, "name": "Good Morning", "echo": "oriole",
         "ask": ["Pell: She’s back. She’s right over there. She said good morning.", "Lucius: What did you say?", "Pell: I said, “You dropped your chalk.” She wasn’t holding any chalk.", "Pell: I need the ring box. I lost it at the fair, that night. I can’t just hand her a ring out of a dustpan.", "Lucius: I think she’d take it out of a dustpan."],
         "place": {"name": "After the Fireworks", "objective": "Find Pell’s ring box where he dropped it.", "look": "carnival", "twist": "siege"},
         "finds": [["A dropped program", "“8:00, Fireworks.” He circled it. Then he crossed it out. Then he circled it again."], ["A bench", "He carved “P + O” on it. Then he sanded it off. You can still feel it."], ["The ring box", "Empty. Somebody small wrote inside the lid: “ASK HER ALREADY. — W.”"]],
@@ -189,7 +189,7 @@
         "kept": ["Tick: Did you hold it?", "Lucius: I held it.", "Tick: Did you eat a cracker?", "Lucius: I ate a cracker.", "Tick: What’s rule three?", "Lucius: “If you’re sad, you can come here, even if it isn’t your turn.”", "Tick: Can it be my turn?"]
       },
       {
-        "from": 7, "name": "You’re It",
+        "from": 7, "name": "You’re It", "echo": "wren",
         "ask": ["Tick: Mr. Lucius? If I tell you something, will you get mad?", "Lucius: No.", "Tick: You have to promise.", "Lucius: I promise.", "Tick: I was there. Across the street. I had the good marble, and I waved it at her. So she’d come over.", "Tick: That’s why she ran. She ran ’cause I waved.", "Lucius: …Tick. Come here."],
         "place": {"name": "Across the Street", "objective": "Go where Tick was standing. Get there in time.", "look": "evening", "twist": "race"},
         "finds": [],
@@ -217,12 +217,12 @@
       {
         "from": 7, "name": "Show and Tell",
         "ask": ["Miss Oriole: I have a confession. I confiscated something from your daughter, and I never gave it back.", "Lucius: What was it?", "Miss Oriole: A pocket watch. In pieces. She told the class she was going to fix it before you noticed.", "Lucius: I looked for that watch for a month.", "Miss Oriole: It was in my desk. My desk is, I’m sorry to say, in the foundry. Everything ends up somewhere."],
-        "place": {"name": "The Teacher’s Desk", "objective": "Get the watch back, and all its pieces.", "look": "foundry", "twist": "hunt", "champion": "The Hall Monitor"},
+        "place": {"name": "The Teacher’s Desk", "objective": "Get the watch back, and all its pieces.", "look": "foundry", "twist": "hunt", "champion": ["ironclad", "The Hall Monitor"]},
         "finds": [["A drawer", "Nine slingshots, one frog (paper), one frog (not paper, long gone), and a watch case."], ["A mainspring", "Bent, and then bent back. She used her teeth."], ["The gears", "In a matchbox, in order, each one labeled: “wheel,” “other wheel,” “pointy.”"], ["The watch hands", "She polished them. You can see yourself."]],
         "kept": ["Lucius: It runs. She got it all back together. It actually runs.", "Miss Oriole: Of course it does. She’s your daughter.", "Lucius: It’s three seconds slow.", "Miss Oriole: Can you fix it?", "Lucius: Sure. Takes about a minute.", "Lucius: …I’m not going to, though."]
       },
       {
-        "from": 8, "name": "Field Trip",
+        "from": 8, "name": "Field Trip", "echo": "wren",
         "ask": ["Miss Oriole: I promised the children a field trip. The sea. We were supposed to go the Monday after the fair.", "Miss Oriole: They’ve got their permission slips. All twenty-two.", "Lucius: Twenty-two?", "Miss Oriole: You signed hers. I have it right here. I’d like to honor it.", "Miss Oriole: But I need the road clear. I’m not walking a class through that."],
         "place": {"name": "The Road to the Sea", "objective": "Clear the way for a field trip.", "look": "harbor", "twist": "siege"},
         "finds": [["A lost mitten", "Not hers. Just some kid’s. It’s nice to find one that somebody’s going to come back for."], ["A good flat stone", "Perfect for skipping. You put it in your pocket. Somebody ought to have it."], ["The end of the pier", "You can hear them already, way back up the road. Twenty-one kids and one very tired teacher, singing."]],
@@ -236,7 +236,7 @@
       {
         "from": 8, "name": "The Door at the End of the Hall",
         "ask": ["Maren: I can’t get into her room.", "Lucius: It’s locked?", "Maren: It isn’t locked. I just can’t.", "Maren: I had a key. I threw it, that night. Off the churchyard wall, as far as I could.", "Lucius: You just said it isn’t locked.", "Maren: I know what I said. Go get my key, Lucius."],
-        "place": {"name": "Off the Churchyard Wall", "objective": "Find the key to a door that isn’t locked.", "look": "woods", "twist": "hunt", "champion": "The Night She Threw It"},
+        "place": {"name": "Off the Churchyard Wall", "objective": "Find the key to a door that isn’t locked.", "look": "woods", "twist": "hunt", "champion": ["errant", "The Night She Threw It"]},
         "finds": [["A hair comb", "Hers. She was still dressed for the fair."], ["A torn sleeve", "She climbed over the wall to go look for it herself. More than once."], ["The key", "It has a paper tag. “WREN’S ROOM. KNOCK.” She put that on herself."]],
         "kept": ["Maren: You found it.", "Lucius: It says “knock.”", "Maren: Then knock.", "Lucius: …Nobody’s going to answer.", "Maren: I know. Knock anyway.", "Maren: …Okay. Okay. I’m going to open it now. Stay right there. Don’t you go anywhere."]
       },
@@ -255,7 +255,7 @@
         "kept": ["Maren: A little higher. No, your left. Your other left.", "Lucius: There. Now we wait for the wind.", "Maren: We could just ring it.", "Lucius: We could.", "Maren: …Listen to that. That’s her laugh. That’s exactly her laugh. How did he do that?", "Lucius: She told him how. She made him do it eleven times."]
       },
       {
-        "from": 8, "name": "The Long Way",
+        "from": 8, "name": "The Long Way", "echo": "wren", "flock": 3,
         "ask": ["Maren: She folded so many birds. They’re in the drawers. They’re in my shoes.", "Lucius: I don’t want to throw them out.", "Maren: Neither do I. But I don’t think she made them so we’d keep them.", "Maren: “If you drop a bird off the pier, it goes somewhere.” She told me that.", "Maren: Walk down there with me. No shortcuts. None of your blinking around. The long way."],
         "place": {"name": "The Long Way", "objective": "Walk down to the water. Take your time.", "look": "evening", "twist": "quiet"},
         "finds": [["The front step", "Chalk marks, all the way up to seven. Pell never swept it."], ["The bakery window", "One small roll, on its own little plate. A sparrow’s eating it."], ["The fourth lamp", "It’s dark. It’s supposed to be."], ["The fountain", "A sapling, about as high as your knee. Somebody hung a sign on it: “THIS IS A TREE. GIVE IT TIME.”"], ["The end of the street", "You can smell the sea from here. She always ran this part."]],

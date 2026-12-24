@@ -203,7 +203,7 @@ export class Screens {
           el('p', 'chapter', info.chapter),
           el('h2', '', info.zone),
           rule(),
-          el('p', 'figures', ...(info.haven ? [] : [el('span', '', `${info.fallen} of ${info.total} enemies defeated`)]), el('span', '', clock(info.time))),
+          el('p', 'figures', ...(info.haven || !info.total ? [] : [el('span', '', `${info.fallen} of ${info.total} enemies defeated`)]), el('span', '', clock(info.time))),
           el('p', 'tip', this.#nextTip()),
         ),
       ],
@@ -212,8 +212,8 @@ export class Screens {
   }
 
   /** `lost`: quantas peças ficaram lá em baixo, se foi numa masmorra. */
-  defeat(actions: { restart(): void; leave(): void }, lost: number | null = null): void {
-    const line = lost === null ? 'No one will remember this attempt but you.' : lost ? `You left ${lost} ${lost === 1 ? 'piece' : 'pieces'} and half your haul down there.` : 'You left half your haul down there.';
+  defeat(actions: { restart(): void; leave(): void }, lost: number | null = null, late = false): void {
+    const line = late ? 'So close. Run it again.' : lost === null ? 'No one will remember this attempt but you.' : lost ? `You left ${lost} ${lost === 1 ? 'piece' : 'pieces'} and half your haul down there.` : 'You left half your haul down there.';
     this.#end('defeat', 'Time Pulls Back', line, [el('p', 'tip', this.#nextTip())], [
       option('Try Again', actions.restart),
       option(lost === null ? 'Quit to Title' : 'Climb Out', actions.leave),

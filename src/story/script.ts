@@ -30,6 +30,8 @@ export interface Script {
   /** Mais gente em cena. */
   cast?: ExtraConfig[];
   props?: PropConfig[];
+  /** Um bando de pássaros de papel que levanta voo daqui, neste instante, para onde diz `facing`. */
+  flock?: { at: number; x: number; y: number; z: number; facing: number };
   /** Com que gesto se prepara o guardião na faixa `raise`. */
   gesture?: string;
   /** Só para quem encontrou todos os pássaros de papel. */
@@ -104,7 +106,7 @@ export interface Line {
   who?: string;
 }
 
-export type TrackName = 'city' | 'dark' | 'white' | 'grey' | 'clock' | 'tear' | 'erase' | 'fall' | 'open' | 'stranger' | 'mood' | 'visitor' | 'raise';
+export type TrackName = 'city' | 'dark' | 'white' | 'grey' | 'clock' | 'tear' | 'erase' | 'fall' | 'open' | 'stranger' | 'mood' | 'visitor' | 'raise' | 'drift';
 export type CueName = 'sound' | 'hush' | 'shake' | 'shield' | 'depart' | 'arrive' | 'flash' | 'leap' | 'still' | 'toll' | 'score';
 
 export interface Cue {
@@ -198,7 +200,7 @@ export function staged(script: Script, origin: { x: number; z: number }, heading
   const facing = <T extends { facing?: number }>(thing: T): T => (thing.facing === undefined ? thing : { ...thing, facing: thing.facing + turn });
   const actor = <T extends { x: number; z: number; facing?: number }>(thing: T): T => facing(spot(thing));
   const extras = (cast: ExtraConfig[]) => cast.map((extra) => ({ ...extra, keys: extra.keys.map(actor) }));
-  const { camera, lucius, visitor, cues, cast, props, whole } = script;
+  const { camera, lucius, visitor, cues, cast, props, flock, whole } = script;
   return {
     ...script,
     camera: camera.map((key) => {
@@ -211,6 +213,7 @@ export function staged(script: Script, origin: { x: number; z: number }, heading
     ...(cues ? { cues: cues.map((cue) => spot(cue)) } : {}),
     ...(cast ? { cast: extras(cast) } : {}),
     ...(props ? { props: props.map(actor) } : {}),
+    ...(flock ? { flock: actor(flock) } : {}),
     ...(whole?.cast ? { whole: { ...whole, cast: extras(whole.cast) } } : {}),
   };
 }

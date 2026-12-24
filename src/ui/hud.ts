@@ -112,6 +112,8 @@ export class Hud {
   onSatchel: () => void = () => {};
   readonly #paper = el('div', 'paper');
   readonly #whisper = el('div', 'whisper');
+  /** Quanto falta para a corrida acabar. */
+  readonly #rush = el('div', 'rush', el('b'), el('i'));
   /** Salas por acalmar: uma marca por cada. */
   #rooms: number[] = [];
   #left = -1;
@@ -127,6 +129,7 @@ export class Hud {
       'hud',
       this.#vignette,
       this.#guards,
+      this.#rush,
       this.#boss.root,
       this.#banner,
       this.#compass,
@@ -189,8 +192,8 @@ export class Hud {
   }
 
   /** Um pássaro desdobrado: o que ela lá escreveu. */
-  paper(text: string, found: number, total: number): void {
-    this.#paper.replaceChildren(el('p', '', text), el('small', '', `${found} of ${total}`));
+  paper(text: string, found: number, total: number, title = ''): void {
+    this.#paper.replaceChildren(...(title ? [el('h3', '', title)] : []), el('p', '', text), el('small', '', `${found} of ${total}`));
     replay(this.#paper, 'on');
   }
 
@@ -226,7 +229,19 @@ export class Hud {
     for (const id of SKILLS) showSkill(this.#skills[id], world, id);
     this.#boss.update();
     if (!world.boss) this.#showGuards(world);
+    this.#showRush(world);
     this.#showWay(world);
+  }
+
+  #showRush({ rushLeft, zone }: World): void {
+    this.#rush.classList.toggle('on', rushLeft !== null);
+    if (rushLeft === null) return;
+    const seconds = Math.ceil(rushLeft);
+    const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    const face = this.#rush.firstElementChild!;
+    if (face.textContent !== text) face.textContent = text;
+    this.#rush.classList.toggle('late', rushLeft <= 10);
+    this.#rush.style.setProperty('--share', (rushLeft / zone.rush!).toFixed(4));
   }
 
   #showGuards(world: World): void {

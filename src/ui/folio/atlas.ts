@@ -8,7 +8,7 @@ import { engrave, rosette, ticks } from '../engraving.ts';
 import { ROMAN } from './art.ts';
 import { deed, type Desk, type Tab } from './shared.ts';
 
-const KINDS: Record<Place['kind'], string> = { story: 'The road', dungeon: 'Dungeon', wild: 'Off the road', lair: 'Off the road', haven: 'Home' };
+const KINDS: Record<Place['kind'], string> = { story: 'The road', dungeon: 'Dungeon', wild: 'Off the road', lair: 'Off the road', promise: 'A promise', haven: 'Home' };
 
 /** Sinais gravados que dizem, sem palavras, o que é cada sítio. */
 const SIGNS: Record<string, string> = {

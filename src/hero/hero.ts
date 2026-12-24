@@ -1,4 +1,5 @@
 import data from '../data/hero.json' with { type: 'json' };
+import oaths from '../data/promises.json' with { type: 'json' };
 import {
   type Cost, craftCost, type Item, makeItem, type Material, MAX_UPGRADE, modsOf, type Order, perkOf, powerOf, reforgeCost,
   rollRarity, salvageOf, type Slot, TOP_TIER, upgradeCost,
@@ -21,6 +22,8 @@ export interface Hero {
   /** Até que tier a história já deixa fabricar. */
   tier: number;
   nextId: number;
+  /** O que lhe deram os habitantes de Evenfall: não se veste, anda sempre com ele. */
+  heirlooms: string[];
 }
 
 export const MAX_LEVEL = data.maxLevel;
@@ -28,7 +31,7 @@ export const MAX_LEVEL = data.maxLevel;
 export const BAG_SIZE = 40;
 
 export function newHero(): Hero {
-  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1 };
+  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [] };
   hero.worn.weapon = { id: hero.nextId++, slot: 'weapon', kind: data.startingGear as Form, tier: 1, rarity: 0, plus: 0, affixes: [] };
   return hero;
 }
@@ -210,6 +213,7 @@ export function reforge(hero: Hero, id: number): boolean {
 export function modsFor(hero: Hero): Mods {
   const mods = addMods({}, data.perLevel, hero.level - 1);
   for (const id of hero.weave) addMods(mods, nodeOf(id)?.mods ?? {});
+  for (const who of hero.heirlooms) addMods(mods, (oaths as Record<string, { heirloom: { mods: Mods } }>)[who]?.heirloom.mods ?? {});
   for (const item of Object.values(hero.worn)) {
     const { own, extra } = modsOf(item);
     addMods(addMods(mods, own), extra);

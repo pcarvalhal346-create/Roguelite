@@ -68,7 +68,7 @@ export async function listen(): Promise<Record<string, Level>> {
     for (const [what, clip] of Object.entries(clips)) levels[`${who} ${what}`] = await measure(5, (mixer) => mixer.play(event[what as keyof typeof event], { clip }));
   }
   for (const clip of ['passo-pedra', 'passo-erva']) levels[clip] = await measure(2, (mixer) => mixer.play('step', { clip }));
-  for (const [who, clip] of Object.entries(data.speakers)) levels[who] = await measure(4, (mixer) => mixer.play('speak', { clip }));
+  for (const [who, voice] of Object.entries(data.speakers)) levels[who] = await measure(4, (mixer) => mixer.play('speak', { clip: typeof voice === 'string' ? voice : String(voice[0]) }));
   /** O pior momento possível: tudo a acontecer ao mesmo tempo. */
   const chaos = names.filter((name) => data.effects[name].bus !== 'ui' && !['rest', 'defeat', 'memory', 'levelUp', 'relic'].includes(name));
   levels.tudo = await measure(3, (mixer) => chaos.forEach((name, i) => mixer.play(name, { pan: i % 2 ? 0.5 : -0.5 })));

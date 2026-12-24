@@ -1,8 +1,10 @@
+import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
-import { ALL_BIRDS, birdText, chapters, evenfall, type Place, placeOf, residents, story, twisted, visit } from './campaign/atlas.ts';
+import { ALL_BIRDS, birdText, chapters, evenfall, oathOf, type Place, placeOf, residents, story, twisted, visit } from './campaign/atlas.ts';
 import { baseLucius, configFor, gameConfig, type SkillId } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
+import { add, angleOf, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
 import { forfeit, type Hero, newHaul, outfitOf, pocket } from './hero/hero.ts';
 import { Journey, type Spoils } from './hero/journey.ts';
 import view from './data/view.json' with { type: 'json' };
@@ -12,6 +14,8 @@ import { GameView } from './rendering/game-view.ts';
 import { bestTime, chaptersDone, complete, isOpen, loadProgress, newProgress, nextPlace, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
 import { STORY } from './story/index.ts';
+import { type Script, staged } from './story/script.ts';
+import { conversation, type Direction } from './story/talk.ts';
 import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
@@ -27,6 +31,8 @@ type Mode = 'title' | 'story' | 'playing' | 'paused' | 'ended';
 
 /** Tempo entre morrer e o ecrã aparecer: deixa ver o que aconteceu. */
 const DEFEAT_DELAY = 1.1;
+/** A que distância da saída param para falar, em metros. */
+const ASIDE = 6.5;
 const VICTORY_DELAY = 0.35;
 /** Teclas do caderno. */
 const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyO: 'workshop', KeyN: 'atlas' };
@@ -79,6 +85,12 @@ export class Game {
     this.#pad = new TouchPad(projector);
     this.#talk = new Talk(projector);
     this.#talk.onOpen = (page) => this.#openFolio(page);
+    this.#talk.errandOf = (who) => {
+      const { stage, place } = standingOf(this.#progress, who);
+      const label = { new: 'Hear Them Out', road: `Set Out: ${place?.name}`, found: 'Show What You Found', waiting: '', over: '' }[stage];
+      return label ? { label, calls: calls(this.#progress, who) } : null;
+    };
+    this.#talk.onErrand = (who) => this.#attend(who);
     host.append(materials(), this.#labels.root, this.#talk.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root, this.#folio.root);
 
     this.#controls = new Controls(canvas, this.#pad.root);
@@ -236,6 +248,7 @@ export class Game {
     // Há um sítio com um segundo andar que não é uma descida.
     if (place.kind === 'story' && this.#progress.floor + 1 < place.floors) return this.#goTo(place, this.#progress.floor + 1);
     const { advanced, chapter } = complete(this.#progress, place);
+    if (place.whose) return this.#bringBack(place, place.whose);
     if (place.kind === 'dungeon') return this.#landing(place, advanced);
     if (advanced && this.#progress.story === story.length) {
       this.#veil();
@@ -247,6 +260,15 @@ export class Game {
       const resident = this.world.zone.haven?.residents.find(({ model }) => model === back);
       if (resident) this.#hud.announce('Evenfall', `${resident.name} has come home.`, chapters[place.chapter]!.title);
     }
+  }
+
+  /** Encontrou tudo o que lhe pediram: volta a casa, e quem pediu está à porta. */
+  #bringBack(place: Place, who: string): void {
+    const fresh = gathered(this.#progress, place);
+    // Quem veio com ele ouve-o já ali.
+    if (fresh && this.world.zone.company) return this.#thank(who, () => this.#goHome());
+    this.#goHome();
+    if (fresh) this.#thank(who);
   }
 
   /** O fundo de um andar: descer mais, com o que se traz em risco, ou subir com tudo. */
@@ -282,13 +304,65 @@ export class Game {
       return;
     }
     this.#told.add(name);
-    const script = STORY[name]!;
+    this.#show(STORY[name]!, then);
+  }
+
+  #show(script: Script, then: () => void): void {
+    this.#afterStory = then;
     this.view.whole = ALL_BIRDS.every((id) => this.#progress.birds.includes(id));
     this.view.play(script);
     // Uma cena que continua noutra; quem salta a primeira salta tudo.
     if (script.next) this.#afterStory = (skipped) => (skipped ? then() : this.#tell(script.next, then));
     this.#setMode('story');
     this.#cinema.open(this.view.cutscene!);
+  }
+
+  /** Fala com alguém de Evenfall. O que se diz e onde se vai depois está em `promises.json`. */
+  #attend(who: string): void {
+    const { stage, episode, place } = standingOf(this.#progress, who);
+    if (stage === 'found') this.#thank(who);
+    if (stage === 'road') this.#goTo(place!);
+    if (stage !== 'new') return;
+    this.#converse(who, episode!.ask, { kind: 'ask' }, () => {
+      listen(this.#progress, who);
+      this.#save();
+      this.#talk.refresh();
+      this.#hud.announce(place!.name, place!.objective, episode!.name);
+    });
+  }
+
+  /** Entrega o que encontrou, ouve o que faltava ouvir, e fica com o que lhe dão. */
+  #thank(who: string, then: () => void = () => {}): void {
+    const { episode, index } = standingOf(this.#progress, who);
+    const { kept: said, echo, flock } = episode!;
+    this.#converse(who, said, { kind: 'kept', theme: index > 1, echo, flock }, () => {
+      const thanks = keep(this.#progress, who, Math.random)!;
+      then();
+      const { items, gain, tier, levels, heirloom } = thanks;
+      this.#grown += levels;
+      this.#hud.found({ at: this.world.player.pos, tier, items, gain });
+      if (items.length) this.#hud.fresh = true;
+      this.#retune();
+      this.#save();
+      this.#talk.refresh();
+      this.#sound.cue(heirloom ? 'relic' : 'loot');
+      const { name, text } = oathOf(who)!.heirloom;
+      if (heirloom) this.#hud.announce(name, text, 'Yours now, for good');
+      else this.#hud.announce(episode!.name, 'Promise kept.', '');
+    });
+  }
+
+  /** Uma conversa filmada: à porta de casa de quem fala, ou no fim do passeio com quem veio com ele. */
+  #converse(who: string, said: readonly string[], direction: Direction, then: () => void): void {
+    const { zone } = this.world;
+    const resident = zone.haven?.residents.find(({ model }) => model === who);
+    // Sem casa, param a meio do adro, de lado para a fenda, com o céu por trás.
+    const back = normalize(sub(zone.road.at(-2)!, zone.exit));
+    let at: Vec2 = add(zone.exit, scale(back, ASIDE));
+    let heading = angleOf(vec(-back.z, back.x));
+    if (resident) [at, heading] = [resident.at, (resident.facing * Math.PI) / 180];
+    else this.view.seat(at, heading);
+    this.#show(staged(conversation(said, { name: who, eyes: this.view.eyesOf(who) }, direction), at, heading), then);
   }
 
   #endStory(skipped = false): void {
@@ -355,7 +429,7 @@ export class Game {
     this.#hud.showHero(this.hero);
     this.view.dress(this.hero.worn);
     this.#hud.fresh = false;
-    if (this.world.enemyTotal > 0) this.#travel();
+    if (!this.world.peaceful) this.#travel();
     this.#talk.attach(this.world);
     const { story, memories, turn } = this.world.zone;
     const recalled = (id: SkillId) => () => this.#hud.announce(this.world.player.abilities[id].name, skillHint(id, this.#host.classList.contains('touch')), 'You remember');
@@ -373,7 +447,14 @@ export class Game {
     });
     events.on('bossTurned', () => (turn || !this.#progress.cleared[this.#place.id]) && this.#tell(story.turn, turn ? recalled(turn.skill) : () => {}));
     events.on('bossMet', ({ enemy }) => !enemy.optional && !this.#progress.cleared[this.#place.id] && this.#tell(story.meet, () => {}));
-    events.on('zoneCleared', () => this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.')));
+    events.on('keepsakeFound', ({ keepsake: { name, text }, left }) => {
+      const total = this.world.zone.keepsakes!.length;
+      this.#save();
+      this.#sound.cue('gather');
+      this.#hud.paper(text, total - left, total, name);
+    });
+    events.on('timeRanOut', () => this.#end(DEFEAT_DELAY));
+    events.on('zoneCleared', () => this.#place.whose ? this.#hud.announce('That’s Everything', 'Take it home.') : this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.')));
     events.on('birdFound', ({ bird }) => {
       this.#progress.birds = ALL_BIRDS.filter((id) => id === bird.id || this.#progress.birds.includes(id));
       this.#save();
@@ -448,7 +529,7 @@ export class Game {
     if (this.#endDelay > 0) return;
     if (this.world.phase === 'lost') {
       const lost = this.#progress.run && this.#drop();
-      this.#screens.defeat({ restart: () => this.restart(), leave: () => (this.#progress.run ? this.#goHome() : this.#leave()) }, lost);
+      this.#screens.defeat({ restart: () => this.restart(), leave: () => (this.#progress.run ? this.#goHome() : this.#leave()) }, lost, this.world.rushLeft === 0);
       return;
     }
     const { stats, birds } = this.#progress;

@@ -1,4 +1,4 @@
-import { CapsuleGeometry, CylinderGeometry, type Group, type Object3D, SphereGeometry, TorusGeometry } from 'three';
+import { CapsuleGeometry, CylinderGeometry, Group, type Object3D, SphereGeometry, TorusGeometry } from 'three';
 import { capturePose, PoseGhost } from '../assets/character-model.ts';
 import { bevelBox, bevelPrism, lathe, part } from '../assets/geometry.ts';
 import { createCharacter } from '../assets/index.ts';
@@ -6,7 +6,7 @@ import { hologramMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
 import type { CharacterRig } from '../assets/rig.ts';
 import { damp, lerpAngle } from '../core/math.ts';
-import { actorAt, type ExtraConfig, type PropConfig, type PropKind } from '../story/script.ts';
+import { actorAt, type ExtraConfig, type PropConfig, type PropKind, type Script } from '../story/script.ts';
 import { glowSprite } from './glow.ts';
 import { birdPieces, solid } from './tokens.ts';
 
@@ -128,6 +128,47 @@ const PROPS: Record<PropKind, () => ReturnType<typeof solid>> = {
     }).flat()).flat(),
   ], 0.018),
 };
+
+/** Pássaros de papel largados de uma vez: sobem às voltas e vão-se embora. */
+export class Flock {
+  readonly #root = new Group();
+  readonly #birds: { body: Object3D; delay: number; side: number; rise: number; turn: number }[] = [];
+  readonly #waste: { dispose(): void }[];
+  readonly #at: number;
+
+  constructor(parent: Object3D, { at, x, y, z, facing }: NonNullable<Script['flock']>, count = 22) {
+    this.#at = at;
+    const { group, waste } = solid(birdPieces(), 0.012);
+    this.#waste = waste;
+    for (let i = 0; i < count; i++) {
+      const body = i ? group.clone() : group;
+      // Sem sorte: o ângulo de ouro espalha-os por igual, e a cena é sempre a mesma.
+      const share = (i * 0.618) % 1;
+      this.#birds.push({ body, delay: i * 0.13 + share * 0.2, side: share * 2 - 1, rise: 1.2 + ((i * 0.382) % 1) * 1.1, turn: i * 2.4 });
+      body.scale.setScalar(0.5 + share * 0.25);
+      this.#root.add(body);
+    }
+    this.#root.position.set(x, y, z);
+    this.#root.rotation.y = (facing * Math.PI) / 180;
+    parent.add(this.#root);
+  }
+
+  update(time: number): void {
+    for (const { body, delay, side, rise, turn } of this.#birds) {
+      const t = time - this.#at - delay;
+      body.visible = t > 0;
+      if (t <= 0) continue;
+      const out = Math.min(1, t / 1.4);
+      body.position.set(side * (0.3 + t * 0.75) + Math.sin(t * 1.3 + turn) * 0.35 * out, rise * t * 0.55 + Math.sin(t * 5 + turn) * 0.09, t * 0.5 + t * t * 0.34);
+      body.rotation.set(-0.35 - Math.cos(t * 5 + turn) * 0.12, side * 0.7 + Math.cos(t * 1.3 + turn) * 0.4, Math.sin(t * 7 + turn) * 0.42);
+    }
+  }
+
+  dispose(): void {
+    this.#root.removeFromParent();
+    for (const thing of this.#waste) thing.dispose();
+  }
+}
 
 /** Um objeto em grande plano, a pairar como se estivesse na mão de alguém. */
 export class Prop {

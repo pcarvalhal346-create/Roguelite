@@ -17,6 +17,8 @@ export interface PlayOptions {
   lock?: number;
   /** Gravação a usar em vez da habitual: cada inimigo tem a sua voz. */
   clip?: string;
+  /** Tom, para a mesma gravação servir a mais do que uma pessoa. */
+  pitch?: number;
   /** Quantas vezes este som já tocou. */
   take?: number;
 }
@@ -125,7 +127,7 @@ export class Mixer {
     const voice = this.voice(this.buses[bus as Bus], priority, {
       volume: volume * (options.volume ?? 1) * (1 - this.random() * 0.12),
       pan: options.pan,
-      pitch: 2 ** (cents / 1200),
+      pitch: 2 ** (cents / 1200) * (options.pitch ?? 1),
       bends: bus === 'world',
     });
     if (!voice) return null;

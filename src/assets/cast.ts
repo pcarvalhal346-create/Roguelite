@@ -47,13 +47,13 @@ export const CAST = {
   counter: { size: 1.8, lower: 'robe', upper: 'coat', head: 'dial', back: 'cloak', right: 'cane', left: 'lantern', cloth: [0x1c1a30, 0x3f3a60, 0xa89cc8], skin: PALE, trim: PALETTE.gold, glow: EMBER },
 
   // Quem volta a Evenfall
-  tamsin: { size: 0.98, girth: 1.08, lower: 'legs', upper: 'apron', head: 'bun', right: 'hammer', cloth: [0x3d3354, 0x6d4f6a, 0xb98a62], skin: 0xb98468, trim: BRASS, glow: PALETTE.gold, hair: 0x3a2230 },
-  almond: { size: 1, girth: 1.35, lower: 'legs', upper: 'apron', head: 'short', left: 'basket', cloth: [0x4a4a6a, 0x8f86a4, 0xf0e6d4], skin: 0xe0b090, trim: 0xe0a860, glow: PALETTE.gold, hair: 0x9a9aa8 },
-  oriole: { size: 1, lower: 'robe', upper: 'robe', head: 'bun', left: 'book', cloth: [0x2c2a52, 0x5a5a9a, 0xb8bce8], skin: 0xd0a088, trim: PALETTE.gold, glow: PALETTE.time, hair: 0xc8c0d0 },
-  finch: { size: 1.02, lower: 'legs', upper: 'coat', head: 'cap', right: 'lantern', cloth: [0x2a3a5a, 0x4a6a8a, 0x9ab8c0], skin: 0x9a6a54, trim: BRASS, glow: PALETTE.gold, hair: 0x2a2030 },
-  june: { size: 0.95, lower: 'robe', upper: 'apron', head: 'bun', left: 'basket', cloth: [0x3a5a5a, 0x6a9a7a, 0xe0e8c8], skin: 0xecc0a0, trim: 0xe05a7a, glow: PALETTE.gold, hair: 0xb0603a },
-  pell: { size: 1.02, girth: 0.9, lower: 'legs', upper: 'coat', head: 'short', right: 'broom', cloth: [0x4a2f4a, 0x7a4f6a, 0xc8a0a0], skin: 0xd8a888, trim: BRASS, glow: PALETTE.gold, hair: 0x5a3a2a },
-  tick: { size: 0.66, girth: 0.95, lower: 'legs', upper: 'coat', head: 'cap', cloth: [0x3a4a6a, 0x5a7ab0, 0xe0c88a], skin: 0xc89478, trim: BRASS, glow: PALETTE.gold, hair: 0x3a2a2a, gait: 'quick' },
+  tamsin: { size: 0.98, girth: 1.08, lower: 'legs', upper: 'apron', head: 'tamsin', right: 'hammer', cloth: [0x3d3354, 0x5a4a6a, 0xa8643c], skin: 0xb98468, trim: BRASS, glow: PALETTE.gold, hair: 0x3a2230, shirt: [0xb8a890, 0xf0e4cc] },
+  almond: { size: 1, girth: 1.35, lower: 'legs', upper: 'apron', head: 'almond', left: 'basket', cloth: [0x4a4a6a, 0xd8cfe4, 0xfaf2e4], skin: 0xe0b090, trim: 0xe0a860, glow: PALETTE.gold, hair: 0x9a9aa8, shirt: [0x7f92c0, 0xc4d2f0] },
+  oriole: { size: 1, lower: 'robe', upper: 'robe', head: 'oriole', left: 'book', cloth: [0x2c2a52, 0x5a5a9a, 0xb8bce8], skin: 0xd0a088, trim: PALETTE.gold, glow: PALETTE.time, hair: 0xc8c0d0 },
+  finch: { size: 1.02, lower: 'legs', upper: 'coat', head: 'finch', right: 'lantern', cloth: [0x2a3a5a, 0x4a6a8a, 0x9ab8c0], skin: 0x9a6a54, trim: BRASS, glow: PALETTE.gold, hair: 0x2a2030 },
+  june: { size: 0.95, lower: 'robe', upper: 'apron', head: 'june', left: 'basket', cloth: [0x3a5a5a, 0x6a9a7a, 0xe0e8c8], skin: 0xecc0a0, trim: 0xe05a7a, glow: PALETTE.gold, hair: 0xb0603a, shirt: [0xe8c890, 0xfff0cc] },
+  pell: { size: 1.02, girth: 0.9, lower: 'legs', upper: 'coat', head: 'pell', right: 'broom', cloth: [0x4a2f4a, 0x7a4f6a, 0xc8a0a0], skin: 0xd8a888, trim: BRASS, glow: PALETTE.gold, hair: 0x5a3a2a },
+  tick: { size: 0.66, girth: 0.95, lower: 'legs', upper: 'coat', head: 'tick', cloth: [0x3a4a6a, 0x5a7ab0, 0xe0c88a], skin: 0xc89478, trim: BRASS, glow: PALETTE.gold, hair: 0x3a2a2a, gait: 'quick' },
   maren: { size: 1, girth: 0.86, lower: 'robe', upper: 'robe', head: 'maren', cloth: [0x2a2a5a, 0x4a5a9a, 0xe0c080], skin: 0xf0c4a4, trim: PALETTE.gold, glow: PALETTE.time, hair: 0x5a3430 },
   wren: { size: 0.62, girth: 0.92, lower: 'legs', upper: 'smock', head: 'wren', cloth: [0x4a3a5c, 0xc23a4c, 0xf5cf8a], skin: 0xffd9bd, trim: 0xffe9b0, glow: PALETTE.gold, hair: 0x6a3c34, gait: 'quick' },
 } as const satisfies Record<string, Folk>;

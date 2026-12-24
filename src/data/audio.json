@@ -139,6 +139,13 @@
     "The Ferryman": "voz-do-barqueiro",
     "Halloran": "voz-da-forja",
     "The Gardener": "voz-do-jardineiro",
-    "The Barker": "voz-do-pregoeiro"
+    "The Barker": "voz-do-pregoeiro",
+    "Tamsin": ["voz-de-mulher", -3],
+    "Mr. Almond": ["voz-do-barqueiro", 4],
+    "Finch": ["voz-do-barqueiro", 0],
+    "Pell": ["voz-da-forja", 5],
+    "June": ["voz-do-jardineiro", 3],
+    "Tick": ["voz-pequena", -2],
+    "Miss Oriole": ["voz-da-irma", 1]
   }
 }

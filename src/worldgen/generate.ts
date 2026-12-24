@@ -1,6 +1,7 @@
-import type { AmbushConfig, Capsule, ChestConfig, GatherConfig, ObstacleConfig, SpawnConfig, ZoneConfig } from '../config/types.ts';
+import type { AmbushConfig, Capsule, ChestConfig, GatherConfig, KeepsakeConfig, ObstacleConfig, SpawnConfig, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, distance, fromAngle, lerpVec, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
+import player from '../data/player.json' with { type: 'json' };
 import { distanceToCapsule, distanceToUnion, Terrain } from '../world/collision.ts';
 import { DRESSING, type Recipe } from './recipe.ts';
 
@@ -29,6 +30,8 @@ const CORRIDOR = { length: [5, 9], radius: [2.9, 3.5] } as const;
 const GAP = 5.2;
 const TRIES = 60;
 const BODY = 0.6;
+/** A que velocidade anda Lucius, em metros por segundo: as corridas contam-se por ela. */
+const PACE = player.moveSpeed;
 
 const between = (random: Random, [low, high]: readonly [number, number]): number => low + random() * (high - low);
 const pick = <T>(random: Random, from: readonly T[]): T => from[Math.floor(random() * from.length)]!;
@@ -53,12 +56,13 @@ interface Plan {
 
 /** Que salas há, por ordem. */
 function sequence(recipe: Recipe, random: Random): Kind[] {
-  const { rooms, bells = 0, ambush = 0.25 } = recipe;
+  const { rooms, bells = 0, ambush = recipe.rush ? 0 : 0.25 } = recipe;
+  if (recipe.company) return ['start', ...Array.from({ length: rooms }, () => 'rest' as const), 'last'];
   const kinds: Kind[] = Array.from({ length: rooms }, () => (random() < ambush ? 'ambush' : 'fight'));
   // Os sinos ficam espaçados; a primeira sala é sempre um combate à vista.
   kinds[0] = 'fight';
   for (let i = 0; i < bells; i++) kinds[Math.round(((i + 1) * rooms) / (bells + 0.6)) - 1] = 'bell';
-  if (rooms > 5) kinds.splice(Math.ceil(rooms / 2), 0, 'rest');
+  if (rooms > 5 && !recipe.rush) kinds.splice(Math.ceil(rooms / 2), 0, 'rest');
   return ['start', ...kinds, 'last'];
 }
 
@@ -205,8 +209,8 @@ function furnish(recipe: Recipe, { rooms, corridors, road }: Plan, random: Rando
   const spine = rooms.filter(({ kind }) => kind !== 'side');
   for (const room of rooms) {
     const { kind, group } = room;
-    if (kind === 'start' || kind === 'rest') continue;
-    const optional = kind === 'side' ? { optional: true } : {};
+    if (kind === 'start' || kind === 'rest' || recipe.company) continue;
+    const optional = kind === 'side' || recipe.rush ? { optional: true } : {};
     if (kind === 'last' && recipe.boss) {
       enemies.push({ type: recipe.boss, group, at: round(toward(room.centre, room.heading, 3)), patrol: [], facing: Math.round(((room.heading + Math.PI) * 180) / Math.PI) });
       continue;
@@ -242,15 +246,23 @@ function furnish(recipe: Recipe, { rooms, corridors, road }: Plan, random: Rando
     if (at) reserve(at, 1);
     return at;
   };
+  // O que se veio buscar fica espalhado pelo caminho, e a última coisa na última sala.
+  const wanted = recipe.keepsakes ?? [];
+  const along = spine.filter(({ kind }) => kind !== 'start');
+  const keepsakes = wanted.flatMap(([name, text], i): KeepsakeConfig[] => {
+    const room = along[Math.round(((i + 1) * along.length) / wanted.length) - 1]!;
+    const at = place(room, 1, [0.25, 0.7]) ?? round(room.centre);
+    return [{ at, name, text, after: room.group }];
+  });
   // Cada sala lateral guarda uma arca boa; no caminho há mais uma ou duas, pequenas.
   for (const room of rooms) {
     if (room.kind !== 'side' && !(room.kind === 'last' && !recipe.boss) && !(room.kind === 'bell') && random() > 0.18) continue;
-    if (room.kind === 'start' || room.kind === 'rest' || (room.kind === 'last' && recipe.boss)) continue;
+    if (recipe.company || room.kind === 'start' || room.kind === 'rest' || (room.kind === 'last' && recipe.boss)) continue;
     const at = place(room, 1.1, [0.55, 0.85]);
     if (at) chests.push({ at, after: room.group, worth: room.kind === 'side' ? (random() < 0.35 ? 2 : 1) : room.kind === 'last' ? 1 : 0 });
   }
   for (const room of rooms) {
-    const share = room.kind === 'rest' ? 3 : room.kind === 'last' && recipe.boss ? 0 : random() < 0.6 ? 1 : 0;
+    const share = recipe.company || recipe.rush ? 0 : room.kind === 'rest' ? 3 : room.kind === 'last' && recipe.boss ? 0 : random() < 0.6 ? 1 : 0;
     for (let i = 0; i < share; i++) {
       const at = place(room, 0.9, [0.6, 0.9]);
       if (at) gather.push({ kind: pick(random, ['metal', 'cloth', 'glass']), at });
@@ -270,6 +282,8 @@ function furnish(recipe: Recipe, { rooms, corridors, road }: Plan, random: Rando
     story: recipe.story, level: recipe.level, seed: recipe.seed, maxAttackers: recipe.maxAttackers ?? 2,
     playerStart: round(road[1]!), exit: { ...round(exit), radius: 2 }, road: road.map(round), ground: ground.map(({ a, b, radius }) => ({ a: round(a), b: round(b), radius: Math.round(radius * 100) / 100 })),
     obstacles, enemies, ambushes, gather, chests, birds, ...(recipe.omen ? { omen: recipe.omen } : {}),
+    ...(keepsakes.length ? { keepsakes } : {}), ...(recipe.company ? { company: recipe.company } : {}),
+    ...(recipe.rush ? { rush: Math.round(roadSegments.reduce((sum, { a, b }) => sum + distance(a, b), 0) / PACE * recipe.rush) } : {}),
     scenery: dress(recipe, rooms, ground, road, last, random),
   };
 }

@@ -2,7 +2,7 @@ import { type BufferGeometry, CylinderGeometry, Group, Mesh, SphereGeometry, typ
 import { bevelBox, bevelPrism, lathe, merge, part, taperedTube, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
-import type { AmbushConfig, BirdConfig } from '../config/index.ts';
+import type { AmbushConfig, BirdConfig, KeepsakeConfig } from '../config/index.ts';
 import { damp } from '../core/math.ts';
 import { glowSprite } from './glow.ts';
 import { inTheAir } from './mist.ts';
@@ -108,6 +108,51 @@ export class PaperBird {
     this.#body.position.y = this.#glow.position.y = 1.05 + Math.sin(time * 1.7) * 0.12 + rise;
     this.#body.rotation.set(-0.25 - this.#gone * 0.5, time * (0.5 + this.#gone * 7), Math.sin(time * 1.3) * 0.12);
     this.#glow.material.opacity = (0.4 + 0.16 * Math.sin(time * 2.4)) * (1 - this.#gone);
+  }
+
+  dispose(): void {
+    this.root.removeFromParent();
+    for (const thing of this.#waste) thing.dispose();
+  }
+}
+
+/** Um embrulho com fita: uma coisa que é de alguém, à espera de ser levada para casa. */
+export class Keepsake {
+  readonly root = new Group();
+  readonly #body: Group;
+  readonly #glow: Sprite;
+  readonly #waste: { dispose(): void }[];
+  #gone = 0;
+  #free = 0;
+
+  constructor({ at }: KeepsakeConfig) {
+    const [paper, ribbon] = [0xd9bd90, 0x7d6bff];
+    const { group, waste } = solid([
+      part(bevelBox(0.62, 0.36, 0.46, 0.05), paper, { top: 0xf3dfba, glow: 0.12 }),
+      part(bevelBox(0.09, 0.385, 0.485, 0.02), ribbon, { top: 0xb8abff, glow: 0.35 }),
+      part(bevelBox(0.645, 0.385, 0.09, 0.02), ribbon, { top: 0xb8abff, glow: 0.35 }),
+      ...[-1, 1].map((side) => part(new TorusGeometry(0.1, 0.03, 6, 14), ribbon, { at: [side * 0.1, 0.23, 0], rotate: [0.35, side * 0.5, side * 0.5], scale: [1.15, 0.72, 1], glow: 0.4 })),
+      part(bevelPrism([[0, -0.07], [0.2, -0.07], [0.26, 0], [0.2, 0.07], [0, 0.07]], 0.012, 0.003), 0xfff4dc, { at: [0.2, 0.2, 0.2], rotate: [-1.1, 0.3, 0.2], glow: 0.3 }),
+    ], 0.02);
+    this.#body = group;
+    this.#glow = glowSprite(PALETTE.gold, 3, 0.4);
+    this.#waste = [...waste, this.#glow.material];
+    this.root.position.set(at.x, 0, at.z);
+    this.root.add(group, this.#glow);
+  }
+
+  /** `free`: já ninguém o guarda. */
+  update(time: number, dt: number, free: boolean, found: boolean): void {
+    if (found) this.#gone = Math.min(1, this.#gone + dt * 1.4);
+    this.#free += ((free ? 1 : 0) - this.#free) * damp(3, dt);
+    this.root.visible = this.#gone < 1;
+    if (!this.root.visible) return;
+    const lift = this.#free * (0.38 + Math.sin(time * 1.8) * 0.07);
+    this.#body.position.y = 0.24 + lift + this.#gone * 1.1;
+    this.#body.rotation.y = 0.5 + time * 0.55 * this.#free + this.#gone * 5;
+    this.#body.scale.setScalar(Math.max(0.001, 1 - this.#gone ** 2));
+    this.#glow.position.y = 0.6 + lift + this.#gone;
+    this.#glow.material.opacity = (0.14 + this.#free * (0.36 + 0.12 * Math.sin(time * 2.4))) * (1 - this.#gone) + Math.sin(this.#gone * Math.PI) * 0.8;
   }
 
   dispose(): void {

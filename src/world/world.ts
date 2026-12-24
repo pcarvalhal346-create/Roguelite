@@ -2,7 +2,7 @@ import { thinkEnemy } from '../ai/enemy-brain.ts';
 import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, stepFields } from '../combat/skills.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, ChestConfig, GameConfig, GatherConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Whisper, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, ChestConfig, GameConfig, GatherConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
@@ -61,6 +61,10 @@ export interface GameEvents {
   /** Caíram todos os que o sino chamou. */
   bellRung: { ambush: AmbushConfig };
   birdFound: { bird: BirdConfig };
+  /** Encontrou uma coisa que alguém lhe pediu. `left`: quantas faltam. */
+  keepsakeFound: { keepsake: KeepsakeConfig; left: number };
+  /** A corrida acabou sem ele lá chegar. */
+  timeRanOut: void;
   /** Um guardião voltou três segundos atrás. */
   enemyRewound: { enemy: Enemy; from: Vec2 };
   /** Ficou mais um segundo ao lado dele, sem lhe tocar. 0: recomeça a conta. */
@@ -104,6 +108,7 @@ const GATHER_TIME = 0.9;
 const GATHER_PACE = 1.2;
 const CHEST_REACH = 2;
 const BIRD_REACH = 1.7;
+const KEEPSAKE_REACH = 1.9;
 /** Quanto silêncio é preciso depois de um combate para Lucius pensar alto. */
 const PAUSE = 1.4;
 /** A partir de que distância, em metros, quem ronda fica à espera de que Lucius se chegue. */
@@ -134,6 +139,7 @@ export interface Trail {
   at: Vec2;
   nodes: number[];
   chests: number[];
+  keepsakes?: number[];
 }
 
 /** Estado completo de uma tentativa. Não sabe o que é um ecrã. */
@@ -149,6 +155,10 @@ export class World {
   readonly nodes: GatherNode[];
   readonly chests: ChestConfig[];
   readonly birds: BirdConfig[];
+  /** O que ainda falta encontrar para cumprir uma promessa. */
+  readonly keepsakes: KeepsakeConfig[];
+  /** Segundos que faltam para a corrida acabar. */
+  rushLeft: number | null;
   readonly rules: Rules;
   readonly boss: Enemy | null;
   enemyTotal: number;
@@ -214,6 +224,8 @@ export class World {
     this.#fallen = [...past];
     this.#thoughts = past.size;
     this.birds = (config.zone.birds ?? []).filter(({ id }) => !config.found?.includes(id));
+    this.keepsakes = (config.zone.keepsakes ?? []).filter((_, i) => !trail?.keepsakes?.includes(i));
+    this.rushLeft = config.zone.rush ?? null;
     this.nodes = (config.zone.gather ?? []).map((node, i) => ({ config: node, progress: trail?.nodes.includes(i) ? 1 : 0 }));
     this.chests = (config.zone.chests ?? []).filter((chest, i) => (!last || chest.after > last.after) && !trail?.chests.includes(i));
     this.player = new Player(
@@ -243,11 +255,18 @@ export class World {
   #leaveBehind(group: number): void {
     if (this.#fallen.includes(group) || this.guarded((g) => g === group)) return;
     this.#fallen.push(group);
-    const { zone, nodes, chests, player } = this;
+    this.#mark();
+  }
+
+  #mark(): void {
+    // Uma corrida faz-se de uma vez só.
+    if (this.zone.rush) return;
+    const { zone, nodes, chests, player, keepsakes } = this;
     this.trail = {
       groups: [...this.#fallen], at: copy(vec(), player.pos),
       nodes: nodes.flatMap(({ progress }, i) => (progress >= 1 ? [i] : [])),
       chests: (zone.chests ?? []).flatMap((chest, i) => (chests.includes(chest) ? [] : [i])),
+      ...(zone.keepsakes ? { keepsakes: zone.keepsakes.flatMap((thing, i) => (keepsakes.includes(thing) ? [] : [i])) } : {}),
     };
   }
 
@@ -266,7 +285,7 @@ export class World {
 
   /** A saída está aberta? */
   get cleared(): boolean {
-    return this.enemiesLeft === 0 && this.memories.length === 0;
+    return this.enemiesLeft === 0 && this.memories.length === 0 && this.keepsakes.length === 0;
   }
 
   /** Para onde seguir agora: a próxima memória, se o caminho estiver livre, a saída, ou quem falta. */
@@ -275,6 +294,8 @@ export class World {
     const memory = this.memories[0];
     if (memory && !this.guarded((group) => group <= memory.after)) return memory.at;
     if (this.cleared) return this.zone.exit;
+    const thing = this.keepsakes.find(({ after }) => !this.guarded((group) => group === after));
+    if (thing) return thing.at;
     if (this.#quiet < LOST_AFTER) return null;
     const left = [...this.enemies.filter((e) => e.alive && !e.optional).map(({ pos, group }) => ({ at: pos, group })), ...this.ambushes].filter(({ group }) => !memory || group <= memory.after);
     return left.reduce<Vec2 | null>((best, { at }) => (!best || distance(at, this.player.pos) < distance(best, this.player.pos) ? at : best), null);
@@ -304,7 +325,7 @@ export class World {
 
   /** Aqui Lucius não levanta a arma. */
   get peaceful(): boolean {
-    return this.zone.haven !== undefined || this.last !== null;
+    return this.zone.haven !== undefined || this.zone.company !== undefined || this.last !== null;
   }
 
   step(dt: number, intent: PlayerIntent): void {
@@ -329,7 +350,9 @@ export class World {
     this.#gather(dt);
     this.#openChests();
     this.#findBird();
+    this.#findKeepsake();
     this.#checkExit();
+    this.#hurry(dt);
   }
 
   /** Dá corpo a um inimigo da zona. */
@@ -438,6 +461,25 @@ export class World {
     if (this.birds.length === 0 || this.inCombat || !this.player.alive) return;
     const at = this.birds.findIndex((bird) => distance(bird.at, this.player.pos) < BIRD_REACH);
     if (at >= 0) this.events.emit('birdFound', { bird: this.birds.splice(at, 1)[0]! });
+  }
+
+  #findKeepsake(): void {
+    if (this.keepsakes.length === 0 || (this.inCombat && this.rushLeft === null) || !this.player.alive || this.phase !== 'playing') return;
+    const at = this.keepsakes.findIndex((thing) => distance(thing.at, this.player.pos) < KEEPSAKE_REACH && !this.guarded((group) => group === thing.after));
+    if (at < 0) return;
+    const [keepsake] = this.keepsakes.splice(at, 1);
+    this.#mark();
+    this.events.emit('keepsakeFound', { keepsake: keepsake!, left: this.keepsakes.length });
+    if (this.cleared) this.events.emit('zoneCleared', undefined);
+  }
+
+  /** A canção acaba, com ou sem ele. */
+  #hurry(dt: number): void {
+    if (this.rushLeft === null || this.phase !== 'playing' || !this.player.alive) return;
+    this.rushLeft = Math.max(0, this.rushLeft - this.enemyTime(dt));
+    if (this.rushLeft > 0) return;
+    this.phase = 'lost';
+    this.events.emit('timeRanOut', undefined);
   }
 
   /** Lucius acabou de esquivar. Se fugiu a um golpe mesmo a chegar, o mundo abranda. */

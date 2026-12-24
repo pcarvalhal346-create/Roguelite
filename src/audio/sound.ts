@@ -22,7 +22,8 @@ const SCREEN_RIGHT = vec(Math.cos(yaw), -Math.sin(yaw));
 const WINDUPS: Record<AttackConfig['kind'], EffectName> = { cone: 'slashWindup', charge: 'lungeWindup', shot: 'bowDraw', blink: 'blinkOut', chimes: 'chimeCall' };
 /** A voz de cada inimigo: `cast` em audio.json. */
 const CAST = data.cast as Record<string, Partial<Record<'hit' | 'alert' | 'windup' | 'rush' | 'death' | 'step', string>>>;
-const SPEAKERS = data.speakers as Record<string, string>;
+/** Uma gravação, e quantos meios-tons acima ou abaixo dela fala esta pessoa. */
+const SPEAKERS = data.speakers as unknown as Record<string, string | [clip: string, tone: number]>;
 /** Os que põem círculos no chão só soam quando o círculo rebenta. */
 const STRIKES: Partial<Record<AttackConfig['kind'], EffectName>> = { cone: 'slash', charge: 'lunge', shot: 'shot' };
 
@@ -190,8 +191,10 @@ export class Sound {
 
   /** Quem fala numa cena tem uma voz, mesmo sem palavras. */
   speak(who: string | undefined): void {
-    const clip = who && SPEAKERS[who];
-    if (clip) this.#play('speak', { clip });
+    const voice = who && SPEAKERS[who];
+    if (!voice) return;
+    const [clip, tone] = typeof voice === 'string' ? [voice, 0] : voice;
+    this.#play('speak', { clip, pitch: 2 ** (tone / 12) });
   }
 
   #play(name: EffectName, options?: PlayOptions): Voice | null {

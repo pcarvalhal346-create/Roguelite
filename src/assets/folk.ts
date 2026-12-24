@@ -3,8 +3,8 @@ import {
 } from 'three';
 import { clamp, smoothstep } from '../core/math.ts';
 import { CharacterBlueprint } from './character-model.ts';
-import { BLUE, GOLD, lock, portrait } from './face.ts';
-import { arcOutline, bevelBox, bevelPrism, lathe, part, taperedTube, type Triple } from './geometry.ts';
+import { BLUE, feature, GOLD, HEAD, type Iris, lock, portrait } from './face.ts';
+import { arcOutline, bevelBox, bevelPrism, ellipse, faceDecal, lathe, part, taperedTube, type Triple } from './geometry.ts';
 import { HumanoidRig } from './humanoid.ts';
 import { PALETTE } from './palette.ts';
 import type { CharacterPose } from './rig.ts';
@@ -26,6 +26,8 @@ export interface Folk {
   trim: number;
   glow: number;
   hair?: number;
+  /** Camisa por baixo do avental, em escuro e claro, com as mangas arregaçadas. Sem ela, os braços vão nus. */
+  shirt?: readonly [number, number];
   /** `heavy` anda devagar e com peso; `quick` aos saltinhos; `calm` como gente. */
   gait?: 'heavy' | 'quick' | 'calm';
 }
@@ -173,6 +175,119 @@ const HEADS = {
       part(taperedTube([[0.07, -0.01, 0.13], [0.1, -0.14, 0.17], [0.085, -0.3, 0.165]], () => 0.045, { segments: 6, sides: 7, squash: 0.35 }), cloth[2]),
     ],
   }, 1.55, [0, -0.05, 0]),
+  /** Tamsin: um lenço a segurar o cabelo, e fuligem na cara que ninguém lhe diz que tem. */
+  tamsin: ({ skin, hair, trim }) => portrait({
+    skin, brow: 0x2e1a24, left: AMBER, right: AMBER, wide: 1.04, blush: 0xa8604c,
+    hair: [
+      ...scalp(hair), ...scarf(0x3f8f9a, 0x8fd0d0),
+      // O cabelo sai por cima do lenço, atado de qualquer maneira.
+      part(new SphereGeometry(1, 14, 10), hair, { at: [0.01, 0.435, -0.12], scale: [0.105, 0.09, 0.1], top: 0x6a4450 }),
+      lock([[0.02, 0.45, -0.1], [0.1, 0.53, -0.08], [0.17, 0.5, -0.06], [0.2, 0.44, -0.05]], 0.034, hair),
+      lock([[-0.01, 0.46, -0.12], [-0.07, 0.55, -0.13], [-0.14, 0.54, -0.12], [-0.19, 0.48, -0.1]], 0.032, hair),
+      lock([[0.03, 0.37, 0.12], [-0.02, 0.36, 0.185], [-0.08, 0.31, 0.19], [-0.1, 0.25, 0.18]], 0.032, hair),
+      lock([[0.03, 0.37, 0.12], [0.075, 0.355, 0.18], [0.11, 0.3, 0.17], [0.12, 0.24, 0.155]], 0.03, hair),
+      lock([[-0.15, 0.27, 0.07], [-0.18, 0.18, 0.08], [-0.17, 0.09, 0.09], [-0.185, 0.03, 0.08]], 0.026, hair),
+      lock([[0.15, 0.27, 0.07], [0.182, 0.17, 0.08], [0.17, 0.09, 0.085], [0.185, 0.04, 0.07]], 0.026, hair),
+      feature(faceDecal([[0.075, -0.085], [0.115, -0.07], [0.125, -0.082], [0.09, -0.1]], HEAD, 0.006), 0x4a3540),
+      ...[-1, 1].map((side) => part(new TorusGeometry(0.014, 0.005, 6, 12), trim, { at: [side * 0.178, 0.12, 0], metal: 1 })),
+    ],
+  }, 1, [0, -0.06, 0]),
+  /** Mr. Almond: bigode farinhento e o chapéu a cair para o lado. */
+  almond: ({ skin, hair }) => portrait({
+    skin, brow: hair, left: HAZEL, right: HAZEL, wide: 0.9, blush: 0xe88a72,
+    hair: [
+      part(new SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hair, { at: [0, 0.2, -0.026], scale: [0.18, 0.19, 0.188], rotate: [-0.62, 0, 0] }),
+      ...[-1, 1].flatMap((side) => [
+        lock([[side * 0.008, 0.112, 0.19], [side * 0.05, 0.106, 0.188], [side * 0.095, 0.088, 0.165], [side * 0.13, 0.118, 0.14]], 0.036, 0xd8d8e4),
+        lock([[side * 0.04, 0.295, 0.17], [side * 0.075, 0.305, 0.165], [side * 0.11, 0.285, 0.145]], 0.017, 0xc4c4d2),
+        part(new SphereGeometry(1, 10, 8), hair, { at: [side * 0.165, 0.2, -0.02], scale: [0.03, 0.07, 0.06] }),
+      ]),
+      part(new SphereGeometry(0.03, 10, 8), skin, { at: [0, 0.142, 0.19], scale: [1.05, 0.85, 0.85] }),
+      part(new CylinderGeometry(0.178, 0.172, 0.085, 22), 0xe6dcf0, { at: [0, 0.36, -0.03], rotate: [-0.16, 0, -0.06], top: 0xfffaf0 }),
+      part(new SphereGeometry(1, 18, 12), 0xf4ecf6, { at: [-0.03, 0.455, -0.05], scale: [0.225, 0.105, 0.215], rotate: [-0.12, 0, 0.2], top: 0xfffaf0 }),
+      part(new SphereGeometry(1, 12, 9), 0xf4ecf6, { at: [-0.14, 0.47, -0.04], scale: [0.11, 0.075, 0.13], rotate: [0, 0, 0.5], top: 0xfffaf0 }),
+    ],
+  }, 1.02, [0, -0.06, 0]),
+  /** Finch: barba branca, boné de quem anda à noite, e olhos que viram muita luz. */
+  finch: ({ skin, cloth, trim }) => portrait({
+    skin, brow: 0xd8d4de, left: AMBER, right: AMBER, wide: 0.92,
+    hair: [
+      part(new SphereGeometry(1, 18, 14), 0xc9c4d4, { at: [0, 0.18, -0.055], scale: [0.17, 0.17, 0.14] }),
+      ...[-1, 1].flatMap((side) => [
+        lock([[side * 0.16, 0.2, 0.04], [side * 0.155, 0.1, 0.09], [side * 0.11, 0.02, 0.14], [side * 0.05, -0.03, 0.165]], 0.042, 0xd6d2e0),
+        lock([[side * 0.006, 0.112, 0.19], [side * 0.04, 0.104, 0.186], [side * 0.075, 0.075, 0.165]], 0.026, 0xe6e2ee),
+      ]),
+      lock([[0, 0.035, 0.155], [0.004, -0.01, 0.175], [-0.004, -0.06, 0.17], [0, -0.11, 0.15]], 0.07, 0xdedae8),
+      part(new SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), cloth[1], { at: [0, 0.29, -0.02], scale: [0.2, 0.14, 0.205], rotate: [-0.1, 0, 0], top: cloth[2] }),
+      part(new TorusGeometry(0.186, 0.018, 7, 24), cloth[0], { at: [0, 0.295, -0.012], rotate: [Math.PI / 2 - 0.1, 0, 0] }),
+      part(new CylinderGeometry(0.15, 0.16, 0.02, 20, 1, false, -Math.PI / 2, Math.PI), cloth[0], { at: [0, 0.3, 0.1], rotate: [0.22, 0, 0], scale: [1, 1, 0.95] }),
+      part(new CylinderGeometry(0.03, 0.03, 0.014, 12), trim, { at: [0, 0.335, 0.186], rotate: [Math.PI / 2 - 0.35, 0, 0], metal: 1 }),
+    ],
+  }, 1, [0, -0.06, 0]),
+  /** Pell: franja por cima de um olho, para ter onde se esconder. */
+  pell: ({ skin, hair }) => portrait({
+    skin, brow: 0x43291f, left: MOSS, right: MOSS, wide: 1, blush: 0xe09080,
+    hair: [
+      ...scalp(hair),
+      lock([[0.05, 0.4, 0.05], [-0.01, 0.4, 0.15], [-0.075, 0.34, 0.195], [-0.105, 0.235, 0.18]], 0.056, hair),
+      lock([[0.04, 0.4, 0.05], [-0.06, 0.385, 0.13], [-0.135, 0.31, 0.15], [-0.165, 0.19, 0.12]], 0.052, hair),
+      lock([[0.05, 0.4, 0.06], [0.045, 0.39, 0.165], [0.02, 0.34, 0.205], [-0.03, 0.27, 0.205]], 0.044, 0x7a5236),
+      lock([[0.05, 0.395, 0.05], [0.12, 0.375, 0.12], [0.155, 0.3, 0.13], [0.17, 0.21, 0.1]], 0.044, hair),
+      lock([[0.02, 0.4, -0.06], [0.06, 0.47, -0.07], [0.12, 0.48, -0.09]], 0.034, hair),
+      lock([[-0.02, 0.4, -0.08], [-0.05, 0.465, -0.11], [-0.11, 0.47, -0.14]], 0.036, hair),
+      lock([[-0.06, 0.24, -0.17], [-0.08, 0.12, -0.2], [-0.05, 0.03, -0.21]], 0.05, hair),
+      lock([[0.07, 0.24, -0.17], [0.09, 0.12, -0.2], [0.07, 0.04, -0.22]], 0.05, hair),
+      part(new TorusGeometry(0.115, 0.044, 9, 20), 0x5f8a8f, { at: [0, 0.005, 0.0], rotate: [Math.PI / 2, 0, 0], top: 0x9cc4c0 }),
+    ],
+  }, 1, [0, -0.06, 0]),
+  /** June: chapéu de palha com uma flor de macieira, e a trança por cima do ombro. */
+  june: ({ skin, hair, trim }) => portrait({
+    skin, brow: 0x7a3f2a, left: MOSS, right: MOSS, wide: 1.02, blush: 0xf0988a,
+    hair: [
+      ...scalp(hair),
+      lock([[0, 0.36, 0.13], [-0.06, 0.345, 0.185], [-0.115, 0.29, 0.165], [-0.15, 0.2, 0.13]], 0.044, hair),
+      lock([[0, 0.36, 0.13], [0.06, 0.345, 0.185], [0.115, 0.29, 0.165], [0.15, 0.2, 0.13]], 0.044, hair),
+      ...Array.from({ length: 6 }, (_, i) => part(new SphereGeometry(1, 10, 8), hair, { at: [0.15 + Math.sin(i * 1.1) * 0.012, 0.08 - i * 0.062, 0.03 + i * 0.022], scale: [0.045 - i * 0.003, 0.046, 0.043 - i * 0.003], top: 0xe08a54 })),
+      part(new TorusGeometry(0.028, 0.012, 6, 12), trim, { at: [0.15, -0.27, 0.15], rotate: [Math.PI / 2, 0, 0] }),
+      part(lathe([[0.36, -0.03], [0.3, 0.0], [0.19, 0.012], [0.175, 0.1], [0.13, 0.15], [0, 0.16]], 26), 0xd9b066, { at: [0, 0.32, -0.03], rotate: [-0.2, 0, 0], top: 0xf6dc9a }),
+      part(new TorusGeometry(0.182, 0.018, 6, 26), 0x5f9a7a, { at: [0, 0.345, -0.035], rotate: [Math.PI / 2 - 0.2, 0, 0] }),
+      ...Array.from({ length: 5 }, (_, i) => part(new SphereGeometry(1, 8, 6), 0xffeef4, { at: [0.12 + Math.cos(i * 1.257) * 0.03, 0.37 + Math.sin(i * 1.257) * 0.03, 0.135], scale: [0.02, 0.02, 0.01] })),
+      part(new SphereGeometry(0.012, 8, 6), 0xffc857, { at: [0.12, 0.37, 0.145] }),
+    ],
+  }, 0.98, [0, -0.06, 0]),
+  /** Tick: boné ao contrário, sardas, e um dente a menos. */
+  tick: ({ skin, hair, cloth, trim }) => portrait({
+    skin, brow: 0x3a2420, left: HAZEL, right: HAZEL, wide: 1.2, blush: 0xe08a70,
+    hair: [
+      ...scalp(hair),
+      lock([[0.0, 0.37, 0.12], [-0.05, 0.36, 0.18], [-0.09, 0.3, 0.19], [-0.1, 0.26, 0.18]], 0.042, hair),
+      lock([[0.02, 0.37, 0.12], [0.03, 0.365, 0.19], [0.015, 0.32, 0.21], [-0.01, 0.285, 0.205]], 0.036, hair),
+      lock([[0.04, 0.37, 0.12], [0.09, 0.355, 0.17], [0.115, 0.31, 0.165], [0.115, 0.27, 0.155]], 0.036, hair),
+      ...[-1, 1].map((side) => lock([[side * 0.15, 0.27, 0.05], [side * 0.18, 0.19, 0.06], [side * 0.185, 0.12, 0.05]], 0.032, hair)),
+      part(new SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), cloth[1], { at: [0, 0.29, -0.03], scale: [0.2, 0.15, 0.2], rotate: [-0.24, 0, 0], top: 0x8fb0e0 }),
+      part(new CylinderGeometry(0.13, 0.14, 0.02, 18, 1, false, Math.PI / 2, Math.PI), cloth[0], { at: [0, 0.25, -0.16], rotate: [0.35, 0, 0] }),
+      part(new SphereGeometry(0.022, 8, 6), trim, { at: [0, 0.44, -0.06], metal: 1 }),
+      ...[-1, 1].flatMap((side) => [[0.06, -0.066], [0.085, -0.058], [0.074, -0.082]].map(([x, y]) => feature(faceDecal(ellipse(side * x!, y!, 0.0045, 0.0045, 8), HEAD, 0.007), 0xa06048))),
+      feature(faceDecal([[-0.014, -0.106], [0.0, -0.11], [0.0, -0.1], [-0.014, -0.097]], HEAD, 0.008), 0xffffff),
+    ],
+  }, 1.5, [0, -0.05, 0]),
+  /** Miss Oriole: óculos redondos e nem um cabelo fora do sítio. */
+  oriole: ({ skin, hair, trim }) => portrait({
+    skin, brow: 0x8d84a2, left: LILAC, right: LILAC, wide: 1, blush: 0xe09a90,
+    hair: [
+      ...scalp(hair),
+      lock([[0.03, 0.4, 0.06], [-0.05, 0.385, 0.14], [-0.13, 0.31, 0.145], [-0.168, 0.2, 0.08]], 0.055, hair),
+      lock([[0.03, 0.4, 0.06], [0.09, 0.38, 0.13], [0.145, 0.3, 0.135], [0.17, 0.2, 0.08]], 0.05, hair),
+      part(new SphereGeometry(1, 16, 12), hair, { at: [0, 0.15, -0.2], scale: [0.105, 0.095, 0.085], top: 0xf0eaf6 }),
+      part(new TorusGeometry(0.085, 0.014, 6, 18), trim, { at: [0, 0.15, -0.165], metal: 1 }),
+      ...[-1, 1].flatMap((side) => [
+        part(new TorusGeometry(0.052, 0.0055, 6, 22), trim, { at: [side * 0.07, 0.176, 0.186], rotate: [0, side * 0.36, 0], metal: 1 }),
+        part(new CylinderGeometry(0.0045, 0.0045, 0.13, 5), trim, { at: [side * 0.148, 0.182, 0.1], rotate: [Math.PI / 2, 0, side * 0.42], metal: 1 }),
+        part(new SphereGeometry(0.011, 8, 6), 0xf4eeff, { at: [side * 0.178, 0.115, 0], glow: 0.2 }),
+      ]),
+      part(new CylinderGeometry(0.0045, 0.0045, 0.04, 5), trim, { at: [0, 0.18, 0.203], rotate: [0, 0, Math.PI / 2], metal: 1 }),
+    ],
+  }, 1, [0, -0.06, 0]),
   /** Maren: o cabelo apanhado à pressa, preso com um ponteiro de relógio. */
   maren: ({ skin, hair, trim }) => portrait({
     skin, brow: 0x4a2a30, left: [0x8fd0b0, 0x2f6a5a], right: [0x8fd0b0, 0x2f6a5a], wide: 1.02,
@@ -201,6 +316,25 @@ function person({ skin }: Paint): BufferGeometry[] {
     part(new SphereGeometry(0.02, 6, 5), skin, { at: [0, 0.07, 0.165] }),
   ];
 }
+
+/** O cabelo colado à cabeça: por cima, puxado para trás da testa, e a nuca. */
+const scalp = (hair: number): BufferGeometry[] => [
+  part(new SphereGeometry(1, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.6), hair, { at: [0, 0.225, -0.022], scale: [0.182, 0.2, 0.192], rotate: [-0.4, 0, 0] }),
+  part(new SphereGeometry(1, 16, 12), hair, { at: [0, 0.17, -0.07], scale: [0.166, 0.17, 0.13] }),
+];
+
+/** Um lenço dobrado à volta da testa, com o nó de lado. */
+const scarf = (color: number, light: number): BufferGeometry[] => [
+  part(new TorusGeometry(0.176, 0.03, 8, 28), color, { at: [0, 0.325, 0.002], rotate: [Math.PI / 2 - 0.28, 0, 0], scale: [1, 1.04, 1.5], top: light }),
+  part(new SphereGeometry(0.03, 10, 8), color, { at: [0.16, 0.355, 0.05], top: light }),
+  lock([[0.16, 0.355, 0.05], [0.215, 0.4, 0.06], [0.255, 0.39, 0.05]], 0.03, color),
+  lock([[0.16, 0.355, 0.05], [0.22, 0.33, 0.065], [0.24, 0.28, 0.06]], 0.028, color),
+];
+
+const AMBER: Iris = [0xf0a850, 0x7a3f1c];
+const HAZEL: Iris = [0xc08a58, 0x54301e];
+const MOSS: Iris = [0x9ac07a, 0x3c5a38];
+const LILAC: Iris = [0xb8a4f0, 0x54408f];
 
 const BACKS = {
   /** Páginas soltas a pairar. */
@@ -315,7 +449,7 @@ const LEGS = { drop: 0.04, thigh: 0.42, shin: 0.4, sole: 0.08 };
 const STILTS = { drop: 0.04, thigh: 0.78, shin: 0.86, sole: 0.06 };
 
 function build(folk: Folk): CharacterBlueprint {
-  const { girth = 1, lower, upper, cloth, skin, trim, glow } = folk;
+  const { girth = 1, lower, upper, cloth, skin, trim, glow, shirt } = folk;
   const [dark, mid, light] = cloth;
   const paint: Paint = { cloth, skin, trim, glow, girth, hair: folk.hair ?? dark };
   const legs = lower === 'stilts' ? STILTS : LEGS;
@@ -335,7 +469,7 @@ function build(folk: Folk): CharacterBlueprint {
 
   // Tronco.
   model.add('hips', [part(lathe([[0.14 * w, -0.12], [0.2 * w, -0.03], [0.19 * w, 0.1], [0.15 * w, 0.16]], 14), dark, { scale: [1, 1, 0.8] })]);
-  const trunk: BufferGeometry[] = [part(lathe([[0.17 * w, -0.2], [0.21 * w, -0.05], [0.28 * w, 0.14], [0.26 * w, 0.27], [0.12 * w, 0.35]], 16), upper === 'plates' ? IRON : mid, { scale: [1, 1, 0.76], top: upper === 'plates' ? trim : light, ...(upper === 'plates' ? { metal: 0.9 } : {}) })];
+  const trunk: BufferGeometry[] = [part(lathe([[0.17 * w, -0.2], [0.21 * w, -0.05], [0.28 * w, 0.14], [0.26 * w, 0.27], [0.12 * w, 0.35]], 16), upper === 'plates' ? IRON : (shirt?.[0] ?? mid), { scale: [1, 1, 0.76], top: upper === 'plates' ? trim : (shirt?.[1] ?? light), ...(upper === 'plates' ? { metal: 0.9 } : {}) })];
   if (upper === 'coat') {
     trunk.push(
       ...[-1, 1].map((side) => part(taperedTube([[side * 0.1 * w, 0.33, 0.12], [side * 0.11 * w, 0.12, 0.215 * w], [side * 0.03 * w, -0.16, 0.18 * w]], () => 0.034, { sides: 5, squash: 0.5 }), light)),
@@ -386,14 +520,15 @@ function build(folk: Folk): CharacterBlueprint {
   for (const side of ['L', 'R'] as const) {
     const sign = side === 'L' ? 1 : -1;
     const elbow = { bone: `fore${side}`, weight: (_x: number, y: number) => clamp((-y - 0.25) / 0.14, 0, 1) };
-    const sleeve = upper === 'apron' ? skin : mid;
+    const sleeve = shirt?.[0] ?? (upper === 'apron' ? skin : mid);
     const thick = 0.7 + 0.3 * w;
     model.add(`arm${side}`, [
-      part(new SphereGeometry(0.108 * thick, 12, 9), sleeve, { at: [sign * -0.012, 0.0, 0], scale: [1, 1.02, 1], top: upper === 'apron' ? skin : light }),
+      part(new SphereGeometry(0.108 * thick, 12, 9), sleeve, { at: [sign * -0.012, 0.0, 0], scale: [1, 1.02, 1], top: shirt?.[1] ?? (upper === 'apron' ? skin : light) }),
+      ...(shirt ? [part(new TorusGeometry(0.083 * thick, 0.026, 7, 16), shirt[1], { at: [0, -0.31, 0], rotate: [Math.PI / 2, 0, 0] })] : []),
       part(taperedTube([[0, 0, 0], [sign * 0.01, -0.16, 0], [0, -0.33, 0], [0, -0.52, 0]], (t) => (0.09 - 0.02 * t) * thick, { segments: 10, sides: 9 }), sleeve),
     ], elbow);
     model.add(`fore${side}`, [
-      part(lathe([[0.085 * w, -0.25], [lower === 'robe' ? 0.125 : 0.08 * w, -0.22], [0.075 * w, 0]], 12), upper === 'apron' ? WOOD : dark, { top: mid }),
+      part(lathe([[0.085 * w, -0.25], [lower === 'robe' ? 0.125 : 0.08 * w, -0.22], [0.075 * w, 0]], 12), shirt ? skin : upper === 'apron' ? WOOD : dark, { top: shirt ? skin : mid }),
       part(new SphereGeometry(0.072 * (0.6 + 0.4 * w), 10, 8), skin, { at: [0, -0.33, 0.015], scale: [0.85, 1.1, 1.05] }),
     ]);
     const tool = side === 'R' ? folk.right : folk.left;

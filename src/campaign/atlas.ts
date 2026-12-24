@@ -3,19 +3,21 @@ import type { Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/campaign.json' with { type: 'json' };
+import oaths from '../data/promises.json' with { type: 'json' };
 import scenes from '../data/scenes.json' with { type: 'json' };
 import whispers from '../data/whispers.json' with { type: 'json' };
-import type { Form } from '../hero/stats.ts';
+import type { Form, Mods } from '../hero/stats.ts';
 import type { Family, Slot } from '../hero/items.ts';
 import { generate } from '../worldgen/generate.ts';
 import type { Recipe } from '../worldgen/recipe.ts';
+import townsfolk from '../data/evenfall.json' with { type: 'json' };
 import { birdText, haven } from './evenfall.ts';
 
 export { birdText };
 
-/** `story` é o caminho; `dungeon` desce-se por andares; `wild` e `lair` são para quem se desvia dele. */
-export type PlaceKind = 'story' | 'dungeon' | 'wild' | 'lair' | 'haven';
-export type Twist = 'road' | 'bells' | 'ambush' | 'hunt' | 'siege' | 'storm' | 'chasm';
+/** `story` é o caminho; `dungeon` desce-se por andares; `wild` e `lair` são para quem se desvia dele; a `promise` vai-se porque alguém pediu. */
+export type PlaceKind = 'story' | 'dungeon' | 'wild' | 'lair' | 'promise' | 'haven';
+export type Twist = 'road' | 'bells' | 'ambush' | 'hunt' | 'siege' | 'storm' | 'chasm' | 'race' | 'quiet';
 
 /** Um sítio do mapa. O mapa todo cabe na memória; as zonas só se fazem quando lá se entra. */
 export interface Place {
@@ -34,6 +36,8 @@ export interface Place {
   boss?: string;
   legend?: { slot: Slot; kind?: Form | Family };
   blurb?: string;
+  /** Quem pediu a Lucius que lá fosse. */
+  whose?: string;
   /** Pássaros de papel que lá se escondem. */
   birds: readonly string[];
   /** Pode-se lá ir quando a história chegar a este ponto. */
@@ -66,6 +70,26 @@ interface Chapter {
   lair?: Optional;
   resident?: string;
 }
+
+/** Um episódio da história de um habitante. As falas são `Quem: o que diz`. */
+export interface Episode {
+  /** Quantos capítulos têm de ter acabado. */
+  from: number;
+  name: string;
+  ask: string[];
+  place: { name: string; objective: string; look: string; twist: string; champion?: [type: string, name: string] };
+  finds: [name: string, text: string][];
+  kept: string[];
+  /** Quem aparece ao lado dos dois depois da última fala; Wren, só como eco. */
+  echo?: string;
+  /** Em que fala largam os pássaros de papel. */
+  flock?: number;
+}
+export interface Oath { heirloom: { name: string; text: string; mods: Mods }; episodes: Episode[] }
+const OATHS = oaths as unknown as Record<string, Oath>;
+/** Quem em Evenfall tem uma história para contar, pela ordem em que volta. */
+export const oathOf = (who: string): Oath | undefined => OATHS[who];
+export const episodesOf = (who: string): readonly Episode[] => OATHS[who]?.episodes ?? [];
 
 const CHAPTERS = data.chapters as unknown as Chapter[];
 /** Cada capítulo ocupa cinco níveis, e abre um tier de equipamento. */
@@ -117,6 +141,8 @@ function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, nu
     siege: { siege: 5 + Math.floor(level / 14) },
     storm: { omen: { every: 3.4 - 0.03 * level, count: 3 + Math.floor(level / 12), radius: 1.6, fuse: 1.15, spread: 5.5, damage: 12 } },
     chasm: { gaps: 2 },
+    race: { rush: 1.3, sides: 0, waves: 1 },
+    quiet: { sides: 0 },
   };
   return {
     id: place.id, chapter: label(place.chapter), name: place.name, objective: place.objective, look: place.look, level, seed: seedOf(place.id),
@@ -190,6 +216,20 @@ for (const [index, chapter] of CHAPTERS.entries()) {
   }
 }
 
+/** Para onde manda cada promessa. O nível sobe com Lucius: vai-se lá quando se quiser. */
+export const promises: Place[] = Object.keys(OATHS).flatMap((who) => {
+  const { name: called } = (townsfolk.residents as { model: string; name: string }[]).find(({ model }) => model === who)!;
+  return OATHS[who]!.episodes.map(({ from, place: { name, objective, look, twist, champion }, finds }, i) => {
+    // Na cidade ao serão anda quem se junta à volta da praça na última noite.
+    const foes = look === 'evening' ? CHAPTERS.at(-1)!.stages.at(-1)!.foes! : CHAPTERS.find((chapter) => chapter.look === look)!.foes;
+    const base = { id: `${who}-${i + 1}`, chapter: from, kind: 'promise' as const, name, objective, look, level: Math.min(CHAPTERS.length * SPAN, from * SPAN + 2), floors: 1, twist: twist as Twist, birds: [], whose: who };
+    const opens = story.findIndex(({ chapter }) => chapter > from);
+    const short = twist === 'race' || twist === 'quiet' ? {} : { rooms: data.rooms.promise, sides: 1 };
+    const recipe = { ...recipeFor(base, foes, { ...short, keepsakes: finds, ...(champion ? { champion } : {}), ...(twist === 'quiet' ? { company: who } : {}) }), chapter: `A promise to ${called}` };
+    return { ...base, opens: opens < 0 ? story.length : opens, zone: lazily(() => generate(recipe)) };
+  });
+});
+
 /** O fim do caminho: a rua onde tudo começou, na noite da festa, sem ninguém contra quem lutar. */
 function lastSeconds(): ZoneConfig {
   const { dial, clock } = street.scenery;
@@ -230,7 +270,7 @@ export const evenfall: Place = {
   zone: haven,
 };
 
-export const places: readonly Place[] = [...story, ...detours, evenfall];
+export const places: readonly Place[] = [...story, ...detours, ...promises, evenfall];
 export const placeOf = (id: string): Place | undefined => places.find((place) => place.id === id);
 export const ALL_BIRDS: readonly string[] = story.flatMap(({ birds }) => birds);
 
@@ -262,6 +302,7 @@ export function visit(place: Place, floor: number, times: number, heroLevel: num
   const known = reached >= evenfall.opens && !drawn.hand ? { ...drawn, skills: ALL, memories: [] } : drawn;
   // Quem volta a um sítio já lá pensou o que tinha a pensar.
   const zone = times ? { ...known, whispers: [] } : known;
+  if (place.kind === 'promise') return { zone: raised(zone, heroLevel) };
   if (place.kind === 'haven' || place.kind === 'dungeon') return { zone };
   if (place.legend) return { zone: times ? raised(zone, heroLevel) : zone, legend: { ...place.legend, chance: times ? AGAIN.lair : 1 } };
   const roamer = times > 0 && !place.boss ? roamerOf(place, times) : null;

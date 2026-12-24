@@ -422,6 +422,12 @@ export interface ZoneConfig {
   birds?: BirdConfig[];
   /** O que Lucius pensa pelo caminho, uma linha de cada vez que um combate acaba. */
   whispers?: Whisper[];
+  /** O que alguém de Evenfall pediu a Lucius: só se sai com tudo. */
+  keepsakes?: KeepsakeConfig[];
+  /** Segundos para lá chegar. Ninguém tem de ser vencido. */
+  rush?: number;
+  /** Um passeio: aqui também não se luta. Quem vai ao lado de Lucius. */
+  company?: string;
   /** Evenfall: aqui ninguém luta. Não conta como partida. */
   haven?: HavenConfig;
   /** O fim: três segundos sem inimigos, e uma mão para dar. */
@@ -446,6 +452,14 @@ export interface Traits {
 export interface GatherConfig {
   at: Vec2;
   kind: string;
+}
+
+/** Uma coisa de alguém. `after`: o grupo que a guarda; 0, ninguém. */
+export interface KeepsakeConfig {
+  at: Vec2;
+  name: string;
+  text: string;
+  after: number;
 }
 
 /** Uma arca: abre-se quando o grupo que a guarda cai. */

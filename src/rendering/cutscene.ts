@@ -10,7 +10,7 @@ import type { CameraRig } from './camera-rig.ts';
 import type { CharacterView } from './character-view.ts';
 import { City } from './city.ts';
 import type { Effects } from './effects.ts';
-import { Extra, Prop } from './extras.ts';
+import { Extra, Flock, Prop } from './extras.ts';
 import { NIGHT } from './memory.ts';
 import type { PostProcess } from './post.ts';
 import { Visitor } from './visitor.ts';
@@ -60,6 +60,9 @@ export class Cutscene {
   #visitor: Visitor | null = null;
   readonly #cast: Extra[];
   readonly #props: Prop[];
+  readonly #flock: Flock | null;
+  /** Pétalas por nascer: menos de uma de cada vez. */
+  #owed = 0;
   #act: Act = 'stand';
   #shot: CameraView;
 
@@ -81,6 +84,7 @@ export class Cutscene {
     }
     this.#cast = [...(script.cast ?? []), ...(bonus?.cast ?? [])].map((extra) => new Extra(crew.scene, extra));
     this.#props = (script.props ?? []).map((prop) => new Prop(crew.scene, prop));
+    this.#flock = script.flock ? new Flock(crew.scene, script.flock) : null;
     this.#keys = anchored(script.camera, { lucius: { ...player.pos }, boss: { ...(boss ?? player).pos } });
     if (script.visitor) crew.scene.add((this.#visitor = new Visitor(script.visitor)).root);
     const last = script.lucius?.at(-1);
@@ -129,6 +133,7 @@ export class Cutscene {
     this.#visitor?.dispose();
     this.#visitor = null;
     for (const thing of [...this.#cast, ...this.#props]) thing.dispose();
+    this.#flock?.dispose();
     zone.present.visible = true;
     sun.color.copy(this.#daylight.sun);
     sun.intensity = this.#daylight.sunStrength;
@@ -184,8 +189,23 @@ export class Cutscene {
     this.#visitor?.show(this.#track('visitor'), this.time);
     for (const extra of this.#cast) extra.update(this.time, dt);
     for (const prop of this.#props) prop.update(this.time);
+    this.#flock?.update(this.time);
+    this.#drift(dt);
     for (const [at, act] of this.script.acts ?? []) if (this.time >= at) this.#act = act;
     if (this.script.lucius) this.#direct(actorAt(this.script.lucius, this.time));
+  }
+
+  /** Folhas e papéis que o vento traz ao fim da tarde, entre a câmara e quem fala. */
+  #drift(dt: number): void {
+    this.#owed += this.#track('drift') * dt * 9;
+    const { x, y, z } = this.#shot;
+    for (; this.#owed >= 1; this.#owed--) {
+      const [across, up] = [(Math.random() - 0.5) * 5, Math.random() * 2.2];
+      this.#crew.effects.particles.emit({
+        at: { x: x + 1.6 + across * 0.6, y: y + up - 0.4, z: z - 1.2 - across * 0.6 }, shape: 'shard', count: 1, color: Math.random() < 0.5 ? 0xffdca0 : 0xf2c6ff, fade: 0xb79cff, force: 0.75,
+        size: [0.022, 0.05], grow: 0.8, life: [3.2, 5], dir: { x: -1, y: -0.16, z: 0.75 }, spread: 0.18, speed: [0.45, 0.95], gravity: 0.05, swirl: 0.35,
+      });
+    }
   }
 
   #direct({ x, z, facing, vx, vz, act, haste }: ActorState): void {

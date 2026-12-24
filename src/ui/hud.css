@@ -80,6 +80,14 @@
 .batons path.out { fill: #7b6fb0; opacity: 0.42; }
 .guards.done .band { stroke: var(--time); }
 
+/* A canção que está a acabar: um número grande e um fio que se gasta. */
+.rush { --share: 1; position: absolute; top: calc(var(--top) + 8px); left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 6px; visibility: hidden; text-shadow: var(--shade); }
+.rush.on { visibility: inherit; }
+.rush b { font: 700 46px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; color: var(--ivory); }
+.rush i { width: min(300px, 46vw); height: 4px; background: linear-gradient(90deg, var(--brass-light) calc(var(--share) * 100%), rgb(11 9 25 / 0.6) 0); box-shadow: 0 0 0 2px rgb(11 9 25 / 0.55); }
+.rush.late b { color: #ffb089; } .rush.late i { filter: hue-rotate(-24deg) saturate(1.6); }
+@media (max-height: 479px) { .rush b { font-size: 32px; } }
+
 .boss {
   --share: 1; position: absolute; top: calc(var(--top) + 10px); left: 50%; translate: -50% 0; width: min(620px, 74vw);
   display: grid; justify-items: center; gap: 5px; opacity: 0; transition: opacity 0.7s; text-shadow: var(--shade);
@@ -196,22 +204,29 @@
 @media (max-height: 479px) { .whisper { bottom: calc(var(--bottom) + 84px); } .whisper p { font-size: 17px; line-height: 1.22; } }
 
 /* Quem voltou a Evenfall, e o que ela escreveu ----------------------------- */
-.talk { position: absolute; left: 0; top: 0; z-index: 1; visibility: hidden; pointer-events: none; }
-.talk.on { visibility: visible; }
+.talk { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.said-by, .calling { position: absolute; left: 0; top: 0; visibility: hidden; }
+.said-by.on, .calling.on { visibility: inherit; }
+/* Um pássaro de papel por cima de quem tem alguma coisa a dizer. */
+.calling svg { position: absolute; left: -15px; bottom: 0; width: 30px; height: 30px; overflow: visible; fill: #fff2d2; stroke: #2a1f3a; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 7px rgb(255 214 140 / 0.9)); animation: hover 1.9s ease-in-out infinite; }
+@keyframes hover { 50% { transform: translateY(-7px) rotate(5deg); } }
 #game:not(.playing) .talk { visibility: hidden; }
 .bubble { position: absolute; bottom: 0; left: 0; translate: -50% 0; width: max-content; max-width: min(330px, 74vw); padding: 11px 17px 13px; background: rgb(17 13 38 / 0.93); border-bottom: 2px solid var(--brass); clip-path: polygon(0 0, 100% 0, 100% 100%, calc(50% + 9px) 100%, 50% calc(100% + 9px), calc(50% - 9px) 100%, 0 100%); }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 11px; height: 11px; background: var(--brass); rotate: 45deg; translate: -50% 0; }
 .bubble .who { display: flex; align-items: baseline; gap: 9px; font: 700 20px/1.1 var(--carved); color: var(--brass-light); }
 .bubble .who small { font: 400 15px/1 var(--plain); color: var(--ash); }
 .bubble .said { margin-top: 4px; font-size: 19px; line-height: 1.3; text-wrap: pretty; }
+.bubble .act + .act { margin-top: 0; }
+.bubble .act.errand { color: #ffe3a6; }
 .bubble .act { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 7px; padding: 0; pointer-events: auto; background: none; border: 0; color: var(--ivory); font: 500 20px/1 var(--carved); cursor: inherit; }
 .touch .bubble .act kbd { display: none; } .touch .bubble .act { color: var(--brass-light); min-height: 44px; }
-.talk.fresh .bubble { animation: unfold 0.28s var(--glide); }
+.said-by.fresh .bubble { animation: unfold 0.28s var(--glide); }
 @keyframes unfold { from { opacity: 0; transform: translateY(10px); } }
 .paper { position: absolute; left: 50%; top: 21%; translate: -50% 0; width: min(430px, 82vw); padding: 24px 30px 20px; opacity: 0; color: #2a1f3a; background: linear-gradient(100deg, #fff7e2 0 49.7%, #f1e3c4 50.3%); text-align: center; clip-path: polygon(0 0, 92% 0, 100% 16%, 100% 100%, 0 100%); }
+.paper h3 { margin-bottom: 7px; font: 700 26px/1.1 var(--carved); color: #4a3486; }
 .paper p { font: 500 23px/1.25 var(--carved); text-wrap: balance; }
 .paper small { display: block; margin-top: 9px; font-size: 15px; color: #7c6a72; font-variant-numeric: lining-nums; }
 .paper.on { animation: letter 7.5s ease-in-out; }
 @keyframes letter { 0% { opacity: 0; transform: translateY(16px) rotate(-3deg) scaleX(0.3); } 7%, 88% { opacity: 1; transform: rotate(-1deg); } 100% { opacity: 0; transform: rotate(-1deg) translateY(-8px); } }
 @media (max-height: 479px) { .paper { top: 12%; padding: 12px 22px; } .paper p { font-size: 19px; } .bubble .said { font-size: 16.5px; } .bubble { padding: 7px 13px 9px; } }
-@media (prefers-reduced-motion: reduce) { .talk.fresh .bubble { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .said-by.fresh .bubble, .calling svg { animation: none; } }

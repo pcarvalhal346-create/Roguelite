@@ -96,11 +96,11 @@ test('toda a gente tem voz, e todos os sons pedidos estão no banco', () => {
   for (const file of readdirSync('src/audio/bank')) bank.add(file.replace('.mp3', ''));
   const cast = audio.cast as Record<string, Record<string, string>>;
   for (const [type, { model }] of Object.entries(bestiary)) assert.ok(cast[model], `${type} (${model}) está calado`);
-  const speakers = audio.speakers as Record<string, string>;
+  const speakers = audio.speakers as unknown as Record<string, string | [string, number]>;
   const talking = Object.values(STORY).flatMap(({ lines, whole }) => [...lines, ...(whole?.lines ?? [])]).flatMap(({ who }) => who ?? []);
   for (const who of new Set(talking)) assert.ok(speakers[who] || ['Lucius', 'The Note'].includes(who), `${who} não tem voz`);
   const wanted = [
-    ...Object.values(cast).flatMap((voices) => Object.values(voices)), ...Object.values(speakers),
+    ...Object.values(cast).flatMap((voices) => Object.values(voices)), ...Object.values(speakers).map((voice) => (typeof voice === 'string' ? voice : voice[0])),
     ...Object.values(audio.effects as Record<string, { clip?: string }>).flatMap(({ clip }) => clip ?? []),
     ...Object.keys(audio.music.loops), ...Object.values(audio.music.looks).flatMap(({ around }) => around.map(([clip]) => clip as string)),
   ];
@@ -125,6 +125,8 @@ test('Lucius pensa alto depois de cada combate, por ordem, e nunca duas vezes no
 
 test('há um pensamento em cada etapa, lê-se depressa, e o nome dela só aparece quando ele o descobre', () => {
   for (const { id, chapter, zone, kind, boss, twist } of places) {
+    // Nas promessas quem fala são as coisas que se encontram.
+    if (kind === 'promise') continue;
     if (!twist && kind !== 'wild' && kind !== 'lair') continue;
     const said = zone(0).whispers ?? [];
     assert.ok(said.length > 0, `${id} está calado`);
