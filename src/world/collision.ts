@@ -98,42 +98,87 @@ function placeAtDistance(pos: Vec2, from: Vec2, wanted: number): void {
   pos.z = from.z + dir.z * wanted;
 }
 
+/** Lado de uma casa do índice, e a que distância de um ponto ele ainda responde por tudo, em metros. */
+const HOUSE = 4;
+const REACH = 3;
+/** Só se faz o índice à terceira pergunta: ao desenhar um mapa há muitos terrenos que só respondem a uma. */
+const ONCE = 2;
+const NONE: readonly Capsule[] = [];
+
+/** Que cápsulas há à volta de cada ponto. Os mapas têm centenas, e quase nenhuma está perto de quem pergunta. */
+class Nearby {
+  readonly all: readonly Capsule[];
+  #houses: Map<number, Capsule[]> | null = null;
+  #asked = 0;
+
+  constructor(all: readonly Capsule[]) {
+    this.all = all;
+  }
+
+  #index(): Map<number, Capsule[]> {
+    const houses = new Map<number, Capsule[]>();
+    for (const body of this.all) {
+      const { a, b, radius } = body;
+      const pad = radius + REACH;
+      for (let x = Math.floor((Math.min(a.x, b.x) - pad) / HOUSE); x <= Math.floor((Math.max(a.x, b.x) + pad) / HOUSE); x++) {
+        for (let z = Math.floor((Math.min(a.z, b.z) - pad) / HOUSE); z <= Math.floor((Math.max(a.z, b.z) + pad) / HOUSE); z++) {
+          const key = x * 65536 + z;
+          const house = houses.get(key);
+          if (house) house.push(body);
+          else houses.set(key, [body]);
+        }
+      }
+    }
+    return houses;
+  }
+
+  /** As que podem estar a menos de `reach` deste ponto, pela ordem de sempre. */
+  around(pos: Vec2, reach: number): readonly Capsule[] {
+    if (reach > REACH || (!this.#houses && this.#asked++ < ONCE)) return this.all;
+    return (this.#houses ??= this.#index()).get(Math.floor(pos.x / HOUSE) * 65536 + Math.floor(pos.z / HOUSE)) ?? NONE;
+  }
+}
+
 /** Geometria sólida de uma zona: chão onde se pode andar e obstáculos. */
 export class Terrain {
   readonly ground: readonly Capsule[];
   readonly obstacles: readonly Capsule[];
   /** Coisas baixas: contornam-se a pé, mas os tiros passam-lhes por cima. */
-  #low: readonly Capsule[];
+  #low: Nearby;
+  readonly #tall: Nearby;
+  readonly #floor: Nearby;
 
   constructor(ground: readonly Capsule[], obstacles: readonly Capsule[], low: readonly Capsule[] = []) {
     this.ground = ground;
     this.obstacles = obstacles;
-    this.#low = low;
+    this.#floor = new Nearby(ground);
+    this.#tall = new Nearby(obstacles);
+    this.#low = new Nearby(low);
   }
 
   /** Tudo o que se contorna a pé. */
   get bodies(): readonly Capsule[] {
-    return [...this.obstacles, ...this.#low];
+    return [...this.obstacles, ...this.#low.all];
   }
 
   /** Já lá não está: pode-se passar. */
   remove(body: Capsule): void {
-    this.#low = this.#low.filter((other) => other !== body);
+    this.#low = new Nearby(this.#low.all.filter((other) => other !== body));
   }
 
   /** Corrige a posição de um círculo para ficar no chão e fora dos obstáculos. */
   resolve(pos: Vec2, radius: number): void {
     // Entre dois obstáculos, ou entre um e a borda, cada volta empurra-o mais um pouco para fora da cunha.
     for (let i = 0; i < WEDGE; i++) {
-      const pushed = [this.#pushOut(pos, radius, this.obstacles), this.#pushOut(pos, radius, this.#low)].some(Boolean);
+      const pushed = [this.#pushOut(pos, radius, this.#tall), this.#pushOut(pos, radius, this.#low)].some(Boolean);
       this.#keepOnGround(pos, radius);
       if (!pushed) return;
     }
   }
 
-  #pushOut(pos: Vec2, radius: number, bodies: readonly Capsule[]): boolean {
+  #pushOut(pos: Vec2, radius: number, bodies: Nearby): boolean {
     let pushed = false;
-    for (const o of bodies) {
+    for (const o of bodies.around(pos, radius)) {
       if (distanceToCapsule(pos, o) >= radius) continue;
       placeAtDistance(pos, closestOnSegment(pos, o.a, o.b), o.radius + radius);
       pushed = true;
@@ -142,11 +187,11 @@ export class Terrain {
   }
 
   #keepOnGround(pos: Vec2, radius: number): void {
+    for (const g of this.#floor.around(pos, 0)) if (distanceToCapsule(pos, g) <= -radius) return;
     let bestGap = Infinity;
     let best: Capsule | undefined;
     for (const g of this.ground) {
       const gap = distanceToCapsule(pos, g) + radius;
-      if (gap <= 0) return;
       if (gap < bestGap) [bestGap, best] = [gap, g];
     }
     if (best) placeAtDistance(pos, closestOnSegment(pos, best.a, best.b), best.radius - radius);
@@ -171,12 +216,13 @@ export class Terrain {
 
   /** Obstáculo tocado por um círculo, se houver. Ignora a borda: os projéteis voam sobre o vazio. */
   hitObstacle(pos: Vec2, radius: number): Capsule | undefined {
-    return this.obstacles.find((o) => distanceToCapsule(pos, o) < radius);
+    for (const o of this.#tall.around(pos, radius)) if (distanceToCapsule(pos, o) < radius) return o;
+    return undefined;
   }
 
   /** Um círculo cabe aqui: em cima do chão e fora dos obstáculos? */
   isFree(pos: Vec2, radius: number): boolean {
-    return distanceToUnion(pos, this.ground) <= -radius && !this.hitObstacle(pos, radius) && !this.#low.some((o) => distanceToCapsule(pos, o) < radius);
+    return this.#floor.around(pos, 0).some((g) => distanceToCapsule(pos, g) <= -radius) && !this.hitObstacle(pos, radius) && !this.#low.around(pos, radius).some((o) => distanceToCapsule(pos, o) < radius);
   }
 
   /** Um projétil consegue ir a direito de um ponto ao outro? O vazio não o trava. */
@@ -193,24 +239,28 @@ export class Terrain {
    * passa-se de um pedaço de chão para outro por uma nesga, e o que aqui parecesse caber era onde `move` não deixava passar.
    */
   isPathFree(from: Vec2, to: Vec2, radius: number): boolean {
-    if (distance(from, to) < 1e-6) return this.isFree(to, radius - SLACK);
+    const far = distance(from, to);
+    if (far < 1e-6) return this.isFree(to, radius - SLACK);
+    // Num passo curto, tudo o que interessa está à volta do meio dele.
+    const middle = lerpVec(from, to, 0.5);
+    const reach = far / 2 + radius;
     const own = { a: from, b: to, radius: radius - SLACK };
     const clear = (o: Capsule) => !meets(from, to, o, o.radius + radius) || gapBetween(own, o) >= 0;
-    if (!this.obstacles.every(clear) || !this.#low.every(clear)) return false;
+    if (!this.#tall.around(middle, reach).every(clear) || !this.#low.around(middle, reach).every(clear)) return false;
     // O chão tem de cobrir o caminho inteiro, sem falhas pelo meio.
     const parts: [low: number, high: number][] = [];
-    for (const g of this.ground) {
+    for (const g of this.#floor.around(middle, reach)) {
       const part = meets(from, to, g, g.radius) && chordInside(from, to, g, g.radius - own.radius);
       if (!part) continue;
       if (part[0] <= 0 && part[1] >= 1) return true;
       parts.push(part);
     }
     parts.sort((p, q) => p[0] - q[0]);
-    let reach = 0;
+    let covered = 0;
     for (const [low, high] of parts) {
-      if (low > reach) return false;
-      reach = Math.max(reach, high);
-      if (reach >= 1) return true;
+      if (low > covered) return false;
+      covered = Math.max(covered, high);
+      if (covered >= 1) return true;
     }
     return false;
   }

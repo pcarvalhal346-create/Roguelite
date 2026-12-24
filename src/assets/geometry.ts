@@ -67,9 +67,10 @@ export function merge(parts: BufferGeometry[]): BufferGeometry {
 export function withOutlineNormals(geometry: BufferGeometry): BufferGeometry {
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');
-  const sums = new Map<string, Vector3>();
-  const keyOf = (i: number) =>
-    `${Math.round(position.getX(i) * 2000)},${Math.round(position.getY(i) * 2000)},${Math.round(position.getZ(i) * 2000)}`;
+  const sums = new Map<number, Vector3>();
+  // Meio milímetro de folga. Os três juntos cabem num número certo, que se procura muito mais depressa do que um texto.
+  const cut = (metres: number, bits: number) => Math.round(metres * 2000) & ((1 << bits) - 1);
+  const keyOf = (i: number) => (cut(position.getX(i), 18) * 2 ** 18 + cut(position.getZ(i), 18)) * 2 ** 16 + cut(position.getY(i), 16);
   for (let i = 0; i < position.count; i++) {
     const key = keyOf(i);
     const sum = sums.get(key) ?? new Vector3();

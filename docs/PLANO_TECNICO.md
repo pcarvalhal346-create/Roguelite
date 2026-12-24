@@ -94,6 +94,9 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | O Rewind entrou antes das outras habilidades, com um eco visível | É a habilidade que melhor conta quem Lucius é, e o eco torna-a previsível |
 | O Rewind não devolve mana | Senão pagava-se a si próprio |
 | Um fio liga Lucius ao holograma pelo caminho que ele fez (`src/rendering/vfx/thread.ts`) | Vê-se por onde se volta, e os traços de segundo em segundo ensinam os três segundos sem uma palavra |
+| O terreno sabe que peças há à volta de cada ponto (`Nearby`, em `src/world/collision.ts`) | Um mapa tem centenas de peças e cada inimigo pergunta por elas dezenas de vezes por passo. Com respostas iguais às de antes, a simulação custa metade |
+| As peças fixas e as flores desenham-se por quarteirões de 16 m | Uma malha só para o mapa inteiro desenhava-se toda em cada imagem. Num mapa aberto passou-se de 1,06 milhões de triângulos por imagem para 345 mil |
+| Os programas da placa gráfica ficam de um mapa para o outro (`#keepPrograms`) | São os mesmos quarenta, e compilá-los de novo era um quarto do tempo de entrar num mapa |
 | O arqueiro foi o segundo inimigo | Acaba com o conforto de lutar sempre à distância |
 | Com o último guarda desaparecem as flechas em voo | Ninguém morre depois de ganhar |
 | Todo o som é sintetizado | Zero ficheiros para carregar, e cada aviso dura exatamente o que o ataque dura |

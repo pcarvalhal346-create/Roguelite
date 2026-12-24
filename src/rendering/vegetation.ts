@@ -26,6 +26,7 @@ interface Growth extends Vec2 {
 const UP = new Vector3(0, 1, 0);
 /** Lado de cada mancha de relva: o que está fora do ecrã não se desenha. */
 const PATCH = 9;
+const FLOWER_PATCH = 18;
 const TREES = { sway: 0.028, swayFrom: 0.9 };
 
 /** Onde nasce cada árvore e arbusto. Decide-se antes do chão, que escurece à volta deles. */
@@ -64,6 +65,18 @@ function instances(geometry: BufferGeometry, material: Material, matrices: reado
 
 const placed = ({ x, z }: Vec2, spin: number, size: number, y = 0): Matrix4 =>
   new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, spin), new Vector3(size, size, size));
+
+/** Reparte pontos por quadrados com este lado. */
+function inPatches(spots: readonly Vec2[], size: number): Iterable<Vec2[]> {
+  const patches = new Map<string, Vec2[]>();
+  for (const p of spots) {
+    const key = `${Math.floor(p.x / size)},${Math.floor(p.z / size)}`;
+    const patch = patches.get(key);
+    if (patch) patch.push(p);
+    else patches.set(key, [p]);
+  }
+  return patches.values();
+}
 
 /** Árvores, arbustos, relva e flores: poucas formas, muitas cópias. */
 export class Vegetation {
@@ -150,14 +163,6 @@ export class Vegetation {
         }
       });
     }
-    const patches = new Map<string, Matrix4[]>();
-    for (const p of spots) {
-      const key = `${Math.floor(p.x / PATCH)},${Math.floor(p.z / PATCH)}`;
-      const tall = 0.75 + sampleNoise(1, p.x * 0.07, p.z * 0.07) * 0.7 + random() * 0.3;
-      let patch = patches.get(key);
-      if (!patch) patches.set(key, (patch = []));
-      patch.push(placed(p, random() * 6, tall));
-    }
     const material = this.#land.paint(
       inTheAir(toonMaterial({ leafy: true, rimStrength: 0, sway: 0.32, swayFrom: 0.05 })),
       'vertex',
@@ -171,7 +176,8 @@ export class Vegetation {
       vColor.rgb = mix(ground * 0.94, tip, height * height);`,
     );
     const tuft = grassTuft(random);
-    for (const matrices of patches.values()) {
+    for (const patch of inPatches(spots, PATCH)) {
+      const matrices = patch.map((p) => placed(p, random() * 6, 0.75 + sampleNoise(1, p.x * 0.07, p.z * 0.07) * 0.7 + random() * 0.3));
       const mesh = instances(tuft, material, matrices, false);
       this.#grass.push(mesh);
       this.root.add(mesh);
@@ -192,10 +198,9 @@ export class Vegetation {
         const bed = sampleNoise(1, p.x * 0.05 + seed, p.z * 0.05 + seed) > 0.68;
         return bed ? clamp(1.1 - edge / 3.5, 0.08, 0.7) : 0.003;
       });
-      const matrices = spots.map((p) => placed(p, this.#random() * 6, 0.8 + this.#random() * 0.5));
-      const mesh = instances(geometry, material, matrices, false);
-      mesh.frustumCulled = false;
-      this.root.add(mesh);
+      for (const patch of inPatches(spots, FLOWER_PATCH)) {
+        this.root.add(instances(geometry, material, patch.map((p) => placed(p, this.#random() * 6, 0.8 + this.#random() * 0.5)), false));
+      }
     }
   }
 }

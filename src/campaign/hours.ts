@@ -28,6 +28,8 @@ interface Mode {
   floors?: number;
   recipe: Partial<Recipe> & { rooms: number };
   par?: { room: number; boss: number };
+  /** Quanta gente a mais em cada vaga. */
+  swell?: number;
   /** O que este género tem sempre, além do que calhar. */
   rules?: Partial<Rules>;
 }
@@ -191,7 +193,7 @@ function foesOf(hour: Hour, random: () => number): Record<string, number> {
 /** O mapa de uma hora, ou um andar dela. */
 export function hourZone(hour: Hour, floor = 0): ZoneConfig {
   const { depth, mode, look, seed, modifiers: ids } = hour;
-  const { wide, below, objective, recipe } = MODES[mode];
+  const { wide, below, objective, recipe, swell = 1 } = MODES[mode];
   const random = createRandom(seed + floor * 17);
   const realm = realmOf(look);
   const foes = foesOf(hour, createRandom(seed));
@@ -201,10 +203,11 @@ export function hourZone(hour: Hour, floor = 0): ZoneConfig {
   const add = (key: 'elites' | 'sides') => twists.reduce((sum, twist) => sum + (twist.recipe?.[key] ?? 0), 0);
   const names = [...(realm.champions.length ? realm.champions : realms.flatMap(({ champions }) => champions))];
   const level = levelOf(depth);
+  const crowd = crowdOf(Math.min(level, 40));
   const omen = twists.find((twist) => twist.omen)?.omen;
   const notes = [...data.tried] as [string, string][];
   const drawn = generate({
-    ...crowdOf(Math.min(level, 40)), ...recipe,
+    ...crowd, weight: (crowd.weight ?? 3) * swell, ...recipe,
     id: `hour-${mode}-${look}-${seed}-${floor}`, chapter: `${realm.title} · Depth ${depth}`, name: floorsOf(hour) > 1 ? `${hourName(hour)} · Floor ${floor + 1}` : hourName(hour), objective, look, level, seed: seed + floor * 1009,
     skills: ALL, story: {}, foes, sides: (recipe.sides ?? 0) + add('sides'), elites: 2 + add('elites'), ambush: 0.35,
     ...(guardian ? { boss: guardian.boss, summons: guardian.summons } : { champion: [leadOf(foes, random), draw(names, random)] as const }),

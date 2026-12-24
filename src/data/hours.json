@@ -19,7 +19,7 @@
     "hunt": { "name": "The One Who Stayed", "text": "Somebody with a name is still out there. Find them, then find the way out.", "objective": "Find the one who stayed.", "wide": true, "recipe": { "rooms": 8, "sides": 2, "hunt": true } },
     "bells": { "name": "Wake the Bells", "text": "Three bells that never rang. Touch one, and hold your ground until it does.", "objective": "Ring the silent bells.", "wide": true, "recipe": { "rooms": 7, "sides": 2, "bells": 3 } },
     "clock": { "name": "Before the Bell", "text": "Straight down the street to whoever’s waiting. Be quick, and there’s more in it for you.", "objective": "Get there before the bell.", "boss": true, "recipe": { "rooms": 4, "sides": 0 }, "par": { "room": 34, "boss": 90 } },
-    "stand": { "name": "Hold the Square", "text": "One square, and everybody’s coming. Be the one still standing.", "objective": "Hold the square.", "rules": { "crowd": 2 }, "recipe": { "rooms": 1, "sides": 0, "siege": 7 } },
+    "stand": { "name": "Hold the Square", "text": "One square, and everybody’s coming. Be the one still standing.", "objective": "Hold the square.", "rules": { "crowd": 2 }, "swell": 1.45, "recipe": { "rooms": 1, "sides": 0, "siege": 9 } },
     "descent": { "name": "Down the Stairs", "text": "Three floors down. On every landing, somebody left you something to borrow.", "objective": "Go down.", "below": true, "floors": 3, "boss": true, "recipe": { "rooms": 3, "sides": 1 } }
   },
   "modifiers": [

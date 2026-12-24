@@ -24,6 +24,8 @@ import { createLeaves, createMotes, createRain, Monument } from './monument.ts';
 import { contactsOf, plantGroves, Vegetation } from './vegetation.ts';
 
 const OUTLINE = 0.03;
+/** Lado de um quarteirão de peças fixas, em metros. */
+const BLOCK = 16;
 /** Fiadas de lajes por metro de rua, e lajes por fiada. */
 const ROW = 0.86;
 /** Segundos que uma obra demora a sair do chão. */
@@ -133,12 +135,25 @@ export class ZoneView {
     });
   }
 
-  /** Uma malha com contorno para muitas peças que nunca se mexem. */
+  /** Uma malha com contorno por cada quarteirão de peças que nunca se mexem: as que estão longe do ecrã não se desenham. */
   #addSolid(pieces: BufferGeometry[], floating = false): Mesh[] {
-    const geometry = withOutlineNormals(merge(pieces));
-    const mesh = new Mesh(geometry, floating ? this.#floating : this.#grounded);
-    mesh.castShadow = mesh.receiveShadow = true;
-    const meshes = [mesh, new Mesh(geometry, inTheAir(outlineMaterial(OUTLINE)))];
+    const blocks = new Map<string, BufferGeometry[]>();
+    const middle = new Vector3();
+    for (const piece of pieces) {
+      piece.computeBoundingBox();
+      piece.boundingBox!.getCenter(middle);
+      const key = `${Math.floor(middle.x / BLOCK)},${Math.floor(middle.z / BLOCK)}`;
+      const block = blocks.get(key);
+      if (block) block.push(piece);
+      else blocks.set(key, [piece]);
+    }
+    const outline = inTheAir(outlineMaterial(OUTLINE));
+    const meshes = [...blocks.values()].flatMap((block) => {
+      const geometry = withOutlineNormals(merge(block));
+      const mesh = new Mesh(geometry, floating ? this.#floating : this.#grounded);
+      mesh.castShadow = mesh.receiveShadow = true;
+      return [mesh, new Mesh(geometry, outline)];
+    });
     this.present.add(...meshes);
     return meshes;
   }

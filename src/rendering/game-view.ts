@@ -121,6 +121,7 @@ export class GameView {
   #world!: World;
   #time = 0;
   #size = { width: 1, height: 1, pixelRatio: 1 };
+  readonly #kept = new WeakSet<object>();
 
   /** Num ecrã, ou por cima de outro jogo que já lá está: nesse caso partilham a placa gráfica, e desenha-se um de cada vez. */
   constructor(on: HTMLCanvasElement | GameView, world: World, light = 1) {
@@ -135,6 +136,8 @@ export class GameView {
       this.#renderer = new WebGLRenderer({ canvas: on, antialias: false, depth: false, powerPreference: 'high-performance' });
       this.#post = new PostProcess(this.#renderer);
       this.#renderer.shadowMap.enabled = true;
+      // Ler os erros de cada programa obriga a esperar pela placa: só a testar.
+      this.#renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('debug');
       this.#renderer.shadowMap.type = PCFShadowMap;
     }
     this.#scene.background = new Color(PALETTE.mistDeep);
@@ -207,9 +210,23 @@ export class GameView {
     (this.#scene.background as Color).set(colors.mistDeep);
   }
 
+  /**
+   * Os programas da placa gráfica ficam para o mapa seguinte. Sem isto apagavam-se com o último material que os usava,
+   * e cada mapa voltava a compilar os mesmos quarenta. Os que têm um shader próprio ficam de fora: o Three.js dá-lhes
+   * um número novo de cada vez, nunca se reencontravam, e só ocupavam memória.
+   */
+  #keepPrograms(): void {
+    for (const program of this.#renderer.info.programs ?? []) {
+      if (this.#kept.has(program) || /^\d+,/.test(program.cacheKey)) continue;
+      this.#kept.add(program);
+      program.usedTimes++;
+    }
+  }
+
   /** Começa a desenhar outra tentativa, nesta zona ou noutra. */
   attach(world: World): void {
     this.cut();
+    this.#keepPrograms();
     this.#world = world;
     this.#guise = undefined;
     // O outro corpo fica já cosido: a meio de um combate não há tempo para isso.

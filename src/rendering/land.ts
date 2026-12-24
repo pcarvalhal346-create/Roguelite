@@ -28,17 +28,38 @@ export interface Contact extends Vec2 {
 
 type Field = (x: number, z: number) => number;
 
+/** Lado dos quadrados em que se reparte um campo de distâncias, em metros. */
+const TILE = 4;
+
 /** Distância à união de cápsulas, com as junções arredondadas. Negativa = dentro. */
 function capsuleField(capsules: readonly Capsule[], blend: number): Field {
   const list = capsules.map(({ a, b, radius }) => {
     const [dx, dz] = [b.x - a.x, b.z - a.z];
     return { x: a.x, z: a.z, dx, dz, inverse: 1 / Math.max(dx * dx + dz * dz, 1e-9), radius };
   });
+  type Item = (typeof list)[number];
+  const to = (c: Item, x: number, z: number): number => {
+    const t = clamp(((x - c.x) * c.dx + (z - c.z) * c.dz) * c.inverse, 0, 1);
+    const [dx, dz] = [x - c.x - c.dx * t, z - c.z - c.dz * t];
+    return Math.sqrt(dx * dx + dz * dz) - c.radius;
+  };
+  // Em cada quadrado só contam as peças que podem ser a mais próxima de algum ponto dele: das centenas de um mapa, sobram meia dúzia.
+  const tiles = new Map<number, Item[]>();
+  const near = (x: number, z: number): Item[] => {
+    const [tx, tz] = [Math.floor(x / TILE), Math.floor(z / TILE)];
+    const key = tx * 65536 + tz;
+    const known = tiles.get(key);
+    if (known) return known;
+    const gaps = list.map((c) => to(c, (tx + 0.5) * TILE, (tz + 0.5) * TILE));
+    const far = Math.min(...gaps) + TILE * Math.SQRT2 + blend * 3;
+    const found = list.filter((_, i) => gaps[i]! <= far);
+    tiles.set(key, found);
+    return found;
+  };
   return (x, z) => {
     let best = 1e3;
-    for (const c of list) {
-      const t = clamp(((x - c.x) * c.dx + (z - c.z) * c.dz) * c.inverse, 0, 1);
-      const d = Math.hypot(x - c.x - c.dx * t, z - c.z - c.dz * t) - c.radius;
+    for (const c of near(x, z)) {
+      const d = to(c, x, z);
       const h = Math.max(blend - Math.abs(best - d), 0) / Math.max(blend, 1e-6);
       best = Math.min(best, d) - h * h * blend * 0.25;
     }
