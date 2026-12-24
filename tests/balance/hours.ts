@@ -1,5 +1,5 @@
 /**
- * As noites por acabar, jogadas por quem já chegou ao fim: `node tests/balance/hours.ts [jeito] [fundo=1,5,10,20] [sementes=3] [género=clock,stand]`.
+ * As noites por acabar, jogadas por quem já chegou ao fim: `node tests/balance/hours.ts [jeito] [fundo=1,5,10,20] [sementes=3] [género=clock,stand] [anos=0]`.
  * Diz quanto demora cada género a cada profundidade, quantas vezes se cai, e se alguém lá fica preso.
  */
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
@@ -9,6 +9,7 @@ import { STEP } from '../../src/core/loop.ts';
 import { createRandom } from '../../src/core/random.ts';
 import { equip, type Hero, stow } from '../../src/hero/hero.ts';
 import { makeItem, SLOTS } from '../../src/hero/items.ts';
+import { ALL_VIRTUES, live } from '../../src/hero/years.ts';
 import { World } from '../../src/world/world.ts';
 import { createBot, patient, SKILLS } from './bots.ts';
 import { atLevel } from './heroes.ts';
@@ -20,7 +21,7 @@ const STUCK = 12;
 interface Night { mode: HourMode; depth: number; look: string; seconds: number; falls: number; hurt: number; early: boolean; stuck: boolean; with: string }
 
 /** Quem lá vai: de nível 40, com peças raras ao princípio e épicas mais fundo. */
-function veteran(depth: number, seed: number): Hero {
+function veteran(depth: number, seed: number, years: number): Hero {
   const random = createRandom(seed * 977 + 5);
   const hero = atLevel(40, (['chronomancer', 'keeper', 'weaver'] as const)[seed % 3]!, random, 'hour' as never);
   for (const slot of SLOTS) {
@@ -28,12 +29,14 @@ function veteran(depth: number, seed: number): Hero {
     stow(hero, item);
     equip(hero, item.id);
   }
+  hero.years.lived = years;
+  for (let i = 0; i < years; i++) live(hero.years, ALL_VIRTUES[i % ALL_VIRTUES.length]!, 1);
   return hero;
 }
 
-function live(hour: Hour, seed: number, skill: string, trial: (typeof TRIALS)[keyof typeof TRIALS]): Night {
+function spend(hour: Hour, seed: number, skill: string, trial: (typeof TRIALS)[keyof typeof TRIALS], years: number): Night {
   const random = createRandom(seed * 31 + hour.depth);
-  const hero = veteran(hour.depth, seed);
+  const hero = veteran(hour.depth, seed, years);
   const night: Night = { mode: hour.mode, depth: hour.depth, look: hour.look, seconds: 0, falls: 0, hurt: 0, early: false, stuck: false, with: [...hour.modifiers, hour.boss ?? ''].join(' ') };
   const { rules } = hourRules(hour);
   for (let floor = 0; floor < floorsOf(hour); floor++) {
@@ -66,7 +69,7 @@ if (isMainThread) {
   const modes = (option('género')?.split(',') ?? Object.keys(MODES)) as HourMode[];
   const jobs = depths.flatMap((depth) => modes.flatMap((mode, m) => Array.from({ length: seeds }, (_, s) => ({ depth, mode, seed: 1 + s * 7 + m }))));
   const nights = (await Promise.all([0, 1, 2].map((thread) => new Promise<Night[]>((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, i) => i % 3 === thread), skill, trial: option('dificuldade') ?? 'steady' } });
+    const worker = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, i) => i % 3 === thread), skill, trial: option('dificuldade') ?? 'steady', years: Number(option('anos') ?? 0) } });
     worker.once('message', resolve);
     worker.once('error', reject);
   })))).flat();
@@ -77,6 +80,6 @@ if (isMainThread) {
   })));
   if (argv.includes('tudo=1')) console.table(nights.map((n) => ({ ...n, seconds: Math.round(n.seconds), hurt: +n.hurt.toFixed(1) })));
 } else {
-  const { jobs, skill, trial } = workerData as { jobs: { depth: number; mode: HourMode; seed: number }[]; skill: string; trial: keyof typeof TRIALS };
-  parentPort!.postMessage(jobs.map(({ depth, mode, seed }) => live(hourFrom(seed * 4001 + depth * 17, depth, { mode }), seed, skill, TRIALS[trial])));
+  const { jobs, skill, trial, years } = workerData as { jobs: { depth: number; mode: HourMode; seed: number }[]; skill: string; trial: keyof typeof TRIALS; years: number };
+  parentPort!.postMessage(jobs.map(({ depth, mode, seed }) => spend(hourFrom(seed * 4001 + depth * 17, depth, { mode }), seed, skill, TRIALS[trial], years)));
 }

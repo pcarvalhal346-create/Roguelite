@@ -3,7 +3,8 @@ import type { Hour } from '../../campaign/hours.ts';
 import type { Progress } from '../../progress.ts';
 import type { SkillId } from '../../config/index.ts';
 import { lessonsLeft } from '../../hero/arts.ts';
-import { pointsLeft, xpToNext, MAX_LEVEL } from '../../hero/hero.ts';
+import { MAX_LEVEL, nextCost, pointsLeft } from '../../hero/hero.ts';
+import { LIFETIME, yearsLeft } from '../../hero/years.ts';
 import { el } from '../dom.ts';
 import { icon } from '../icons.ts';
 import { Atlas } from './atlas.ts';
@@ -119,7 +120,7 @@ export class Folio {
     const held = (document.activeElement as HTMLElement | null)?.dataset?.key;
     const scrolled = this.root.querySelector('.pieces')?.scrollTop ?? 0;
     const tab = this.#tabs[this.#page];
-    const waiting: Partial<Record<FolioPage, number>> = { weave: pointsLeft(hero), arts: lessonsLeft(hero) };
+    const waiting: Partial<Record<FolioPage, number>> = { weave: pointsLeft(hero) + yearsLeft(hero.years), arts: lessonsLeft(hero) };
     const { stall } = this.#view;
     const pages: typeof PAGES = stall ? [['stall', stall.who], ...PAGES.filter(([id]) => id === 'gear' || id === 'weave' || id === 'arts')] : PAGES;
     const tabs = pages.map(([id, name]) => {
@@ -135,9 +136,10 @@ export class Folio {
     const close = el('button', 'shut', icon('previous'), el('span', '', 'Back to the road'));
     close.type = 'button';
     close.addEventListener('click', () => this.onClose());
-    const next = xpToNext(hero.level);
-    const share = hero.level >= MAX_LEVEL ? 1 : hero.xp / next;
-    const growth = el('div', 'growth', el('b', '', `Level ${hero.level}`), el('small', '', hero.level >= MAX_LEVEL ? 'as far as time goes' : `${hero.xp} / ${next}`));
+    const next = nextCost(hero);
+    const { lived } = hero.years;
+    const share = lived >= LIFETIME ? 1 : hero.xp / next;
+    const growth = el('div', 'growth', el('b', '', hero.level < MAX_LEVEL || !lived ? `Level ${hero.level}` : `${lived} ${lived === 1 ? 'year' : 'years'} on`), el('small', '', lived >= LIFETIME ? 'a whole life' : `${hero.xp.toLocaleString('en-US')} / ${next.toLocaleString('en-US')}`));
     growth.style.setProperty('--share', share.toFixed(3));
     tab.render({
       hero, progress, settled, calm,

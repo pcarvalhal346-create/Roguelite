@@ -31,6 +31,8 @@ export interface Spoils {
   legend?: { slot: Slot; kind?: Form | Family; chance: number };
   /** Aqui também há as lendárias que não há em mais lado nenhum. */
   deep?: boolean;
+  /** A sorte de uma peça vir rachada. */
+  crack?: number;
 }
 
 /** Junta uma partida a quem a joga: experiência, saque e recolha. Não sabe o que é um ecrã. */
@@ -38,6 +40,8 @@ export class Journey {
   readonly hero: Hero;
   onFind: (find: Find) => void = () => {};
   onLevel: (levels: number) => void = () => {};
+  /** Depois do último nível, passou mais um ano. */
+  onYear: (years: number) => void = () => {};
   readonly #random: () => number;
   readonly #spoils: Spoils;
   #world: World | null = null;
@@ -119,8 +123,10 @@ export class Journey {
   }
 
   learn(amount: number): void {
+    const { lived } = this.hero.years;
     const levels = gainXp(this.hero, Math.max(1, Math.round(amount)));
     if (levels > 0) this.onLevel(levels);
+    if (this.hero.years.lived > lived) this.onYear(this.hero.years.lived - lived);
   }
 
   get #luck(): number {
@@ -141,7 +147,7 @@ export class Journey {
     const found = [...sure, ...Array.from({ length: items }, () => {
       const slot = this.#missing() ?? SLOTS[Math.floor(this.#random() * SLOTS.length)]!;
       const kind = this.#usual(slot);
-      return makeItem({ id: hero.nextId++, tier, rarity: rollRarity(this.#random, luck, rarity), slot, ...(kind ? { kind } : {}), ...(this.#spoils.deep ? { deep: true } : {}) }, this.#random);
+      return makeItem({ id: hero.nextId++, tier, rarity: rollRarity(this.#random, luck, rarity), slot, ...(kind ? { kind } : {}), ...(this.#spoils.deep ? { deep: true } : {}), ...(this.#random() < (this.#spoils.crack ?? 0) ? { cracked: true } : {}) }, this.#random);
     })];
     const gain: Cost = {};
     if (dust > 0) gain.dust = dust;

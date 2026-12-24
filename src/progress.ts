@@ -2,6 +2,7 @@ import { ALL_BIRDS, episodesOf, evenfall, type Place, placeOf, story, unwritten,
 import { floorsOf, type Hours, hourZone, newHours, restoredHours } from './campaign/hours.ts';
 import { recall, remember } from './core/storage.ts';
 import { restoredArts } from './hero/arts.ts';
+import { restoredYears } from './hero/years.ts';
 import { type Haul, type Hero, newHaul, newHero } from './hero/hero.ts';
 import { type Memoir, newMemoir, restoredMemoir } from './memoir.ts';
 import { fits } from './world/chart.ts';
@@ -103,6 +104,8 @@ export function restored(raw: Saved): Progress | null {
   if (!inside) hours.now = null;
   const hero = { ...fresh.hero, ...saved.hero };
   hero.arts = restoredArts(saved.hero?.arts, 0);
+  hero.years = restoredYears(saved.hero?.years);
+  hero.spare = Math.max(0, Math.floor(Number(hero.spare)) || 0);
   if (!inside || !Array.isArray(hero.borrowed)) hero.borrowed = [];
   const stats = sumStats(fresh.stats, { ...fresh.stats, ...saved.stats });
   const floor = place.kind === 'dungeon' || inside ? count(saved.floor, inside ? floorsOf(hours.now!) - 1 : 99) : 0;

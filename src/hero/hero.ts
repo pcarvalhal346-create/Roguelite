@@ -5,11 +5,12 @@ import { workOf } from './works.ts';
 import oaths from '../data/promises.json' with { type: 'json' };
 import hours from '../data/hours.json' with { type: 'json' };
 import {
-  type Cost, craftCost, FAMILIES, type Family, type Item, makeItem, type Material, MAX_UPGRADE, modsOf, type Order, perkOf, powerOf, ratingOf, reforgeCost,
+  type Affix, type Cost, craftCost, FAMILIES, type Family, type Good, type Item, makeItem, MAX_UPGRADE, mendCost, modsOf, RARITIES, recallCost, rewriteCost, rewriting, type Order, perkOf, powerOf, ratingOf, reforgeCost,
   rollRarity, salvageOf, SETS, type SetStep, type Slot, TOP_TIER, upgradeCost,
 } from './items.ts';
 import { addMods, type Form, type Mods, type Outfit, outfit, type Perk } from './stats.ts';
 import { nodeOf, priceOf, reachable, spentOn } from './weave.ts';
+import { LIFETIME, newYears, yearMods, type Years, yearShare } from './years.ts';
 
 /** Quem é Lucius agora. É isto que se guarda. */
 export interface Hero {
@@ -42,6 +43,8 @@ export interface Hero {
   borrowed: string[];
   /** Segundos de sobra: só se ganham nas horas por escrever, e gastam-se na forja. */
   spare: number;
+  /** O que viveu depois do último nível. */
+  years: Years;
 }
 
 export const MAX_LEVEL = data.maxLevel;
@@ -49,7 +52,7 @@ export const MAX_LEVEL = data.maxLevel;
 export const BAG_SIZE = 40;
 
 export function newHero(): Hero {
-  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], arts: newArts(), worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, guests: {}, stall: { seed: 0, sold: [] }, sift: 1, borrowed: [], spare: 0 };
+  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], arts: newArts(), worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, guests: {}, stall: { seed: 0, sold: [] }, sift: 1, borrowed: [], spare: 0, years: newYears() };
   hero.worn.weapon = { id: hero.nextId++, slot: 'weapon', kind: data.startingGear as Form, tier: 1, rarity: 0, plus: 0, affixes: [] };
   return hero;
 }
@@ -84,9 +87,19 @@ export function gainXp(hero: Hero, amount: number): number {
   const before = hero.level;
   hero.xp += amount;
   while (hero.level < MAX_LEVEL && hero.xp >= xpToNext(hero.level)) hero.xp -= xpToNext(hero.level++);
-  if (hero.level === MAX_LEVEL) hero.xp = 0;
+  // Depois do último nível contam-se os anos.
+  if (hero.level === MAX_LEVEL) while (hero.years.lived < LIFETIME && hero.xp >= yearCost(hero)) {
+    hero.xp -= yearCost(hero);
+    hero.years.lived++;
+  }
+  if (hero.level === MAX_LEVEL && hero.years.lived >= LIFETIME) hero.xp = 0;
   return hero.level - before;
 }
+
+/** Quanto falta viver para mais um ano. */
+export const yearCost = ({ years }: Pick<Hero, 'years'>): number => Math.round(xpToNext(MAX_LEVEL) * yearShare(years.lived));
+/** Quanto pede o próximo nível, ou o próximo ano. */
+export const nextCost = (hero: Hero): number => (hero.level < MAX_LEVEL ? xpToNext(hero.level) : yearCost(hero));
 
 export const pointsLeft = (hero: Hero): number => hero.level - 1 + hero.gifts - spentOn(hero.weave);
 
@@ -110,15 +123,15 @@ export function unweave(hero: Hero): boolean {
   return true;
 }
 
-const slotOf = (name: string, tier: number) => (name === 'dust' ? null : `${name}${tier}`);
-const has = (hero: Hero, name: string, tier: number) => (name === 'dust' ? hero.dust : (hero.stock[slotOf(name, tier)!] ?? 0));
+/** O pó e os Segundos de Sobra não têm tier. */
+const has = (hero: Hero, name: string, tier: number): number => (name === 'dust' || name === 'spare' ? hero[name] : (hero.stock[`${name}${tier}`] ?? 0));
 
-export const amount = (hero: Hero, material: Material | 'dust', tier: number): number => has(hero, material, tier);
+export const amount = (hero: Hero, good: Good, tier: number): number => has(hero, good, tier);
 export const affords = (hero: Hero, cost: Cost, tier = 1): boolean => Object.entries(cost).every(([name, n]) => has(hero, name, tier) >= n);
 
 export function earn(hero: Hero, gain: Cost, tier = 1, times = 1): void {
   for (const [name, n] of Object.entries(gain)) {
-    if (name === 'dust') hero.dust += n * times;
+    if (name === 'dust' || name === 'spare') hero[name] += n * times;
     else hero.stock[`${name}${tier}`] = has(hero, name, tier) + n * times;
   }
 }
@@ -233,6 +246,34 @@ export function reforge(hero: Hero, id: number): boolean {
   return true;
 }
 
+/** Paga para ver o que podia estar no lugar deste atributo. O que lá está só sai se ele quiser: ver `rewrite`. */
+export function draft(hero: Hero, id: number, index: number, random: () => number): Affix | null {
+  const item = itemOf(hero, id);
+  if (!item?.affixes[index] || (item.rewritten && item.rewritten.index !== index) || !pay(hero, rewriteCost(item), item.tier)) return null;
+  item.rewritten = { index, times: (item.rewritten?.times ?? 0) + 1 };
+  return rewriting(item, index, random);
+}
+
+export function rewrite(hero: Hero, id: number, affix: Affix): void {
+  const item = itemOf(hero, id);
+  if (item?.rewritten) item.affixes[item.rewritten.index] = affix;
+}
+
+export function mend(hero: Hero, id: number): boolean {
+  const item = itemOf(hero, id);
+  if (!item?.crack || !pay(hero, mendCost(item), item.tier)) return false;
+  delete item.crack;
+  return true;
+}
+
+/** Volta a fazer, de memória, uma lendária que já lhe passou pelas mãos. */
+export function recall(hero: Hero, order: Required<Pick<Order, 'slot' | 'kind' | 'tier' | 'legend'>>, random: () => number): Item | null {
+  if (order.tier > hero.tier || hero.bag.length >= BAG_SIZE || !pay(hero, recallCost(order.slot, order.tier), order.tier)) return null;
+  const item = makeItem({ ...order, id: hero.nextId++, rarity: RARITIES.length - 1 }, random);
+  hero.bag.push(item);
+  return item;
+}
+
 /** Quantas peças de cada família traz vestidas. A arma não tem família. */
 export function familyCount(hero: Hero): Record<Family, number> {
   const count = Object.fromEntries(FAMILIES.map((family) => [family, 0])) as Record<Family, number>;
@@ -258,6 +299,7 @@ export function modsFor(hero: Hero): Mods {
     addMods(addMods(mods, own), extra);
   }
   for (const { mods: more } of setSteps(hero)) if (more) addMods(mods, more);
+  addMods(mods, yearMods(hero.years));
   for (const { id, mods: more } of hours.borrowed) if (hero.borrowed.includes(id)) addMods(mods, more as Mods);
   return mods;
 }

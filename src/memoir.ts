@@ -1,7 +1,7 @@
 import type { HappeningKind } from './config/index.ts';
 import type { Gift } from './combat/gifts.ts';
 import { ALL_GIFTS } from './combat/gifts.ts';
-import { nameOf, RARITIES } from './hero/items.ts';
+import { type Item, nameOf, RARITIES, whole } from './hero/items.ts';
 import type { World } from './world/world.ts';
 
 /** O que Lucius já viu e fez, sítio a sítio. É disto que se faz o diário. */
@@ -37,6 +37,9 @@ export function restoredMemoir(saved: Partial<Memoir> | undefined): Memoir {
 
 const note = <T>(list: T[], what: T): boolean => !list.includes(what) && list.push(what) > 0;
 
+/** Uma lendária que se teve nas mãos já não se esquece: dá para a voltar a fazer. */
+export const noteLegend = (memoir: Memoir, item: Item): boolean => item.rarity === RARITIES.length - 1 && note(memoir.legends, nameOf(whole(item)));
+
 /** Vai escrevendo à medida que as coisas acontecem. `onGift`: viu um dom pela primeira vez. */
 export function writeMemoir(memoir: Memoir, world: World, onGift: (gift: Gift) => void = () => {}): void {
   const { events, zone } = world;
@@ -49,7 +52,7 @@ export function writeMemoir(memoir: Memoir, world: World, onGift: (gift: Gift) =
     const fresh = [...enemy.gifts].find((gift) => !memoir.gifts.includes(gift));
     if (fresh && note(memoir.gifts, fresh)) onGift(fresh);
   });
-  events.on('dropTaken', ({ drop: { item } }) => item.rarity === RARITIES.length - 1 && note(memoir.legends, nameOf(item)));
+  events.on('dropTaken', ({ drop: { item } }) => noteLegend(memoir, item));
   events.on('keepsakeFound', ({ keepsake: { name } }) => note(memoir.curios, name));
   events.on('taleEnded', ({ tale: { kind }, worth }) => worth >= 0 && (memoir.tales[kind] = (memoir.tales[kind] ?? 0) + 1));
   events.on('zoneCompleted', () => zone.hollow && note(memoir.caves, zone.name));

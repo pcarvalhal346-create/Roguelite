@@ -1,0 +1,13 @@
+{
+  "most": 20,
+  "fade": 0.93,
+  "cost": { "first": 0.3, "each": 0.012, "most": 1.2 },
+  "virtues": {
+    "nerve": { "name": "Nerve", "text": "You stop flinching. Everything you do hits harder.", "mods": { "power": 2.2, "critPower": 2 } },
+    "backbone": { "name": "Backbone", "text": "You learn to take one and stay standing.", "mods": { "healthPct": 1.8, "armor": 3 } },
+    "footwork": { "name": "Footwork", "text": "Nobody’s where you left them. Neither are you.", "mods": { "speed": 0.6, "dodgeRest": 1.6 } },
+    "study": { "name": "Study", "text": "You go back and read the part you skipped.", "mods": { "skills": 2.4, "haste": 0.8 } },
+    "patience": { "name": "Patience", "text": "You find out that most things heal, if you let them.", "mods": { "leech": 0.12, "regenPct": 2.5, "recovery": 4 } },
+    "curiosity": { "name": "Curiosity", "text": "You look in one more drawer. There’s always one more drawer.", "mods": { "luck": 4, "yield": 5, "perfectTime": 1.2 } }
+  }
+}

@@ -7,7 +7,7 @@ import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
 import { forfeit, type Hero, newHaul, outfitOf, pocket, scrap } from './hero/hero.ts';
-import { ratingOf } from './hero/items.ts';
+import { crackChance, ratingOf } from './hero/items.ts';
 import { Journey, type Spoils } from './hero/journey.ts';
 import happenings from './data/happenings.json' with { type: 'json' };
 import hourly from './data/hours.json' with { type: 'json' };
@@ -22,7 +22,7 @@ import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './setti
 import { ColdVoice } from './story/cold-voice.ts';
 import { STORY } from './story/index.ts';
 import { recounted, type Script, staged } from './story/script.ts';
-import { writeMemoir } from './memoir.ts';
+import { noteLegend, writeMemoir } from './memoir.ts';
 import { GIFTS } from './combat/gifts.ts';
 import { conversation, type Direction } from './story/talk.ts';
 import { raising, wholeAgain } from './story/works.ts';
@@ -94,6 +94,7 @@ export class Game {
   #spoils: Spoils = {};
   /** Subiu de nível há pouco: o aviso espera pelo fim da cena ou do combate. */
   #grown = 0;
+  #older = 0;
   /** Um guardião ensinou-lhe qualquer coisa: diz-se um pouco depois de chegar ao sítio seguinte. */
   #lesson = false;
   #taughtIn = 0;
@@ -291,7 +292,7 @@ export class Game {
     const { zone, legend } = hour ? { zone: hourZone(hour, floor), legend: undefined } : visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null, hero.guests);
     const trial = TRIALS[this.#settings.data.difficulty];
     const { rules, luck } = hour ? hourRules(hour) : twisted(run?.paradoxes ?? []);
-    this.#spoils = { luck: luck + trial.luck, ...(legend ? { legend } : {}), ...(hour ? { deep: true } : {}) };
+    this.#spoils = { luck: luck + trial.luck, ...(legend ? { legend } : {}), ...(hour ? { deep: true, crack: crackChance(hour.depth) } : {}) };
     const hand = handAt(this.#progress.story);
     // O que se juntou num sítio leva-se para o seguinte; quem cai começa de mão vazia.
     const charge = this.world.phase === 'lost' ? 0 : this.world.player.cold.charge;
@@ -358,7 +359,8 @@ export class Game {
   get #sofar(): Progress {
     const { hours, stats } = this.#progress;
     const { time, rewinds } = this.world.stats;
-    const now = this.#hour && { ...this.#hour, time: this.#hour.time + time, rewinds: this.#hour.rewinds + rewinds };
+    // Quem está a entrar numa ainda não gastou lá nada.
+    const now = this.#hour ? { ...this.#hour, time: this.#hour.time + time, rewinds: this.#hour.rewinds + rewinds } : hours.now;
     return { ...this.#progress, stats: sumStats(stats, this.world.stats), hours: { ...hours, now } };
   }
 
@@ -385,6 +387,7 @@ export class Game {
     }
     const closing = closeHour(hours, this.hero);
     this.#grown += closing.levels;
+    this.#older += closing.years;
     this.#goTo(evenfall);
     this.#award(closing);
   }
@@ -395,6 +398,7 @@ export class Game {
     this.#setMode('paused');
     this.#screens.award(hours.prize, closing, { hours, rewinds: stats.rewinds, worn: this.hero.worn }, (item) => {
       hours.prize = [];
+      noteLegend(this.#progress.memoir, item);
       // Com a mala cheia fica lá na mesma: isto não se desfaz em pó.
       this.hero.bag.push(item);
       this.#save();
@@ -766,6 +770,10 @@ export class Game {
       // Subir de nível cura: é um bom momento, e sente-se logo.
       this.world.player.heal(Infinity);
     };
+    journey.onYear = (years) => {
+      this.#older += years;
+      this.world.player.heal(Infinity);
+    };
     journey.attach(this.world);
     // Da primeira vez que alguém mostra o que sabe fazer, Lucius repara.
     writeMemoir(this.#progress.memoir, this.world, (gift) => this.#hud.whisper({ text: `${GIFTS[gift].name}. ${GIFTS[gift].text}` }));
@@ -884,6 +892,15 @@ export class Game {
   /** O aviso de nível novo só aparece com calma. */
   #celebrate(dt: number): void {
     if (this.#mode !== 'playing' || this.world.inCombat) return;
+    if (this.#grown === 0 && this.#older > 0) {
+      const { lived } = this.hero.years;
+      const first = lived === this.#older;
+      this.#hud.announce(lived === 1 ? 'One Year On' : `${lived} Years On`, first ? 'You won’t get much stronger. You can still get wiser. Open the Weave.' : this.#older === 1 ? 'One more year to spend.' : `${this.#older} more years to spend.`, 'Time moves forward');
+      this.#sound.cue('levelUp');
+      this.view.grow();
+      this.#older = 0;
+      return;
+    }
     if (this.#grown === 0) {
       if (this.#taughtIn > 0) this.#taughtIn -= dt;
       if (!this.#lesson || this.#taughtIn > 0) return;

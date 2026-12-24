@@ -1,7 +1,8 @@
 import type { Whisper } from '../config/index.ts';
 import { SLOT_KEYS } from '../hero/arts.ts';
-import { type Hero, MAX_LEVEL, pointsLeft, xpToNext } from '../hero/hero.ts';
-import { type Material, nameOf, RARITIES } from '../hero/items.ts';
+import { type Hero, MAX_LEVEL, nextCost, pointsLeft } from '../hero/hero.ts';
+import { LIFETIME, yearsLeft } from '../hero/years.ts';
+import { type Good, nameOf, RARITIES } from '../hero/items.ts';
 import type { Find } from '../hero/journey.ts';
 import { COLD_VOICE } from '../story/cold-voice.ts';
 import { ChartView } from './chart.ts';
@@ -205,9 +206,10 @@ export class Hud {
 
   /** Nível, experiência, e se há pontos por gastar. */
   showHero(hero: Hero): void {
-    this.#level.textContent = `Level ${hero.level}`;
-    this.#lifeLine.style.setProperty('--share', (hero.level >= MAX_LEVEL ? 1 : hero.xp / xpToNext(hero.level)).toFixed(3));
-    const points = pointsLeft(hero);
+    const { lived } = hero.years;
+    this.#level.textContent = hero.level < MAX_LEVEL || !lived ? `Level ${hero.level}` : `${lived} ${lived === 1 ? 'year' : 'years'} on`;
+    this.#lifeLine.style.setProperty('--share', (lived >= LIFETIME ? 1 : hero.xp / nextCost(hero)).toFixed(3));
+    const points = pointsLeft(hero) + yearsLeft(hero.years);
     this.#satchel.querySelector('.badge')?.remove();
     if (points > 0) this.#satchel.append(el('b', 'badge', String(points)));
   }
@@ -227,7 +229,7 @@ export class Hud {
       const held = this.#finds.querySelector<HTMLElement>(`[data-of="${name}"]`);
       const sum = amount + Number(held?.dataset.sum ?? 0);
       held?.remove();
-      const line = el('div', 'find', art(name as Material | 'dust'), el('b', '', `+${sum}`), materialName(name));
+      const line = el('div', 'find', art(name as Good), el('b', '', `+${sum}`), materialName(name));
       Object.assign(line.dataset, { of: name, sum: String(sum) });
       this.#toast(line);
     }

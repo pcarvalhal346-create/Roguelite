@@ -1,10 +1,12 @@
-import { affords, canTake, pointsLeft, take, unweave, unweaveCost } from '../../hero/hero.ts';
+import { affords, canTake, MAX_LEVEL, pointsLeft, take, unweave, unweaveCost } from '../../hero/hero.ts';
 import { PERKS } from '../../hero/stats.ts';
 import { CLASSES, classOf, type HeroClass, LINKS, NODES, nodeOf, priceOf, reachable, spentOn, type WeaveNode } from '../../hero/weave.ts';
 import { el } from '../dom.ts';
 import { engrave, ticks } from '../engraving.ts';
 import { glyph, type IconName } from '../icons.ts';
+import { yearsLeft } from '../../hero/years.ts';
 import { deed, type Desk, statLines, type Tab } from './shared.ts';
+import { YearsPage } from './years.ts';
 
 /** Distância de cada anel ao centro, e raio de cada tipo de nó. */
 const RINGS = [0, 62, 102, 146, 188, 232, 280];
@@ -42,13 +44,44 @@ export class WeaveTab implements Tab {
   #focus: HeroClass | null = null;
   #sure = false;
   #desk!: Desk;
+  /** Depois do último nível, a grelha tem uma segunda página. */
+  readonly #years = new YearsPage();
+  #turned = false;
 
   render(desk: Desk): void {
     this.#desk = desk;
-    this.root.replaceChildren(this.#board(), this.#panel());
+    const { hero } = desk;
+    if (hero.level < MAX_LEVEL) this.#turned = false;
+    // Com tudo gasto na grelha e anos por gastar, abre logo neles.
+    else if (this.#fresh) this.#turned = pointsLeft(hero) === 0 && yearsLeft(hero.years) > 0;
+    this.#fresh = false;
+    const again = () => this.render(this.#desk);
+    const panel = this.#turned ? el('div', 'panel', ...this.#years.about(desk)) : this.#panel();
+    if (hero.level >= MAX_LEVEL) panel.prepend(this.#pages());
+    this.root.replaceChildren(this.#turned ? this.#years.board(hero, again) : this.#board(), panel);
+  }
+
+  /** Da primeira vez que se abre decide-se em que página. */
+  #fresh = true;
+
+  #pages(): HTMLElement {
+    const { hero } = this.#desk;
+    const page = (label: string, turned: boolean, waiting: number) => {
+      const button = el('button', 'page-of', label, ...(waiting > 0 ? [el('b', 'badge', String(waiting))] : []));
+      button.type = 'button';
+      button.dataset.key = `weave-${turned ? 'years' : 'grid'}`;
+      button.setAttribute('aria-pressed', String(this.#turned === turned));
+      button.addEventListener('click', () => {
+        this.#turned = turned;
+        this.render(this.#desk);
+      });
+      return button;
+    };
+    return el('div', 'pages-of', page('The Weave', false, pointsLeft(hero)), page('Years', true, yearsLeft(hero.years)));
   }
 
   key(code: string): boolean {
+    if (this.#turned) return false;
     const node = nodeOf(this.#chosen)!;
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[code];
     if (code === 'Enter') {

@@ -94,6 +94,7 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .lines .might b { font-size: 34px; min-width: 0; margin-right: 4px; }
 .lines .form { color: #cfc7e0; margin-bottom: 4px; }
 .lines .extra { color: color-mix(in srgb, var(--metal, #f6eedd) 40%, #f6eedd); }
+.lines .flaw { color: #ff9a80; }
 .lines .lost { opacity: 0.55; text-decoration: line-through; }
 .folio .perk { margin-top: 9px; color: var(--brass-light); text-wrap: pretty; line-height: 1.3; }
 .folio .flavor { margin-top: 7px; font-style: italic; color: #cfc7e0; text-wrap: pretty; line-height: 1.3; }
@@ -159,6 +160,38 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .about .kind { margin: 0 0 2px; }
 .about .perk { color: #efe8f8; margin: 6px 0 0; }
 .about .lines { margin: 8px 0 12px; }
+.about > .deed.main { margin: 9px 0 2px; }
+
+.pages-of { display: flex; gap: 22px; }
+.folio .page-of { position: relative; min-height: 40px; color: #a79fba; font: 500 22px/1 var(--carved); }
+.folio .page-of[aria-pressed='true'] { color: #fffaf0; }
+.page-of[aria-pressed='true']::after { content: ''; position: absolute; inset: auto 0 2px; height: 2px; background: var(--brass-light); }
+
+/* Os anos: seis mostradores, e vinte marcas à volta de cada um. */
+.virtues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: center; gap: clamp(8px, 3vh, 34px) clamp(6px, 2vw, 30px); min-height: 0; }
+.folio .virtue { display: grid; justify-items: center; align-content: start; gap: 2px; color: #bdb4d3; }
+.virtue b { font: 500 clamp(18px, 2.9vh, 25px)/1.1 var(--carved); }
+.virtue small { color: var(--ash); font-size: 16px; font-variant-numeric: lining-nums; }
+.years-dial { width: min(100%, 23vh); transition: scale 0.18s var(--glide); }
+.years-dial .track { fill: none; stroke: #37305f; stroke-width: 6; }
+.years-dial .lived { fill: none; stroke: var(--brass-light); stroke-width: 6; transition: stroke-dasharray 0.3s var(--glide); }
+.years-dial .sign { fill: #7f75ad; color: #7f75ad; }
+.virtue.begun .sign { fill: #fff6dc; color: #fff6dc; }
+.virtue:hover .years-dial { scale: 1.04; }
+.folio .virtue.chosen, .folio .virtue:hover { color: #fffaf0; }
+.virtue.chosen .years-dial { filter: drop-shadow(0 0 0.5px #fff6dc) drop-shadow(0 0 9px rgb(243 205 128 / 0.55)); }
+.lines.next { color: #cfc7e0; }
+
+/* Reescrever uma linha */
+.verses { display: grid; gap: 3px; }
+.folio .verse { position: relative; min-height: 40px; padding: 4px 10px 4px 28px; text-align: left; font-size: 18px; color: #cfc7e0; }
+.verse b { font: 700 20px/1.2 var(--carved); font-variant-numeric: lining-nums; }
+.verse::before { content: ''; position: absolute; left: 9px; top: 50%; width: 9px; height: 9px; translate: 0 -50%; rotate: 45deg; border: 1.5px solid var(--brass); }
+.folio .verse[aria-pressed='true'] { color: #fffaf0; background: linear-gradient(90deg, rgb(226 174 88 / 0.2), transparent 90%); }
+.verse[aria-pressed='true']::before { background: var(--brass-light); }
+.verse:disabled { opacity: 0.45; }
+.lines.draft { font-size: 22px; color: #fffaf0; }
+.plate .crack { fill: none; stroke: #0b0919; stroke-width: 3.4; stroke-linejoin: bevel; }
 
 /* As habilidades: três correntes de quatro, e uma janela onde se veem a acontecer. */
 .arts { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1.06fr) minmax(0, 0.9fr); gap: clamp(12px, 2.8vw, 46px); min-height: 0; }
@@ -231,6 +264,7 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .pick[aria-pressed='true']::after { scale: 1; }
 .pick:disabled { opacity: 0.3; }
 .tiers .pick { font-size: 21px; }
+.recalled .pick { font-size: 17px; text-wrap: balance; }
 .bench { display: flex; flex-direction: column; justify-content: center; gap: clamp(7px, 1.8vh, 18px); min-height: 0; overflow-y: auto; touch-action: pan-y; }
 .result { display: flex; align-items: center; gap: 16px; }
 .result .plate { flex: none; width: clamp(64px, 13vh, 116px); }
@@ -387,6 +421,9 @@ button:is(.place, .piece):hover { scale: 1.06; }
   .folio .deed { font-size: 18px; min-height: 40px; }
   .folio .deed.quiet { font-size: 16px; }
   .points { font-size: 16px; } .points b { font-size: 26px; }
+  .virtues { gap: 4px 10px; } .years-dial { width: min(100%, 25vh); } .virtue b { font-size: 16px; } .virtue small { font-size: 13.5px; }
+  .verses { gap: 0; } .folio .verse { padding-block: 0; }
+  .folio .page-of { font-size: 18px; min-height: 40px; } .folio .verse { font-size: 15.5px; } .verse b { font-size: 16px; }
   .panel { gap: 4px; justify-content: flex-start; }
   .folio .class { min-height: 33px; } .folio .class b { font-size: 17px; } .folio .class small { font-size: 16px; }
   .about .lines { margin: 3px 0 6px; }

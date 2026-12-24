@@ -8,6 +8,8 @@
     {"id": "legendary", "name": "Legendary", "affixes": 3, "worth": 1.42, "weight": 0.55}
   ],
   "upgrade": {"max": 5, "worth": 0.05},
+  "crack": { "worth": 1.12, "power": 1.08, "chance": [0.06, 0.012], "flaws": { "healthPct": [6, 15], "speed": [3, 8], "haste": [5, 13], "swift": [5, 12], "regenPct": [14, 35], "recovery": [30, 70] } },
+  "rework": { "rewrite": [2, 1, 6], "dust": 9, "least": 0.3, "mend": 8, "recall": 20 },
   "weaponGrowth": 1.28,
   "forms": {
     "hand": {"name": "Hour Hand", "text": "One great blade. Every third swing sweeps wide.", "bolt": {}, "cut": {}, "finish": {"hits": 3, "damage": 1.6, "reach": 1.22, "angle": 1.5, "knockback": 5}},

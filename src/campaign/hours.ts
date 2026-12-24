@@ -2,7 +2,7 @@ import type { Rules, SkillId, ZoneConfig } from '../config/types.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/hours.json' with { type: 'json' };
 import { earn, gainXp, type Hero, luckOf, xpToNext } from '../hero/hero.ts';
-import { type Item, makeItem, RARITIES, type Slot } from '../hero/items.ts';
+import { crackChance, type Item, makeItem, RARITIES, type Slot } from '../hero/items.ts';
 import type { Mods } from '../hero/stats.ts';
 import { generate } from '../worldgen/generate.ts';
 import { HOURS as AIRS, type Recipe } from '../worldgen/recipe.ts';
@@ -239,6 +239,7 @@ export interface Closing {
   spare: number;
   dust: number;
   levels: number;
+  years: number;
   items: Item[];
 }
 
@@ -260,7 +261,7 @@ function prizesFor(hero: Hero, hours: Hours, hour: Hour): Item[] {
     // A primeira é do género que ele usa: assim há sempre uma que serve.
     const usual = hero.worn[slot]?.kind;
     const legendary = (i === 0 && hours.dry + 1 >= data.prize.sure) || random() < legendChance(hour) * luck;
-    const item = makeItem({ id: hero.nextId, tier: hero.tier, rarity: legendary ? top : top - 1, slot, ...(i === 0 && usual ? { kind: usual } : {}), deep: true }, random);
+    const item = makeItem({ id: hero.nextId, tier: hero.tier, rarity: legendary ? top : top - 1, slot, ...(i === 0 && usual ? { kind: usual } : {}), deep: true, cracked: random() < crackChance(hour.depth) * 2 }, random);
     if (items.some((other) => (item.rarity === top && other.legend === item.legend) || (other.slot === slot && other.kind === item.kind && other.rarity === item.rarity))) continue;
     hero.nextId++;
     items.push(item);
@@ -290,8 +291,9 @@ export function closeHour(hours: Hours, hero: Hero): Closing {
   hero.borrowed = [];
   hero.spare += spare;
   earn(hero, { dust, metal: data.prize.materials, cloth: data.prize.materials, glass: data.prize.materials }, hero.tier);
+  const { lived } = hero.years;
   const levels = gainXp(hero, Math.round(xpToNext(hero.level) * data.prize.xp));
-  return { hour, nights, opened: hour.rewinds, early, deeper, spare, dust, levels, items };
+  return { hour, nights, opened: hour.rewinds, early, deeper, spare, dust, levels, years: hero.years.lived - lived, items };
 }
 
 /** Largou-a a meio: essa noite já não se apanha, e aparecem outras. */

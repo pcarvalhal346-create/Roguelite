@@ -2,7 +2,7 @@ import type { Place } from '../../campaign/atlas.ts';
 import type { Hour } from '../../campaign/hours.ts';
 import type { Progress } from '../../progress.ts';
 import { amount, familyCount, type Hero } from '../../hero/hero.ts';
-import { type Cost, type Family, flavorOf, type Item, type Material, modsOf, perkOf, powerOf, SETS } from '../../hero/items.ts';
+import { type Cost, type Family, flavorOf, flawOf, type Good, type Item, type Material, modsOf, perkOf, powerOf, SETS } from '../../hero/items.ts';
 import { addMods, type Form, type Mods, PERKS, type Stat, STATS } from '../../hero/stats.ts';
 import data from '../../data/items.json' with { type: 'json' };
 import { el } from '../dom.ts';
@@ -76,7 +76,9 @@ export function itemLines(item: Item, worn: Item | undefined): HTMLElement[] {
     if (change) line.append(el('i', change > 0 ? 'better' : 'worse', `${change > 0 ? '+' : '−'}${Math.abs(change)}`));
     lines.push(line, el('li', 'form', data.forms[item.kind as Form].text));
   }
-  lines.push(...statLines(own, against), ...statLines(extra, against).map((line) => (line.classList.add('extra'), line)));
+  const flaw = flawOf(item);
+  const added = Object.fromEntries(Object.entries(extra).filter(([stat]) => !(flaw && stat in flaw))) as Mods;
+  lines.push(...statLines(own, against), ...statLines(added, against).map((line) => (line.classList.add('extra'), line)), ...statLines(flaw ?? {}).map((line) => (line.classList.add('flaw'), line)));
   // O que se perde ao trocar também conta.
   if (versus) {
     const mine = total(item);
@@ -110,13 +112,13 @@ export function setLines(hero: Hero, item: Item): HTMLElement[] {
   return [el('div', 'set', el('h4', '', `${data.families[family].name}’s Set`, el('small', '', `${have} worn`)), el('ul', '', ...steps))];
 }
 
-export const materialName = (name: string): string => (name === 'dust' ? 'Time Dust' : data.materials[name as Material].name);
+export const materialName = (name: string): string => (name === 'dust' ? 'Time Dust' : name === 'spare' ? 'Spare Seconds' : data.materials[name as Material].name);
 
 /** O que custa e o que há. O que falta fica a vermelho. */
 export function costList(hero: Hero, cost: Cost, tier: number): HTMLElement {
   return el('ul', 'cost', ...Object.entries(cost).map(([name, need]) => {
-    const have = amount(hero, name as Material | 'dust', tier);
-    const line = el('li', have >= need ? '' : 'short', art(name as Material | 'dust'), el('b', '', String(need)), el('small', '', `of ${have}`));
+    const have = amount(hero, name as Good, tier);
+    const line = el('li', have >= need ? '' : 'short', art(name as Good), el('b', '', String(need)), el('small', '', `of ${have}`));
     line.title = materialName(name);
     return line;
   }));

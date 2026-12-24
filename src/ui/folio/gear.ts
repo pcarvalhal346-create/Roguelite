@@ -1,12 +1,12 @@
 import { baseLucius } from '../../config/index.ts';
-import { affords, BAG_SIZE, equip, itemOf, outfitOf, reforge, salvage, unequip, upgrade } from '../../hero/hero.ts';
-import { type Item, MAX_UPGRADE, nameOf, RARITIES, ratingOf, reforgeCost, salvageOf, type Slot, SLOTS, upgradeCost } from '../../hero/items.ts';
+import { affords, BAG_SIZE, draft, equip, itemOf, mend, outfitOf, reforge, rewrite, salvage, unequip, upgrade } from '../../hero/hero.ts';
+import { type Affix, affixValue, type Item, MAX_UPGRADE, mendCost, nameOf, RARITIES, ratingOf, reforgeCost, rewriteCost, salvageOf, type Slot, SLOTS, upgradeCost } from '../../hero/items.ts';
 import { CLASSES, classOf } from '../../hero/weave.ts';
 import data from '../../data/items.json' with { type: 'json' };
 import { el } from '../dom.ts';
 import { crown } from '../engraving.ts';
 import { type ArtName, plate, ROMAN } from './art.ts';
-import { costList, deed, type Desk, itemLines, setLines, type Tab } from './shared.ts';
+import { costList, deed, type Desk, itemLines, setLines, statLine, type Tab } from './shared.ts';
 
 /** Até que raridade se desfaz ao apanhar o que for pior do que o que traz vestido; ver `scrap`. */
 const SIFTS = ['Off', 'Common', 'Uncommon', 'Rare'];
@@ -20,12 +20,15 @@ export class Gear implements Tab {
   #chosen: number | null = null;
   /** Desfazer uma peça boa pede uma segunda confirmação. */
   #sure: number | null = null;
+  /** A reescrever: qual dos atributos, e o que podia lá estar em vez dele. */
+  #page: { index: number; draft: Affix | null } | null = null;
   #desk!: Desk;
 
   /** Abre logo nesta peça. */
   choose(id: number | null): void {
     this.#chosen = id;
     this.#sure = null;
+    this.#page = null;
   }
 
   render(desk: Desk): void {
@@ -115,8 +118,49 @@ export class Gear implements Tab {
     );
   }
 
-  #detail(item: Item): HTMLElement {
+  /** Reescrever um atributo: escolhe-se qual, paga-se para ver outro, e só então se decide com qual se fica. */
+  #rewriting(item: Item, page: { index: number; draft: Affix | null }): HTMLElement {
     const { hero, changed, refuse } = this.#desk;
+    const again = () => this.render(this.#desk);
+    const locked = item.rewritten !== undefined;
+    const lines = item.affixes.map((affix, i) => {
+      const button = el('button', 'verse', ...statLine(affix.stat, affixValue(item, affix)).childNodes);
+      button.type = 'button';
+      button.dataset.key = `verse-${i}`;
+      button.disabled = locked && item.rewritten!.index !== i;
+      button.setAttribute('aria-pressed', String(i === page.index));
+      button.addEventListener('click', () => {
+        this.#page = { index: i, draft: null };
+        again();
+      });
+      return button;
+    });
+    const cost = rewriteCost(item);
+    const old = item.affixes[page.index]!;
+    const back = () => { this.#page = null; again(); };
+    const see = (label: string, kind = '') => el('div', 'work', deed(label, affords(hero, cost, item.tier), () => {
+      const next = draft(hero, item.id, page.index, Math.random);
+      if (next) this.#page = { index: page.index, draft: next };
+      changed('page');
+    }, refuse, kind), costList(hero, cost, item.tier));
+    // Com outra linha à vista, só interessam as duas: a que está e a que podia estar.
+    const body = page.draft ? [
+      el('p', 'kind', 'It says'), el('ul', 'lines', statLine(old.stat, affixValue(item, old))),
+      el('p', 'kind', 'It could say'), el('ul', 'lines draft', statLine(page.draft.stat, affixValue(item, page.draft), page.draft.stat === old.stat ? affixValue(item, old) : undefined)),
+      el('div', 'deeds', deed('Write It In', true, () => { rewrite(hero, item.id, page.draft!); this.#page = null; changed('craft'); }, refuse, 'main'),
+        deed('Keep the Old One', true, () => { this.#page = { index: page.index, draft: null }; again(); }, refuse), see('Try Another')),
+    ] : [
+      el('p', 'kind', locked ? 'You’ve started on one line. The others are set.' : 'Pick one line. The others will be set for good.'),
+      el('div', 'verses', ...lines),
+      el('div', 'deeds', see('See Another', 'main'), deed('Back', true, back, refuse, 'quiet')),
+      el('p', 'why', 'The old line stays until you say so.'),
+    ];
+    return el('div', `detail ${RARITIES[item.rarity]!.id}`, el('h3', '', nameOf(item)), ...body);
+  }
+
+  #detail(item: Item): HTMLElement {
+    const { hero, progress, changed, refuse } = this.#desk;
+    if (this.#page && item.affixes[this.#page.index]) return this.#rewriting(item, this.#page);
     const worn = hero.worn[item.slot];
     const wearing = worn?.id === item.id;
     const rarity = RARITIES[item.rarity]!;
@@ -128,6 +172,14 @@ export class Gear implements Tab {
       el('div', 'work', deed(label, affords(hero, cost, tier), () => { run(); changed('craft'); }, refuse), costList(hero, cost, tier));
     if (item.plus < MAX_UPGRADE) deeds.push(work(`Improve to +${item.plus + 1}`, upgradeCost(item), item.tier, () => upgrade(hero, item.id)));
     if (item.tier < hero.tier) deeds.push(work(`Reforge to tier ${ROMAN[item.tier]}`, reforgeCost(item), item.tier + 1, () => reforge(hero, item.id)));
+    // Isto só se faz com Segundos de Sobra, que só há depois do fim.
+    if (progress.hours.told) {
+      if (item.crack) deeds.push(work('Mend the Crack', mendCost(item), item.tier, () => mend(hero, item.id)));
+      if (item.affixes.length > 0) deeds.push(deed('Rewrite a Line…', true, () => {
+        this.#page = { index: item.rewritten?.index ?? 0, draft: null };
+        this.render(this.#desk);
+      }, refuse));
+    }
     if (!wearing) {
       const precious = item.rarity >= 2 && this.#sure !== item.id;
       const { dust = 0 } = salvageOf(item);
