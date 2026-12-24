@@ -2,7 +2,7 @@ import { Color, type DirectionalLight, type HemisphereLight, type Scene } from '
 import { capturePose, type PoseSnapshot } from '../assets/character-model.ts';
 import { PALETTE } from '../assets/palette.ts';
 import type { CharacterPose } from '../assets/rig.ts';
-import { add, angleOf, clamp, copy, fromAngle, lerpVec, scale, sub, type Vec2, vec } from '../core/math.ts';
+import { angleOf, copy, fromAngle, lerpVec, scale, sub, type Vec2, vec } from '../core/math.ts';
 import type { ZoneConfig } from '../config/index.ts';
 import { type Act, type ActorState, actorAt, anchored, type CameraKey, cameraAt, type CameraView, type Cue, type Line, lineAt, type Script, staged, type TrackName, trackAt } from '../story/script.ts';
 import type { World } from '../world/world.ts';
@@ -13,7 +13,6 @@ import type { Effects } from './effects.ts';
 import { Extra, Flock, Prop, Snow } from './extras.ts';
 import { NIGHT } from './memory.ts';
 import type { PostProcess } from './post.ts';
-import { ClockHand } from './vfx/clock-hand.ts';
 import { Visitor } from './visitor.ts';
 import type { ZoneView } from './zone-view.ts';
 
@@ -39,8 +38,6 @@ export interface Crew {
 
 /** Passo com que as pernas de Lucius acompanham o caminho. */
 const WALK = 0.55;
-/** Na memória o ponteiro anda mais devagar do que no jogo, para se ver a volta; e o que demora a apagar-se. */
-const [LAP, AFTER] = [1, 0.7];
 
 /** De onde se conta um guião, e para onde aponta o seu eixo z. */
 function frameOf({ frame }: Script, { zone, player, boss }: World): [Vec2, number] | null {
@@ -261,7 +258,10 @@ export class Cutscene {
       }
     }
     if (action === 'leap') this.#leap(vec(x, z));
-    if (action === 'circle') this.#circle(4.1 * amount);
+    if (action === 'clock') {
+      fx.clock(at, 3.6 * amount, { facing: world.player.facing, rim: PALETTE.gold, edge: PALETTE.timeBright, trail: PALETTE.violet });
+      fx.light(at, 1.6, PALETTE.violet, 6, 7, 1.4);
+    }
     if (action === 'toll') {
       const from = world.boss?.pos ?? at;
       fx.wave(from, 12 * amount, PALETTE.dangerBright, PALETTE.danger, 1.1, { force: 0.8 });
@@ -280,24 +280,6 @@ export class Cutscene {
     }
     if (action === 'depart') this.#scatter(1);
     if (action === 'arrive') this.#scatter(-1);
-  }
-
-  /** O ponteiro dá uma volta inteira aos pés dele. */
-  #circle(radius: number): void {
-    const { effects: fx, world, scene } = this.#crew;
-    const { pos, facing } = world.player;
-    const hand = new ClockHand(radius, facing, { rim: PALETTE.gold, edge: PALETTE.timeBright, trail: PALETTE.time });
-    hand.root.position.set(pos.x, 0, pos.z);
-    scene.add(hand.root);
-    fx.during(LAP + AFTER, (t) => {
-      const time = t * (LAP + AFTER);
-      const swept = Math.min(1, time / LAP) * Math.PI * 2;
-      hand.show(swept, clamp((time - LAP) / AFTER, 0, 1), time);
-      const tip = add(pos, scale(fromAngle(facing - swept), radius * 0.94));
-      if (time < LAP) fx.particles.emit({ at: { x: tip.x, y: 0.85, z: tip.z }, shape: 'spark', count: 1, color: PALETTE.timeBright, fade: PALETTE.time, force: 1.6, size: [0.07, 0.15], life: [0.25, 0.5], speed: [1, 4], drag: 3 });
-    }, () => hand.dispose());
-    fx.during(LAP, () => {}, () => fx.wave(pos, radius * 1.3, PALETTE.timeBright, PALETTE.time, 0.6));
-    fx.light(pos, 1.6, PALETTE.time, 6, radius * 2, LAP + 0.6);
   }
 
   /** Um Lucius de outro dia corre e aparece do outro lado, sem passar pelo meio. */

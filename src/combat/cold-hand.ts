@@ -122,7 +122,7 @@ export class ColdHand {
 }
 
 /** As mesmas habilidades, com a mão dele por cima da de Lucius. */
-export function unbridled({ temporalBolt: bolt, sweep, stasis, collapse }: AbilitiesConfig, { cost }: ColdConfig): AbilitiesConfig {
+export function unbridled({ temporalBolt: bolt, debt, stasis, collapse }: AbilitiesConfig, { cost }: ColdConfig): AbilitiesConfig {
   return {
     temporalBolt: {
       ...bolt,
@@ -131,7 +131,7 @@ export function unbridled({ temporalBolt: bolt, sweep, stasis, collapse }: Abili
       cut: { ...bolt.cut, reach: bolt.cut.reach * 1.2, angle: Math.min(360, bolt.cut.angle * 1.25) },
       finish: { ...bolt.finish, hits: Math.max(2, bolt.finish.hits - 1) },
     },
-    sweep: { ...sweep, manaCost: sweep.manaCost * cost, cooldown: sweep.cooldown * 0.45, radius: sweep.radius * 1.25, damage: sweep.damage * 1.4, strike: { ...sweep.strike, damage: sweep.strike.damage * 1.4 } },
+    debt: { ...debt, manaCost: debt.manaCost * cost, cooldown: debt.cooldown * 0.5, radius: debt.radius * 1.25, share: debt.share * 1.4 },
     stasis: { ...stasis, manaCost: stasis.manaCost * cost, cooldown: stasis.cooldown * 0.5, radius: stasis.radius * 1.25, breaks: collapse.damage * 0.6 },
     collapse: { ...collapse, manaCost: collapse.manaCost * cost, cooldown: collapse.cooldown * 0.5, radius: collapse.radius * 1.3, windup: collapse.windup * 0.6, damage: collapse.damage * 1.4 },
   };

@@ -53,7 +53,7 @@ test('a memória só aparece no caminho depois do combate, e fica recordada', ()
   Object.assign(world.player.pos, first!.at);
   world.step(STEP, intent());
   assert.equal(seen.memoryFound, 1);
-  assert.ok(world.player.skills.has('sweep'));
+  assert.ok(world.player.skills.has('debt'));
   assert.equal(world.goal, null, 'a memória seguinte ainda está guardada');
 });
 
@@ -61,7 +61,7 @@ test('recomeça-se na última memória, com o que já se recordou e sem quem fic
   const world = new World(bosque, 2);
   const [, last] = bosque.zone.memories;
   assert.deepEqual({ ...world.player.pos }, last!.at);
-  assert.deepEqual([...world.player.skills], ['sweep', 'stasis']);
+  assert.deepEqual([...world.player.skills], ['debt', 'stasis']);
   assert.ok(world.enemies.every((e) => e.group > last!.after));
   assert.equal(world.enemyTotal, world.enemies.length);
   clear(world, 9);

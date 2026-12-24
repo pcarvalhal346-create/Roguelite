@@ -25,7 +25,7 @@ export class TouchPad {
   readonly #dodge = new Dial('dodge');
   readonly #rewind = new Dial('rewind');
   readonly #grasp = new Dial('grasp');
-  readonly #skills = { sweep: new Dial('sweep'), stasis: new Dial('stasis'), collapse: new Dial('collapse') };
+  readonly #skills = { debt: new Dial('debt'), stasis: new Dial('stasis'), collapse: new Dial('collapse') };
   readonly #line = el('div', 'aim-line');
   readonly #mark = el('div', 'target-mark');
 
@@ -43,7 +43,7 @@ export class TouchPad {
       control(this.#dodge.root, 'dodge', 'Time Skip'),
       control(this.#rewind.root, 'rewind', 'Rewind'),
       control(this.#grasp.root, 'grasp', 'The Cold Hand'),
-      control(this.#skills.sweep.root, 'sweep', 'Full Circle'),
+      control(this.#skills.debt.root, 'debt', 'Borrowed Time'),
       control(this.#skills.stasis.root, 'stasis', 'Stasis'),
       control(this.#skills.collapse.root, 'collapse', 'Time Collapse'),
       control(el('div', 'pause-button', icon('pause')), 'pause', 'Pause'),
@@ -60,7 +60,7 @@ export class TouchPad {
     this.#dodge.root.classList.toggle('held', touch.held('dodge') !== null);
     this.#rewind.root.classList.toggle('held', touch.held('rewind') !== null);
     this.#grasp.root.classList.toggle('held', touch.held('grasp') !== null);
-    for (const id of ['sweep', 'stasis', 'collapse'] as const) {
+    for (const id of ['debt', 'stasis', 'collapse'] as const) {
       showSkill(this.#skills[id], world, id);
       this.#skills[id].root.classList.toggle('held', touch.held(id) !== null);
     }

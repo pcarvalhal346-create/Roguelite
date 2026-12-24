@@ -63,13 +63,8 @@ const ready = (player: Player, id: SkillId): boolean =>
 /** Stasis e Collapse valem a pena com vários inimigos juntos, ou com um guardião à frente. */
 function chooseMagic(world: World): PlayerIntent['skill'] {
   const { player } = world;
-  // Com dois ao alcance do ponteiro, ou um guardião, dá-se a volta.
-  const { sweep } = player.abilities;
-  if (ready(player, 'sweep')) {
-    const near = world.enemies.filter((e) => e.solid && e.engaged && distance(e.pos, player.pos) < sweep.radius * 0.95);
-    if (near.length >= 2 || near.some((e) => e.config.boss)) return { id: 'sweep', at: near[0]!.pos };
-  }
-  const id = ready(player, 'collapse') ? 'collapse' : ready(player, 'stasis') ? 'stasis' : null;
+  // Primeiro marca-se, depois bate-se.
+  const id = (['debt', 'collapse', 'stasis'] as const).find((each) => ready(player, each));
   if (!id) return null;
   const { range, radius } = player.abilities[id];
   for (const enemy of world.enemies) {
@@ -195,7 +190,10 @@ export function createBot(skill: Skill, random: () => number): Bot {
         return intent;
       }
       if (distance(me, goal) < 1.2 && waypoint < route.length) waypoint++;
-      walk(goal);
+      // Um vão atravessa-se a partir da beira: quem se afastou volta primeiro ao caminho.
+      const brink = route[waypoint - 1];
+      const strayedOff = brink && distance(me, goal) > player.config.dodge.leap && distance(me, brink) > 0.6 && !world.paths.reaches(goal) && world.paths.reaches(brink);
+      walk(strayedOff ? brink : goal);
       // Um vão só se passa com o Time Skip.
       const { leap, manaCost } = player.config.dodge;
       const gap = distance(me, goal) <= leap && !world.paths.reaches(goal);

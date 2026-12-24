@@ -69,7 +69,7 @@ function mouseAndKeys(game: Game): Hands {
     if (intent.attack || intent.dodge) point(intent.aim, AIM_HEIGHT);
     if (intent.skill) {
       point(intent.skill.at, 0);
-      key({ sweep: 'KeyQ', stasis: 'KeyW', collapse: 'KeyR' }[intent.skill.id]);
+      key({ debt: 'KeyQ', stasis: 'KeyW', collapse: 'KeyR' }[intent.skill.id]);
     }
     mouse(intent.attack ? 'mousedown' : 'mouseup');
     if (intent.dodge) key('Space');

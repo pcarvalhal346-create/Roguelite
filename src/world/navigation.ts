@@ -4,6 +4,8 @@ import type { Terrain } from './collision.ts';
 const CELL = 0.75;
 /** Folga usada na grelha: cabe o corpo de qualquer inimigo desta fase. */
 const CLEARANCE = 0.55;
+/** Um recanto com menos células do que isto, atrás de uma arca ou de uma planta, não é sítio de onde se parta nem aonde se vá. */
+const POCKET = 20;
 const STRAIGHT = 5;
 const DIAGONAL = 7;
 /** Quantas células à frente se tenta cortar caminho a direito. */
@@ -30,6 +32,24 @@ export class NavGrid {
     this.columns = Math.ceil((Math.max(...xs) - this.#min.x) / CELL) + 1;
     this.rows = Math.ceil((Math.max(...zs) - this.#min.z) / CELL) + 1;
     this.#open = Array.from({ length: this.columns * this.rows }, (_, i) => terrain.isFree(this.centre(i), CLEARANCE));
+    this.#closePockets();
+  }
+
+  #closePockets(): void {
+    const seen = new Uint8Array(this.#open.length);
+    for (let start = 0; start < seen.length; start++) {
+      if (seen[start] || !this.#open[start]) continue;
+      seen[start] = 1;
+      const found = [start];
+      for (const cell of found) {
+        this.forEachNeighbour(cell, (next) => {
+          if (seen[next]) return;
+          seen[next] = 1;
+          found.push(next);
+        });
+      }
+      if (found.length < POCKET) for (const cell of found) this.#open[cell] = false;
+    }
   }
 
   centre(index: number): Vec2 {

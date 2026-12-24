@@ -87,9 +87,9 @@ test('um toque a dobrar não gasta a mão', () => {
 
 test('as habilidades crescem com a mão dada, e voltam ao que eram', () => {
   const world = gripped();
-  const { sweep, collapse } = world.player.abilities;
+  const { debt, collapse } = world.player.abilities;
   world.step(STEP, intent({ grasp: true }));
-  assert.ok(world.player.abilities.collapse.radius > collapse.radius && world.player.abilities.sweep.cooldown < sweep.cooldown);
+  assert.ok(world.player.abilities.collapse.radius > collapse.radius && world.player.abilities.debt.cooldown < debt.cooldown);
   // Mudar de equipamento a meio não a apaga.
   world.player.retune(gameConfig);
   assert.ok(world.player.abilities.collapse.radius > collapse.radius);

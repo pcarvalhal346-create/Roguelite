@@ -18,17 +18,18 @@
       "knockback": 0.16
     }
   },
-  "sweep": {
-    "name": "Full Circle",
-    "manaCost": 28,
-    "cooldown": 8,
-    "range": 0,
-    "radius": 4.1,
-    "lap": 0.85,
-    "laps": 1,
-    "damage": 24,
-    "knockback": 0.5,
-    "strike": { "damage": 16, "stun": 0.5 }
+  "debt": {
+    "name": "Borrowed Time",
+    "manaCost": 26,
+    "cooldown": 10,
+    "range": 9,
+    "radius": 3.6,
+    "term": 5,
+    "share": 0.4,
+    "execute": 0.15,
+    "executeBoss": 0.04,
+    "spill": 0,
+    "spillRadius": 2.8
   },
   "stasis": {
     "name": "Stasis",
@@ -36,8 +37,7 @@
     "cooldown": 14,
     "range": 9,
     "radius": 3.1,
-    "duration": 3,
-    "interest": 1.2
+    "duration": 3
   },
   "collapse": {
     "name": "Time Collapse",

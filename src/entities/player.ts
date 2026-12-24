@@ -96,7 +96,7 @@ export class Player {
 
   /** O que já recorda. */
   readonly skills: Set<SkillId>;
-  readonly skillCooldowns: Record<SkillId, number> = { sweep: 0, stasis: 0, collapse: 0 };
+  readonly skillCooldowns: Record<SkillId, number> = { debt: 0, stasis: 0, collapse: 0 };
 
   #return: Return | null = null;
   /** O golpe que está a sair fecha a sequência? */
@@ -410,8 +410,7 @@ export class Player {
     this.windupLeft = null;
     const from = copy(vec(), this.pos);
     this.facing = angleOf(normalize(sub(wish.at, from), fromAngle(this.facing)));
-    // O mostrador anda com ele: dá para o levar a quem foge.
-    if (wish.id !== 'sweep') this.slowLeft = this.bolt.slow.duration;
+    this.slowLeft = this.bolt.slow.duration;
     const at = useSkill(world, wish.id, wish.at);
     world.events.emit('skillUsed', { id: wish.id, from, at });
   }

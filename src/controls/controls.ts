@@ -14,7 +14,7 @@ const AIM_ASSIST = 0.45;
 /** Um clique dado pouco antes de o ataque estar pronto ainda conta. */
 const ATTACK_BUFFER = 0.18;
 /** Pelo lugar da tecla, e não pela letra: num teclado AZERTY ficam no mesmo sítio. */
-const SKILL_KEYS: Record<string, SkillId> = { KeyQ: 'sweep', KeyW: 'stasis', KeyR: 'collapse' };
+const SKILL_KEYS: Record<string, SkillId> = { KeyQ: 'debt', KeyW: 'stasis', KeyR: 'collapse' };
 
 /** Traduz rato, teclado e toque em intenções. É o único sítio que sabe que botão faz o quê. */
 export class Controls {

@@ -43,6 +43,13 @@ export function startAttack(config: AttackConfig, origin: Vec2, dir: Vec2): Acti
 /** Os mesmos três segundos de Lucius. */
 const REMEMBERS = 3;
 
+export interface Debt {
+  owed: number;
+  hits: number;
+  left: number;
+  term: number;
+}
+
 export class Enemy {
   readonly id: number;
   readonly config: EnemyConfig;
@@ -73,9 +80,8 @@ export class Enemy {
 
   /** Parte do tempo que lhe chega: 0 dentro de Stasis. */
   pace = 1;
-  /** Dano que levou parado e ainda não sentiu, e em quantos golpes. */
-  held = 0;
-  heldHits = 0;
+  /** O tempo que Lucius lhe emprestou, e o que já deve. */
+  debt: Debt | null = null;
   /** Fase do combate, para os guardiões. */
   phase = 1;
   /** Desapareceu por vontade própria. */

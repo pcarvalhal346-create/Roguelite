@@ -6,20 +6,20 @@ import { distance, type Vec2, vec } from '../../src/core/math.ts';
 import { World } from '../../src/world/world.ts';
 import { arena, count, intent, run, windup } from './helpers.ts';
 
-const { sweep, stasis, collapse } = gameConfig.abilities;
+const { debt, stasis, collapse } = gameConfig.abilities;
 const { dodge } = gameConfig.player;
 const use = (id: SkillId, at: Vec2) => intent({ skill: { id, at } });
 
 function skilled(options: Parameters<typeof arena>[0] = {}): World {
   const world = arena(options);
-  for (const id of ['sweep', 'stasis', 'collapse'] as const) world.player.skills.add(id);
+  for (const id of ['debt', 'stasis', 'collapse'] as const) world.player.skills.add(id);
   return world;
 }
 
 test('uma habilidade por recordar não faz nada nem gasta mana', () => {
   const world = arena();
   const seen = count(world, 'skillUsed', 'manaDenied');
-  world.step(STEP, use('sweep', vec(5, 0)));
+  world.step(STEP, use('debt', vec(5, 0)));
   assert.deepEqual(seen, { skillUsed: 0, manaDenied: 0 });
   assert.equal(world.player.mana, world.player.config.maxMana);
 });
@@ -64,61 +64,89 @@ test('o Time Skip atravessa pilares e o vazio, e nunca pousa onde não cabe', ()
   assert.ok(world(14) > 1 && world(14) < 2, 'longe demais, fica na borda');
 });
 
-test('Full Circle: o ponteiro corta cada um à sua vez, e no fim a hora bate em todos', () => {
-  const world = skilled({ enemies: [{ at: vec(-2.5, 0) }, { at: vec(0, -2.5) }, { at: vec(2.5, 0) }, { at: vec(0, -8) }] });
-  const [west, north, east, far] = world.enemies;
-  for (const enemy of world.enemies) enemy.health = 1000;
-  const cuts: [number, number][] = [];
-  world.events.on('enemyHurt', ({ enemy }) => cuts.push([world.enemies.indexOf(enemy), world.stats.time]));
-  const seen = count(world, 'circleStruck', 'enemyStunned');
-  // Parte para baixo no ecrã e anda como os ponteiros: esquerda, cima, direita.
-  world.step(STEP, use('sweep', vec(0, 5)));
-  assert.equal(world.player.mana, world.player.config.maxMana - sweep.manaCost);
-  run(world, sweep.lap * 0.95);
-  assert.deepEqual(cuts.map(([who]) => who), [0, 1, 2]);
-  assert.ok(cuts.every(([, at], i) => i === 0 || at > cuts[i - 1]![1] + 0.1), 'um de cada vez');
-  assert.equal(west!.health, 1000 - sweep.damage);
-  run(world, 0.1);
-  assert.equal(seen.circleStruck, 1);
-  assert.deepEqual([west, north, east].map((e) => e!.health), Array(3).fill(1000 - sweep.damage - sweep.strike.damage));
-  assert.ok([west, north, east].every((e) => e!.state === 'stunned'));
-  assert.equal(far!.health, 1000, 'quem está fora do mostrador não leva nada');
-  assert.equal(world.fields.length, 0);
-});
-
-test('o mostrador do Full Circle vai com Lucius, até num Time Skip', () => {
-  const world = skilled({ enemies: [{ at: vec(6, 0) }] });
-  const [enemy] = world.enemies;
-  enemy!.health = 1000;
-  world.step(STEP, use('sweep', vec(-5, 0)));
-  world.step(STEP, skipEast);
-  run(world, sweep.lap);
-  assert.equal(enemy!.health, 1000 - sweep.damage - sweep.strike.damage);
-});
-
-test('o ponteiro desfaz as flechas que apanha', () => {
-  const world = skilled({ enemies: [{ at: vec(0, -9), type: 'archer' }] });
-  windup(world, world.enemies[0]!, 'arrow', 0.02);
-  run(world, 0.05);
-  const [arrow] = world.projectiles;
-  while (arrow!.alive && distance(arrow!.pos, vec()) > sweep.radius - 0.4) world.step(STEP, intent());
-  world.step(STEP, use('sweep', vec(0, -5)));
-  world.step(STEP, intent());
-  assert.equal(arrow!.alive, false);
-  run(world, 0.5);
-  assert.equal(world.stats.damageTaken, 0);
-});
-
-test('com duas voltas, corta duas vezes e a hora só bate no fim', () => {
-  const config = { ...gameConfig, abilities: { ...gameConfig.abilities, sweep: { ...sweep, laps: 2 } } };
-  const world = skilled({ enemies: [{ at: vec(0, -2.5) }] });
+/** Um inimigo que aguenta tudo, já marcado. */
+function owing(options: Parameters<typeof arena>[0], config: GameConfig = gameConfig): World {
+  const world = skilled(options);
   world.player.retune(config);
+  for (const enemy of world.enemies) enemy.health = enemy.config.maxHealth = 1000;
+  world.step(STEP, use('debt', world.enemies[0]!.pos));
+  return world;
+}
+
+test('Borrowed Time: parte de cada golpe fica em dívida e cai toda de uma vez quando o prazo acaba', () => {
+  const world = owing({ enemies: [{ at: vec(0, 9) }, { at: vec(1.5, 9) }, { at: vec(0, -9) }] });
+  const [struck, spared, far] = world.enemies;
+  const seen = count(world, 'debtGrew', 'debtDue');
+  assert.equal(world.player.mana, world.player.config.maxMana - debt.manaCost);
+  assert.ok(spared!.debt && !far!.debt, 'só fica marcado quem estava na área');
+  for (let i = 0; i < 4; i++) world.hurtEnemy(struck!, 100, vec(0, 1), 0);
+  world.hurtEnemy(far!, 100, vec(0, 1), 0);
+  assert.equal(struck!.health, 600, 'os golpes continuam a doer logo');
+  assert.deepEqual(world.reckon(struck!), { amount: Math.round(400 * debt.share), taken: false });
+  run(world, debt.term - 0.1);
+  assert.equal(struck!.health, 600);
+  run(world, 0.2);
+  assert.equal(struck!.health, 600 - Math.round(400 * debt.share));
+  assert.deepEqual([struck!.debt, spared!.debt, spared!.health, far!.health], [null, null, 1000, 900]);
+  assert.deepEqual(seen, { debtGrew: 4, debtDue: 1 });
+});
+
+test('quem fica com pouca vida depois de pagar não se aguenta; um guardião aguenta quase até ao fim', () => {
+  const world = owing({ enemies: [{ at: vec(0, 9) }, { at: vec(1.5, 9) }] });
+  const [weak, strong] = world.enemies;
+  const seen = count(world, 'enemyDied');
+  world.hurtEnemy(weak!, 800, vec(0, 1), 0);
+  world.hurtEnemy(strong!, 100, vec(0, 1), 0);
+  weak!.debt!.owed = 200 - 1000 * debt.execute + 1;
+  strong!.health = 1000 * debt.execute + 1;
+  strong!.debt!.owed = 0.6;
+  assert.equal(world.reckon(weak!).taken, true);
+  run(world, debt.term + 0.1);
+  assert.equal(seen.enemyDied, 2, 'os dois ficaram abaixo do limiar');
+
+  const hall = owing({ enemies: [{ at: vec(0, 6), type: 'guardian' }] });
+  const [boss] = hall.enemies;
+  boss!.debt!.owed = 1e6;
+  assert.equal(hall.reckon(boss!).taken, false, 'a primeira fase não se salta');
+  boss!.phase = 2;
+  boss!.debt!.owed = 1;
+  boss!.health = 1000 * debt.execute;
+  assert.equal(hall.reckon(boss!).taken, false);
+  boss!.health = 1000 * debt.executeBoss;
+  assert.equal(hall.reckon(boss!).taken, true);
+});
+
+test('marcar outra vez dá mais prazo e não perdoa nada', () => {
+  const world = owing({ enemies: [{ at: vec(0, 9) }] });
   const [enemy] = world.enemies;
-  enemy!.health = 1000;
-  const seen = count(world, 'enemyHurt', 'circleTurned', 'circleStruck');
-  world.step(STEP, use('sweep', vec(0, 5)));
-  run(world, sweep.lap * 2 + 0.05);
-  assert.deepEqual(seen, { enemyHurt: 3, circleTurned: 1, circleStruck: 1 });
+  world.hurtEnemy(enemy!, 100, vec(0, 1), 0);
+  run(world, 3);
+  world.lend(enemy!);
+  assert.deepEqual(enemy!.debt, { owed: 100 * debt.share, hits: 1, left: debt.term, term: debt.term });
+});
+
+test('em Stasis o prazo também para, e um golpe continua a contar', () => {
+  const world = owing({ enemies: [{ at: vec(0, 9) }] });
+  const [enemy] = world.enemies;
+  world.player.mana = 100;
+  world.player.skillCooldowns.stasis = 0;
+  run(world, 0.5);
+  world.step(STEP, use('stasis', enemy!.pos));
+  const { left } = enemy!.debt!;
+  run(world, stasis.duration - 0.2);
+  assert.ok(enemy!.debt!.left > left - STEP * 2);
+  world.hurtEnemy(enemy!, 100, vec(0, 1), 0);
+  assert.equal(enemy!.debt!.owed, 100 * debt.share);
+});
+
+test('Everyone Pays: quem está ao pé paga metade', () => {
+  const config = { ...gameConfig, abilities: { ...gameConfig.abilities, debt: { ...debt, radius: 0.1, spill: 0.5 } } };
+  const world = owing({ enemies: [{ at: vec(0, 9) }, { at: vec(1.8, 9) }, { at: vec(0, -9) }] }, config);
+  const [struck, near, far] = world.enemies;
+  world.hurtEnemy(struck!, 500, vec(0, 1), 0);
+  struck!.debt!.left = 0.01;
+  run(world, 0.1);
+  assert.deepEqual([struck!.health, near!.health, far!.health], [500 - 500 * debt.share, 1000 - 250 * debt.share, 1000]);
 });
 
 test('Stasis para inimigos, golpes e flechas, e depois tudo continua', () => {
@@ -135,37 +163,6 @@ test('Stasis para inimigos, golpes e flechas, e depois tudo continua', () => {
   assert.equal(seen.playerHurt, 1, 'o golpe acaba quando o tempo volta');
 });
 
-test('Stasis guarda o dano, e quando o tempo volta cai todo de uma vez, com juros', () => {
-  const world = skilled({ enemies: [{ at: vec(0, 4) }, { at: vec(1.5, 4) }] });
-  const [struck, spared] = world.enemies;
-  struck!.health = 1000;
-  const seen = count(world, 'enemyHeld', 'heldLanded', 'enemyHurt');
-  world.step(STEP, use('stasis', vec(0, 4)));
-  for (let i = 0; i < 4; i++) {
-    run(world, 0.3);
-    world.hurtEnemy(struck!, 10, vec(0, 1), 0);
-  }
-  assert.equal(struck!.health, 1000, 'ainda não sentiu nada');
-  assert.equal(world.owed(struck!), Math.round(40 * stasis.interest));
-  assert.deepEqual(seen, { enemyHeld: 4, heldLanded: 0, enemyHurt: 0 });
-  run(world, stasis.duration - 1.1);
-  assert.equal(struck!.health, 1000 - Math.round(40 * stasis.interest));
-  assert.deepEqual(seen, { enemyHeld: 4, heldLanded: 1, enemyHurt: 1 });
-  assert.equal(struck!.held, 0);
-  assert.equal(spared!.health, spared!.config.maxHealth);
-});
-
-test('quem já levou o bastante em Stasis só cai quando o tempo volta', () => {
-  const world = skilled({ enemies: [{ at: vec(0, 4) }] });
-  const seen = count(world, 'enemyDied');
-  world.step(STEP, use('stasis', vec(0, 4)));
-  world.hurtEnemy(world.enemies[0]!, 1e4, vec(0, 1), 0);
-  run(world, stasis.duration - 0.1);
-  assert.equal(seen.enemyDied, 0);
-  run(world, 0.2);
-  assert.equal(seen.enemyDied, 1);
-});
-
 test('um guardião em Stasis também para, e a fase seguinte nunca se salta', () => {
   const world = skilled({ enemies: [{ at: vec(0, 5), type: 'guardian' }] });
   const [boss] = world.enemies;
@@ -177,9 +174,11 @@ test('um guardião em Stasis também para, e a fase seguinte nunca se salta', ()
   assert.ok(distance(before, boss!.pos) < 0.001, 'não dá um passo');
   assert.equal(world.stats.damageTaken, 0);
   world.hurtEnemy(boss!, 1e5, vec(0, 1), 0);
-  run(world, 0.3);
   assert.equal(boss!.health, boss!.config.maxHealth * boss!.config.boss!.turnsAt);
-  assert.equal(boss!.phase, 2);
+  assert.equal(boss!.state, 'turning');
+  world.step(STEP, use('stasis', { ...boss!.pos }));
+  run(world, boss!.config.boss!.turnTime + 0.1);
+  assert.equal(boss!.phase, 2, 'a virar o relógio dele, não para por ninguém');
 });
 
 test('uma flecha suspensa em Stasis não anda nem magoa', () => {

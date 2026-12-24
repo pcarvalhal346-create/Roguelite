@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { story } from '../../src/campaign/atlas.ts';
 import { campaign, gameConfig } from '../../src/config/index.ts';
+import { STORY } from '../../src/story/index.ts';
 import { close, inject, open, SHOTS, state } from './browser.ts';
 import type { Level } from './listen.ts';
 
@@ -84,7 +85,7 @@ async function phone(width: number, height: number): Promise<void> {
     return [box.x + box.width / 2, box.y + box.height / 2];
   };
   // O que Lucius ainda não recordou não pode aparecer como botão.
-  for (const [role, learnt] of [['sweep', false], ['stasis', false], ['collapse', false], ['grasp', false], ['dodge', true]] as const)
+  for (const [role, learnt] of [['debt', false], ['stasis', false], ['collapse', false], ['grasp', false], ['dodge', true]] as const)
     assert.equal(await page.locator(`[data-touch=${role}]`).isVisible(), learnt, `botão ${role}`);
   const stick: [number, number, number] = [1, width * 0.2, height * 0.72 - 50];
   const start = await state(page);
@@ -188,18 +189,18 @@ async function scenes(): Promise<void> {
   await page.keyboard.press('Escape');
   assert.deepEqual([(await state(page)).mode, (await state(page)).zone], ['playing', campaign[1]!.id], 'a rua dá para o bosque');
 
-  // A primeira memória ensina o Full Circle e passa a ser o sítio onde se recomeça.
+  // A primeira memória ensina o Borrowed Time e passa a ser o sítio onde se recomeça.
   const [memory] = campaign[1]!.memories;
   await page.evaluate(({ at, after }: any) => {
     const { world } = (window as any).lucius;
     for (const enemy of [...world.enemies]) if (enemy.group <= after) world.hurtEnemy(enemy, 1e6, { x: 0, z: 1 }, 0);
     Object.assign(world.player.pos, at);
   }, memory);
-  await page.getByText('Someone used to spin me around, right here.').waitFor();
+  await page.getByText('“Five more minutes.” Someone used to beg me for that.').waitFor();
   await page.screenshot({ path: `${SHOTS}/memoria.png` });
   await page.keyboard.press('Escape');
-  await page.locator('.banner').getByText('Full Circle').waitFor();
-  assert.deepEqual((await state(page)).skills, ['sweep']);
+  await page.locator('.banner').getByText('Borrowed Time').waitFor();
+  assert.deepEqual((await state(page)).skills, ['debt']);
 
   // Fechar o separador não perde o caminho feito.
   const left = await page.evaluate(() => (window as any).lucius.world.trail.at);
@@ -210,7 +211,7 @@ async function scenes(): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/continuar.png` });
   await page.getByRole('button', { name: 'Continue' }).click();
   const resumed = await state(page);
-  assert.deepEqual([resumed.mode, resumed.zone, resumed.skills], ['playing', campaign[1]!.id, ['sweep']], 'continua na última memória');
+  assert.deepEqual([resumed.mode, resumed.zone, resumed.skills], ['playing', campaign[1]!.id, ['debt']], 'continua na última memória');
   assert.ok(Math.hypot(resumed.pos.x - left.x, resumed.pos.z - left.z) < 3, 'e no sítio onde a última sala ficou em paz');
   assert.ok(resumed.enemies < campaign[1]!.enemies.length, 'os que já caíram ficam caídos');
 
@@ -332,6 +333,41 @@ async function fullRun(name: string, skill: string, seed: number, width: number,
   console.log(`✓ ${place.name}: jogado com ${touch ? 'os dedos' : 'rato e teclado'}, sem erros na consola`);
 }
 
+/** Uma cena pode apanhar Lucius a correr. Em nenhuma ele mexe as pernas sem sair do sítio, nem desliza sem as mexer. */
+async function stillness(): Promise<void> {
+  const { page, problems } = await open(640, 360);
+  const wrong = await page.evaluate((scripts: [string, any][]) => {
+    const { view, world } = (window as any).lucius;
+    const { player } = world;
+    const wrong: string[] = [];
+    for (const [name, script] of scripts) {
+      Object.assign(player.velocity, { x: 4, z: -4 });
+      for (const enemy of world.enemies) Object.assign(enemy.velocity, { x: 3, z: 0 });
+      player.moveTarget = { x: 20, z: 20 };
+      view.play(script);
+      const { cutscene } = view;
+      let [running, sliding] = [0, 0];
+      while (!cutscene.finished) {
+        const from = { ...player.pos };
+        cutscene.update(1 / 30);
+        const speed = Math.hypot(player.velocity.x, player.velocity.z);
+        const gone = Math.hypot(player.pos.x - from.x, player.pos.z - from.z) * 30;
+        running = Math.max(speed > 0.1 && gone < 0.03 ? running + 1 : 0, running > 4 ? running : 0);
+        sliding = Math.max(speed < 0.1 && gone > 0.2 && gone < 9 ? sliding + 1 : 0, sliding > 4 ? sliding : 0);
+      }
+      if (running > 4) wrong.push(`${name}: corre no mesmo sítio`);
+      if (sliding > 4) wrong.push(`${name}: desliza sem dar um passo`);
+      if (world.enemies.some((e: any) => Math.hypot(e.velocity.x, e.velocity.z) > 0)) wrong.push(`${name}: há inimigos a correr parados`);
+      view.cut();
+    }
+    return wrong;
+  }, Object.entries(STORY));
+  await page.close();
+  assert.deepEqual(wrong, []);
+  assert.deepEqual(problems, []);
+  console.log(`✓ ${Object.keys(STORY).length} cenas: Lucius só mexe as pernas quando anda`);
+}
+
 /** Uma amostra da campanha: o começo, um caminho, uma descida, e guardiões com e sem a mão fria. */
 const ROUTE = ['fratura', 'i-1', 'oriel', 'harbor-below', 'gardener', 'vi-2', 'father'];
 
@@ -339,6 +375,7 @@ const ROUTE = ['fratura', 'i-1', 'oriel', 'harbor-below', 'gardener', 'vi-2', 'f
 const GROUPS: Record<string, (() => Promise<void>)[]> = {
   menus: [menus, () => phone(667, 375), () => phone(390, 844)],
   cenas: [scenes, soundSwitch],
+  quieto: [stillness],
   sons: [soundLevels],
   ...Object.fromEntries(ROUTE.flatMap((name) => [
     [`partida-${name}`, [() => fullRun(name, 'experiente', 3, 640, 360)]],

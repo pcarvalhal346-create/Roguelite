@@ -49,10 +49,10 @@ export const PERKS = {
   afterglow: 'A Perfect Skip heals you for 6% of your health.',
   holdTheLine: 'While Stasis is active, you take 25% less damage.',
   lastSecond: 'A killing blow triggers Rewind instead, if it is ready.',
-  flicker: 'A Perfect Skip makes Full Circle ready again.',
+  flicker: 'A Perfect Skip makes Borrowed Time ready again.',
   shatterpoint: 'Enemies in Stasis take 35% more damage.',
   doubleSkip: 'Time Skip can be used twice in a row.',
-  secondLap: 'Full Circle goes around twice.',
+  everyonePays: 'When Borrowed Time runs out, enemies nearby take half of it.',
   undertow: 'Time Collapse leaves Stasis behind.',
 } as const;
 
@@ -76,7 +76,7 @@ export interface Outfit {
 /** Faz o Lucius desta partida: os números de origem, mudados por tudo o que ele tem. */
 export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, weapon: { form: Form; power: number }, perks: Iterable<Perk>): Outfit {
   const { player, abilities } = base;
-  const { temporalBolt: bolt, sweep, stasis, collapse } = abilities;
+  const { temporalBolt: bolt, debt, stasis, collapse } = abilities;
   const has = new Set<string>(perks);
   const get = (stat: Stat) => mods[stat] ?? 0;
   const more = (stat: Stat) => 1 + get(stat) / 100;
@@ -139,10 +139,7 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
           damage: bolt.projectile.damage * shaped('damage') * might * more('bolt'),
         },
       },
-      sweep: {
-        ...sweep, cooldown: sweep.cooldown * rest('haste'), laps: sweep.laps + (has.has('secondLap') ? 1 : 0),
-        damage: sweep.damage * spells, strike: { ...sweep.strike, damage: sweep.strike.damage * spells },
-      },
+      debt: { ...debt, cooldown: debt.cooldown * rest('haste'), share: debt.share * spells, spill: has.has('everyonePays') ? 0.5 : debt.spill },
       stasis: { ...stasis, cooldown: stasis.cooldown * rest('haste'), duration: stasis.duration * more('stasisTime'), radius: stasis.radius * more('stasisSize') },
       collapse: { ...collapse, cooldown: collapse.cooldown * rest('haste'), radius: collapse.radius * more('collapseSize'), damage: collapse.damage * spells },
     },

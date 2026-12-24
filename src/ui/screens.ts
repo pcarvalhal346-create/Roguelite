@@ -28,8 +28,8 @@ const TIPS = [
 
 /** Estas só fazem sentido depois de recordar a habilidade. */
 const SKILL_TIPS: Record<SkillId, string> = {
-  sweep: 'Full Circle moves with you. Start it, then Time Skip into the middle of them.',
-  stasis: 'Hits on frozen enemies add up. When time resumes, they all land at once, with interest.',
+  debt: 'Mark them with Borrowed Time, then freeze them with Stasis. The clock waits, and your hits keep piling up.',
+  stasis: 'Nothing answers back inside Stasis, not even a boss. Spend those seconds hitting.',
   collapse: 'Time Collapse drags enemies to one spot. Pin them with Stasis first.',
 };
 
@@ -53,8 +53,8 @@ const COMMANDS: Command[] = [
   { name: 'Attack', text: 'Hurl shards of time at the cursor.', keys: ['mouseLeft'], touch: 'attack' },
   { name: 'Time Skip', text: 'Vanish, and be farther ahead. Even across chasms.', keys: ['Space'], touch: 'dodge' },
   { name: 'Rewind', text: 'Return to your hologram and burst on arrival.', keys: ['E'], touch: 'rewind' },
-  { name: 'Full Circle', text: 'The hand goes around and cuts everything near you.', keys: ['Q'], touch: 'sweep', skill: 'sweep' },
-  { name: 'Stasis', text: 'Freeze an area. Your hits add up and land all at once.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
+  { name: 'Borrowed Time', text: 'Mark an area. Your hits pile up, then burst. The weak don’t survive it.', keys: ['Q'], touch: 'debt', skill: 'debt' },
+  { name: 'Stasis', text: 'Freeze an area. Nothing in it can answer back.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
   { name: 'Time Collapse', text: 'Drag everything to one point, then burst.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
   { name: 'The Cold Hand', text: 'Fill it by fighting, then take it. Again to let go.', keys: ['T'], touch: 'grasp', hand: true },
   { name: 'Folio', text: 'Gear, skills, workshop, map, and town.', keys: ['I'], touch: 'satchel' },
@@ -66,8 +66,8 @@ const TOUCH_TEXT: Record<string, string> = {
   Attack: 'Hold, or drag to aim.',
   'Time Skip': 'Vanish where the stick points, even across chasms.',
   Rewind: 'Back to your hologram, with a burst.',
-  'Full Circle': 'Cuts everything near you, then stuns it.',
-  Stasis: 'Freezes the biggest group. Your hits add up.',
+  'Borrowed Time': 'Marks the biggest group. Your hits pile up, then burst.',
+  Stasis: 'Freezes the biggest group. Nothing answers back.',
   'Time Collapse': 'Drags in the tightest group, then bursts.',
 };
 

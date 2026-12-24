@@ -8,7 +8,6 @@ import { add, angleOf, damp, distance, fromAngle, normalize, scale, sub, type Ve
 import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
 import type { AmbushConfig, BirdConfig, ChestConfig, KeepsakeConfig, MemoryConfig, ResidentConfig, ZoneConfig } from '../config/index.ts';
-import type { Field } from '../combat/skills.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { Script } from '../story/script.ts';
 import { RETURN, swingOf, type World } from '../world/world.ts';
@@ -22,7 +21,6 @@ import { PALETTE } from '../assets/palette.ts';
 import type { Guise } from '../assets/unbound.ts';
 import { CHEST, LuciusFx } from './lucius-fx.ts';
 import { Memory } from './memory.ts';
-import { ClockHand } from './vfx/clock-hand.ts';
 import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
 import { TelegraphLayer } from './telegraphs.ts';
 import { PostProcess, RIPPLES } from './post.ts';
@@ -42,8 +40,6 @@ const MOOD_SPEED = { slow: 14, back: 5, grey: 1.6, stop: 9 };
 
 /** Parte do Time Skip em que Lucius ainda não apareceu do outro lado. */
 const UNSEEN = 0.45;
-/** Quanto demora o mostrador do Full Circle a apagar-se depois de bater a hora. */
-const FAREWELL = 0.55;
 
 /** Quase de frente para a câmara, para se ver também a arma. */
 const PORTRAIT_FACING = ((view.camera.yaw + 14) * Math.PI) / 180;
@@ -83,7 +79,6 @@ export class GameView {
   /** Já se encontraram todos os pássaros de papel: o fim mostra mais. */
   whole = false;
   onStep: (model: string, pos: Vec2, effort: number) => void = () => {};
-  readonly #hands = new Map<Field, { view: ClockHand; struck: number }>();
   #cutscene: Cutscene | null = null;
   #memory: Memory | null = null;
   readonly #enemies = new Map<Enemy, CharacterView>();
@@ -178,8 +173,6 @@ export class GameView {
     if (world.player.cold.known) void tailor(this.#worn, this.#other).geometry;
     this.#stage(world.zone);
     this.#effects.clear();
-    for (const { view } of this.#hands.values()) view.dispose();
-    this.#hands.clear();
     this.#telegraphs.clear();
     for (const { rig } of this.#enemies.values()) rig.dispose();
     this.#enemies.clear();
@@ -340,7 +333,6 @@ export class GameView {
     if (!this.camera.portrait) this.#player.rig.update(pose, dt);
     if (this.#player.stepped() && pose.action === 'move' && pose.speed > 0.12) this.onStep('lucius', this.#player.position, pose.speed);
     if (!this.#player.visible && !scene && !player.rewinding && player.dodgeLeft < player.config.dodge.duration * (1 - UNSEEN)) this.#player.visible = true;
-    this.#sweep(dt);
     if (player.alive && this.#player.visible) this.#magic.idle(dt, player.mana / player.config.maxMana);
     const { rewind } = player.config;
     if (player.rewinding) this.#magic.rewinding();
@@ -370,6 +362,7 @@ export class GameView {
       if (!character.visible) continue;
       const pose = scene?.foePose(enemyPose(enemy)) ?? enemyPose(enemy);
       character.rig.update(pose, worldDt * enemy.pace, dt);
+      if (enemy.debt && enemy.solid) this.#magic.owing(enemy, this.positionOf(enemy), enemy.config.height, enemy.pace === 0 ? 0 : worldDt);
       if (character.stepped() && pose.action === 'move' && pose.speed > 0.15) this.onStep(enemy.config.model, enemy.pos, pose.speed);
     }
     for (const [resident, character] of this.#folk) {
@@ -452,31 +445,6 @@ export class GameView {
     post.grey += (grey - post.grey) * damp(stopped || this.#world.player.alive ? MOOD_SPEED.stop : MOOD_SPEED.grey, dt);
   }
 
-  /** O ponteiro de cada Full Circle, à volta de onde Lucius está desenhado. */
-  #sweep(dt: number): void {
-    const at = this.#player.position;
-    for (const field of this.#world.fields) {
-      if (!field.hand || this.#hands.has(field)) continue;
-      const view = new ClockHand(field.radius, field.hand.from, this.#magic.handColors);
-      this.#hands.set(field, { view, struck: 0 });
-      this.#actors.add(view.root);
-    }
-    for (const [field, hand] of this.#hands) {
-      const { lap } = this.#world.player.abilities.sweep;
-      const over = field.time >= field.duration;
-      const swept = (Math.min(field.time, field.duration) / lap) * Math.PI * 2;
-      if (over) hand.struck += dt / FAREWELL;
-      // Uma zona nova, ou Lucius caído, corta-o a meio.
-      else if (!this.#world.fields.includes(field)) hand.struck = 1;
-      else this.#magic.handTip(at, field.radius, field.hand!.from - swept, dt);
-      hand.view.root.position.set(at.x, 0, at.z);
-      hand.view.show(swept, Math.min(1, hand.struck), this.#time);
-      if (hand.struck < 1) continue;
-      hand.view.dispose();
-      this.#hands.delete(field);
-    }
-  }
-
   /** Passa as ondas do mundo para o ecrã, com a câmara que está a filmar. */
   #bend(): void {
     const camera = this.camera.active;
@@ -538,10 +506,6 @@ export class GameView {
       // Entre um sítio e o outro não está em lado nenhum.
       this.#player.visible = false;
     });
-    events.on('circleStruck', ({ at, radius, struck }) => {
-      magic.circleStruck(at, radius, struck);
-      if (struck) this.camera.shake(shake.stun);
-    });
     events.on('playerEvaded', () => magic.evade());
     events.on('playerHurt', () => {
       this.#player.rig.flash(PALETTE.danger);
@@ -568,8 +532,8 @@ export class GameView {
     events.on('skillUsed', ({ id, from, at }) => {
       const { radius } = player.abilities[id];
       this.#player.rig.cast?.(true);
-      if (id === 'sweep') {
-        magic.circle(from, radius, fromAngle(player.facing));
+      if (id === 'debt') {
+        magic.lend(from, at, radius, angleOf(sub(at, from)));
         this.camera.shake(shake.skill);
       } else if (id === 'stasis') magic.stasis(at, radius, player.abilities.stasis.duration);
       else magic.collapse(at, radius, player.abilities.collapse.windup);
@@ -606,17 +570,14 @@ export class GameView {
       }
       fx.burst({ at: pos, height: BOLT_HEIGHT, color: reason === 'player' ? PALETTE.danger : PALETTE.stone[1], count: 7, speed: 6, dir: scale(dir, -1), life: 0.35 });
     });
-    events.on('enemyHeld', ({ enemy, dir }) => {
-      this.#enemies.get(enemy)?.rig.flash(PALETTE.timeBright);
-      const { fields } = this.#world;
-      const left = Math.max(...fields.filter((f) => f.kind === 'stasis').map((f) => f.duration - f.time), 0.1);
-      magic.hang(enemy.pos, enemy.config.height, dir, left);
+    events.on('debtDue', ({ enemy, hits, taken }) => {
+      magic.due(enemy.pos, enemy.config.height, hits, taken, enemy.config.boss !== undefined);
+      this.camera.shake(taken || hits > 5 ? shake.collapse : shake.stun);
     });
-    events.on('heldLanded', ({ enemy, hits }) => {
-      magic.landed(enemy.pos, enemy.config.height, hits, enemy.config.boss !== undefined);
-      this.camera.shake(hits > 3 ? shake.collapse : shake.stun);
+    events.on('enemyHurt', ({ enemy, dir }) => {
+      this.#enemies.get(enemy)?.rig.flash(0xffffff);
+      if (enemy.pace === 0 && enemy.alive) magic.hang(enemy.pos, enemy.config.height, dir);
     });
-    events.on('enemyHurt', ({ enemy }) => this.#enemies.get(enemy)?.rig.flash(0xffffff));
     events.on('enemyStrike', ({ enemy, attack }) => {
       const { dir } = enemy.attack!;
       this.camera.shake(shake.strike);

@@ -6,6 +6,7 @@ import { capturePose, PoseGhost, type PoseSnapshot } from '../assets/character-m
 import { echoMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { angleOf, clamp, distance, fromAngle, lerpVec, smoothstep, sub, type Vec2 } from '../core/math.ts';
+import { ClockHand } from './vfx/clock-hand.ts';
 import { Comet, type CometLook } from './vfx/comet.ts';
 import { Crescent } from './vfx/crescent.ts';
 import { Dome } from './vfx/dome.ts';
@@ -14,6 +15,9 @@ import { Particles } from './vfx/particles.ts';
 import { Pillar } from './vfx/pillar.ts';
 import { Sigil, type SigilLook } from './vfx/sigil.ts';
 import { Wave } from './vfx/wave.ts';
+
+/** Quanto demora o ponteiro do Borrowed Time a dar a volta, e o mostrador a apagar-se. */
+const [CLOCK_LAP, CLOCK_FADE] = [0.6, 0.55];
 
 interface Debris {
   life: number;
@@ -212,6 +216,28 @@ export class Effects {
       },
       end: () => this.ripples.delete(ripple),
     });
+  }
+
+  /** Um mostrador no chão, e um ponteiro de luz que lhe dá uma volta inteira e o apaga ao fechar. */
+  clock(at: Vec2, radius: number, { facing, ...colors }: { facing: number; rim: number; edge: number; trail: number }): void {
+    const clock = new ClockHand(radius, facing, colors);
+    clock.root.position.set(at.x, 0, at.z);
+    this.#parent.add(clock.root);
+    const total = CLOCK_LAP + CLOCK_FADE;
+    this.#run({
+      life: total,
+      update: (t) => {
+        const time = t * total;
+        const swept = Math.min(1, time / CLOCK_LAP) * Math.PI * 2;
+        clock.show(swept, Math.min(1, Math.max(0, (time - CLOCK_LAP) / CLOCK_FADE)), this.#time);
+        if (time >= CLOCK_LAP) return;
+        const angle = facing - swept;
+        const tip = { x: at.x + Math.sin(angle) * radius * 0.94, y: 0.85, z: at.z + Math.cos(angle) * radius * 0.94 };
+        this.particles.emit({ at: tip, shape: 'spark', count: 2, color: colors.edge, fade: colors.trail, force: 1.7, size: [0.08, 0.17], life: [0.18, 0.4], speed: [2, 7], dir: { x: -Math.cos(angle), y: 0.12, z: Math.sin(angle) }, spread: 0.4, drag: 4 });
+      },
+      end: () => clock.dispose(),
+    });
+    this.#run({ life: CLOCK_LAP, update: () => {}, end: () => this.wave(at, radius * 1.15, colors.edge, colors.trail, 0.4, { force: 0.8 }) });
   }
 
   /** Risco de energia entre dois pontos, que se recolhe atrás de quem passou. */

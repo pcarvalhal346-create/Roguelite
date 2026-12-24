@@ -35,10 +35,6 @@ export interface GameEvents {
   /** `at`: onde pousou, ou o centro da área. */
   skillUsed: { id: SkillId; from: Vec2; at: Vec2 };
   collapseBurst: { at: Vec2 };
-  /** O ponteiro acabou uma volta e começa outra. */
-  circleTurned: undefined;
-  /** O ponteiro fechou o círculo e bateu a hora. */
-  circleStruck: { at: Vec2; radius: number; struck: number };
   /** Lucius deu a mão ao que nunca largou. */
   handTaken: { at: Vec2; struck: number };
   /** `chosen`: foi ele que a largou. */
@@ -62,10 +58,10 @@ export interface GameEvents {
   enemyStrike: { enemy: Enemy; attack: AttackConfig };
   enemyStunned: { enemy: Enemy };
   enemyHurt: { enemy: Enemy; amount: number; dir: Vec2; critical: boolean };
-  /** Um golpe em quem está parado no tempo: fica à espera. */
-  enemyHeld: { enemy: Enemy; amount: number; dir: Vec2; critical: boolean };
-  /** O tempo voltou, e com ele tudo o que estava à espera. */
-  heldLanded: { enemy: Enemy; amount: number; hits: number };
+  /** Mais um golpe para a conta de quem vive de tempo emprestado. */
+  debtGrew: { enemy: Enemy };
+  /** Acabou o tempo dele. `taken`: ficou com tão pouca vida que a dívida lha leva toda. */
+  debtDue: { enemy: Enemy; amount: number; hits: number; taken: boolean };
   enemyDied: { enemy: Enemy };
   /** Caiu do ar onde estava o círculo. */
   enemyLanded: { enemy: Enemy };
@@ -524,7 +520,7 @@ export class World {
     this.slowLeft = slowDuration;
     this.player.gainMana(manaRefund);
     if (this.player.has('afterglow')) this.player.heal(this.player.config.maxHealth * PERK.afterglow);
-    if (this.player.has('flicker')) this.player.skillCooldowns.sweep = 0;
+    if (this.player.has('flicker')) this.player.skillCooldowns.debt = 0;
     this.#fillHand(this.player.config.cold.onPerfect);
     this.events.emit('perfectDodge', { from: copy(vec(), this.player.pos) });
   }
@@ -616,26 +612,49 @@ export class World {
     this.#fillHand(amount / this.player.bolt.projectile.damage);
     if (!boss) copy(enemy.push, add(enemy.push, scale(dir, knockback)));
     this.alertGroup(enemy.group);
-    if (this.paceAt(enemy.pos) === 0) {
-      enemy.held += amount;
-      enemy.heldHits++;
-      this.events.emit('enemyHeld', { enemy, amount, dir, critical });
-    } else this.#wound(enemy, amount, dir, critical);
+    this.#wound(enemy, amount, dir, critical);
+    if (enemy.debt && enemy.alive) {
+      enemy.debt.owed += amount * this.player.abilities.debt.share;
+      enemy.debt.hits++;
+      this.events.emit('debtGrew', { enemy });
+    }
     return critical;
   }
 
-  /** O que vai cair em cima de quem está parado, quando o tempo voltar. */
-  owed(enemy: Enemy): number {
-    return Math.round(enemy.held * this.player.abilities.stasis.interest);
+  /** Empresta-lhe tempo. A quem já deve, dá mais prazo e não perdoa nada. */
+  lend(enemy: Enemy): void {
+    const { term } = this.player.abilities.debt;
+    const { owed, hits } = enemy.debt ?? { owed: 0, hits: 0 };
+    enemy.debt = { owed, hits, left: term, term };
+    this.alertGroup(enemy.group);
   }
 
-  /** O tempo volta para ele, e sente tudo de uma vez. */
-  #release(enemy: Enemy): void {
-    const [amount, hits] = [this.owed(enemy), enemy.heldHits];
-    enemy.held = enemy.heldHits = 0;
-    if (!enemy.solid || enemy.state === 'turning') return;
-    this.events.emit('heldLanded', { enemy, amount, hits });
-    this.#wound(enemy, amount, normalize(sub(enemy.pos, this.player.pos)), false);
+  /** O que a dívida lhe vai tirar se for cobrada agora, e se lhe leva a vida toda. */
+  reckon({ config: { boss, maxHealth }, debt, health, phase }: Enemy): { amount: number; taken: boolean } {
+    const { execute, executeBoss } = this.player.abilities.debt;
+    const amount = Math.round(debt?.owed ?? 0);
+    const taken = (!boss || phase > 1) && health - amount <= maxHealth * (boss ? executeBoss : execute);
+    return { amount: taken ? Math.max(amount, Math.ceil(health)) : amount, taken };
+  }
+
+  #stepDebt(enemy: Enemy, dt: number): void {
+    const { debt } = enemy;
+    if (!debt) return;
+    debt.left -= dt;
+    // De quem não está em lado nenhum, ou está a virar o relógio, cobra-se depois.
+    if (debt.left > 0 || !enemy.solid || enemy.state === 'turning') return;
+    const { amount, taken } = this.reckon(enemy);
+    enemy.debt = null;
+    if (amount === 0) return;
+    const at = copy(vec(), enemy.pos);
+    this.events.emit('debtDue', { enemy, amount, hits: debt.hits, taken });
+    this.#wound(enemy, amount, normalize(sub(at, this.player.pos)), false);
+    const { spill, spillRadius } = this.player.abilities.debt;
+    if (spill === 0) return;
+    for (const other of this.enemies) {
+      const gap = distance(other.pos, at);
+      if (other !== enemy && other.solid && gap < spillRadius + other.config.radius) this.hurtEnemy(other, amount * spill, normalize(sub(other.pos, at)), 0.5);
+    }
   }
 
   #wound(enemy: Enemy, amount: number, dir: Vec2, critical: boolean): void {
@@ -660,6 +679,7 @@ export class World {
     const from = copy(vec(), enemy.pos);
     if (endless) {
       enemy.health = maxHealth;
+      enemy.debt = null;
       this.vigil ??= 0;
     } else {
       enemy.rewinds++;
@@ -777,10 +797,11 @@ export class World {
       this.attackers = awake.reduce((n, e) => n + (e.attack && e.attack.phase !== 'recover' ? 1 : 0), 0);
       copy(enemy.prevPos, enemy.pos);
       if (enemy.config.boss?.rewindsAt || enemy.config.boss?.vigil) enemy.remember(dt);
-      enemy.pace = enemy.alive ? this.paceAt(enemy.pos) : 1;
-      // Parado no tempo: os golpes e os empurrões acumulam-se e só se sentem quando ele volta a andar.
+      // Um guardião a virar o relógio dele não para por ninguém.
+      enemy.pace = enemy.alive && enemy.state !== 'turning' ? this.paceAt(enemy.pos) : 1;
+      // Parado no tempo: os empurrões acumulam-se e só se sentem quando ele volta a andar.
       if (enemy.pace === 0) continue;
-      if (enemy.held > 0) this.#release(enemy);
+      this.#stepDebt(enemy, dt);
       thinkEnemy(enemy, this, dt * enemy.pace);
       if (length(enemy.push) > 0) {
         this.terrain.move(enemy.pos, enemy.push, enemy.config.radius);

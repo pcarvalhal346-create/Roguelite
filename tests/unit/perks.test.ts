@@ -120,16 +120,16 @@ test('Shelter: depois de um Rewind o dano é menor, durante três segundos', () 
   assert.equal(world.player.health, before - 20);
 });
 
-test('Afterglow e Flicker: o salto perfeito cura e devolve o Full Circle', () => {
+test('Afterglow e Flicker: o salto perfeito cura e devolve o Borrowed Time', () => {
   const world = arena({ enemies: [{ at: vec(0, -2) }], traits: perks('afterglow', 'flicker') });
   const { player } = world;
-  player.skills.add('sweep');
-  player.skillCooldowns.sweep = 6;
+  player.skills.add('debt');
+  player.skillCooldowns.debt = 6;
   player.health = 40;
   windup(world, world.enemies[0]!, 'slash', 0.1);
   run(world, 1 / 60, intent({ dodge: true, dodgeDir: vec(0, 1) }));
   assert.ok(world.slowLeft > 0, 'foi perfeita');
-  assert.equal(player.skillCooldowns.sweep, 0);
+  assert.equal(player.skillCooldowns.debt, 0);
   assert.equal(player.health, 46);
 });
 
@@ -160,8 +160,9 @@ test('Shatterpoint: quem está em Stasis leva mais', () => {
   const [enemy] = world.enemies;
   world.player.skills.add('stasis');
   run(world, 1 / 60, intent({ skill: { id: 'stasis', at: vec(0, -5) } }));
+  const before = enemy!.health;
   world.hurtEnemy(enemy!, 100, vec(0, 1), 0);
-  assert.equal(enemy!.held, 135);
+  assert.equal(before - enemy!.health, 135);
 });
 
 test('Always Beaten to the Gate: dois Time Skip seguidos antes de recarregar', () => {

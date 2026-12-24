@@ -6,7 +6,7 @@
   "look": "woods",
   "skills": [],
   "memories": [
-    { "at": { "x": -14.4, "z": -28.4 }, "skill": "sweep", "after": 1, "story": "roda" },
+    { "at": { "x": -14.4, "z": -28.4 }, "skill": "debt", "after": 1, "story": "emprestado" },
     { "at": { "x": -8.2, "z": -62.6 }, "skill": "stasis", "after": 2, "story": "pausa" }
   ],
   "story": { "start": "bosque", "open": "doze" },

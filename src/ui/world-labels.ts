@@ -25,10 +25,10 @@ export class WorldLabels {
   /** O jogador pode preferir não ver números. */
   showDamage = true;
   readonly #bars = new Map<Enemy, HTMLElement>();
-  /** O dano à espera de quem está em Stasis. */
-  readonly #tallies = new Map<Enemy, HTMLElement>();
+  /** O relógio de quem vive de tempo emprestado, com o que já deve. */
+  readonly #debts = new Map<Enemy, HTMLElement>();
   #labels: Label[] = [];
-  /** Quem está a sentir agora o que ficou à espera: o número dele já se disse. */
+  /** Quem está a pagar agora: o número dele já se disse. */
   #landing: Enemy | null = null;
 
   constructor(projector: Projector) {
@@ -38,15 +38,19 @@ export class WorldLabels {
   attach(world: World): void {
     this.root.replaceChildren();
     this.#bars.clear();
-    this.#tallies.clear();
+    this.#debts.clear();
     this.#labels = [];
 
     const { events, player } = world;
-    events.on('heldLanded', ({ enemy, amount }) => {
+    events.on('debtDue', ({ enemy, amount, taken }) => {
       this.#landing = enemy;
-      if (this.showDamage) this.#say(String(amount), 'damage landed', enemy.pos, enemy.config.height + 0.2, 1.2);
+      if (taken) this.#say('Time’s Up', 'taken', enemy.pos, enemy.config.height + 0.3, 1.3);
+      else if (this.showDamage) this.#say(String(amount), 'damage due', enemy.pos, enemy.config.height + 0.2, 1.2);
     });
-    events.on('enemyHeld', ({ enemy }) => this.#tally(enemy, world.owed(enemy)));
+    events.on('debtGrew', ({ enemy }) => {
+      const clock = this.#debts.get(enemy);
+      if (clock) replay(clock, 'struck');
+    });
     events.on('enemyHurt', ({ enemy, amount, critical }) => {
       this.#bars.get(enemy)?.style.setProperty('--share', Math.max(0, enemy.health / enemy.config.maxHealth).toFixed(3));
       const landed = this.#landing === enemy;
@@ -72,18 +76,33 @@ export class WorldLabels {
     events.on('manaDenied', () => this.#say('No Mana', 'mana', player.pos, 2.1, 0.8));
   }
 
-  /** Um número que cresce por cima de quem está parado. Fica dourado quando já chega para o vencer. */
-  #tally(enemy: Enemy, owed: number): void {
-    let node = this.#tallies.get(enemy);
-    if (!node) {
-      node = el('div', 'tally', el('span'));
-      this.#tallies.set(enemy, node);
-      this.root.append(node);
+  /** Um mostrador por cima de quem deve: o ponteiro diz quanto falta, e o número quanto vai cair. Fica dourado quando já o leva. */
+  #showDebts(world: World): void {
+    for (const enemy of world.enemies) {
+      const { debt } = enemy;
+      if (!debt || !enemy.solid) continue;
+      let node = this.#debts.get(enemy);
+      if (!node) {
+        node = el('div', 'debt-clock', el('i'), el('b'));
+        this.#debts.set(enemy, node);
+        this.root.append(node);
+      }
+      const { amount, taken } = world.reckon(enemy);
+      const text = this.showDamage && amount > 0 ? String(Math.round(debt.owed)) : '';
+      const number = node.lastElementChild!;
+      if (number.textContent !== text) number.textContent = text;
+      node.classList.toggle('enough', taken);
+      node.classList.toggle('stopped', enemy.pace === 0);
+      node.style.setProperty('--left', (debt.left / debt.term).toFixed(3));
+      this.#bars.get(enemy)?.style.setProperty('--held', Math.min(1, amount / enemy.config.maxHealth).toFixed(3));
+      this.#place(node, this.#projector.positionOf(enemy), enemy.config.height + 0.45);
     }
-    node.firstElementChild!.textContent = this.showDamage ? String(owed) : '◆';
-    node.classList.toggle('enough', owed >= enemy.health);
-    replay(node, 'struck');
-    this.#bars.get(enemy)?.style.setProperty('--held', Math.min(1, owed / enemy.config.maxHealth).toFixed(3));
+    for (const [enemy, node] of this.#debts) {
+      if (enemy.debt && enemy.solid) continue;
+      node.remove();
+      this.#debts.delete(enemy);
+      this.#bars.get(enemy)?.style.setProperty('--held', '0');
+    }
   }
 
   /** Um guardião tem a vida ao alto do ecrã; os outros por cima da cabeça. */
@@ -101,14 +120,7 @@ export class WorldLabels {
       node.classList.toggle('stunned', enemy.state === 'stunned');
       if (visible) this.#place(node, this.#projector.positionOf(enemy), enemy.config.height + 0.25);
     }
-    for (const [enemy, node] of this.#tallies) {
-      if (enemy.held > 0 && enemy.solid) this.#place(node, this.#projector.positionOf(enemy), enemy.config.height + 0.55);
-      else {
-        node.remove();
-        this.#tallies.delete(enemy);
-        this.#bars.get(enemy)?.style.setProperty('--held', '0');
-      }
-    }
+    this.#showDebts(world);
     for (const label of this.#labels) {
       label.left -= dt;
       if (label.left <= 0) label.node.remove();

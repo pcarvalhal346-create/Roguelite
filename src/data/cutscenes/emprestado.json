@@ -11,15 +11,15 @@
     {"at": 12.6, "game": true}
   ],
   "lines": [
-    {"at": 0.7, "until": 3.3, "text": "Someone used to spin me around, right here."},
-    {"at": 3.7, "until": 6.2, "text": "All the way around, or it didn't count."},
-    {"at": 6.8, "until": 10.9, "text": "Then we'd race. I never went around the gap. And she still beat me."}
+    {"at": 0.5, "until": 3.5, "text": "“Five more minutes.” Someone used to beg me for that."},
+    {"at": 3.6, "until": 6.4, "text": "I always said yes. “But you owe me that time.”"},
+    {"at": 6.8, "until": 10.9, "text": "Then we'd race home. I never went around the gap. And she still beat me."}
   ],
   "cues": [
-    {"at": 3.6, "do": "circle"},
-    {"at": 3.6, "do": "sound", "name": "sweep"},
-    {"at": 4.6, "do": "sound", "name": "circle"},
-    {"at": 4.6, "do": "shake", "amount": 0.2},
+    {"at": 3.6, "do": "clock"},
+    {"at": 3.6, "do": "sound", "name": "debt"},
+    {"at": 4.2, "do": "sound", "name": "taken"},
+    {"at": 4.2, "do": "shake", "amount": 0.2},
     {"at": 7.3, "do": "leap", "x": -21.8, "z": -33.7},
     {"at": 7.65, "do": "sound", "name": "dodge"},
     {"at": 9, "do": "leap", "x": -21.8, "z": -33.7},

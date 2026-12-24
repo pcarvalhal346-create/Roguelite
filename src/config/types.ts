@@ -119,7 +119,7 @@ export interface FinishConfig {
 }
 
 /** Habilidades que Lucius vai recordando pela campanha. */
-export type SkillId = 'sweep' | 'stasis' | 'collapse';
+export type SkillId = 'debt' | 'stasis' | 'collapse';
 
 interface SkillBase {
   name: string;
@@ -130,22 +130,23 @@ interface SkillBase {
   radius: number;
 }
 
-/** Um mostrador aos pés de Lucius, e o ponteiro dá a volta: corta quem toca, e bate a hora ao fechar o círculo. */
-export interface SweepSkill extends SkillBase {
-  /** Segundos que o ponteiro demora a dar uma volta, e quantas dá. */
-  lap: number;
-  laps: number;
-  damage: number;
-  knockback: number;
-  /** O que apanha quem ainda lá estiver quando o círculo se fecha. */
-  strike: { damage: number; stun: number };
+/** Marca quem apanha: vive de tempo emprestado. Parte de cada golpe fica em dívida, e ela cobra-se toda no fim. */
+export interface DebtSkill extends SkillBase {
+  /** Segundos até à cobrança. Param de contar para quem está em Stasis. */
+  term: number;
+  /** Que parte de cada golpe fica em dívida. */
+  share: number;
+  /** Quem ficar com menos do que esta fração da vida depois de pagar, cai. Um guardião aguenta quase até ao fim. */
+  execute: number;
+  executeBoss: number;
+  /** Que parte da dívida de cada um pagam os que estão ao pé, e até onde. */
+  spill: number;
+  spillRadius: number;
 }
 
-/** Área onde o tempo dos inimigos não passa, guardiões incluídos. O dano espera por eles e cai todo de uma vez. */
+/** Área onde o tempo dos inimigos não passa, guardiões incluídos. */
 export interface StasisSkill extends SkillBase {
   duration: number;
-  /** Quanto rende o dano que ficou à espera. */
-  interest: number;
   /** De mão dada, o vidro parte-se no fim com este dano. */
   breaks?: number;
 }
@@ -162,7 +163,7 @@ export interface CollapseSkill extends SkillBase {
 
 export interface AbilitiesConfig {
   temporalBolt: ProjectileAbility;
-  sweep: SweepSkill;
+  debt: DebtSkill;
   stasis: StasisSkill;
   collapse: CollapseSkill;
 }

@@ -10,7 +10,7 @@ import type { EnemyConfig, GameConfig, ZoneConfig } from './types.ts';
 export type * from './types.ts';
 
 const ATTACK_KINDS = ['cone', 'charge', 'shot', 'blink', 'chimes'];
-const SKILLS = ['sweep', 'stasis', 'collapse'];
+const SKILLS = ['debt', 'stasis', 'collapse'];
 
 /** Um inimigo pode ser igual a outro em tudo menos no nome, na cor e no que mais disser. */
 type Listed = EnemyConfig | (Partial<EnemyConfig> & { like: string });

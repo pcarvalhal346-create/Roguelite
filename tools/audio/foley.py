@@ -237,8 +237,8 @@ def rewind_chega(_):
     return mix((clip(f'{C}-slam-big', 1.05, length=1.7), 1), (clip('boom-hit-medium', 1.1), .6), (clip(f'{S}-medium-bright', 1, 900), .42, .02), (instrument(score.BELLS, ['D4', 'A4'], 1.4, 110), .4), (clip(f'{F}-glass-touch', .9, 1200), .3, .03), (grains(.7, 70, 2500, 10000), .22, .05))
 @sound(-18)
 def ponteiro(_):
-    """Full Circle: as doze horas passam numa volta, cada vez mais acesas, com o ar a rodar por baixo."""
-    lap = .85
+    """Borrowed Time: as doze horas passam numa volta, cada vez mais acesas, com o ar a rodar por baixo."""
+    lap = .6
     ticks = [(mix((clip(f'{M}-latch-heavy', 1.5 + h * .05, 700, length=.06), .7), (ring([1174.7, 1760][h % 2] * (1 + h * .012), GLASS, .14, .001), .5)), .35 + .5 * h / 12, h * lap / 12) for h in range(12)]
     spin = clip(f'{W}-slow-hard', 1.25, 120, 5200, length=lap)
     turn = 1 + .5 * np.sin(2 * np.pi * np.arange(len(spin)) / len(spin) * 2 - 1.2)
@@ -254,11 +254,11 @@ def pausa(_):
     return mix((clip('bass-sub-drop-medium', 1.3, 35, 300, length=1.4), .8), (clip(f'{S}-long-soft', .85, 700), .5, .02), (slow, .75), (instrument(score.OOH, ['D4', 'A4', 'D5'], 1.8, 80), .35))
 @sound(-23, 2)
 def suspenso(i):
-    """Um golpe em quem está parado: um toque em vidro, que não chega a soar."""
+    """Mais um golpe para a conta: um toque em vidro, que não chega a soar."""
     return mix((ring([1396.9, 1760][i], GLASS, .3, .001), 1), (clip(f'{F}-glass-touch', [1.5, 1.7][i], 1500, length=.14), .6), (clip(f'{I}-light-soft', 1.1, 120, 2400, length=.09), .5))
 @sound(-15)
 def tudo_de_uma_vez(_):
-    """O tempo volta e os golpes caem todos juntos: cinco lâminas quase ao mesmo tempo, vidro, e o peso no fim."""
+    """O prazo acaba e os golpes caem todos juntos: cinco lâminas quase ao mesmo tempo, vidro, e o peso no fim."""
     blades = [(clip(f'{W}-fast-hard', 1.2 + .12 * k, 300, length=.22), .55, .022 * k) for k in range(5)]
     return mix(*blades, (clip(f'{I}-heavy-hard', 1, 50), 1, .1), (clip(f'{F}-glass-touch', .8, 1000), .55, .1), (grains(.6, 90, 2500, 11000), .35, .1), (clip('boom-hit-medium', 1.25, 40, 900, length=.8), .55, .1))
 @sound(-18)

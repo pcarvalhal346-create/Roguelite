@@ -25,7 +25,7 @@
 .pad .dodge { --size: 76px; right: calc(var(--right) + 120px); bottom: calc(var(--bottom) - 2px); }
 .pad .rewind { --size: 72px; right: calc(var(--right) + 10px); bottom: calc(var(--bottom) + 122px); }
 /* As habilidades ficam num segundo arco, por fora do primeiro. */
-.pad .sweep { --size: 64px; right: calc(var(--right) + 98px); bottom: calc(var(--bottom) + 84px); }
+.pad .debt { --size: 64px; right: calc(var(--right) + 98px); bottom: calc(var(--bottom) + 84px); }
 .pad .stasis { --size: 64px; right: calc(var(--right) + 94px); bottom: calc(var(--bottom) + 160px); }
 .pad .collapse { --size: 64px; right: calc(var(--right) + 176px); bottom: calc(var(--bottom) + 84px); }
 /* Longe de todos os outros: é uma decisão, não um reflexo. */
@@ -82,7 +82,7 @@
   .touch .pad .attack { --size: 122px; right: calc(var(--right) + 18px); bottom: calc(var(--bottom) + 9vh); }
   .touch .pad .dodge { --size: 90px; right: calc(var(--right) + 156px); bottom: calc(var(--bottom) + 8vh); }
   .touch .pad .rewind { --size: 84px; right: calc(var(--right) + 26px); bottom: calc(var(--bottom) + 9vh + 140px); }
-  .touch .pad .sweep { --size: 76px; right: calc(var(--right) + 128px); bottom: calc(var(--bottom) + 9vh + 100px); }
+  .touch .pad .debt { --size: 76px; right: calc(var(--right) + 128px); bottom: calc(var(--bottom) + 9vh + 100px); }
   .touch .pad .stasis { --size: 76px; right: calc(var(--right) + 122px); bottom: calc(var(--bottom) + 9vh + 190px); }
   .touch .pad .grasp { --size: 76px; right: calc(var(--right) + 30px); bottom: calc(var(--bottom) + 9vh + 240px); }
   .touch .pad .collapse { --size: 76px; right: calc(var(--right) + 220px); bottom: calc(var(--bottom) + 9vh + 100px); }

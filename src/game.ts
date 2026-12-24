@@ -482,7 +482,7 @@ export class Game {
     events.on('playerHurt', freeze(view.hitStop.hurt));
     events.on('enemyStunned', freeze(view.hitStop.stun));
     events.on('collapseBurst', freeze(view.hitStop.collapse));
-    events.on('heldLanded', ({ hits }) => hits > 2 && freeze(view.hitStop.collapse)());
+    events.on('debtDue', ({ hits, taken }) => (taken || hits > 3) && freeze(view.hitStop.collapse)());
     events.on('playerRewound', ({ struck }) => struck && freeze(view.hitStop.stun)());
     events.on('playerDied', () => this.#end(DEFEAT_DELAY));
     events.on('memoryFound', ({ memory }) => {

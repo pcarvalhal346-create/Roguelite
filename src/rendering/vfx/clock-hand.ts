@@ -5,7 +5,7 @@ const plane = new PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 /** Altura do gume: a meio do corpo de quem apanha. */
 const BLADE = 0.85;
 
-/** O Full Circle: um mostrador no chão, e um ponteiro de luz que dá a volta por cima dele. */
+/** Um mostrador no chão, e um ponteiro de luz que dá a volta por cima dele. */
 export class ClockHand {
   readonly root = new Group();
   readonly #face: Mesh<PlaneGeometry, ShaderMaterial>;

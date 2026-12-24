@@ -28,7 +28,7 @@ export class LuciusFx {
   readonly #body: () => SkinnedMesh;
   readonly #where: () => Vec2;
   #mote = 0;
-  #tip = 0;
+  readonly #wisps = new WeakMap<object, number>();
 
   constructor(fx: Effects, body: () => SkinnedMesh, where: () => Vec2) {
     this.#fx = fx;
@@ -209,41 +209,20 @@ export class LuciusFx {
     particles.emit({ at: at3(to, 0.8), shape: 'spark', count: 12, color: WHITE, fade: BLUE, force: 1.6, size: [0.09, 0.17], life: [0.16, 0.34], speed: [6, 13], dir: flatDir(dir, 0.1), spread: 0.7, drag: 5 });
   }
 
-  /** Full Circle: o mostrador abre-se, e o ponteiro parte de onde ele aponta. */
-  circle(at: Vec2, radius: number, dir: Vec2): void {
-    this.#fx.wave(at, radius * 1.08, WHITE, BLUE, 0.3, { force: 0.5 });
-    this.#fx.light(at, 1.8, BLUE, 5, radius * 2, 0.9);
-    this.#fx.streak(at, add(at, scale(dir, radius)), 0.85, { core: WHITE, edge: BLUE, thread: GOLD, width: 0.7, force: 0.9 }, 0.24);
-    this.#fx.particles.emit({ at: at3(at, 0.2), shape: 'glow', count: 16, color: GOLD, fade: BLUE, force: 1.2, size: [0.05, 0.12], grow: 0.4, life: [0.6, 1.1], radius: radius * 0.9, speed: [0.1, 0.5], gravity: -1.6 });
+  /** Borrowed Time: um ponteiro dá a volta a quem lá está, e a partir daí conta-se. */
+  lend(from: Vec2, at: Vec2, radius: number, facing: number): void {
+    this.#fx.streak(from, at, CHEST, { core: WHITE, edge: VIOLET, thread: GOLD, width: 0.45, force: 0.8 }, 0.2);
+    this.#fx.clock(at, radius, { facing, rim: GOLD, edge: WHITE, trail: VIOLET });
+    this.#fx.light(at, 1.8, VIOLET, 5, radius * 2, 0.9);
+    this.#fx.particles.emit({ at: at3(at, 0.2), shape: 'glow', count: 18, color: GOLD, fade: VIOLET, force: 1.2, size: [0.05, 0.12], grow: 0.4, life: [0.6, 1.2], radius: radius * 0.9, speed: [0.1, 0.5], gravity: -1.8 });
   }
 
-  /** A ponta do ponteiro, a largar faíscas por onde passa. */
-  handTip(at: Vec2, radius: number, angle: number, dt: number): void {
-    if ((this.#tip -= dt) > 0) return;
-    this.#tip = 0.016;
-    const out = fromAngle(angle);
-    const back = { x: -out.z, z: out.x };
-    const { particles } = this.#fx;
-    particles.emit({ at: at3(add(at, scale(out, radius * 0.94)), 0.85), shape: 'spark', count: 2, color: WHITE, fade: BLUE, force: 1.7, size: [0.08, 0.17], life: [0.18, 0.4], speed: [3, 9], dir: flatDir(back, 0.12), spread: 0.35, drag: 4 });
-    if (Math.random() < 0.5) particles.emit({ at: at3(add(at, scale(out, radius * (0.4 + Math.random() * 0.5))), 0.8), shape: 'shard', count: 1, color: GOLD, fade: BLUE, force: 1.3, size: [0.06, 0.13], grow: 0.4, life: [0.35, 0.7], speed: [0.5, 2], drag: 2, gravity: 4 });
-  }
-
-  /** O círculo fecha-se e bate a hora. */
-  circleStruck(at: Vec2, radius: number, struck: number): void {
-    const { particles } = this.#fx;
-    this.#fx.wave(at, radius * 1.3, WHITE, BLUE, 0.45, { force: struck ? 1 : 0.6 });
-    this.#fx.ripple(at, 0.6, radius * 1.7, struck ? 0.026 : 0.014, 0.5);
-    this.#fx.light(at, 2, BLUE, struck ? 9 : 5, radius * 2.4, 0.45);
-    particles.emit({ at: at3(at, 0.5), shape: 'shard', count: 12 + Math.min(4, struck) * 6, color: WHITE, fade: BLUE, force: 1.5, size: [0.08, 0.2], grow: 0.4, life: [0.45, 0.9], radius: radius * 0.8, speed: [1, 4], drag: 2, gravity: -2.2 });
-    for (let hour = 0; hour < 12; hour++) {
-      const out = fromAngle((hour / 12) * Math.PI * 2);
-      particles.emit({ at: at3(add(at, scale(out, radius * 0.93)), 0.25), shape: 'spark', count: 2, color: PALE_GOLD, fade: GOLD, force: 1.4, size: [0.08, 0.15], life: [0.25, 0.5], speed: [2, 5], dir: { x: 0, y: 1, z: 0 }, spread: 0.3, gravity: 5 });
-    }
-  }
-
-  /** As cores do ponteiro, conforme de quem é a magia. */
-  get handColors() {
-    return { rim: GOLD, edge: WHITE, trail: BLUE };
+  /** Quem vive de tempo emprestado vai-o largando, em fios que sobem. */
+  owing(who: object, at: Vec2, height: number, dt: number): void {
+    const left = (this.#wisps.get(who) ?? 0) - dt;
+    this.#wisps.set(who, left > 0 ? left : 0.09);
+    if (left > 0) return;
+    this.#fx.particles.emit({ at: at3(at, height * 0.25), shape: Math.random() < 0.35 ? 'shard' : 'glow', count: 1, color: PALE_GOLD, fade: VIOLET, force: 1.5, size: [0.07, 0.15], grow: 0.3, life: [0.6, 1.1], radius: 0.55, speed: [0.1, 0.4], gravity: -2.6, swirl: 2.2 });
   }
 
   /** Um golpe passou por ele sem lhe tocar. */
@@ -403,29 +382,34 @@ export class LuciusFx {
     this.#fx.during(life, () => {}, () => this.#fx.wave(at, radius * 1.3, BLUE, VIOLET, 0.4, { force: 0.7 }));
   }
 
-  /** Um golpe em quem está parado: fica no ar, à espera, até o tempo voltar. */
-  hang(at: Vec2, height: number, dir: Vec2, left: number): void {
-    const { particles } = this.#fx;
+  /** Um golpe em quem está parado: as lascas ficam no ar até o tempo voltar. */
+  hang(at: Vec2, height: number, dir: Vec2): void {
     const side = { x: -dir.z, z: dir.x };
     const point = at3(add(at, scale(side, (Math.random() - 0.5) * 0.9)), height * (0.35 + Math.random() * 0.4));
-    particles.emit({ at: point, shape: 'star', count: 1, color: WHITE, fade: BLUE, force: 1.5, size: [0.5, 0.8], grow: 0.7, life: [left, left] });
-    particles.emit({ at: point, shape: 'shard', count: 4, color: WHITE, fade: BLUE, force: 1.4, size: [0.08, 0.2], grow: 1, life: [left, left], radius: 0.28, speed: [0, 0.03] });
+    this.#fx.particles.emit({ at: point, shape: 'shard', count: 5, color: WHITE, fade: BLUE, force: 1.4, size: [0.08, 0.2], grow: 1, life: [1.2, 1.6], radius: 0.32, speed: [0, 0.03] });
   }
 
-  /** O tempo volta: os golpes que estavam no ar caem todos ao mesmo tempo. */
-  landed(at: Vec2, height: number, hits: number, heavy: boolean): void {
+  /** Acabou o prazo: todos os golpes que ele devia caem ao mesmo tempo. `taken`: e levam-no. */
+  due(at: Vec2, height: number, hits: number, taken: boolean, heavy: boolean): void {
     const { particles } = this.#fx;
     const middle = height * 0.5;
-    const cuts = Math.min(7, 2 + hits);
+    const cuts = Math.min(6, 2 + hits);
+    const size = heavy ? 1.5 : 1;
     for (let i = 0; i < cuts; i++) {
       const way = fromAngle((i / cuts) * Math.PI + Math.random() * 0.5);
-      const reach = (heavy ? 3.2 : 2) * (0.75 + Math.random() * 0.5);
-      this.#fx.during(0.01 + i * 0.022, () => {}, () => this.#fx.streak(add(at, scale(way, -reach)), add(at, scale(way, reach)), middle * (0.7 + Math.random() * 0.6), { core: WHITE, edge: BLUE, thread: WHITE, width: heavy ? 0.7 : 0.45, force: 1 }, 0.24));
+      const reach = 1.9 * size * (0.75 + Math.random() * 0.5);
+      this.#fx.during(0.01 + i * 0.024, () => {}, () => this.#fx.streak(add(at, scale(way, -reach)), add(at, scale(way, reach)), middle * (0.7 + Math.random() * 0.6), { core: WHITE, edge: VIOLET, thread: GOLD, width: 0.34 * size, force: 0.8 }, 0.24));
     }
-    this.#fx.flash(at, middle, WHITE, (heavy ? 3 : 1.7) + Math.min(1.2, hits * 0.1), 0.2);
-    this.#fx.wave(at, heavy ? 4.6 : 2.7, WHITE, BLUE, 0.4);
-    this.#fx.ripple(at, middle, heavy ? 6 : 3.4, heavy ? 0.035 : 0.018, 0.45);
-    particles.emit({ at: at3(at, middle), shape: 'shard', count: 14 + Math.min(22, hits * 3), color: WHITE, fade: BLUE, force: 1.6, size: [0.09, 0.26], grow: 0.4, life: [0.4, 0.9], radius: 0.5, speed: [5, 14], drag: 3, gravity: 7, flat: 0.75 });
+    this.#fx.flash(at, middle, VIOLET, 1.5 * size, 0.16);
+    this.#fx.wave(at, 2.6 * size, WHITE, VIOLET, 0.4, { force: 0.8 });
+    this.#fx.ripple(at, middle, 3.4 * size, 0.018 * size, 0.45);
+    particles.emit({ at: at3(at, middle), shape: 'shard', count: 12 + Math.min(18, hits * 2), color: PALE_GOLD, fade: VIOLET, force: 1.5, size: [0.09, 0.24], grow: 0.4, life: [0.4, 0.9], radius: 0.4, speed: [4, 11], drag: 3, gravity: 7, flat: 0.75 });
+    if (!taken) return;
+    // Bate a última hora dele: o mostrador abre-se por baixo e a luz leva-o para cima.
+    this.#fx.sigil(at, { radius: 1.7 * size, life: 0.95, rim: GOLD, core: VIOLET, draw: 0.12, fade: 0.55, from: 1.25, spin: -9, pool: 0.7 });
+    this.#fx.pillar(at, 0.55 * size, 6.5, WHITE, VIOLET, 0.75, 0.85);
+    this.#fx.light(at, 2, VIOLET, 8, 9, 0.7);
+    particles.emit({ at: at3(at, 0.3), shape: 'glow', count: 26, color: PALE_GOLD, fade: VIOLET, force: 1.5, size: [0.06, 0.16], grow: 0.3, life: [0.7, 1.4], radius: 0.7, speed: [0.3, 1.4], gravity: -5, swirl: 3 });
   }
 
   /** Time Collapse, primeiro tempo: tudo o que há à volta é puxado para um ponto sem luz. */

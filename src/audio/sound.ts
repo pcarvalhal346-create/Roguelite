@@ -128,11 +128,14 @@ export class Sound {
       events.on('playerRewound', () => this.#play('rewindBurst')),
       events.on('skillUsed', ({ id }) => {
         const { stasis, collapse } = world.player.abilities;
-        this.#play(id, id === 'sweep' ? undefined : { duration: id === 'stasis' ? stasis.duration : collapse.windup });
+        this.#play(id, id === 'debt' ? undefined : { duration: id === 'stasis' ? stasis.duration : collapse.windup });
       }),
       events.on('skillUsed', () => this.#play('effort')),
-      events.on('circleTurned', () => this.#play('sweep')),
-      events.on('circleStruck', () => this.#play('circle')),
+      events.on('debtGrew', ({ enemy }) => this.#play('owed', this.#at(enemy.pos))),
+      events.on('debtDue', ({ enemy, taken }) => {
+        this.#play('due', { ...this.#at(enemy.pos), volume: 1 });
+        if (taken) this.#play('taken', { ...this.#at(enemy.pos), volume: 1 });
+      }),
       events.on('collapseBurst', ({ at }) => this.#play('collapseBurst', { ...this.#at(at), volume: 1 })),
       events.on('hazardStruck', ({ hazard }) => this.#play(hazard.leap ? 'blinkIn' : 'chime', this.#at(hazard.at))),
       events.on('handReady', () => this.#play('handReady')),
@@ -167,10 +170,6 @@ export class Sound {
         if (strike) this.#gesture(enemy, strike, { duration });
       }),
       events.on('enemyStunned', ({ enemy }) => this.#gesture(enemy, 'crash')),
-      events.on('enemyHeld', ({ enemy }) => this.#play('held', this.#at(enemy.pos))),
-      events.on('heldLanded', ({ enemy }) => {
-        this.#play('landed', { ...this.#at(enemy.pos), volume: 1 });
-      }),
       events.on('enemyHurt', ({ enemy }) => {
         this.#play('hit', this.#at(enemy.pos));
         this.#play('impact', { ...this.#at(enemy.pos), clip: CAST[enemy.config.model]?.hit });

@@ -41,7 +41,7 @@
 .dial.rewind { --tint: #8fd2ff; }
 .dial.attack { --tint: #ffd990; }
 .dial.dodge { --tint: #7fd6ff; }
-.dial.sweep { --tint: #c7b2ff; }
+.dial.debt { --tint: #c7b2ff; }
 .dial.stasis { --tint: #bfe4ff; }
 .dial.collapse { --tint: #ffcf6b; }
 .dial.grasp { --tint: #dcf3ff; }
@@ -162,8 +162,8 @@
 }
 .enemy-bar .fill { background: linear-gradient(#ffb48a, #f0683c 55%, #b23a22); }
 .enemy-bar .lag { background: #fff3d6; transition: transform 0.4s 0.16s ease-out; }
-/* A parte da vida que já está perdida, à espera de que o tempo volte. */
-.enemy-bar .held, .boss .track .held { background: linear-gradient(#f2fbff, #8fd4ff 60%, #4f8fd6); }
+/* A parte da vida que já está perdida, à espera do fim do prazo. */
+.enemy-bar .held, .boss .track .held { background: linear-gradient(#f3eaff, #b79bff 60%, #7a5cd0); }
 .enemy-bar .fill, .boss .track .fill { transform: scaleX(max(0, var(--share) - var(--held, 0))); }
 .enemy-bar.stunned .fill { background: linear-gradient(#fff1c9, var(--brass) 55%, #8a5c2b); }
 
@@ -172,14 +172,23 @@
   -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; animation: rise var(--life) ease-out forwards;
 }
 .label.damage span { font-size: 27px; }
-.label.landed span { font-size: 44px; color: #dff3ff; animation-name: pop; }
-.tally { position: absolute; left: 0; top: 0; will-change: transform; }
-.tally span {
-  position: absolute; translate: -50% -100%; font: 700 25px/1 var(--carved); font-variant-numeric: lining-nums; color: #bfe6ff;
+.label.due span { font-size: 42px; color: #ecdcff; animation-name: pop; }
+.label.taken span { font-size: 36px; color: #ffe9a8; animation-name: pop; }
+/* O relógio de quem vive de tempo emprestado. */
+.debt-clock { --left: 1; --ring: #b79bff; position: absolute; left: 0; top: 0; will-change: transform; }
+.debt-clock i {
+  position: absolute; left: -17px; top: -38px; width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--brass-light), 0 0 0 3px var(--ink), 0 2px 6px rgb(11 9 25 / 0.7);
+  background: radial-gradient(#17122f 54%, transparent 56%), conic-gradient(var(--ring) calc(var(--left) * 1turn), #2b2350 0);
+}
+.debt-clock i::after { content: ''; position: absolute; left: 50%; top: 4px; width: 2px; height: 13px; margin-left: -1px; background: var(--ivory); transform-origin: 50% 100%; rotate: calc(var(--left) * 1turn); }
+.debt-clock b {
+  position: absolute; left: 0; top: -21px; translate: -50% -50%; font: 700 22px/1 var(--carved); font-variant-numeric: lining-nums; color: #ecdcff;
   -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill;
 }
-.tally.enough span { color: #ffe08a; }
-.tally.struck span { animation: struck 0.16s ease-out; }
+.debt-clock.enough { --ring: #ffd76b; }
+.debt-clock.enough b { color: #ffe08a; }
+.debt-clock.stopped i { filter: hue-rotate(-40deg) brightness(1.15); }
+.debt-clock.struck b { animation: struck 0.16s ease-out; }
 @keyframes struck { from { transform: scale(1.5); filter: brightness(1.6); } }
 .label.critical span { font-size: 38px; color: #ffe08a; }
 .label.hurt span { font-size: 32px; color: #ff9c86; }
@@ -216,7 +225,7 @@
 }
 
 /* Em casa ninguém ataca, e no fim só ficam o Rewind e a esquiva. */
-.peaceful :is(.dial.attack, .dial.sweep, .dial.stasis, .dial.collapse, .dial.grasp), .last :is(.vital, .life-line, .folio-button) { display: none; }
+.peaceful :is(.dial.attack, .dial.debt, .dial.stasis, .dial.collapse, .dial.grasp), .last :is(.vital, .life-line, .folio-button) { display: none; }
 
 /* O que Lucius pensa pelo caminho ----------------------------------------- */
 .whisper { position: absolute; left: 50%; bottom: calc(var(--bottom) + 118px); translate: -50% 0; width: min(620px, 80vw); text-align: center; opacity: 0; text-shadow: 0 1px 2px #0b0919, 0 0 10px rgb(11 9 25 / 0.9), 0 0 22px rgb(11 9 25 / 0.8); }
