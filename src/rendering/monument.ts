@@ -152,14 +152,14 @@ export function createRain(count = 420): { mesh: Mesh; update(dt: number, x: num
         vLight = smoothstep(0.0, 0.5, at.y) * smoothstep(8.0, 6.0, at.y) * (0.45 + 0.55 * seed.x) + close * 0.25;
         vec4 view = viewMatrix * vec4(at, 1.0);
         vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-        view.xyz += up * position.y * (0.15 + 0.16 * seed.z) + vec3(position.x * 0.016, 0.0, 0.0);
+        view.xyz += up * position.y * (0.15 + 0.16 * seed.z) + vec3(position.x * 0.021, 0.0, 0.0);
         gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vUv; varying float vLight;
       void main() {
         float drop = smoothstep(1.0, 0.2, abs(vUv.x)) * smoothstep(1.0, 0.1, abs(vUv.y));
-        gl_FragColor = vec4(vec3(0.82, 0.93, 1.0), drop * vLight * 0.75);
+        gl_FragColor = vec4(vec3(0.82, 0.93, 1.0), drop * vLight * 1.15);
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false, blending: AdditiveBlending,

@@ -157,7 +157,7 @@ export class GameView {
   /** Constrói o cenário, se a zona não for a que já lá está. */
   #stage(zone: ZoneConfig): void {
     // A mesma cidade com mais uma obra já não é a mesma.
-    const key = [zone.id, ...(zone.haven?.homes ?? []).map(({ stage }) => stage)].join(' ');
+    const key = [zone.id, zone.seed, ...(zone.haven?.homes ?? []).map(({ stage }) => stage)].join(' ');
     if (key === this.#shownZone) return;
     this.#shownZone = key;
     this.#zone?.dispose();
