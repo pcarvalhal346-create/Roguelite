@@ -4,6 +4,10 @@ import type { Vec2 } from '../../src/core/math.ts';
 import { createRandom } from '../../src/core/random.ts';
 import type { Game } from '../../src/game.ts';
 import { createBot, SKILLS } from '../balance/bots.ts';
+import { atLevel } from '../balance/heroes.ts';
+
+/** Quem lá chega pelo seu pé já traz roupa, arma e pontos gastos. */
+export const seasoned = (level: number, seed: number) => atLevel(level, 'chronomancer', createRandom(seed), 'scholar');
 
 type Hands = (intent: PlayerIntent) => void;
 

@@ -83,6 +83,9 @@ async function phone(width: number, height: number): Promise<void> {
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `${role} fora do ecrã`);
     return [box.x + box.width / 2, box.y + box.height / 2];
   };
+  // O que Lucius ainda não recordou não pode aparecer como botão.
+  for (const [role, learnt] of [['shift', false], ['stasis', false], ['collapse', false], ['grasp', false], ['dodge', true]] as const)
+    assert.equal(await page.locator(`[data-touch=${role}]`).isVisible(), learnt, `botão ${role}`);
   const stick: [number, number, number] = [1, width * 0.2, height * 0.72 - 50];
   const start = await state(page);
   await touch('touchStart', [1, width * 0.2, height * 0.72]);
@@ -288,16 +291,16 @@ async function fullRun(name: string, skill: string, seed: number, width: number,
   const below = place.kind === 'dungeon';
   const floor = below ? place.floors - 1 : 0;
   const level = place.zone(floor).level ?? 1;
+  await inject(page, 'tests/e2e/driver.ts', 'driver');
   if (at > 0) {
     await page.evaluate(
-      ({ name, at, level, floor, run }: any) => {
-        const game = (window as any).lucius;
-        game.play({ ...game.progress, place: name, story: at, floor, run, hero: { ...game.hero, level, tier: Math.min(8, 1 + Math.floor((level - 1) / 5)) } });
+      ({ name, at, level, seed, floor, run }: any) => {
+        const { lucius: game, driver } = window as any;
+        game.play({ ...game.progress, place: name, story: at, floor, run, hero: driver.seasoned(level, seed) });
       },
-      { name, at, level, floor, run: below ? { paradoxes: [], haul: { items: [], stock: {}, dust: 0, xp: 0 } } : null },
+      { name, at, level, seed, floor, run: below ? { paradoxes: [], haul: { items: [], stock: {}, dust: 0, xp: 0 } } : null },
     );
   }
-  await inject(page, 'tests/e2e/driver.ts', 'driver');
   await page.evaluate(
     ([s, n]: [string, number]) => void (window as any).driver.drive((window as any).lucius, s, n),
     [skill, seed],
