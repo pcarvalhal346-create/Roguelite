@@ -63,6 +63,12 @@ const ready = (player: Player, id: SkillId): boolean =>
 /** Stasis e Collapse valem a pena com vários inimigos juntos, ou com um guardião à frente. */
 function chooseMagic(world: World): PlayerIntent['skill'] {
   const { player } = world;
+  // Com dois ao alcance do ponteiro, ou um guardião, dá-se a volta.
+  const { sweep } = player.abilities;
+  if (ready(player, 'sweep')) {
+    const near = world.enemies.filter((e) => e.solid && e.engaged && distance(e.pos, player.pos) < sweep.radius * 0.95);
+    if (near.length >= 2 || near.some((e) => e.config.boss)) return { id: 'sweep', at: near[0]!.pos };
+  }
   const id = ready(player, 'collapse') ? 'collapse' : ready(player, 'stasis') ? 'stasis' : null;
   if (!id) return null;
   const { range, radius } = player.abilities[id];
@@ -140,7 +146,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
       waypoint = route.reduce((best, p, i) => (distance(p, me) < distance(route[best]!, me) ? i : best), 0);
     }
     const intent: PlayerIntent = {
-      moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, skill: null, aim: add(me, vec(0, -1)),
+      moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, skill: null, aim: add(me, vec(0, -1)),
     };
     /** Com o manípulo não há destinos, só direções. */
     const walk = (to: Vec2) => {
@@ -160,7 +166,9 @@ export function createBot(skill: Skill, random: () => number): Bot {
         strayed = true;
         if (chosen.what !== wish?.what) wish = { what: chosen.what, since: time };
         if (time - wish.since > PATIENCE) tired.add(chosen.what);
-        walk(distance(me, chosen.at) < 1.2 ? me : chosen.at);
+        const chest = world.chestAtHand;
+        intent.open = chest === chosen.what;
+        walk(distance(me, chosen.at) < 1.2 || intent.open ? me : chosen.at);
         return intent;
       }
       // Acabou o que havia: apanha-se o caminho no ponto mais perto.
@@ -187,11 +195,15 @@ export function createBot(skill: Skill, random: () => number): Bot {
         return intent;
       }
       if (distance(me, goal) < 1.2 && waypoint < route.length) waypoint++;
-      // Um vão só se passa com o Time Shift.
-      const { shift } = player.abilities;
-      const gap = player.skills.has('shift') && distance(me, goal) <= shift.range && !world.terrain.isPathFree(me, goal, player.config.radius);
-      if (gap && player.skillCooldowns.shift <= 0 && player.mana >= shift.manaCost) intent.skill = { id: 'shift', at: goal };
       walk(goal);
+      // Um vão só se passa com o Time Skip.
+      const { leap, manaCost } = player.config.dodge;
+      const gap = distance(me, goal) <= leap && !world.paths.reaches(goal);
+      if (gap && player.dodgeCooldown <= 0 && player.mana >= manaCost) {
+        intent.dodge = true;
+        intent.dodgeDir = normalize(sub(goal, me));
+        return intent;
+      }
       // A correr, foge-se para a frente.
       const [threat] = racing ? threats(world) : [];
       if (threat && skill.dodgeAt && player.mana >= player.config.dodge.manaCost && player.dodgeCooldown <= 0 && threat.left <= notice(threat.blow).dodgeAt) {
@@ -224,10 +236,6 @@ export function createBot(skill: Skill, random: () => number): Bot {
         // No telemóvel, metade das vezes o polegar está parado e quem escolhe é o jogo.
         if (skill.touch) intent.dodgeDir = random() < 0.5 ? escape : escapeDirection(world);
         intent.dodge = true;
-        return intent;
-      }
-      if (skill.casts && !able && threat.left < 0.25 && ready(player, 'shift')) {
-        intent.skill = { id: 'shift', at: add(me, scale(escape, 5)) };
         return intent;
       }
       // De um círculo, até um principiante sai a andar.

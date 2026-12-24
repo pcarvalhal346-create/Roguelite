@@ -25,6 +25,15 @@ export function distanceToUnion(p: Vec2, capsules: readonly Capsule[]): number {
   return best;
 }
 
+/** Para que lado está virada uma arca, em radianos: de frente para a câmara. */
+export const CHEST_YAW = 0.65;
+
+/** O corpo de uma arca, deitado ao longo da tampa. */
+export function chestBody(at: Vec2): Capsule {
+  const along = scale(vec(Math.cos(CHEST_YAW), -Math.sin(CHEST_YAW)), 0.36);
+  return { a: sub(at, along), b: add(at, along), radius: 0.52 };
+}
+
 function placeAtDistance(pos: Vec2, from: Vec2, wanted: number): void {
   const d = sub(pos, from);
   const len = length(d);
@@ -37,20 +46,33 @@ function placeAtDistance(pos: Vec2, from: Vec2, wanted: number): void {
 export class Terrain {
   readonly ground: readonly Capsule[];
   readonly obstacles: readonly Capsule[];
+  /** Coisas baixas: contornam-se a pé, mas os tiros passam-lhes por cima. */
+  #low: readonly Capsule[];
 
-  constructor(ground: readonly Capsule[], obstacles: readonly Capsule[]) {
+  constructor(ground: readonly Capsule[], obstacles: readonly Capsule[], low: readonly Capsule[] = []) {
     this.ground = ground;
     this.obstacles = obstacles;
+    this.#low = low;
+  }
+
+  /** Já lá não está: pode-se passar. */
+  remove(body: Capsule): void {
+    this.#low = this.#low.filter((other) => other !== body);
   }
 
   /** Corrige a posição de um círculo para ficar no chão e fora dos obstáculos. */
   resolve(pos: Vec2, radius: number): void {
     // Duas voltas chegam para os cantos entre um obstáculo e a borda.
     for (let i = 0; i < 2; i++) {
-      for (const o of this.obstacles) {
-        if (distanceToCapsule(pos, o) < radius) placeAtDistance(pos, closestOnSegment(pos, o.a, o.b), o.radius + radius);
-      }
+      this.#pushOut(pos, radius, this.obstacles);
+      this.#pushOut(pos, radius, this.#low);
       this.#keepOnGround(pos, radius);
+    }
+  }
+
+  #pushOut(pos: Vec2, radius: number, bodies: readonly Capsule[]): void {
+    for (const o of bodies) {
+      if (distanceToCapsule(pos, o) < radius) placeAtDistance(pos, closestOnSegment(pos, o.a, o.b), o.radius + radius);
     }
   }
 
@@ -89,7 +111,7 @@ export class Terrain {
 
   /** Um círculo cabe aqui: em cima do chão e fora dos obstáculos? */
   isFree(pos: Vec2, radius: number): boolean {
-    return distanceToUnion(pos, this.ground) <= -radius && !this.hitObstacle(pos, radius);
+    return distanceToUnion(pos, this.ground) <= -radius && !this.hitObstacle(pos, radius) && !this.#low.some((o) => distanceToCapsule(pos, o) < radius);
   }
 
   /** Um projétil consegue ir a direito de um ponto ao outro? O vazio não o trava. */

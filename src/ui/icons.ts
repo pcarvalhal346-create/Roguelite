@@ -5,12 +5,12 @@ const ICONS = {
   /** Um estilhaço de tempo em voo, com as lascas que larga. */
   attack: `<path d="M42 6 31 30 24 24Z"/><path d="M42 6 24 24 17.5 16.5Z" opacity=".6"/><path d="M24 24 31 30 12 36Z" opacity=".8"/><path d="M24 24 12 36 17.5 16.5Z" opacity=".42"/>
     <path d="M10 25.5 13.6 20l.9 3.2ZM20 40.5l5.8-3-.4 3.2ZM5 43l5.6-6 .8 1.6Z" opacity=".7"/>`,
-  /** Três fases de uma lua que foge: onde Lucius está, e onde já não está. */
-  dodge: `<path d="M27 5a19 19 0 0 1 0 38 26 26 0 0 0 0-38Z"/><path d="M17.5 9.5a16 16 0 0 1 0 29 22 22 0 0 0 0-29Z" opacity=".55"/><path d="M9 14a13 13 0 0 1 0 20 17 17 0 0 0 0-20Z" opacity=".28"/>`,
+  /** Uma lâmina de luz que atravessa o rasgão e já vai do outro lado. */
+  dodge: `<path d="M22 3c4 7-3 11 1 18s-4 12 1 24c1-9 6-12 3-22S28 11 22 3Z" opacity=".55"/><path d="M3 27l15-5.5.5 4.200Z" opacity=".45"/><path d="M29 17.5 46 13 33 26.500l-1.5-5Z"/><path d="M4 35l13-6 .8 3Z" opacity=".25"/><path d="M31 24.5 41 27l-9.5 3Z" opacity=".6"/>`,
   /** O ponteiro a voltar para trás. */
   rewind: `<path d="M9.5 6.5 8 21.5l14-4.6-5-2.6A13.6 13.6 0 1 1 10.6 27l-4.4.6A18 18 0 1 0 14 10.6Z"/><path d="M22.6 13h2.8l.9 11.3L33 31l-2.2 2.2-8.6-7.6Z" opacity=".6"/>`,
-  /** Uma lâmina de luz que atravessa o rasgão e já vai do outro lado. */
-  shift: `<path d="M22 3c4 7-3 11 1 18s-4 12 1 24c1-9 6-12 3-22S28 11 22 3Z" opacity=".55"/><path d="M3 27l15-5.5.5 4.200Z" opacity=".45"/><path d="M29 17.5 46 13 33 26.500l-1.5-5Z"/><path d="M4 35l13-6 .8 3Z" opacity=".25"/><path d="M31 24.5 41 27l-9.5 3Z" opacity=".6"/>`,
+  /** Um mostrador, a parte da volta que o ponteiro já deu, e o ponteiro. */
+  sweep: `<path d="M24 3a21 21 0 1 1 0 42 21 21 0 0 1 0-42Zm0 3a18 18 0 1 0 0 36 18 18 0 0 0 0-36Z" fill-rule="evenodd" opacity=".55"/><path d="M24 24V8.500A15.500 15.500 0 1 1 9 28Z" opacity=".32"/><path d="M23 6h2v5h-2ZM37 23h5v2h-5ZM23 37h2v5h-2Z" opacity=".85"/><path d="M26.500 21 4 29.600l14.500-1.800 7.500-1Z"/><circle cx="25.500" cy="23.500" r="3.6"/>`,
   /** Uma ampulheta com a areia suspensa a meio. */
   stasis: `<path d="M11 4h26v4.500H11ZM11 39.500h26V44H11Z"/><path d="M14 10h20c0 7-6.5 9.5-6.5 14S34 31 34 38H14c0-7 6.5-9.5 6.5-14S14 17 14 10Zm3.2 2.600c1.2 5 6.3 7 6.3 11.400s-5.1 6.4-6.3 11.400h13.600c-1.2-5-6.3-7-6.3-11.400s5.1-6.4 6.3-11.400Z" fill-rule="evenodd" opacity=".55"/><path d="M18 14.500h12l-6 6.500Z"/><path d="M24 23.200l1.8 1.8-1.8 1.8-1.8-1.800ZM24 28.500l1.5 1.5-1.5 1.5-1.5-1.500Z" opacity=".85"/>`,
   /** Tudo a cair em espiral para o mesmo ponto. */

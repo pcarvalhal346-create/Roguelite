@@ -70,13 +70,13 @@ class BossBar {
     if (!boss) return this.root.replaceChildren();
     const { name, boss: about } = boss.config;
     this.root.style.setProperty('--turns', String(about!.turnsAt));
-    this.root.replaceChildren(el('h3', '', name), el('div', 'track', el('i', 'lag'), el('i', 'fill'), el('i', 'mark')), el('p', '', about!.title));
+    this.root.replaceChildren(el('h3', '', name), el('div', 'track', el('i', 'lag'), el('i', 'held'), el('i', 'fill'), el('i', 'mark')), el('p', '', about!.title));
   }
 
-  update(): void {
+  update(world: World): void {
     const boss = this.#boss;
     if (!boss) return;
-    const shown = `${boss.engaged} ${boss.state} ${boss.phase} ${boss.health}`;
+    const shown = `${boss.engaged} ${boss.state} ${boss.phase} ${boss.health} ${boss.held}`;
     if (shown === this.#shown) return;
     this.#shown = shown;
     this.root.classList.toggle('on', boss.engaged);
@@ -84,10 +84,11 @@ class BossBar {
     this.root.classList.toggle('stunned', boss.state === 'stunned');
     this.root.classList.toggle('second', boss.phase > 1);
     this.root.style.setProperty('--share', Math.max(0, boss.health / boss.config.maxHealth).toFixed(4));
+    this.root.style.setProperty('--held', (world.owed(boss) / boss.config.maxHealth).toFixed(4));
   }
 }
 
-const SKILLS = ['shift', 'stasis', 'collapse'] as const;
+const SKILLS = ['sweep', 'stasis', 'collapse'] as const;
 
 /** Folga entre a borda do ecrã e o ponteiro que indica a saída. */
 const EDGE = 74;
@@ -101,7 +102,7 @@ export class Hud {
   readonly #dodge = new Dial('dodge', el('kbd', '', 'Space'));
   readonly #rewind = new Dial('rewind', el('kbd', '', 'E'));
   readonly #grasp = new Dial('grasp', el('kbd', '', 'T'));
-  readonly #skills = { shift: new Dial('shift', el('kbd', '', 'Q')), stasis: new Dial('stasis', el('kbd', '', 'W')), collapse: new Dial('collapse', el('kbd', '', 'R')) };
+  readonly #skills = { sweep: new Dial('sweep', el('kbd', '', 'Q')), stasis: new Dial('stasis', el('kbd', '', 'W')), collapse: new Dial('collapse', el('kbd', '', 'R')) };
   readonly #guards = el('div', 'guards');
   readonly #boss = new BossBar();
   readonly #banner = el('div', 'banner');
@@ -143,7 +144,7 @@ export class Hud {
       this.#boss.root,
       this.#banner,
       this.#compass,
-      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills.shift.root, this.#skills.stasis.root, this.#rewind.root, this.#skills.collapse.root, this.#dodge.root, this.#grasp.root), this.#mana.root),
+      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills.sweep.root, this.#skills.stasis.root, this.#rewind.root, this.#skills.collapse.root, this.#dodge.root, this.#grasp.root), this.#mana.root),
       this.#lifeLine,
       this.#finds,
       this.#paper,
@@ -247,7 +248,7 @@ export class Hud {
     showGrasp(this.#grasp, world);
     this.root.classList.toggle('handed', player.cold.known);
     for (const id of SKILLS) showSkill(this.#skills[id], world, id);
-    this.#boss.update();
+    this.#boss.update(world);
     if (!world.boss) this.#showGuards(world);
     this.#showRush(world);
     this.#showWay(world);

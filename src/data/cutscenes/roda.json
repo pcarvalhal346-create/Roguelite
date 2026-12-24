@@ -1,0 +1,28 @@
+{
+  "length": 12.6,
+  "acts": [[0, "stand"], [3.3, "raise"], [6.2, "stand"]],
+  "camera": [
+    {"at": 0, "on": "lucius", "x": 0, "y": 1.4, "z": 0, "yaw": 58, "pitch": 12, "size": 2.1, "lens": 28},
+    {"at": 3, "on": "lucius", "x": 0, "y": 1.3, "z": 0, "yaw": 50, "pitch": 24, "size": 3.4, "lens": 28},
+    {"at": 4.4, "on": "lucius", "x": 0, "y": 0.6, "z": 0, "yaw": 45, "pitch": 40, "size": 5.6, "lens": 28},
+    {"at": 6.5, "on": "lucius", "x": 0, "y": 0.7, "z": 0, "yaw": 40, "pitch": 36, "size": 5.2, "lens": 28},
+    {"at": 6.5, "cut": true, "x": -16.9, "y": 0.2, "z": -30.3, "yaw": 66, "pitch": 30, "size": 5.9, "lens": 30},
+    {"at": 11, "x": -17.8, "y": 0.3, "z": -31, "yaw": 58, "pitch": 27, "size": 5.5, "lens": 30},
+    {"at": 12.6, "game": true}
+  ],
+  "lines": [
+    {"at": 0.7, "until": 3.3, "text": "Someone used to spin me around, right here."},
+    {"at": 3.7, "until": 6.2, "text": "All the way around, or it didn't count."},
+    {"at": 6.8, "until": 10.9, "text": "Then we'd race. I never went around the gap. And she still beat me."}
+  ],
+  "cues": [
+    {"at": 3.6, "do": "circle"},
+    {"at": 3.6, "do": "sound", "name": "sweep"},
+    {"at": 4.6, "do": "sound", "name": "circle"},
+    {"at": 4.6, "do": "shake", "amount": 0.2},
+    {"at": 7.3, "do": "leap", "x": -21.8, "z": -33.7},
+    {"at": 7.65, "do": "sound", "name": "dodge"},
+    {"at": 9, "do": "leap", "x": -21.8, "z": -33.7},
+    {"at": 9.35, "do": "sound", "name": "dodge"}
+  ]
+}

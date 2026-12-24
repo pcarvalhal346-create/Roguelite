@@ -26,7 +26,7 @@ export interface Recipe {
   /** Parte das salas que são emboscadas. */
   ambush?: number;
   elites?: number;
-  /** Passagens que só se fazem com o Time Shift. */
+  /** Passagens que só se fazem com o Time Skip. */
   gaps?: number;
   omen?: OmenConfig;
   /** Quem espera no fim, e quem se levanta com ele a meio. */

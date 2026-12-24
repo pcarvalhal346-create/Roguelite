@@ -87,9 +87,9 @@ test('um toque a dobrar não gasta a mão', () => {
 
 test('as habilidades crescem com a mão dada, e voltam ao que eram', () => {
   const world = gripped();
-  const { shift, collapse } = world.player.abilities;
+  const { sweep, collapse } = world.player.abilities;
   world.step(STEP, intent({ grasp: true }));
-  assert.ok(world.player.abilities.collapse.radius > collapse.radius && world.player.abilities.shift.cooldown < shift.cooldown);
+  assert.ok(world.player.abilities.collapse.radius > collapse.radius && world.player.abilities.sweep.cooldown < sweep.cooldown);
   // Mudar de equipamento a meio não a apaga.
   world.player.retune(gameConfig);
   assert.ok(world.player.abilities.collapse.radius > collapse.radius);
@@ -106,7 +106,7 @@ test('a Stasis dela parte-se no fim e magoa quem lá estava', () => {
   const seen = count(world, 'stasisBroke');
   run(world, 2, intent({ skill: { id: 'stasis', at: vec(0, -5) } }));
   assert.equal(enemy!.health, health);
-  run(world, 1);
+  run(world, 1.2);
   assert.equal(seen.stasisBroke, 1);
   assert.ok(enemy!.health < health);
 });

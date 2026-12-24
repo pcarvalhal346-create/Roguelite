@@ -107,7 +107,7 @@ export interface Line {
 }
 
 export type TrackName = 'city' | 'dark' | 'white' | 'grey' | 'clock' | 'tear' | 'erase' | 'fall' | 'open' | 'stranger' | 'mood' | 'visitor' | 'raise' | 'drift' | 'snow' | 'wind';
-export type CueName = 'sound' | 'hush' | 'shake' | 'shield' | 'depart' | 'arrive' | 'flash' | 'leap' | 'still' | 'toll' | 'score' | 'build' | 'unbound';
+export type CueName = 'sound' | 'hush' | 'shake' | 'shield' | 'depart' | 'arrive' | 'flash' | 'leap' | 'circle' | 'still' | 'toll' | 'score' | 'build' | 'unbound';
 
 export interface Cue {
   at: number;

@@ -14,7 +14,7 @@ const AIM_ASSIST = 0.45;
 /** Um clique dado pouco antes de o ataque estar pronto ainda conta. */
 const ATTACK_BUFFER = 0.18;
 /** Pelo lugar da tecla, e não pela letra: num teclado AZERTY ficam no mesmo sítio. */
-const SKILL_KEYS: Record<string, SkillId> = { KeyQ: 'shift', KeyW: 'stasis', KeyR: 'collapse' };
+const SKILL_KEYS: Record<string, SkillId> = { KeyQ: 'sweep', KeyW: 'stasis', KeyR: 'collapse' };
 
 /** Traduz rato, teclado e toque em intenções. É o único sítio que sabe que botão faz o quê. */
 export class Controls {
@@ -33,6 +33,7 @@ export class Controls {
   #dodge = false;
   #rewind = false;
   #grasp = false;
+  #open = false;
   #skill: SkillId | null = null;
 
   constructor(surface: HTMLElement, pad: EventTarget = new EventTarget()) {
@@ -71,6 +72,7 @@ export class Controls {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyE' && !e.repeat) this.#rewind = true;
       if (e.code === 'KeyT' && !e.repeat) this.#grasp = true;
+      if (e.code === 'KeyF' && !e.repeat) this.#open = true;
       if (!e.repeat) this.#skill = SKILL_KEYS[e.code] ?? this.#skill;
       if (e.code !== 'Space') return;
       e.preventDefault();
@@ -98,9 +100,14 @@ export class Controls {
     this.onDeviceChange(on);
   }
 
+  /** O mesmo que a tecla de abrir, para o botão que aparece junto da arca. */
+  open(): void {
+    this.#open = this.#enabled;
+  }
+
   release(): void {
     this.touch.release();
-    this.#moveHeld = this.#attackHeld = this.#dodge = this.#rewind = this.#grasp = false;
+    this.#moveHeld = this.#attackHeld = this.#dodge = this.#rewind = this.#grasp = this.#open = false;
     this.#moveClick = null;
     this.#skill = null;
     this.#attackBuffer = 0;
@@ -136,12 +143,13 @@ export class Controls {
       dodgeDir: touch?.dodgeDir ?? null,
       rewind: this.#rewind || touch?.rewind === true,
       grasp: this.#grasp || touch?.grasp === true,
+      open: this.#open,
       skill: touch?.skill ?? (this.#skill && { id: this.#skill, at: picker.screenToGround(this.#cursor.x, this.#cursor.z) }),
       aim: this.aim(picker, world),
     };
     this.#attackBuffer = Math.max(0, this.#attackBuffer - dt);
     this.#moveClick = null;
-    this.#dodge = this.#rewind = this.#grasp = false;
+    this.#dodge = this.#rewind = this.#grasp = this.#open = false;
     this.#skill = null;
     return intent;
   }

@@ -32,19 +32,15 @@ const clear = (world: World, group: number) => {
   for (const enemy of [...world.enemies]) if (enemy.group <= group) world.hurtEnemy(enemy, 1e6, vec(0, 1), 0);
 };
 
-test('o vão do bosque não se passa a pé, e passa-se com o Time Shift', () => {
+test('o vão do bosque não se passa a pé, e passa-se com o Time Skip', () => {
   const world = new World({ ...bosque, zone: { ...bosque.zone, enemies: [], playerStart: vec(-17, -30.4) } });
   const { player } = world;
   const across = vec(-21.8, -33.7);
   for (let i = 0; i < 120; i++) world.step(STEP, intent({ heading: vec(-0.82, -0.57) }));
   assert.ok(distance(player.pos, across) > 3, 'passou a andar');
   for (let i = 0; i < 20; i++) world.step(STEP, intent({ dodge: i === 0, dodgeDir: vec(-0.82, -0.57) }));
-  assert.ok(distance(player.pos, across) > 2.5, 'passou a esquivar');
-  player.skills.add('shift');
-  player.mana = 100;
-  world.step(STEP, intent({ skill: { id: 'shift', at: across } }));
-  for (let i = 0; i < 10; i++) world.step(STEP, intent());
-  assert.ok(distance(player.pos, across) < 1, `ficou em ${JSON.stringify(player.pos)}`);
+  assert.ok(distance(player.pos, across) < 1.6, `ficou em ${JSON.stringify(player.pos)}`);
+  assert.ok(world.paths.reaches(across), 'e do outro lado há por onde andar');
 });
 
 test('a memória só aparece no caminho depois do combate, e fica recordada', () => {
@@ -57,7 +53,7 @@ test('a memória só aparece no caminho depois do combate, e fica recordada', ()
   Object.assign(world.player.pos, first!.at);
   world.step(STEP, intent());
   assert.equal(seen.memoryFound, 1);
-  assert.ok(world.player.skills.has('shift'));
+  assert.ok(world.player.skills.has('sweep'));
   assert.equal(world.goal, null, 'a memória seguinte ainda está guardada');
 });
 
@@ -65,7 +61,7 @@ test('recomeça-se na última memória, com o que já se recordou e sem quem fic
   const world = new World(bosque, 2);
   const [, last] = bosque.zone.memories;
   assert.deepEqual({ ...world.player.pos }, last!.at);
-  assert.deepEqual([...world.player.skills], ['shift', 'stasis']);
+  assert.deepEqual([...world.player.skills], ['sweep', 'stasis']);
   assert.ok(world.enemies.every((e) => e.group > last!.after));
   assert.equal(world.enemyTotal, world.enemies.length);
   clear(world, 9);

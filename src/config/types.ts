@@ -13,6 +13,9 @@ export interface PlayerConfig {
   hitInvulnerability: number;
   dodge: {
     distance: number;
+    /** Até onde chega quando o que tem à frente é um vão ou uma parede. */
+    leap: number;
+    /** Quanto demora a voltar a ter mãos, depois de aparecer do outro lado. */
     duration: number;
     invulnerability: number;
     cooldown: number;
@@ -116,7 +119,7 @@ export interface FinishConfig {
 }
 
 /** Habilidades que Lucius vai recordando pela campanha. */
-export type SkillId = 'shift' | 'stasis' | 'collapse';
+export type SkillId = 'sweep' | 'stasis' | 'collapse';
 
 interface SkillBase {
   name: string;
@@ -127,16 +130,22 @@ interface SkillBase {
   radius: number;
 }
 
-/** Salta no espaço por cima de tudo, e magoa quem estiver à chegada. */
-export interface ShiftSkill extends SkillBase {
-  invulnerability: number;
+/** Um mostrador aos pés de Lucius, e o ponteiro dá a volta: corta quem toca, e bate a hora ao fechar o círculo. */
+export interface SweepSkill extends SkillBase {
+  /** Segundos que o ponteiro demora a dar uma volta, e quantas dá. */
+  lap: number;
+  laps: number;
   damage: number;
   knockback: number;
+  /** O que apanha quem ainda lá estiver quando o círculo se fecha. */
+  strike: { damage: number; stun: number };
 }
 
-/** Área onde o tempo dos inimigos não passa. */
+/** Área onde o tempo dos inimigos não passa, guardiões incluídos. O dano espera por eles e cai todo de uma vez. */
 export interface StasisSkill extends SkillBase {
   duration: number;
+  /** Quanto rende o dano que ficou à espera. */
+  interest: number;
   /** De mão dada, o vidro parte-se no fim com este dano. */
   breaks?: number;
 }
@@ -153,7 +162,7 @@ export interface CollapseSkill extends SkillBase {
 
 export interface AbilitiesConfig {
   temporalBolt: ProjectileAbility;
-  shift: ShiftSkill;
+  sweep: SweepSkill;
   stasis: StasisSkill;
   collapse: CollapseSkill;
 }
@@ -237,8 +246,6 @@ export type AttackConfig = ConeAttack | ChargeAttack | ShotAttack | BlinkAttack 
 /** O que distingue um guardião: não é empurrado nem puxado, e a meia vida o combate muda. */
 export interface BossConfig {
   title: string;
-  /** Fração do tempo que passa para ele dentro de Stasis. */
-  pace: number;
   /** Parte da vida em que muda de fase. */
   turnsAt: number;
   turnTime: number;

@@ -73,6 +73,9 @@ export class Enemy {
 
   /** Parte do tempo que lhe chega: 0 dentro de Stasis. */
   pace = 1;
+  /** Dano que levou parado e ainda não sentiu, e em quantos golpes. */
+  held = 0;
+  heldHits = 0;
   /** Fase do combate, para os guardiões. */
   phase = 1;
   /** Desapareceu por vontade própria. */

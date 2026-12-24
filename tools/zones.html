@@ -19,7 +19,7 @@
     for (const e of world.enemies) e.config = { ...e.config, aggroRange: step ? e.config.aggroRange : 0 };
     Object.assign(world.player.pos, at); Object.assign(world.player.prevPos, at);
     view.camera.snapTo(at);
-    const none = { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: { x: at.x - 5, z: at.z - 5 } };
+    const none = { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, skill: null, aim: { x: at.x - 5, z: at.z - 5 } };
     for (let i = 0; i < 20 + step; i++) { if (step) { world.player.health = 100; world.step(1 / 60, none); } if (i % 3 === 0 || i > 14 + step) view.render(1, 1 / 20, 1 / 20, null); }
     window.world = world; window.view = view;
     return { rooms: zone.ground.length, foes: world.enemies.length };

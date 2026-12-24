@@ -15,7 +15,7 @@ import fratura from '../data/cutscenes/fratura.json' with { type: 'json' };
 import meiaNoite from '../data/cutscenes/meia-noite.json' with { type: 'json' };
 import pausa from '../data/cutscenes/pausa.json' with { type: 'json' };
 import prologo from '../data/cutscenes/prologo.json' with { type: 'json' };
-import salto from '../data/cutscenes/salto.json' with { type: 'json' };
+import roda from '../data/cutscenes/roda.json' with { type: 'json' };
 import silencio from '../data/cutscenes/silencio.json' with { type: 'json' };
 import travessia from '../data/cutscenes/travessia.json' with { type: 'json' };
 import type { Script } from './script.ts';
@@ -23,7 +23,7 @@ import type { Script } from './script.ts';
 /** As cutscenes da campanha, pela ordem em que se veem. As zonas chamam-nas pelo nome. */
 export const STORY = {
   prologo, fratura, travessia,
-  bosque, salto, pausa, doze,
+  bosque, roda, pausa, doze,
   adro, 'meia-noite': meiaNoite, silencio, 'fim-do-dia': fimDoDia,
   ...descidas, ...ii, ...iii, ...iv, ...v, ...vi, ...vii, ...viii, ...fim,
 } as unknown as Readonly<Record<string, Script>>;

@@ -84,7 +84,7 @@ async function phone(width: number, height: number): Promise<void> {
     return [box.x + box.width / 2, box.y + box.height / 2];
   };
   // O que Lucius ainda não recordou não pode aparecer como botão.
-  for (const [role, learnt] of [['shift', false], ['stasis', false], ['collapse', false], ['grasp', false], ['dodge', true]] as const)
+  for (const [role, learnt] of [['sweep', false], ['stasis', false], ['collapse', false], ['grasp', false], ['dodge', true]] as const)
     assert.equal(await page.locator(`[data-touch=${role}]`).isVisible(), learnt, `botão ${role}`);
   const stick: [number, number, number] = [1, width * 0.2, height * 0.72 - 50];
   const start = await state(page);
@@ -188,18 +188,18 @@ async function scenes(): Promise<void> {
   await page.keyboard.press('Escape');
   assert.deepEqual([(await state(page)).mode, (await state(page)).zone], ['playing', campaign[1]!.id], 'a rua dá para o bosque');
 
-  // A primeira memória ensina o Time Shift e passa a ser o sítio onde se recomeça.
+  // A primeira memória ensina o Full Circle e passa a ser o sítio onde se recomeça.
   const [memory] = campaign[1]!.memories;
   await page.evaluate(({ at, after }: any) => {
     const { world } = (window as any).lucius;
     for (const enemy of [...world.enemies]) if (enemy.group <= after) world.hurtEnemy(enemy, 1e6, { x: 0, z: 1 }, 0);
     Object.assign(world.player.pos, at);
   }, memory);
-  await page.getByText('I used to race someone down this trail.').waitFor();
+  await page.getByText('Someone used to spin me around, right here.').waitFor();
   await page.screenshot({ path: `${SHOTS}/memoria.png` });
   await page.keyboard.press('Escape');
-  await page.locator('.banner').getByText('Time Shift').waitFor();
-  assert.deepEqual((await state(page)).skills, ['shift']);
+  await page.locator('.banner').getByText('Full Circle').waitFor();
+  assert.deepEqual((await state(page)).skills, ['sweep']);
 
   // Fechar o separador não perde o caminho feito.
   const left = await page.evaluate(() => (window as any).lucius.world.trail.at);
@@ -210,7 +210,7 @@ async function scenes(): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/continuar.png` });
   await page.getByRole('button', { name: 'Continue' }).click();
   const resumed = await state(page);
-  assert.deepEqual([resumed.mode, resumed.zone, resumed.skills], ['playing', campaign[1]!.id, ['shift']], 'continua na última memória');
+  assert.deepEqual([resumed.mode, resumed.zone, resumed.skills], ['playing', campaign[1]!.id, ['sweep']], 'continua na última memória');
   assert.ok(Math.hypot(resumed.pos.x - left.x, resumed.pos.z - left.z) < 3, 'e no sítio onde a última sala ficou em paz');
   assert.ok(resumed.enemies < campaign[1]!.enemies.length, 'os que já caíram ficam caídos');
 

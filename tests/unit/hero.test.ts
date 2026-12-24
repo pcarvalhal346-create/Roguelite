@@ -169,7 +169,7 @@ test('o equipamento e a grelha somam-se, e nada passa dos limites', () => {
   for (const [stat, value] of Object.entries(mods)) assert.ok(Number.isFinite(value), stat);
   const { player, abilities, traits } = outfitOf(hero, baseLucius);
   assert.ok(player.maxHealth > 250 && player.maxHealth < 1200, `vida ${player.maxHealth}`);
-  assert.ok(abilities.shift.cooldown >= baseLucius.abilities.shift.cooldown * 0.45);
+  assert.ok(abilities.sweep.cooldown >= baseLucius.abilities.sweep.cooldown * 0.45);
   assert.ok(player.moveSpeed < 9.5, `velocidade ${player.moveSpeed}`);
   assert.ok(traits.crit <= 0.75);
   assert.equal(tierAt(1), 1);

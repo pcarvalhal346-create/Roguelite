@@ -10,7 +10,7 @@ export const intent = (partial: Partial<PlayerIntent> = {}): PlayerIntent => ({
   steering: false,
   heading: null,
   dodgeDir: null,
-  rewind: false, grasp: false,
+  rewind: false, grasp: false, open: false,
   skill: null,
   attack: false,
   dodge: false,
@@ -20,7 +20,7 @@ export const intent = (partial: Partial<PlayerIntent> = {}): PlayerIntent => ({
 
 /** Avança `seconds`; os toques (esquiva, Rewind, habilidade, clique de movimento) só contam no primeiro passo. */
 export function run(world: World, seconds: number, first: PlayerIntent = intent()): void {
-  const held = { ...first, moveTo: null, dodge: false, rewind: false, grasp: false, skill: null };
+  const held = { ...first, moveTo: null, dodge: false, rewind: false, grasp: false, open: false, skill: null };
   const steps = Math.round(seconds / STEP);
   for (let i = 0; i < steps; i++) world.step(STEP, i === 0 ? first : held);
 }

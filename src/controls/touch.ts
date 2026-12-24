@@ -8,7 +8,7 @@ import { assistTarget, chooseTarget, escapeDirection, leadShot, skillPoint } fro
 /** O que cada parte do ecrã faz. A interface marca os elementos com `data-touch`. */
 export type TouchRole = 'stick' | 'attack' | 'dodge' | 'rewind' | 'grasp' | 'pause' | SkillId;
 
-const SKILL_ROLES: readonly TouchRole[] = ['shift', 'stasis', 'collapse'];
+const SKILL_ROLES: readonly TouchRole[] = ['sweep', 'stasis', 'collapse'];
 
 interface Finger {
   role: TouchRole;

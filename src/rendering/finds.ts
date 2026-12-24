@@ -5,6 +5,7 @@ import { PALETTE } from '../assets/palette.ts';
 import { gear } from '../assets/props.ts';
 import type { ChestConfig, GatherConfig } from '../config/index.ts';
 import { clamp, damp } from '../core/math.ts';
+import { CHEST_YAW } from '../world/collision.ts';
 import { glowSprite } from './glow.ts';
 import { inTheAir } from './mist.ts';
 
@@ -105,7 +106,7 @@ export class Coffer {
   #open = 0;
   #free = 0;
 
-  constructor({ at, worth }: ChestConfig, yaw = 0.65) {
+  constructor({ at, worth }: ChestConfig, yaw = CHEST_YAW) {
     this.#worth = worth;
     const trim = [PALETTE.brass, PALETTE.gold, PALETTE.goldBright][worth] ?? PALETTE.gold;
     const wood = [PALETTE.timber, 0x3d3a86, 0x2c2560][worth] ?? PALETTE.timber;

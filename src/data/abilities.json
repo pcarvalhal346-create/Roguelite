@@ -18,15 +18,17 @@
       "knockback": 0.16
     }
   },
-  "shift": {
-    "name": "Time Shift",
-    "manaCost": 26,
-    "cooldown": 7,
-    "range": 7,
-    "radius": 2.1,
-    "invulnerability": 0.3,
-    "damage": 18,
-    "knockback": 0.5
+  "sweep": {
+    "name": "Full Circle",
+    "manaCost": 28,
+    "cooldown": 8,
+    "range": 0,
+    "radius": 4.1,
+    "lap": 0.85,
+    "laps": 1,
+    "damage": 24,
+    "knockback": 0.5,
+    "strike": { "damage": 16, "stun": 0.5 }
   },
   "stasis": {
     "name": "Stasis",
@@ -34,7 +36,8 @@
     "cooldown": 14,
     "range": 9,
     "radius": 3.1,
-    "duration": 2.6
+    "duration": 3,
+    "interest": 1.2
   },
   "collapse": {
     "name": "Time Collapse",

@@ -40,7 +40,8 @@
 .dial { --ready: 1; --tint: #b79bff; --size: 76px; position: relative; width: var(--size); height: var(--size); color: var(--tint); }
 .dial.rewind { --tint: #8fd2ff; }
 .dial.attack { --tint: #ffd990; }
-.dial.shift { --tint: #7fd6ff; }
+.dial.dodge { --tint: #7fd6ff; }
+.dial.sweep { --tint: #c7b2ff; }
 .dial.stasis { --tint: #bfe4ff; }
 .dial.collapse { --tint: #ffcf6b; }
 .dial.grasp { --tint: #dcf3ff; }
@@ -161,6 +162,9 @@
 }
 .enemy-bar .fill { background: linear-gradient(#ffb48a, #f0683c 55%, #b23a22); }
 .enemy-bar .lag { background: #fff3d6; transition: transform 0.4s 0.16s ease-out; }
+/* A parte da vida que já está perdida, à espera de que o tempo volte. */
+.enemy-bar .held, .boss .track .held { background: linear-gradient(#f2fbff, #8fd4ff 60%, #4f8fd6); }
+.enemy-bar .fill, .boss .track .fill { transform: scaleX(max(0, var(--share) - var(--held, 0))); }
 .enemy-bar.stunned .fill { background: linear-gradient(#fff1c9, var(--brass) 55%, #8a5c2b); }
 
 .label span {
@@ -168,6 +172,15 @@
   -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; animation: rise var(--life) ease-out forwards;
 }
 .label.damage span { font-size: 27px; }
+.label.landed span { font-size: 44px; color: #dff3ff; animation-name: pop; }
+.tally { position: absolute; left: 0; top: 0; will-change: transform; }
+.tally span {
+  position: absolute; translate: -50% -100%; font: 700 25px/1 var(--carved); font-variant-numeric: lining-nums; color: #bfe6ff;
+  -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill;
+}
+.tally.enough span { color: #ffe08a; }
+.tally.struck span { animation: struck 0.16s ease-out; }
+@keyframes struck { from { transform: scale(1.5); filter: brightness(1.6); } }
 .label.critical span { font-size: 38px; color: #ffe08a; }
 .label.hurt span { font-size: 32px; color: #ff9c86; }
 .label.good span { color: var(--brass-light); }
@@ -203,7 +216,7 @@
 }
 
 /* Em casa ninguém ataca, e no fim só ficam o Rewind e a esquiva. */
-.peaceful :is(.dial.attack, .dial.shift, .dial.stasis, .dial.collapse, .dial.grasp), .last :is(.vital, .life-line, .folio-button) { display: none; }
+.peaceful :is(.dial.attack, .dial.sweep, .dial.stasis, .dial.collapse, .dial.grasp), .last :is(.vital, .life-line, .folio-button) { display: none; }
 
 /* O que Lucius pensa pelo caminho ----------------------------------------- */
 .whisper { position: absolute; left: 50%; bottom: calc(var(--bottom) + 118px); translate: -50% 0; width: min(620px, 80vw); text-align: center; opacity: 0; text-shadow: 0 1px 2px #0b0919, 0 0 10px rgb(11 9 25 / 0.9), 0 0 22px rgb(11 9 25 / 0.8); }
@@ -224,7 +237,18 @@
 /* Um pássaro de papel por cima de quem tem alguma coisa a dizer. */
 .calling svg { position: absolute; left: -15px; bottom: 0; width: 30px; height: 30px; overflow: visible; fill: #fff2d2; stroke: #2a1f3a; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 7px rgb(255 214 140 / 0.9)); animation: hover 1.9s ease-in-out infinite; }
 @keyframes hover { 50% { transform: translateY(-7px) rotate(5deg); } }
-#game:not(.playing) .talk { visibility: hidden; }
+#game:not(.playing) :is(.talk, .prompt) { visibility: hidden; }
+/* O que se pode abrir aqui. */
+.prompt { position: absolute; left: 0; top: 0; z-index: 2; width: max-content; pointer-events: none; visibility: hidden; }
+.prompt.on { visibility: inherit; }
+.prompt > * { position: absolute; bottom: 0; left: 0; translate: -50% 0; width: max-content; }
+.prompt button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 20px 0 12px; pointer-events: auto; background: rgb(17 13 38 / 0.94); border: 0; border-bottom: 2px solid var(--brass); color: var(--ivory); font: 700 21px/1 var(--carved); cursor: inherit; }
+.prompt button:hover { background: rgb(46 36 92 / 0.96); }
+.prompt button:active { translate: -50% 2px; }
+.prompt p { padding: 8px 14px; background: rgb(17 13 38 / 0.82); font: 500 17px/1 var(--carved); color: var(--ash); }
+.prompt [hidden] { display: none; }
+.prompt.fresh > * { animation: unfold 0.24s var(--glide); }
+.touch .prompt kbd { display: none; } .touch .prompt button { min-height: 52px; padding: 0 28px; font-size: 24px; }
 .bubble { position: absolute; bottom: 0; left: 0; translate: -50% 0; width: max-content; max-width: min(330px, 74vw); padding: 11px 17px 13px; background: rgb(17 13 38 / 0.93); border-bottom: 2px solid var(--brass); clip-path: polygon(0 0, 100% 0, 100% 100%, calc(50% + 9px) 100%, 50% calc(100% + 9px), calc(50% - 9px) 100%, 0 100%); }
 .bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 11px; height: 11px; background: var(--brass); rotate: 45deg; translate: -50% 0; }
 .bubble .who { display: flex; align-items: baseline; gap: 9px; font: 700 20px/1.1 var(--carved); color: var(--brass-light); }

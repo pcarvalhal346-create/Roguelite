@@ -222,8 +222,10 @@ def no_ferro(i): return mix((ring([620, 740][i], STEEL, .42), .8), (clip(f'{M}-l
 def nas_folhas(i): return mix((grains(.3, 70, 1500, 8500), 1), (clip(f'{F}-wood-touch', [.7, .8][i], 200, 3000), .7), (clip(f'{F}-paper-touch', .8, 600), .5))
 @sound(-19, 2)
 def no_sino(i): return mix((ring([147, 165][i], CHURCH, 1.1), .9), (ring([590, 655][i], STEEL, .4), .4), (clip(f'{I}-heavy-firm', .8, 50, 1800), .7))
-@sound(-21, 2)
-def esquiva(i): return mix((clip(f'{W}-fast-medium', [.95, 1.08][i]), 1), (clip(f'{F}-fabric-slide', 1.25, 300), .45, .02), (exhale(.2), .2, .03))
+@sound(-20, 2)
+def salta(i):
+    """Time Skip: o ar rasga-se, e fecha-se um passo mais à frente. Curto, que se usa a toda a hora."""
+    return mix((clip('zip-in-hard', [1.45, 1.6][i], 350, length=.2), .7), (clip(f'{W}-fast-hard', [1.15, 1.3][i], 200, length=.3), 1, .05), (ring([1174.7, 1318.5][i], GLASS, .4, .002), .22, .09), (clip(f'{F}-fabric-slide', 1.25, 300, length=.2), .35, .02), (clip('bass-sub-drop-short', 2.2, 45, 400, length=.22), .35, .07))
 @sound(-18)
 def rewind(_):
     clock = clip('time-clock-fast', 3.2, 300, reverse=True)[:int(.32 * RATE)]
@@ -234,7 +236,15 @@ def rewind(_):
 def rewind_chega(_):
     return mix((clip(f'{C}-slam-big', 1.05, length=1.7), 1), (clip('boom-hit-medium', 1.1), .6), (clip(f'{S}-medium-bright', 1, 900), .42, .02), (instrument(score.BELLS, ['D4', 'A4'], 1.4, 110), .4), (clip(f'{F}-glass-touch', .9, 1200), .3, .03), (grains(.7, 70, 2500, 10000), .22, .05))
 @sound(-18)
-def salto(_): return mix((clip('zip-in-hard', 1.15, 300), .8), (clip(f'{W}-fast-hard', .9), 1, .08), (clip(f'{S}-short-bright', 1.1, 1500), .4, .12), (clip('bass-sub-drop-short', 1.8, 40, 400, length=.4), .4, .1))
+def ponteiro(_):
+    """Full Circle: as doze horas passam numa volta, cada vez mais acesas, com o ar a rodar por baixo."""
+    lap = .85
+    ticks = [(mix((clip(f'{M}-latch-heavy', 1.5 + h * .05, 700, length=.06), .7), (ring([1174.7, 1760][h % 2] * (1 + h * .012), GLASS, .14, .001), .5)), .35 + .5 * h / 12, h * lap / 12) for h in range(12)]
+    spin = clip(f'{W}-slow-hard', 1.25, 120, 5200, length=lap)
+    turn = 1 + .5 * np.sin(2 * np.pi * np.arange(len(spin)) / len(spin) * 2 - 1.2)
+    return mix((spin * turn, 1), (clip(f'{R}-medium-soft', 1.5, 200, length=lap), .45), *ticks)
+@sound(-16)
+def da_a_hora(_): return mix((ring(293.7, CHURCH, 1.5), 1), (instrument(score.BELLS, ['D4', 'A4'], 1.3, 105), .5), (clip(f'{I}-heavy-firm', .95, 45, 1800), .8), (clip(f'{F}-glass-touch', 1.1, 1500), .25, .01), (clip('boom-hit-soft', 1.3, 40, 500, length=.6), .45))
 @sound(-19)
 def pausa(_):
     slow = seconds(2.1)
@@ -242,6 +252,15 @@ def pausa(_):
         tick = clip('time-clock', 1.15 - .1 * k, 200)[:int(.2 * RATE)]
         slow[int(at * RATE):int(at * RATE) + len(tick)] += shape(tick, .001, 0, .3) * (1 - .1 * k)
     return mix((clip('bass-sub-drop-medium', 1.3, 35, 300, length=1.4), .8), (clip(f'{S}-long-soft', .85, 700), .5, .02), (slow, .75), (instrument(score.OOH, ['D4', 'A4', 'D5'], 1.8, 80), .35))
+@sound(-23, 2)
+def suspenso(i):
+    """Um golpe em quem está parado: um toque em vidro, que não chega a soar."""
+    return mix((ring([1396.9, 1760][i], GLASS, .3, .001), 1), (clip(f'{F}-glass-touch', [1.5, 1.7][i], 1500, length=.14), .6), (clip(f'{I}-light-soft', 1.1, 120, 2400, length=.09), .5))
+@sound(-15)
+def tudo_de_uma_vez(_):
+    """O tempo volta e os golpes caem todos juntos: cinco lâminas quase ao mesmo tempo, vidro, e o peso no fim."""
+    blades = [(clip(f'{W}-fast-hard', 1.2 + .12 * k, 300, length=.22), .55, .022 * k) for k in range(5)]
+    return mix(*blades, (clip(f'{I}-heavy-hard', 1, 50), 1, .1), (clip(f'{F}-glass-touch', .8, 1000), .55, .1), (grains(.6, 90, 2500, 11000), .35, .1), (clip('boom-hit-medium', 1.25, 40, 900, length=.8), .55, .1))
 @sound(-18)
 def colapso(_): return mix((clip('riser-1s-strong', 1.31)[:int(.76 * RATE)], 1), (clip(f'{R}-medium-strong', .94)[:int(.75 * RATE)], .8), (clip('time-clock-fast', 2, 400)[:int(.72 * RATE)], .35))
 @sound(-14.5)
@@ -495,7 +514,10 @@ REAL = {
     'remate': [('Percussion/Anvil_Hit1_v2_Sum', .3, .06, [1.5, 1.34], dict(length=.7)), (f'{DRUM}_v5_rr2_Sum', .6, .06, 1.35, dict(length=.5)), (f'{CLASH}/crash_hit_mp_loose', .2, .06, 1.3, dict(low=1200, length=.8))],
     'rewind': [(f'{CYMBAL}-hit_mp_rr1', .4, 0, 1.6, dict(low=900, length=.42, reverse=True))],
     'rewind-chega': [(f'{METAL}/Gong/gong_smack_2', .55, 0, 1.15, dict(length=2)), (f'{DRUM}_v7_rr1_Sum', .7, 0, 1.1, dict(length=1)), (f'{CLASH}/crash_hit_ff_loose', .3, .01, 1.1, dict(low=700, length=1.6))],
-    'salto': [(f'{METAL}/various/windchimes_fastAsc1', .3, .05, 1.8, dict(low=1500, length=.6)), (f'{METAL}/various/Fing_Cymb', .28, .1, 1, dict(length=1))],
+    'salta': [(f'{METAL}/various/Fing_Cymb', .16, .08, [1.25, 1.4], dict(length=.5))],
+    'ponteiro': [(f'{CYMBAL}-bow-1', .3, 0, 1.4, dict(low=600, length=.85))],
+    'tudo-de-uma-vez': [(f'{JUNK}/glass_break3', .5, .1, .95, dict(low=700, length=1)), (f'{DRUM}_v7_rr2_Sum', .7, .1, 1.05, dict(length=1))],
+    'da-a-hora': [(f'{METAL}/Gong/gong_smack_2', .3, 0, 1.35, dict(length=1.4)), (f'{METAL}/various/Fing_Cymb', .25, 0, .9, dict(length=1.2))],
     'pausa': [(f'{CYMBAL}-bow-1', .5, 0, .7, dict(length=2.1)), ('Percussion/vibraring_v1_rr1', .3, .05, .9, dict(length=2))],
     'colapso': [(f'{CYMBAL}-cresc-Short_v1', .6, 0, 'fim', dict(low=300, length=.75)), (f'{GIANT}/mallet/EthnicLargeMallet_hit_mf_1', .4, .36, 1.1, dict(length=.3)), (f'{GIANT}/mallet/EthnicLargeMallet_hit_f_1', .5, .56, 1.2, dict(length=.2))],
     'colapso-rebenta': [(f'{METAL}/Gong/gong_hit_ff_hard', .7, 0, .9, dict(length=3)), (f'{DRUM}_v7_rr2_Sum', .9, 0, .85, dict(length=1.6)), (f'{JUNK}/glass_break3', .25, .03, .8, dict(low=1200, length=1.2))],

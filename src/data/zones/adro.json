@@ -4,7 +4,7 @@
   "name": "Midnight Churchyard",
   "objective": "Silence the Warden's bell.",
   "look": "court",
-  "skills": ["shift", "stasis"],
+  "skills": ["sweep", "stasis"],
   "memories": [],
   "turn": { "skill": "collapse", "summons": [{ "type": "warrior", "at": { "x": -15.27, "z": -3.8 } }, { "type": "warrior", "at": { "x": -3.8, "z": -15.27 } }, { "type": "archer", "at": { "x": -17.97, "z": -12.65 } }] },
   "story": { "start": "adro", "turn": "meia-noite", "open": "silencio", "end": "fim-do-dia" },

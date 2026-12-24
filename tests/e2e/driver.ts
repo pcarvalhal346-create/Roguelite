@@ -26,7 +26,7 @@ export function drive(game: Game, name: string, seed: number): Promise<void> {
         bot = patient(createBot(skill, createRandom(seed)));
       }
       if (game.mode !== 'playing') {
-        act({ moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, skill: null, aim: world.player.pos });
+        act({ moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, skill: null, aim: world.player.pos });
         // As cenas passam depressa: aqui interessa o jogo.
         if (game.mode === 'story') game.view.cutscene?.update(0.2);
         if (game.mode === 'ended') return resolve();
@@ -69,12 +69,13 @@ function mouseAndKeys(game: Game): Hands {
     if (intent.attack || intent.dodge) point(intent.aim, AIM_HEIGHT);
     if (intent.skill) {
       point(intent.skill.at, 0);
-      key({ shift: 'KeyQ', stasis: 'KeyW', collapse: 'KeyR' }[intent.skill.id]);
+      key({ sweep: 'KeyQ', stasis: 'KeyW', collapse: 'KeyR' }[intent.skill.id]);
     }
     mouse(intent.attack ? 'mousedown' : 'mouseup');
     if (intent.dodge) key('Space');
     if (intent.rewind) key('KeyE');
     if (intent.grasp) key('KeyT');
+    if (intent.open) key('KeyF');
   };
 }
 
@@ -107,7 +108,11 @@ function fingers(game: Game): Hands {
       press(STICK, 'stick', base);
       send('pointermove', STICK, window, base.x + ((to.x - from.x) / length) * 50, base.y + ((to.y - from.y) / length) * 50);
     } else lift(STICK);
-    if (intent.dodge || intent.rewind || intent.grasp || intent.skill) {
+    if (intent.open) {
+      const { x, y, width, height } = document.querySelector('.prompt button')!.getBoundingClientRect();
+      lift(THUMB);
+      send('pointerdown', THUMB, document.querySelector('.prompt button')!, x + width / 2, y + height / 2);
+    } else if (intent.dodge || intent.rewind || intent.grasp || intent.skill) {
       lift(THUMB);
       press(THUMB, intent.dodge ? 'dodge' : intent.rewind ? 'rewind' : intent.grasp ? 'grasp' : intent.skill!.id);
       lift(THUMB);

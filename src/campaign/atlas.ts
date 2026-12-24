@@ -94,7 +94,7 @@ export const episodesOf = (who: string): readonly Episode[] => OATHS[who]?.episo
 const CHAPTERS = data.chapters as unknown as Chapter[];
 /** Cada capítulo ocupa cinco níveis, e abre um tier de equipamento. */
 const SPAN = 5;
-const ALL: SkillId[] = ['shift', 'stasis', 'collapse'];
+const ALL: SkillId[] = ['sweep', 'stasis', 'collapse'];
 /** Depois de quantas etapas do capítulo aparece a masmorra. */
 const DUNGEON_AFTER = 5;
 
@@ -146,7 +146,7 @@ function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, nu
   };
   return {
     id: place.id, chapter: label(place.chapter), name: place.name, objective: place.objective, look: place.look, level, seed: seedOf(place.id),
-    skills: place.chapter > 1 ? ALL : ['shift', 'stasis'], story: {}, foes, rooms: data.rooms[twist], sides: 3, ...crowd, ...(also ? twists[also] : {}), ...twists[twist], ...more,
+    skills: place.chapter > 1 ? ALL : ['sweep', 'stasis'], story: {}, foes, rooms: data.rooms[twist], sides: 3, ...crowd, ...(also ? twists[also] : {}), ...twists[twist], ...more,
   };
 }
 

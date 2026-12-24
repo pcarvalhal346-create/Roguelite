@@ -62,10 +62,13 @@ export const effects: Partial<Record<EffectName, Recipe>> = {
       .tone({ from: D6, to: A5, attack: 0.01, decay: 0.1, gain: 0.16 });
   },
 
+  /** Um rasgão curto que puxa o ar para dentro e o larga do outro lado, uma quinta acima. */
   dodge(v) {
-    v.noise({ from: 420, to: 2300, glide: 0.13, q: 1.1, attack: 0.045, decay: 0.24, gain: 0.95 })
-      .noise({ filter: 'lowpass', from: 500, to: 180, attack: 0.02, decay: 0.18, gain: 0.5 })
-      .tone({ from: 330, to: 700, glide: 0.12, attack: 0.05, decay: 0.12, gain: 0.1 });
+    v.noise({ from: 900, to: 7200, glide: 0.05, q: 1.6, attack: 0.05, decay: 0.02, gain: 0.7, swell: true })
+      .tone({ from: 160, to: 760, glide: 0.05, attack: 0.05, decay: 0.03, gain: 0.3, swell: true })
+      .tone({ at: 0.06, from: 210, to: 60, glide: 0.1, decay: 0.2, gain: 0.7 })
+      .noise({ at: 0.06, from: 3800, to: 500, glide: 0.15, q: 0.9, attack: 0.002, decay: 0.18, gain: 0.6 })
+      .strike({ at: 0.06, freq: A5, body: CRYSTAL, attack: 0.002, decay: 0.35, gain: 0.18 });
   },
 
   /** O mundo afunda (ver `Mixer.sink`), um sino longo fica por cima, e no fim tudo volta a abrir. */
@@ -235,18 +238,6 @@ export const effects: Partial<Record<EffectName, Recipe>> = {
     for (const note of [D2, A2, D3, A3]) {
       v.tone({ wave: 'triangle', from: note, attack: 0.5, hold: 0.8, decay: 2.2, gain: 0.2 });
     }
-  },
-
-  /** Um rasgão que puxa o ar para dentro e o larga do outro lado, uma quinta acima. */
-  shift(v) {
-    v.noise({ from: 900, to: 7200, glide: 0.09, q: 1.6, attack: 0.09, decay: 0.02, gain: 0.7, swell: true })
-      .tone({ from: 140, to: 760, glide: 0.09, attack: 0.085, decay: 0.03, gain: 0.35, swell: true })
-      .strike({ freq: D5, body: CRYSTAL, attack: 0.085, decay: 0.02, gain: 0.22, swell: true })
-      .tone({ at: 0.1, from: 230, to: 52, glide: 0.14, decay: 0.3, gain: 0.95 })
-      .noise({ at: 0.1, from: 4200, to: 420, glide: 0.2, q: 0.9, attack: 0.002, decay: 0.26, gain: 0.75 })
-      .strike({ at: 0.1, freq: A5, body: CRYSTAL, attack: 0.002, decay: 0.6, gain: 0.26 })
-      .strike({ at: 0.115, freq: D6, body: CRYSTAL, attack: 0.002, decay: 0.5, gain: 0.14 });
-    tick(v, 0.1, 0.45, true);
   },
 
   /** O relógio engasga-se e para. O que fica é um copo a cantar, até o tempo voltar com um estalo. */

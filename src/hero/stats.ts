@@ -23,15 +23,15 @@ export const STATS = {
   leech: { name: 'Health per kill', unit: '%' },
   luck: { name: 'Item find', unit: '%' },
   yield: { name: 'Gathering yield', unit: '%' },
-  shiftRange: { name: 'Time Shift range', unit: '%' },
+  skipRange: { name: 'Time Skip range', unit: '%' },
   stasisTime: { name: 'Stasis duration', unit: '%' },
   stasisSize: { name: 'Stasis size', unit: '%' },
   collapseSize: { name: 'Time Collapse size', unit: '%' },
   rewindSize: { name: 'Rewind burst size', unit: '%' },
   rewindRest: { name: 'Rewind cooldown reduction', unit: '%' },
-  dodgeRest: { name: 'Dodge cooldown reduction', unit: '%' },
-  dodgeCost: { name: 'Dodge mana cost reduction', unit: '%' },
-  perfectTime: { name: 'Perfect dodge window', unit: '%' },
+  dodgeRest: { name: 'Time Skip cooldown reduction', unit: '%' },
+  dodgeCost: { name: 'Time Skip mana cost reduction', unit: '%' },
+  perfectTime: { name: 'Perfect Skip window', unit: '%' },
 } as const;
 
 export type Stat = keyof typeof STATS;
@@ -46,12 +46,13 @@ export const PERKS = {
   bloodclock: 'Every enemy you defeat takes one second off all your cooldowns.',
   echoShots: 'Your hologram fires every shard you fired three seconds ago, at half strength.',
   shelter: 'After a Rewind you take 40% less damage for three seconds.',
-  afterglow: 'A perfect dodge heals you for 6% of your health.',
+  afterglow: 'A Perfect Skip heals you for 6% of your health.',
   holdTheLine: 'While Stasis is active, you take 25% less damage.',
   lastSecond: 'A killing blow triggers Rewind instead, if it is ready.',
-  flicker: 'A perfect dodge makes Time Shift ready again.',
+  flicker: 'A Perfect Skip makes Full Circle ready again.',
   shatterpoint: 'Enemies in Stasis take 35% more damage.',
-  doubleShift: 'Time Shift can be used twice in a row.',
+  doubleSkip: 'Time Skip can be used twice in a row.',
+  secondLap: 'Full Circle goes around twice.',
   undertow: 'Time Collapse leaves Stasis behind.',
 } as const;
 
@@ -75,7 +76,7 @@ export interface Outfit {
 /** Faz o Lucius desta partida: os números de origem, mudados por tudo o que ele tem. */
 export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, weapon: { form: Form; power: number }, perks: Iterable<Perk>): Outfit {
   const { player, abilities } = base;
-  const { temporalBolt: bolt, shift, stasis, collapse } = abilities;
+  const { temporalBolt: bolt, sweep, stasis, collapse } = abilities;
   const has = new Set<string>(perks);
   const get = (stat: Stat) => mods[stat] ?? 0;
   const more = (stat: Stat) => 1 + get(stat) / 100;
@@ -97,6 +98,8 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
       recovery: { ...player.recovery, healthPerSecond: (player.recovery.healthPerSecond * more('recovery') * maxHealth) / player.maxHealth },
       dodge: {
         ...player.dodge,
+        distance: player.dodge.distance * more('skipRange'),
+        leap: player.dodge.leap * more('skipRange'),
         cooldown: player.dodge.cooldown * rest('dodgeRest'),
         manaCost: player.dodge.manaCost * rest('dodgeCost'),
         perfect: {
@@ -136,7 +139,10 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
           damage: bolt.projectile.damage * shaped('damage') * might * more('bolt'),
         },
       },
-      shift: { ...shift, cooldown: shift.cooldown * rest('haste'), range: shift.range * more('shiftRange'), damage: shift.damage * spells },
+      sweep: {
+        ...sweep, cooldown: sweep.cooldown * rest('haste'), laps: sweep.laps + (has.has('secondLap') ? 1 : 0),
+        damage: sweep.damage * spells, strike: { ...sweep.strike, damage: sweep.strike.damage * spells },
+      },
       stasis: { ...stasis, cooldown: stasis.cooldown * rest('haste'), duration: stasis.duration * more('stasisTime'), radius: stasis.radius * more('stasisSize') },
       collapse: { ...collapse, cooldown: collapse.cooldown * rest('haste'), radius: collapse.radius * more('collapseSize'), damage: collapse.damage * spells },
     },

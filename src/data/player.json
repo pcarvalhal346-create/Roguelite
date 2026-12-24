@@ -9,7 +9,8 @@
   "hitInvulnerability": 0.4,
   "dodge": {
     "distance": 4.6,
-    "duration": 0.22,
+    "leap": 7,
+    "duration": 0.16,
     "invulnerability": 0.28,
     "cooldown": 0.8,
     "manaCost": 22,

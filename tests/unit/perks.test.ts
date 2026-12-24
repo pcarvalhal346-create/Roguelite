@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { configFor, gameConfig } from '../../src/config/index.ts';
+import { STEP } from '../../src/core/loop.ts';
 import { distance, vec } from '../../src/core/math.ts';
 import { createRandom } from '../../src/core/random.ts';
 import { newHero } from '../../src/hero/hero.ts';
@@ -119,16 +120,16 @@ test('Shelter: depois de um Rewind o dano é menor, durante três segundos', () 
   assert.equal(world.player.health, before - 20);
 });
 
-test('Afterglow e Flicker: a esquiva perfeita cura e devolve o Time Shift', () => {
+test('Afterglow e Flicker: o salto perfeito cura e devolve o Full Circle', () => {
   const world = arena({ enemies: [{ at: vec(0, -2) }], traits: perks('afterglow', 'flicker') });
   const { player } = world;
-  player.skills.add('shift');
-  player.skillCooldowns.shift = 6;
+  player.skills.add('sweep');
+  player.skillCooldowns.sweep = 6;
   player.health = 40;
   windup(world, world.enemies[0]!, 'slash', 0.1);
   run(world, 1 / 60, intent({ dodge: true, dodgeDir: vec(0, 1) }));
   assert.ok(world.slowLeft > 0, 'foi perfeita');
-  assert.equal(player.skillCooldowns.shift, 0);
+  assert.equal(player.skillCooldowns.sweep, 0);
   assert.equal(player.health, 46);
 });
 
@@ -159,22 +160,21 @@ test('Shatterpoint: quem está em Stasis leva mais', () => {
   const [enemy] = world.enemies;
   world.player.skills.add('stasis');
   run(world, 1 / 60, intent({ skill: { id: 'stasis', at: vec(0, -5) } }));
-  const before = enemy!.health;
   world.hurtEnemy(enemy!, 100, vec(0, 1), 0);
-  assert.equal(before - enemy!.health, 135);
+  assert.equal(enemy!.held, 135);
 });
 
-test('Twice Over: dois Time Shift seguidos antes de recarregar', () => {
-  const world = arena({ traits: perks('doubleShift') });
+test('Always Beaten to the Gate: dois Time Skip seguidos antes de recarregar', () => {
+  const world = arena({ traits: perks('doubleSkip') });
   const { player } = world;
-  player.skills.add('shift');
-  const jumps = count(world, 'skillUsed');
-  for (let i = 0; i < 3; i++) {
+  const jumps = count(world, 'playerDodged');
+  const { duration, cooldown } = player.config.dodge;
+  const tries = Math.floor(cooldown / (duration + STEP * 2));
+  for (let i = 0; i < tries; i++) {
     player.mana = 100;
-    run(world, 0.4, intent({ skill: { id: 'shift', at: vec(player.pos.x + 3, 0) } }));
+    run(world, duration + STEP * 2, intent({ dodge: i < tries, dodgeDir: vec(i % 2 ? -1 : 1, 0) }));
   }
-  assert.equal(jumps.skillUsed, 2);
-  assert.ok(player.skillCooldowns.shift > 5);
+  assert.equal(jumps.playerDodged, 2);
 });
 
 test('Undertow: o Time Collapse deixa Stasis para trás', () => {
@@ -207,15 +207,47 @@ test('recolher: só parado e com calma, e afastar-se desfaz o que estava a meio'
   assert.deepEqual(seen, { gatherStarted: 2, gathered: 1 });
 });
 
-test('uma arca só abre depois de cair quem a guarda', () => {
-  const world = arena({ enemies: [{ at: vec(0, -14), group: 4 }], start: vec(0, 0), zone: { chests: [{ at: vec(1, 0), after: 4, worth: 0 }] } });
+test('uma arca só abre a pedido, e depois de cair quem a guarda', () => {
+  const world = arena({ enemies: [{ at: vec(0, -14), group: 4 }], start: vec(0, 0), zone: { chests: [{ at: vec(1.6, 0), after: 4, worth: 0 }] } });
   const seen = count(world, 'chestOpened');
-  run(world, 0.2);
-  assert.equal(seen.chestOpened, 0);
+  run(world, 0.2, intent({ open: true }));
+  assert.equal(seen.chestOpened, 0, 'ainda guardada');
+  assert.equal(world.unguarded(world.chestAtHand!), false);
   world.hurtEnemy(world.enemies[0]!, 1e6, vec(0, 1), 0);
   run(world, 0.2);
+  assert.equal(seen.chestOpened, 0, 'passar ao pé não chega');
+  assert.ok(world.chestAtHand);
+  run(world, 0.2, intent({ open: true }));
   assert.equal(seen.chestOpened, 1);
   assert.equal(world.chests.length, 0);
+  assert.equal(world.chestAtHand, null);
+});
+
+test('de longe não se abre uma arca', () => {
+  const world = arena({ start: vec(0, 0), zone: { chests: [{ at: vec(4, 0), after: 4, worth: 0 }] } });
+  const seen = count(world, 'chestOpened');
+  run(world, 0.2, intent({ open: true }));
+  assert.equal(seen.chestOpened, 0);
+});
+
+test('arcas e veios têm corpo: contornam-se, e os tiros passam por cima', () => {
+  const chest = vec(4, 0);
+  const world = arena({ start: vec(0, 0), zone: { chests: [{ at: chest, after: 4, worth: 0 }], gather: [{ kind: 'metal', at: vec(0, 6) }] } });
+  let closest = Infinity;
+  world.step(STEP, intent({ moveTo: vec(8, 0) }));
+  for (let i = 0; i < 180; i++) {
+    world.step(STEP, intent());
+    closest = Math.min(closest, distance(world.player.pos, chest));
+  }
+  assert.ok(closest > 0.8, `passou-lhe por cima: ${closest.toFixed(2)} m`);
+  assert.ok(distance(world.player.pos, vec(8, 0)) < 0.5, 'e mesmo assim chegou ao outro lado');
+  assert.equal(world.terrain.isLineClear(vec(0, 0), vec(8, 0), 0.2), true);
+  // Aberta, continua lá; um veio recolhido desaparece.
+  assert.equal(world.terrain.isFree(vec(0, 6), 0.3), false);
+  Object.assign(world.player.pos, vec(0, 4.6));
+  run(world, 1.5);
+  assert.equal(world.nodes[0]!.progress, 1);
+  assert.equal(world.terrain.isFree(vec(0, 6), 0.3), true);
 });
 
 test('os de elite são maiores e aguentam mais; o nível da zona endurece todos', () => {

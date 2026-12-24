@@ -26,7 +26,7 @@ const DRIFT = 1.15;
 /** Metros de vazio entre duas salas que não se tocam. */
 const APART = 4.2;
 const CORRIDOR = { length: [5, 9], radius: [2.9, 3.5] } as const;
-/** Um vão que se salta com o Time Shift (alcance 7) e não se passa a esquivar (4 e tal). */
+/** Um vão: a pé não se passa, e o Time Skip (que chega aos 7 m quando não tem chão à frente) passa. */
 const GAP = 5.2;
 const TRIES = 60;
 const BODY = 0.6;
@@ -239,6 +239,8 @@ function furnish(recipe: Recipe, { rooms, corridors, road }: Plan, random: Rando
     }
   }
   taken.length = 0;
+  // Quem se levanta do chão a meio do combate não pode sair de dentro de uma arca.
+  for (const { at } of enemies) reserve(at, 0.6);
   for (const room of rooms) if (room.kind === 'bell') reserve(room.centre, 2.2);
 
   const place = (room: Room, radius: number, reach: readonly [number, number]): Vec2 | null => {
@@ -254,6 +256,8 @@ function furnish(recipe: Recipe, { rooms, corridors, road }: Plan, random: Rando
     const at = place(room, 1, [0.25, 0.7]) ?? round(room.centre);
     return [{ at, name, text, after: room.group }];
   });
+  // Arcas e veios têm corpo: a rua fica livre.
+  for (const segment of roadSegments) taken.push({ ...segment, radius: 0.6 });
   // Cada sala lateral guarda uma arca boa; no caminho há mais uma ou duas, pequenas.
   for (const room of rooms) {
     if (room.kind !== 'side' && !(room.kind === 'last' && !recipe.boss) && !(room.kind === 'bell') && random() > 0.18) continue;

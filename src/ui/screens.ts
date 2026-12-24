@@ -10,14 +10,15 @@ import { settingRows } from './settings-rows.ts';
 import { type Stop, Wheel, type WheelOptions } from './wheel.ts';
 
 const TIPS = [
-  'Dodge at the last instant and the world slows down.',
+  'Time Skip at the last instant and the world slows down.',
+  'Time Skip doesn’t cross the space in between. Arrows, walls, and chasms don’t get a say.',
   'The hologram repeats what you did three seconds ago. Rewind takes you back to it, with the health you had, and bursts on arrival.',
   'When the ring around the hologram lights up, Rewind will hit someone.',
   'The blue mark on your health shows how much Rewind would give back.',
   'When an attack’s outline turns bright, its direction is locked. That’s when to move.',
   'A guard who charges into a pillar is stunned.',
   'Shooting slows you down. Mix shots with steps.',
-  'Landing hits restores mana. Dodging spends it.',
+  'Landing hits restores mana. Skipping spends it.',
   'Out of combat, your health comes back on its own.',
   'Every third or fourth hit of a combo lands harder. Don’t stop halfway.',
   'If you fall, you start over from the last room you made quiet.',
@@ -27,8 +28,8 @@ const TIPS = [
 
 /** Estas só fazem sentido depois de recordar a habilidade. */
 const SKILL_TIPS: Record<SkillId, string> = {
-  shift: 'Time Shift passes through attacks, enemies, and chasms. Used at the last instant, it counts as a perfect dodge.',
-  stasis: 'Whatever you fire into Stasis hangs there. When time resumes, it all lands at once.',
+  sweep: 'Full Circle moves with you. Start it, then Time Skip into the middle of them.',
+  stasis: 'Hits on frozen enemies add up. When time resumes, they all land at once, with interest.',
   collapse: 'Time Collapse drags enemies to one spot. Pin them with Stasis first.',
 };
 
@@ -50,10 +51,10 @@ const ICON_KEYS = new Set<string>(['mouseLeft', 'mouseRight']);
 const COMMANDS: Command[] = [
   { name: 'Move', text: 'Click the ground, or hold.', keys: ['mouseRight'], touch: 'move' },
   { name: 'Attack', text: 'Hurl shards of time at the cursor.', keys: ['mouseLeft'], touch: 'attack' },
-  { name: 'Dodge', text: 'At the last instant, it slows the world.', keys: ['Space'], touch: 'dodge' },
+  { name: 'Time Skip', text: 'Vanish, and be farther ahead. Even across chasms.', keys: ['Space'], touch: 'dodge' },
   { name: 'Rewind', text: 'Return to your hologram and burst on arrival.', keys: ['E'], touch: 'rewind' },
-  { name: 'Time Shift', text: 'Cross space, and chasms, to the cursor.', keys: ['Q'], touch: 'shift', skill: 'shift' },
-  { name: 'Stasis', text: 'Stop time where you point.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
+  { name: 'Full Circle', text: 'The hand goes around and cuts everything near you.', keys: ['Q'], touch: 'sweep', skill: 'sweep' },
+  { name: 'Stasis', text: 'Freeze an area. Your hits add up and land all at once.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
   { name: 'Time Collapse', text: 'Drag everything to one point, then burst.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
   { name: 'The Cold Hand', text: 'Fill it by fighting, then take it. Again to let go.', keys: ['T'], touch: 'grasp', hand: true },
   { name: 'Folio', text: 'Gear, skills, workshop, map, and town.', keys: ['I'], touch: 'satchel' },
@@ -63,10 +64,10 @@ const COMMANDS: Command[] = [
 const TOUCH_TEXT: Record<string, string> = {
   Move: 'Rest your thumb on the left and drag.',
   Attack: 'Hold, or drag to aim.',
-  Dodge: 'At the last instant, it slows the world.',
+  'Time Skip': 'Vanish where the stick points, even across chasms.',
   Rewind: 'Back to your hologram, with a burst.',
-  'Time Shift': 'Blink where the stick points, even across chasms.',
-  Stasis: 'Stops time where the most enemies are.',
+  'Full Circle': 'Cuts everything near you, then stuns it.',
+  Stasis: 'Freezes the biggest group. Your hits add up.',
   'Time Collapse': 'Drags in the tightest group, then bursts.',
 };
 

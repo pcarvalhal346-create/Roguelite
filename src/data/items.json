@@ -116,7 +116,7 @@
     ],
     "hood": [{"name": "The Warden’s Quiet", "perk": "afterglow", "flavor": "Lined with twelve kinds of silence."}],
     "coat": [{"name": "Father’s Coat", "perk": "lastSecond", "flavor": "There is a paper bird in the left pocket."}],
-    "boots": [{"name": "Always Beaten to the Gate", "perk": "doubleShift", "flavor": "Someone small was always faster."}],
+    "boots": [{"name": "Always Beaten to the Gate", "perk": "doubleSkip", "flavor": "Someone small was always faster."}],
     "amulet": [{"name": "The Unwound Heart", "perk": "bloodclock", "flavor": "It runs on what you can let go of."}],
     "ring": [{"name": "Four", "perk": "undertow", "flavor": "One. Two. Three."}]
   },

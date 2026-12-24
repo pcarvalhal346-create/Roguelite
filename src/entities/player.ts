@@ -1,5 +1,5 @@
 import { ColdHand, unbridled } from '../combat/cold-hand.ts';
-import { releaseGrasp, releaseRewind, useSkill } from '../combat/skills.ts';
+import { releaseGrasp, releaseRewind, skip, useSkill } from '../combat/skills.ts';
 import type { AbilitiesConfig, GameConfig, PlayerConfig, ProjectileAbility, SkillId, Traits } from '../config/index.ts';
 import {
   add, angleOf, clamp, copy, damp, distance, fromAngle, length, lerp, lerpVec, normalize, scale, sub, type Vec2, vec,
@@ -22,6 +22,8 @@ export interface PlayerIntent {
   rewind: boolean;
   /** Dar a mão fria, ou largá-la. */
   grasp: boolean;
+  /** Abrir a arca que está à mão. */
+  open: boolean;
   /** Habilidade pedida neste passo, e onde. */
   skill: { id: SkillId; at: Vec2 } | null;
   aim: Vec2;
@@ -94,7 +96,7 @@ export class Player {
 
   /** O que já recorda. */
   readonly skills: Set<SkillId>;
-  readonly skillCooldowns: Record<SkillId, number> = { shift: 0, stasis: 0, collapse: 0 };
+  readonly skillCooldowns: Record<SkillId, number> = { sweep: 0, stasis: 0, collapse: 0 };
 
   #return: Return | null = null;
   /** O golpe que está a sair fecha a sequência? */
@@ -111,7 +113,7 @@ export class Player {
   /** Os últimos segundos de Lucius, do mais antigo para o mais recente. */
   #past: Moment[] = [];
   /** O primeiro de dois saltos já foi. */
-  #shiftSpent = false;
+  #skipSpent = false;
   /** Disparos à espera de que o holograma os repita. */
   #shots: { at: number; dir: Vec2 }[] = [];
   readonly #path: FlowField;
@@ -149,6 +151,15 @@ export class Player {
 
   heal(amount: number): void {
     if (this.alive) this.health = Math.min(this.config.maxHealth, this.health + amount);
+  }
+
+  /** Larga o que estava a fazer e fica quieto: começou uma cena. */
+  halt(): void {
+    copy(this.prevPos, this.pos);
+    copy(this.velocity, vec());
+    this.moveTarget = null;
+    this.windupLeft = null;
+    this.dodgeLeft = this.#dodgeBuffer = this.#skillBuffer = this.slowLeft = 0;
   }
 
   /** Tira tempo a todas as recargas. */
@@ -200,7 +211,7 @@ export class Player {
     }
     this.#updateDodge(dt, intent, world);
     if (!this.dodging) {
-      if (this.#updateSkill(dt, intent, world)) return;
+      this.#updateSkill(dt, intent, world);
       this.#updateAttack(dt, intent, world);
       this.#updateMovement(dt, intent, world);
     }
@@ -357,64 +368,52 @@ export class Player {
         this.mana -= cfg.manaCost;
         this.sinceActed = 0;
         this.dodgeLeft = cfg.duration;
-        this.dodgeCooldown = cfg.cooldown;
+        // Com dois saltos, o primeiro sai de graça para a recarga; o segundo gasta-a.
+        this.#skipSpent = this.has('doubleSkip') && !this.#skipSpent;
+        this.dodgeCooldown = this.#skipSpent ? cfg.duration : cfg.cooldown;
         this.invulnerableLeft = Math.max(this.invulnerableLeft, cfg.invulnerability);
         this.windupLeft = null;
         this.slowLeft = 0;
         this.moveTarget = null;
         this.#dodgeDir = normalize(this.#dodgeWish ?? sub(intent.aim, this.pos), fromAngle(this.facing));
         this.facing = angleOf(this.#dodgeDir);
-        world.events.emit('playerDodged', { from: copy(vec(), this.pos), dir: this.#dodgeDir });
+        // Conta-se o golpe a que fugiu antes de lá deixar de estar.
         world.judgeDodge();
+        const from = copy(vec(), this.pos);
+        skip(world, this.#dodgeDir);
+        // Sai do outro lado já em corrida, sem travagem brusca.
+        copy(this.velocity, scale(this.#dodgeDir, this.config.moveSpeed));
+        world.events.emit('playerDodged', { from, to: copy(vec(), this.pos), dir: this.#dodgeDir });
       }
     }
 
-    if (!this.dodging) return;
-    const slice = Math.min(dt, this.dodgeLeft);
-    this.dodgeLeft -= slice;
-    const speed = cfg.distance / cfg.duration;
-    world.terrain.move(this.pos, scale(this.#dodgeDir, speed * slice), this.config.radius);
-    // Sai da esquiva já em corrida, sem travagem brusca.
-    copy(this.velocity, scale(this.#dodgeDir, this.config.moveSpeed));
+    this.dodgeLeft = Math.max(0, this.dodgeLeft - dt);
   }
 
-  /** Devolve se Lucius saiu do sítio: nesse passo já não faz mais nada. */
-  #updateSkill(dt: number, intent: PlayerIntent, world: World): boolean {
+  #updateSkill(dt: number, intent: PlayerIntent, world: World): void {
     this.#skillBuffer = Math.max(0, this.#skillBuffer - dt);
     if (intent.skill && this.skills.has(intent.skill.id)) {
       this.#skillWish = { id: intent.skill.id, at: copy(vec(), intent.skill.at) };
       this.#skillBuffer = this.config.dodge.inputBuffer;
     }
     const wish = this.#skillWish;
-    if (!wish || this.#skillBuffer <= 0 || this.skillCooldowns[wish.id] > 0) return false;
+    if (!wish || this.#skillBuffer <= 0 || this.skillCooldowns[wish.id] > 0) return;
     this.#skillWish = null;
     const { manaCost, cooldown } = this.abilities[wish.id];
     if (this.mana < manaCost) {
       world.events.emit('manaDenied', undefined);
-      return false;
+      return;
     }
     this.mana -= manaCost;
     this.sinceActed = 0;
-    // Com dois saltos, o primeiro só começa a recarga; o segundo gasta-a.
-    if (wish.id === 'shift' && this.has('doubleShift') && !this.#shiftSpent) this.#shiftSpent = true;
-    else {
-      this.skillCooldowns[wish.id] = cooldown;
-      if (wish.id === 'shift') this.#shiftSpent = false;
-    }
+    this.skillCooldowns[wish.id] = cooldown;
     this.windupLeft = null;
     const from = copy(vec(), this.pos);
     this.facing = angleOf(normalize(sub(wish.at, from), fromAngle(this.facing)));
-    const leaves = wish.id === 'shift';
-    if (leaves) {
-      // Fugir com o Time Shift no último instante também conta como esquiva perfeita.
-      world.judgeDodge();
-      this.invulnerableLeft = Math.max(this.invulnerableLeft, this.abilities.shift.invulnerability);
-      this.moveTarget = null;
-      this.slowLeft = 0;
-    } else this.slowLeft = this.bolt.slow.duration;
+    // O mostrador anda com ele: dá para o levar a quem foge.
+    if (wish.id !== 'sweep') this.slowLeft = this.bolt.slow.duration;
     const at = useSkill(world, wish.id, wish.at);
     world.events.emit('skillUsed', { id: wish.id, from, at });
-    return leaves;
   }
 
   #updateAttack(dt: number, intent: PlayerIntent, world: World): void {

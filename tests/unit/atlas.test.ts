@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import { ALL_BIRDS, birdText, detours, evenfall, paradoxes, type Place, places, story, twisted } from '../../src/campaign/atlas.ts';
 import { bestiary, configFor } from '../../src/config/index.ts';
 import { distance, type Vec2 } from '../../src/core/math.ts';
+import { distanceToUnion } from '../../src/world/collision.ts';
 import { FlowField, NavGrid } from '../../src/world/navigation.ts';
 import { World } from '../../src/world/world.ts';
 
-/** Chega-se a pé; onde a rua tem um vão, tem de caber num Time Shift. */
+/** Chega-se a pé; onde a rua tem um vão, tem de caber num Time Skip. */
 function reach({ zone, terrain, player }: World, label: string): (at: Vec2) => boolean {
   const grid = new NavGrid(terrain);
   const banks: FlowField[] = [];
@@ -22,7 +23,7 @@ function reach({ zone, terrain, player }: World, label: string): (at: Vec2) => b
     if (!reached(from) || reached(to)) return;
     // A rua para a 0,9 m da borda; um corpo chega a 0,5.
     const gap = distance(from, to) - 0.8;
-    assert.ok(gap <= player.abilities.shift.range - 0.5, `${label}: um vão de ${gap.toFixed(1)} m não se salta`);
+    assert.ok(gap <= player.config.dodge.leap - 0.5, `${label}: um vão de ${gap.toFixed(1)} m não se salta`);
     assert.ok(terrain.isFree(to, 0.55), `${label}: salta-se para dentro de alguma coisa`);
     land(to);
   });
@@ -47,7 +48,7 @@ function check(place: Place, floor: number): void {
     if (!optional) assert.ok(reached(at), `${label}: não se chega a ${type}`);
   }
   assert.ok(reached(zone.exit), `${label}: não se chega à saída`);
-  for (const { at } of [...(zone.chests ?? []), ...(zone.gather ?? []), ...(zone.birds ?? [])]) assert.ok(terrain.isFree(at, 0.3), `${label}: há uma coisa pousada no vazio`);
+  for (const { at } of [...(zone.chests ?? []), ...(zone.gather ?? []), ...(zone.birds ?? [])]) assert.ok(distanceToUnion(at, terrain.ground) <= -0.3 && !terrain.hitObstacle(at, 0.3), `${label}: há uma coisa pousada no vazio`);
   assert.equal(zone.birds?.length ?? 0, place.kind === 'dungeon' && floor > 0 ? 0 : place.birds.length, `${label}: faltam pássaros`);
   assert.equal(world.boss?.config.model !== undefined, place.boss !== undefined, `${label}: o guardião não está onde se diz`);
 }

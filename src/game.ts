@@ -24,6 +24,7 @@ import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
 import { Folio, type FolioPage } from './ui/folio/folio.ts';
+import { Prompt } from './ui/prompt.ts';
 import { Talk } from './ui/talk.ts';
 import { Hud } from './ui/hud.ts';
 import { handHint, Screens, skillHint } from './ui/screens.ts';
@@ -50,6 +51,7 @@ export class Game {
   readonly #hud: Hud;
   readonly #labels: WorldLabels;
   readonly #talk: Talk;
+  readonly #prompt: Prompt;
   readonly #pad: TouchPad;
   readonly #screens: Screens;
   readonly #folio = new Folio();
@@ -88,6 +90,8 @@ export class Game {
     this.#labels = new WorldLabels(projector);
     this.#pad = new TouchPad(projector);
     this.#talk = new Talk(projector);
+    this.#prompt = new Prompt(projector);
+    this.#prompt.onOpen = () => this.#controls.open();
     this.#talk.onOpen = (page, who) => this.#openFolio(page, who);
     this.#talk.errandOf = (who) => {
       const { stage, place } = standingOf(this.#progress, who);
@@ -96,7 +100,7 @@ export class Game {
     };
     this.#talk.onErrand = (who) => this.#attend(who);
     this.#talk.isWhole = (who) => stageOf(this.#progress.hero, who) >= STAGES;
-    host.append(materials(), this.#labels.root, this.#talk.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root, this.#folio.root);
+    host.append(materials(), this.#labels.root, this.#talk.root, this.#prompt.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root, this.#folio.root);
 
     this.#controls = new Controls(canvas, this.#pad.root);
     this.#controls.onPause = () => {
@@ -478,6 +482,7 @@ export class Game {
     events.on('playerHurt', freeze(view.hitStop.hurt));
     events.on('enemyStunned', freeze(view.hitStop.stun));
     events.on('collapseBurst', freeze(view.hitStop.collapse));
+    events.on('heldLanded', ({ hits }) => hits > 2 && freeze(view.hitStop.collapse)());
     events.on('playerRewound', ({ struck }) => struck && freeze(view.hitStop.stun)());
     events.on('playerDied', () => this.#end(DEFEAT_DELAY));
     events.on('memoryFound', ({ memory }) => {
@@ -622,11 +627,12 @@ export class Game {
     if (playing) this.#pad.update(this.world, this.#controls.touch);
     this.#labels.update(this.world, dt);
     this.#talk.update();
+    this.#prompt.update(this.world);
     this.#sound.update();
   }
 
   #noIntent(): PlayerIntent {
-    return { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, skill: null, aim: this.world.player.pos };
+    return { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, skill: null, aim: this.world.player.pos };
   }
 
   #setMode(mode: Mode): void {

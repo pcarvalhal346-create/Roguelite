@@ -57,7 +57,7 @@ export function haven(done: number): ZoneConfig {
   return {
     id: `evenfall-${done}`, chapter: '', name: 'Evenfall', look: 'evening',
     objective: done >= WHOLE ? 'You’re home.' : 'What you bring back comes back here.',
-    skills: ['shift', 'stasis', 'collapse'], memories: [], story: {}, seed: 759, level: 1, maxAttackers: 0,
+    skills: ['sweep', 'stasis', 'collapse'], memories: [], story: {}, seed: 759, level: 1, maxAttackers: 0,
     playerStart: tidy(scale(fromAngle(UPWARDS), 1.5)), exit: { ...tidy(gate), radius: 1.8 },
     road: [tidy(scale(fromAngle(UPWARDS + Math.PI), 9)), vec(), tidy(gate)],
     ground, obstacles, enemies: [], haven: { homes, residents },

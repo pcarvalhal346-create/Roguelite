@@ -2,7 +2,7 @@ import { thinkEnemy } from '../ai/enemy-brain.ts';
 import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, stepFields } from '../combat/skills.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, ChestConfig, GameConfig, GatherConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Whisper, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, Capsule, ChestConfig, GameConfig, GatherConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
@@ -11,7 +11,7 @@ import { type ActiveAttack, Enemy } from '../entities/enemy.ts';
 import { Player, type PlayerIntent } from '../entities/player.ts';
 import { arrowFrom, Projectile } from '../entities/projectile.ts';
 import { threatAt } from '../hero/hero.ts';
-import { Terrain } from './collision.ts';
+import { chestBody, Terrain } from './collision.ts';
 import { LastSeconds } from './last-seconds.ts';
 import { FlowField, NavGrid } from './navigation.ts';
 
@@ -20,7 +20,7 @@ export interface GameEvents {
   playerCast: { dir: Vec2; finisher: boolean };
   /** A lâmina passou. `struck`: em quantos acertou. */
   playerCut: { dir: Vec2; struck: number; finisher: boolean };
-  playerDodged: { from: Vec2; dir: Vec2 };
+  playerDodged: { from: Vec2; to: Vec2; dir: Vec2 };
   playerHurt: { amount: number };
   /** Um golpe acertou em Lucius durante a esquiva. */
   playerEvaded: void;
@@ -35,6 +35,10 @@ export interface GameEvents {
   /** `at`: onde pousou, ou o centro da área. */
   skillUsed: { id: SkillId; from: Vec2; at: Vec2 };
   collapseBurst: { at: Vec2 };
+  /** O ponteiro acabou uma volta e começa outra. */
+  circleTurned: undefined;
+  /** O ponteiro fechou o círculo e bateu a hora. */
+  circleStruck: { at: Vec2; radius: number; struck: number };
   /** Lucius deu a mão ao que nunca largou. */
   handTaken: { at: Vec2; struck: number };
   /** `chosen`: foi ele que a largou. */
@@ -58,6 +62,10 @@ export interface GameEvents {
   enemyStrike: { enemy: Enemy; attack: AttackConfig };
   enemyStunned: { enemy: Enemy };
   enemyHurt: { enemy: Enemy; amount: number; dir: Vec2; critical: boolean };
+  /** Um golpe em quem está parado no tempo: fica à espera. */
+  enemyHeld: { enemy: Enemy; amount: number; dir: Vec2; critical: boolean };
+  /** O tempo voltou, e com ele tudo o que estava à espera. */
+  heldLanded: { enemy: Enemy; amount: number; hits: number };
   enemyDied: { enemy: Enemy };
   /** Caiu do ar onde estava o círculo. */
   enemyLanded: { enemy: Enemy };
@@ -101,6 +109,8 @@ export interface GameEvents {
 export interface GatherNode {
   config: GatherConfig;
   progress: number;
+  /** O que lá está enquanto não se recolhe. */
+  body: Capsule;
 }
 
 export type WorldPhase = 'playing' | 'lost' | 'won';
@@ -119,9 +129,10 @@ const MEMORY_REACH = 2.1;
 
 /** Recolher: a que distância, quanto demora, e a que velocidade ainda conta como parado. */
 const GATHER_REACH = 1.9;
+const NODE_RADIUS = 0.55;
 const GATHER_TIME = 0.9;
 const GATHER_PACE = 1.2;
-const CHEST_REACH = 2;
+const CHEST_REACH = 2.1;
 const BIRD_REACH = 1.7;
 const KEEPSAKE_REACH = 1.9;
 /** Quanto silêncio é preciso depois de um combate para Lucius pensar alto. */
@@ -223,10 +234,12 @@ export class World {
     this.#config = config;
     this.trail = trail;
     this.zone = config.zone;
+    this.nodes = (config.zone.gather ?? []).map((node, i) => ({ config: node, progress: trail?.nodes.includes(i) ? 1 : 0, body: { a: node.at, b: node.at, radius: NODE_RADIUS } }));
     this.last = config.zone.hand ? new LastSeconds(config.zone.hand) : null;
     this.terrain = new Terrain(
       config.zone.ground,
       config.zone.obstacles.map((o) => ({ a: o.a, b: o.b ?? o.a, radius: o.radius })),
+      [...(config.zone.chests ?? []).map(({ at }) => chestBody(at)), ...this.nodes.filter(({ progress }) => progress < 1).map(({ body }) => body)],
     );
     const found = config.zone.memories.slice(0, recalled);
     const last = found.at(-1);
@@ -241,7 +254,6 @@ export class World {
     this.birds = (config.zone.birds ?? []).filter(({ id }) => !config.found?.includes(id));
     this.keepsakes = (config.zone.keepsakes ?? []).filter((_, i) => !trail?.keepsakes?.includes(i));
     this.rushLeft = config.zone.rush ?? null;
-    this.nodes = (config.zone.gather ?? []).map((node, i) => ({ config: node, progress: trail?.nodes.includes(i) ? 1 : 0 }));
     this.chests = (config.zone.chests ?? []).filter((chest, i) => (!last || chest.after > last.after) && !trail?.chests.includes(i));
     this.player = new Player(
       config,
@@ -364,7 +376,7 @@ export class World {
     this.#meetBoss();
     this.#findMemory();
     this.#gather(dt);
-    this.#openChests();
+    this.#openChest(intent.open);
     this.#findBird();
     this.#findKeepsake();
     this.#checkExit();
@@ -512,7 +524,7 @@ export class World {
     this.slowLeft = slowDuration;
     this.player.gainMana(manaRefund);
     if (this.player.has('afterglow')) this.player.heal(this.player.config.maxHealth * PERK.afterglow);
-    if (this.player.has('flicker')) this.player.skillCooldowns.shift = 0;
+    if (this.player.has('flicker')) this.player.skillCooldowns.sweep = 0;
     this.#fillHand(this.player.config.cold.onPerfect);
     this.events.emit('perfectDodge', { from: copy(vec(), this.player.pos) });
   }
@@ -602,17 +614,40 @@ export class World {
       return false;
     }
     this.#fillHand(amount / this.player.bolt.projectile.damage);
+    if (!boss) copy(enemy.push, add(enemy.push, scale(dir, knockback)));
+    this.alertGroup(enemy.group);
+    if (this.paceAt(enemy.pos) === 0) {
+      enemy.held += amount;
+      enemy.heldHits++;
+      this.events.emit('enemyHeld', { enemy, amount, dir, critical });
+    } else this.#wound(enemy, amount, dir, critical);
+    return critical;
+  }
+
+  /** O que vai cair em cima de quem está parado, quando o tempo voltar. */
+  owed(enemy: Enemy): number {
+    return Math.round(enemy.held * this.player.abilities.stasis.interest);
+  }
+
+  /** O tempo volta para ele, e sente tudo de uma vez. */
+  #release(enemy: Enemy): void {
+    const [amount, hits] = [this.owed(enemy), enemy.heldHits];
+    enemy.held = enemy.heldHits = 0;
+    if (!enemy.solid || enemy.state === 'turning') return;
+    this.events.emit('heldLanded', { enemy, amount, hits });
+    this.#wound(enemy, amount, normalize(sub(enemy.pos, this.player.pos)), false);
+  }
+
+  #wound(enemy: Enemy, amount: number, dir: Vec2, critical: boolean): void {
+    const { boss, maxHealth } = enemy.config;
     enemy.health -= amount;
     const turns = boss !== undefined && enemy.phase === 1 && enemy.health <= maxHealth * boss.turnsAt;
     // Por muito forte que seja o golpe, a segunda fase nunca se salta.
     if (turns) enemy.health = Math.max(enemy.health, maxHealth * boss.turnsAt);
-    if (!boss) copy(enemy.push, add(enemy.push, scale(dir, knockback)));
-    this.alertGroup(enemy.group);
     this.events.emit('enemyHurt', { enemy, amount, dir, critical });
     if (turns) this.#turn(enemy);
-    else if (boss && this.#comesBack(enemy)) return critical;
+    else if (boss && this.#comesBack(enemy)) return;
     if (enemy.health <= 0) this.#fall(enemy);
-    return critical;
   }
 
   /** Alguns guardiões também sabem voltar três segundos atrás. */
@@ -742,10 +777,10 @@ export class World {
       this.attackers = awake.reduce((n, e) => n + (e.attack && e.attack.phase !== 'recover' ? 1 : 0), 0);
       copy(enemy.prevPos, enemy.pos);
       if (enemy.config.boss?.rewindsAt || enemy.config.boss?.vigil) enemy.remember(dt);
-      const stopped = enemy.alive && this.paceAt(enemy.pos) === 0;
-      enemy.pace = stopped ? (enemy.config.boss?.pace ?? 0) : 1;
-      // Parado no tempo: os empurrões acumulam-se e só se sentem quando ele volta a andar.
+      enemy.pace = enemy.alive ? this.paceAt(enemy.pos) : 1;
+      // Parado no tempo: os golpes e os empurrões acumulam-se e só se sentem quando ele volta a andar.
       if (enemy.pace === 0) continue;
+      if (enemy.held > 0) this.#release(enemy);
       thinkEnemy(enemy, this, dt * enemy.pace);
       if (length(enemy.push) > 0) {
         this.terrain.move(enemy.pos, enemy.push, enemy.config.radius);
@@ -769,7 +804,7 @@ export class World {
       }
     });
     for (const enemy of living) this.terrain.resolve(enemy.pos, enemy.config.radius);
-    // A voltar atrás, o caminho pode passar por cima de um vão que ele atravessou com o Time Shift.
+    // A voltar atrás, o caminho pode passar por cima de um vão que ele atravessou com o Time Skip.
     if (!player.rewinding) this.terrain.resolve(player.pos, player.config.radius);
   }
 
@@ -853,7 +888,9 @@ export class World {
     if (!node || !player.alive || this.inCombat || length(player.velocity) > GATHER_PACE) return;
     if (node.progress === 0) this.events.emit('gatherStarted', { node });
     node.progress = Math.min(1, node.progress + dt / GATHER_TIME);
-    if (node.progress === 1) this.events.emit('gathered', { node });
+    if (node.progress < 1) return;
+    this.terrain.remove(node.body);
+    this.events.emit('gathered', { node });
   }
 
   /** Já ninguém guarda esta arca. */
@@ -861,10 +898,28 @@ export class World {
     return !this.guarded((group) => group === chest.after);
   }
 
-  #openChests(): void {
-    if (this.chests.length === 0 || this.inCombat || !this.player.alive) return;
-    const at = this.chests.findIndex((chest) => distance(chest.at, this.player.pos) < CHEST_REACH && this.unguarded(chest));
-    if (at >= 0) this.events.emit('chestOpened', { chest: this.chests.splice(at, 1)[0]! });
+  /** A arca fechada que está à mão de Lucius. Durante um combate não há mãos para isso. */
+  get chestAtHand(): ChestConfig | null {
+    if (this.chests.length === 0 || this.inCombat || !this.player.alive || this.phase !== 'playing') return null;
+    return this.chests.find((chest) => distance(chest.at, this.player.pos) < CHEST_REACH) ?? null;
+  }
+
+  #openChest(asked: boolean): void {
+    const chest = asked ? this.chestAtHand : null;
+    if (!chest || !this.unguarded(chest)) return;
+    this.chests.splice(this.chests.indexOf(chest), 1);
+    this.player.halt();
+    this.player.facing = angleOf(sub(chest.at, this.player.pos));
+    this.events.emit('chestOpened', { chest });
+  }
+
+  /** Começou uma cena: fica toda a gente onde está. */
+  halt(): void {
+    this.player.halt();
+    for (const enemy of this.enemies) {
+      copy(enemy.prevPos, enemy.pos);
+      copy(enemy.velocity, vec());
+    }
   }
 
   #checkExit(): void {

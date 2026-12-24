@@ -76,15 +76,14 @@ export function escapeDirection(world: World): Vec2 {
   const turns = inLine ? [90, -90, 45, -45, 0] : [0, 45, -45, 90, -90];
   const options = turns.map((degrees) => fromAngle(away + (degrees * Math.PI) / 180));
   const landing = (dir: Vec2) => add(player.pos, scale(dir, player.config.dodge.distance));
-  return options.find((dir) => terrain.isPathFree(player.pos, landing(dir), player.config.radius)) ?? options[0]!;
+  return options.find((dir) => terrain.isFree(landing(dir), player.config.radius)) ?? options[0]!;
 }
 
 /** Sem cursor, a habilidade escolhe o sítio: onde apanha mais inimigos ou, se for para fugir, para onde se anda. */
 export function skillPoint(world: World, id: SkillId, forward: Vec2 | null): Vec2 {
   const { player, enemies } = world;
   const { range, radius } = player.abilities[id];
-  const ahead = add(player.pos, scale(forward ?? fromAngle(player.facing), id === 'shift' ? range : range * 0.55));
-  if (id === 'shift') return ahead;
+  const ahead = add(player.pos, scale(forward ?? fromAngle(player.facing), Math.max(1, range * 0.55)));
   const near = enemies.filter((e) => e.solid && distance(e.pos, player.pos) <= range + radius * 0.4);
   const caught = (at: Vec2) => near.filter((e) => distance(e.pos, at) < radius).length;
   let best = ahead;
