@@ -2,7 +2,7 @@
 
 RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, TypeScript e Vite.
 
-![Lucius na Rua dos Relojoeiros, com as áreas dos golpes de dois guardas marcadas no chão](docs/prototipo.jpg)
+![Lucius a lutar com o holograma três segundos atrás, ligado a ele por um fio de tempo](docs/jogo.jpg)
 
 ![Prólogo: Lucius aguenta a Fratura enquanto a cidade se apaga à sua volta](docs/prologo.jpg)
 
