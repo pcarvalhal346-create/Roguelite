@@ -1,4 +1,4 @@
-import type { ErrandKind, OmenConfig, SkillId, ZoneConfig } from '../config/types.ts';
+import type { ErrandKind, HappeningKind, OmenConfig, SkillId, ZoneConfig } from '../config/types.ts';
 import type { Sprawl } from './sprawl.ts';
 
 /** O que se decide sobre uma zona. O resto — onde ficam as salas, quem está em cada uma — sai da semente. */
@@ -56,6 +56,8 @@ export interface Recipe {
   caves?: number;
   /** Quem lá está parado no tempo, e o que pede. */
   errand?: ErrandRecipe;
+  /** O que lá está a acontecer; cada coisa ocupa uma clareira. */
+  happenings?: readonly HappeningKind[];
   /** Quanto vale a arca do fim. */
   prize?: number;
   /** Que hora e que tempo faz; ver `airs.ts`. */

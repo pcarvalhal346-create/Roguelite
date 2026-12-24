@@ -30,13 +30,14 @@ const ARENA = 13;
 
 /** Que salas há, além da chegada. A ordem é a prioridade com que escolhem lugar. */
 function wanted(recipe: Recipe, random: Random): Kind[] {
-  const { rooms, bells = 0, ambush = 0.25, sides = 2, hunt = false, caves = 0, errand } = recipe;
-  const fights = Math.max(2, rooms - 1 - bells - (hunt ? 1 : 0));
+  const { rooms, bells = 0, ambush = 0.25, sides = 2, hunt = false, caves = 0, errand, happenings = [] } = recipe;
+  const fights = Math.max(2, rooms - 1 - bells - (hunt ? 1 : 0) - happenings.length);
   return [
     ...(hunt ? ['den' as const] : []),
     ...Array.from({ length: caves }, () => 'cave' as const),
     ...Array.from({ length: bells }, () => 'bell' as const),
     ...(errand ? ['meet' as const] : []),
+    ...happenings.map(() => 'tale' as const),
     ...(rooms > 5 ? ['rest' as const] : []),
     ...Array.from({ length: sides }, () => 'side' as const),
     ...Array.from({ length: fights }, () => (random() < ambush ? 'ambush' as const : 'fight' as const)),
@@ -281,6 +282,8 @@ function settleRest(rooms: Room[], kinds: readonly Kind[], last: number, ground:
     den: (i) => away(i) + dead(i) + rooms[i]!.deep * 20,
     cave: (i) => away(i) * 0.6 + dead(i),
     bell: (i) => away(i),
+    // O que acontece precisa de espaço.
+    tale: (i) => away(i) * 0.7 + rooms[i]!.shape.radius * 6,
     meet: (i) => -Math.abs(rooms[i]!.deep - 0.3) * 40,
     rest: (i) => -Math.abs(rooms[i]!.deep - 0.5) * 40,
     side: (i) => dead(i) * 2 + away(i) * 0.2,

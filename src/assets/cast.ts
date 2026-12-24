@@ -27,6 +27,10 @@ export const CAST = {
   // VII · O avesso
   hollow: { size: 1.08, lower: 'legs', upper: 'coat', head: 'faceless', back: 'cloak', right: 'hand', cloth: [0x15122c, 0x2f2858, 0x5a4f94], skin: 0x2a2452, trim: ASH, glow: EMBER, gait: 'quick' },
 
+  // Nos mapas: quem rouba minutos, e quem os vende
+  thief: { size: 0.8, girth: 1.02, lower: 'legs', upper: 'coat', head: 'hood', back: 'sack', cloth: [0x2a2350, 0x5a4a9c, 0xa79be0], skin: 0x8a80b8, trim: PALETTE.gold, glow: PALETTE.goldBright, gait: 'quick' },
+  nell: { size: 1, girth: 1.02, lower: 'legs', upper: 'coat', head: 'nell', back: 'wares', left: 'lantern', cloth: [0x4a3550, 0xc08a3a, 0xf2d089], skin: 0x8a5a46, trim: BRASS, glow: PALETTE.time, hair: 0x2c1c2c },
+
   // Guardiões
   oriel: { size: 2.05, girth: 1.05, lower: 'robe', upper: 'robe', head: 'scroll', back: 'pages', right: 'quill', left: 'book', cloth: [0x232046, 0x44407c, 0x8a86c4], skin: PALE, trim: PALETTE.gold, glow: EMBER },
   ferryman: { size: 2.1, girth: 1.2, lower: 'robe', upper: 'coat', head: 'hood', back: 'net', right: 'oar', left: 'lantern', cloth: [0x12303f, 0x24566a, 0x5f9fa6], skin: 0x6f9a98, trim: BRASS, glow: EMBER, gait: 'heavy' },

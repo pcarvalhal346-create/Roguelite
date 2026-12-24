@@ -4,8 +4,8 @@ import { distanceToCapsule } from '../world/collision.ts';
 
 export type Random = () => number;
 
-/** `den`, `cave` e `meet` só existem nos mapas abertos. */
-export type Kind = 'start' | 'fight' | 'ambush' | 'bell' | 'rest' | 'last' | 'side' | 'den' | 'cave' | 'meet';
+/** `den`, `cave`, `meet` e `tale` só existem nos mapas abertos. */
+export type Kind = 'start' | 'fight' | 'ambush' | 'bell' | 'rest' | 'last' | 'side' | 'den' | 'cave' | 'meet' | 'tale';
 
 /** Uma passagem para outra sala. `leap`: de onde e para onde se salta, se for um vão. */
 export interface Door {
@@ -54,7 +54,7 @@ export const toward = (from: Vec2, angle: number, by: number): Vec2 => add(from,
 
 export const SIZES: Record<Kind, readonly [number, number]> = {
   start: [5.4, 6.2], fight: [7, 8.8], ambush: [7.2, 8.6], bell: [8, 9.2], rest: [5.2, 6.2], last: [9, 10], side: [5.6, 7.2],
-  den: [8, 9], cave: [6.8, 7.8], meet: [5.4, 6.2],
+  den: [8, 9], cave: [6.8, 7.8], meet: [5.4, 6.2], tale: [8, 9.5],
 };
 
 /** Do centro da forma à borda, nesta direção. */

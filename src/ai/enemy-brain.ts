@@ -7,9 +7,12 @@ import {
   add, angleOf, copy, cross, distance, fromAngle, normalize, scale, sub, turnTowards, type Vec2, vec,
 } from '../core/math.ts';
 import { type Enemy, type EnemyState, startAttack } from '../entities/enemy.ts';
+import happenings from '../data/happenings.json' with { type: 'json' };
 import { closestOnSegment } from '../world/collision.ts';
 import type { World } from '../world/world.ts';
 
+/** Quem foge corre e para para respirar, a olhar para trás; ver `happenings.json`. */
+const { run: RUN, rest: REST } = happenings.thief;
 const IDLE_TIME = 1.6;
 /** De quanto em quanto tempo quem dispara escolhe um sítio novo. */
 const POST_TIME = 0.8;
@@ -19,6 +22,9 @@ const POST_STRIDES = [3.5, 1.5];
 const CROWDED = 1.8;
 /** Folga à volta da linha de vista, para a flecha não raspar nos pilares. */
 const SIGHT = 0.35;
+
+/** Quem não o alcança a pé, ou já o tem a esta distância, desiste ao fim destes segundos. Só fora do alcance dos ouvidos, senão acordava logo. */
+const GIVE_UP = { seconds: 4, far: 36, beyond: 1.5 };
 
 type Behaviour = (enemy: Enemy, world: World, dt: number) => void;
 
@@ -33,11 +39,12 @@ export function thinkEnemy(enemy: Enemy, world: World, dt: number): void {
 const behaviours: Record<EnemyState, Behaviour> = {
   idle(enemy, world) {
     if (noticePlayer(enemy, world)) return;
-    if (enemy.patrol.length > 0 && enemy.stateTime > IDLE_TIME) enemy.enter('patrol');
+    if ((enemy.patrol.length > 0 || enemy.strayed) && enemy.stateTime > IDLE_TIME) enemy.enter('patrol');
   },
 
   patrol(enemy, world, dt) {
     if (noticePlayer(enemy, world)) return;
+    if (enemy.strayed) return goHome(enemy, world, dt);
     const goal = enemy.patrol[enemy.patrolIndex]!;
     if (distance(enemy.pos, goal) < 0.3) {
       enemy.patrolIndex = (enemy.patrolIndex + 1) % enemy.patrol.length;
@@ -50,8 +57,11 @@ const behaviours: Record<EnemyState, Behaviour> = {
   chase(enemy, world, dt) {
     const { player } = world;
     if (!player.alive) return enemy.enter('idle');
+    if (enemy.config.flees) return flee(enemy, world, dt);
     // Alguém ficou ao lado dele: por uma vez, não precisa de voltar.
     if (enemy.config.boss?.vigil && world.keeping) return face(enemy, normalize(sub(player.pos, enemy.pos)), dt);
+
+    if (losesHim(enemy, world, dt)) return enemy.enter('idle');
 
     const toPlayer = normalize(sub(player.pos, enemy.pos));
     const gap = distance(player.pos, enemy.pos) - player.config.radius;
@@ -235,8 +245,40 @@ export function fan(count: number, spread: number): number[] {
   return Array.from({ length: count }, (_, i) => ((i / gaps - 0.5) * spread * Math.PI) / 180);
 }
 
+/** Foge aos arranques, de clareira em clareira. Ao fim de um bocado, desaparece com o que levava. */
+function flee(enemy: Enemy, world: World, dt: number): void {
+  const { player } = world;
+  if ((enemy.fleeLeft -= dt) <= 0) return world.dismiss(enemy);
+  const far = distance(enemy.pos, player.pos);
+  if ((enemy.running += dt) % (RUN + REST) > RUN && far > 3.5) return face(enemy, normalize(sub(player.pos, enemy.pos)), dt);
+  if (!enemy.refuge || distance(enemy.pos, enemy.refuge) < 1.6) enemy.refuge = world.refugeFor(enemy);
+  walk(enemy, world, world.toward(enemy.refuge, enemy), enemy.config.chaseSpeed, dt);
+}
+
+/** Do outro lado de um vão, ou longe demais: ninguém fica para sempre em combate com quem não alcança. */
+function losesHim(enemy: Enemy, world: World, dt: number): boolean {
+  const { config, pos } = enemy;
+  const far = distance(pos, world.player.pos);
+  const lost = !config.boss && far > config.aggroRange + GIVE_UP.beyond && (far > GIVE_UP.far || !world.paths.reaches(pos));
+  enemy.lost = lost ? enemy.lost + dt : 0;
+  if (enemy.lost < GIVE_UP.seconds) return false;
+  enemy.lost = 0;
+  return (enemy.strayed = true);
+}
+
+/** Volta ao posto a direito. Se alguma coisa o travar, fica por ali. */
+function goHome(enemy: Enemy, world: World, dt: number): void {
+  const { at } = enemy.spawn;
+  if (distance(enemy.pos, at) < 0.4 || enemy.stateTime > 12) {
+    enemy.strayed = false;
+    return enemy.enter('idle');
+  }
+  walk(enemy, world, normalize(sub(at, enemy.pos)), enemy.config.patrolSpeed * 1.6, dt);
+}
+
 function noticePlayer(enemy: Enemy, world: World): boolean {
-  if (!world.player.alive || distance(enemy.pos, world.player.pos) > enemy.config.aggroRange) return false;
+  const ears = enemy.config.aggroRange * (enemy.spawn.drowsy ? happenings.camp.ears : 1);
+  if (!world.player.alive || distance(enemy.pos, world.player.pos) > ears) return false;
   world.alertGroup(enemy.group);
   return true;
 }

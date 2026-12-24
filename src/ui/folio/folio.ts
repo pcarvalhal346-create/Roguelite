@@ -6,16 +6,19 @@ import { icon } from '../icons.ts';
 import { Atlas } from './atlas.ts';
 import { Gear } from './gear.ts';
 import type { FolioSound, Tab } from './shared.ts';
+import { Stall, type StallInfo } from './stall.ts';
 import { Town } from './town.ts';
 import { WeaveTab } from './weave.ts';
 import { Workshop } from './workshop.ts';
 
-export type FolioPage = 'gear' | 'weave' | 'workshop' | 'atlas' | 'town';
+export type FolioPage = 'gear' | 'weave' | 'workshop' | 'atlas' | 'town' | 'stall';
 
 /** O que o caderno precisa de saber ao abrir. */
 export interface FolioView {
   progress: Progress;
   settled: boolean;
+  /** Está-se à conversa com quem vende. */
+  stall?: StallInfo;
 }
 
 const PAGES: [FolioPage, string][] = [['gear', 'Gear'], ['weave', 'The Weave'], ['workshop', 'Workshop'], ['atlas', 'Atlas'], ['town', 'Evenfall']];
@@ -34,7 +37,8 @@ export class Folio {
   onPortrait: (at: { x: number; y: number; size: number } | null) => void = () => {};
   readonly #gear = new Gear();
   readonly #town = new Town();
-  readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), workshop: new Workshop(), atlas: new Atlas(), town: this.#town };
+  readonly #stall = new Stall();
+  readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), workshop: new Workshop(), atlas: new Atlas(), town: this.#town, stall: this.#stall };
   #page: FolioPage = 'gear';
   #view: FolioView | null = null;
 
@@ -57,7 +61,8 @@ export class Folio {
   /** `item` escolhe uma peça da mala; `who`, a casa de alguém. */
   show(view: FolioView, page: FolioPage = this.#page, item: number | null = null, who: string | null = null): void {
     this.#view = view;
-    this.#page = page;
+    this.#stall.info = view.stall ?? null;
+    this.#page = page === 'stall' && !view.stall ? 'gear' : page;
     if (item !== null) this.#gear.choose(item);
     if (who !== null) this.#town.choose(who);
     this.root.inert = false;
@@ -103,7 +108,9 @@ export class Folio {
     const scrolled = this.root.querySelector('.pieces')?.scrollTop ?? 0;
     const tab = this.#tabs[this.#page];
     const points = pointsLeft(hero);
-    const tabs = PAGES.map(([id, name]) => {
+    const { stall } = this.#view;
+    const pages: typeof PAGES = stall ? [['stall', stall.who], ...PAGES.filter(([id]) => id === 'gear' || id === 'weave')] : PAGES;
+    const tabs = pages.map(([id, name]) => {
       const button = el('button', 'tab', el('span', '', name));
       button.type = 'button';
       button.dataset.key = `tab-${id}`;
@@ -144,7 +151,7 @@ export class Folio {
     if (!this.#view || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Tab' || e.code === 'Escape') return;
     const digit = { Digit1: 'gear', Digit2: 'weave', Digit3: 'workshop', Digit4: 'atlas', Digit5: 'town' }[e.code] as FolioPage | undefined;
-    if (digit) this.#turn(digit);
+    if (digit && !(this.#view.stall && digit !== 'gear' && digit !== 'weave')) this.#turn(digit);
     else if (!(e.code === 'Enter' && document.activeElement?.matches('button')) && this.#tabs[this.#page].key?.(e.code)) this.onSound('select');
     else if (!this.#walk(e.code)) return;
     e.preventDefault();

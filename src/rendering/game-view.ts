@@ -28,7 +28,8 @@ import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { FoeFx } from './foe-fx.ts';
 import { GiftView } from './gift-view.ts';
 import { Coffer, Deposit } from './finds.ts';
-import { CaveMouth, Hourglass, Plea, Rope, Sundial } from './landmarks.ts';
+import { Campfire, CaveMouth, CursedClock, Hourglass, LeakView, Plea, Rope, Sundial } from './landmarks.ts';
+import happenings from '../data/happenings.json' with { type: 'json' };
 import { Loot } from './loot.ts';
 import { Shrine } from './shrine.ts';
 import { Belfry, Keepsake, PaperBird } from './tokens.ts';
@@ -79,6 +80,10 @@ export class GameView {
   readonly #glasses = new Map<BoonConfig, Hourglass>();
   #rope: Rope | null = null;
   #plea: { view: CharacterView; mark: Plea; sought: Keepsake | null } | null = null;
+  /** O que está a acontecer no mapa, pela ordem da zona, e as fogueiras. */
+  #tales: (CursedClock | LeakView | Plea | null)[] = [];
+  #fires: Campfire[] = [];
+  #traders: { view: CharacterView; at: Vec2; index: number }[] = [];
   readonly #loot = new Map<Drop, Loot>();
   readonly #telegraphs: TelegraphLayer;
   readonly #projectiles: ProjectileLayer;
@@ -228,9 +233,9 @@ export class GameView {
   }
 
   /** Tudo o que está pousado na zona à espera de Lucius. */
-  get #tokens(): (Deposit | Coffer | Belfry | PaperBird | Keepsake | CaveMouth | Sundial | Hourglass | Rope | Plea)[] {
+  get #tokens(): (Deposit | Coffer | Belfry | PaperBird | Keepsake | CaveMouth | Sundial | Hourglass | Rope | Plea | CursedClock | LeakView | Campfire)[] {
     const { mark, sought } = this.#plea ?? {};
-    return [...this.#mouths, ...this.#dials, ...this.#glasses.values(), ...(this.#rope ? [this.#rope] : []), ...(mark ? [mark] : []), ...(sought ? [sought] : []), ...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values(), ...this.#keepsakes.values()];
+    return [...this.#fires, ...this.#tales.filter((tale) => tale !== null), ...this.#mouths, ...this.#dials, ...this.#glasses.values(), ...(this.#rope ? [this.#rope] : []), ...(mark ? [mark] : []), ...(sought ? [sought] : []), ...this.#deposits, ...this.#coffers.values(), ...this.#bells.values(), ...this.#birds.values(), ...this.#keepsakes.values()];
   }
 
   #landmarks(): void {
@@ -243,6 +248,17 @@ export class GameView {
     this.#glasses.clear();
     of('hourglass').forEach((o, i) => this.#glasses.set(zone.boons![i]!, new Hourglass(zone.boons![i]!, o)));
     this.#rope = zone.hollow ? new Rope(zone.playerStart) : null;
+    this.#fires = of('fire').map((o) => new Campfire(o));
+    const clocks = of('cursed');
+    this.#traders = [];
+    this.#tales = (zone.happenings ?? []).map(({ kind, at }, index) => {
+      if (kind === 'altar') return new CursedClock(clocks.shift()!);
+      if (kind === 'leak') return new LeakView(at, happenings.leak.leash);
+      if (kind !== 'caravan') return null;
+      const view = this.#spawn(happenings.caravan.model, Math.PI / 4);
+      this.#traders.push({ view, at, index });
+      return new Plea(at, this.#heightOf(view));
+    });
     this.#plea?.view.rig.dispose();
     this.#plea = null;
     const { errand } = zone;
@@ -280,6 +296,23 @@ export class GameView {
         sought.update(this.#time, dt, distance(target, this.#player.position) < 30, state.deed);
         sought.root.visible &&= state.errand !== 'new';
       }
+    }
+    const { happenings: tales } = this.#world;
+    for (const fire of this.#fires) fire.update(this.#time);
+    this.#tales.forEach((tale, i) => {
+      const [begun, ended] = [tales.begun(i), tales.ended(i)];
+      if (tale instanceof CursedClock) tale.update(this.#time, dt, ended ? 'quiet' : begun ? 'awake' : 'idle');
+      else if (tale instanceof LeakView) tale.update(this.#time, dt, ended ? 'shut' : begun ? 'open' : 'idle');
+      else tale?.update(this.#time, dt, ended ? 'ready' : 'asked');
+    });
+    for (const { view, at, index } of this.#traders) {
+      const near = distance(at, this.#player.position);
+      view.visible = near < this.camera.visibleRadius + OFFSCREEN;
+      if (!view.visible) continue;
+      // Enquanto houver perigo, espreita por cima do ombro.
+      const facing = near < 5 && tales.ended(index) ? angleOf(sub(this.#player.position, at)) : Math.PI / 4 + (tales.ended(index) ? 0 : 0.7 * Math.sin(this.#time * 1.6));
+      view.place(at, at, 1, facing, 5, dt);
+      view.rig.update({ action: 'move', progress: 0, speed: 0, forward: 1 }, dt);
     }
     for (const drop of drops) {
       if (this.#loot.has(drop)) continue;
@@ -754,9 +787,16 @@ export class GameView {
         this.#foes.fall(enemy.pos);
         return;
       }
+      if (enemy.gone) return magic.slipAway(enemy.pos);
       this.camera.shake(shake.kill);
       magic.kill(enemy.pos);
     });
+    events.on('enemyHurt', ({ enemy }) => enemy.config.flees && magic.spill(this.positionOf(enemy)));
+    events.on('taleBegun', ({ tale: { kind, at } }) => {
+      if (kind === 'altar') this.#foes.rise(at, 1.2);
+      if (kind === 'altar' || kind === 'leak') this.camera.shake(shake.kill * 1.5);
+    });
+    events.on('taleEnded', ({ tale: { kind, at }, worth }) => kind === 'leak' && magic.shut(at, worth));
     events.on('zoneCleared', () => fx.sigil(this.#world.zone.exit, { radius: 4, life: 1.8, rim: PALETTE.gold, core: PALETTE.violet, draw: 0.4, spin: 2 }));
   }
 }

@@ -179,6 +179,26 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .stock b.now { color: #fffaf0; }
 .stock b small { margin-left: 3px; font-size: 12px; opacity: 0.7; }
 
+/* A banca de Nell */
+.stall { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(14px, 4vw, 64px); min-height: 0; }
+.counter { display: flex; flex-direction: column; justify-content: center; gap: clamp(10px, 3.4vh, 34px); min-height: 0; }
+.stall .said { margin: 0; font-size: clamp(20px, 3.2vh, 27px); line-height: 1.25; font-style: italic; text-wrap: balance; }
+.stall .said p { margin: 0; }
+.stall .said cite { display: block; margin-top: 6px; color: var(--brass-light); font: 500 19px/1 var(--carved); }
+.cloth { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(6px, 1.4vw, 20px); }
+.folio .ware { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 5px; padding: 12px 4px 10px; text-align: center; transition: scale 0.18s var(--glide); }
+.ware .plate, .ware > .icon { width: clamp(52px, 12vh, 104px); height: auto; aspect-ratio: 1; }
+.ware.sealed { --metal: #d9c49a; } .ware > .icon { color: #d9c49a; padding: 8%; }
+.ware b { align-self: start; font: 500 clamp(16px, 2.3vh, 20px)/1.08 var(--carved); color: color-mix(in srgb, var(--metal) 70%, #fff); text-wrap: balance; }
+.ware small { font: 700 clamp(16px, 2.4vh, 20px)/1 var(--carved); font-variant-numeric: lining-nums; color: var(--brass-light); }
+.ware > i { position: absolute; right: 14%; top: 8px; font-style: normal; }
+.ware::after { content: ''; position: absolute; inset: auto 8% 0; height: 3px; background: linear-gradient(90deg, transparent, var(--brass-light), transparent); scale: 0 1; transition: scale 0.25s var(--glide); }
+.ware[aria-pressed='true']::after { scale: 1; }
+.folio .ware:hover { scale: 1.04; }
+.ware.gone > :not(small) { opacity: 0.3; } .ware.gone small { color: var(--ash); }
+.stall .detail { align-self: center; max-height: 100%; }
+.stall .work { margin-bottom: 12px; }
+
 /* O mapa: um relógio com os capítulos nas horas */
 .atlas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr) minmax(0, 0.98fr); gap: clamp(14px, 3vw, 52px); min-height: 0; }
 .atlas > * { min-width: 0; min-height: 0; }
@@ -306,6 +326,10 @@ button:is(.place, .piece):hover { scale: 1.06; }
 }
 /* Telemóvel em pé: uma coluna, com o que se mexe em baixo, ao pé do polegar. */
 @media (max-width: 599px) {
+  .stall { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .stall .detail { align-self: start; }
+  .cloth { grid-template-columns: 1fr 1fr; }
+  .folio .ware { padding-block: 4px 8px; }
   .folio .top { flex-wrap: wrap; gap: 8px 18px; }
   .folio { grid-template-columns: minmax(0, 1fr); }
   .folio .tabs { gap: clamp(9px, 3.4vw, 18px); }

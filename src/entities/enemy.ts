@@ -103,6 +103,15 @@ export class Enemy {
   unhurt = 0;
   mending = false;
   called = false;
+  /** Quem foge: quanto falta para desaparecer, para onde vai, e há quanto tempo corre. */
+  fleeLeft: number;
+  refuge: Vec2 | null = null;
+  running = 0;
+  /** Foi-se embora sem dar nada a ninguém. */
+  gone = false;
+  /** Há quanto tempo persegue quem não alcança, e se saiu do posto e ainda não voltou. */
+  lost = 0;
+  strayed = false;
   #clock = 0;
 
   constructor(id: number, config: EnemyConfig, spawn: SpawnConfig, gifts: readonly Gift[] = []) {
@@ -117,6 +126,7 @@ export class Enemy {
     this.orbit = id % 2 === 0 ? 1 : -1;
     this.facing = spawn.facing === undefined ? id * 1.7 : (spawn.facing * Math.PI) / 180;
     this.health = config.maxHealth;
+    this.fleeLeft = config.flees ?? 0;
   }
 
   get optional(): boolean {

@@ -82,27 +82,28 @@ const PATIENCE = 14;
 const CURIOSITY = 27;
 
 /** O que ainda há para apanhar à volta, do mais perto para o mais longe. */
-function treasures({ chests, nodes, birds, memories, keepsakes, paths, player, zone, chart: { state } }: World, tired: WeakSet<object>, wished?: object): { what: object; at: Vec2 }[] {
+function treasures({ happenings, chests, nodes, birds, memories, keepsakes, paths, player, zone, chart: { state } }: World, tired: WeakSet<object>, wished?: object): { what: object; at: Vec2 }[] {
   const { errand, dials = [], boons = [], caves = [] } = zone;
   return [
     ...(errand && (state.errand === 'new' || (state.errand === 'asked' && state.deed)) ? [{ what: errand as object, at: errand.at }] : []),
     ...(errand?.kind === 'find' && !state.deed ? [{ what: errand.target as object, at: errand.target }] : []),
     ...dials.filter((_, i) => !state.exit && !state.dials.includes(i)).map((at) => ({ what: at as object, at })),
     ...boons.filter((_, i) => !state.boons.includes(i)).map((boon) => ({ what: boon as object, at: boon.at })),
+    ...happenings.all.filter(({ kind }, i) => (kind === 'altar' || kind === 'leak') && !happenings.begun(i)).map((tale) => ({ what: tale as object, at: tale.at })),
     ...(state.hollow ? [] : caves.map((cave) => ({ what: cave as object, at: cave.at }))),
     ...chests.map((chest) => ({ what: chest as object, at: chest.at })),
     ...nodes.filter(({ progress }) => progress < 1).map((node) => ({ what: node.config as object, at: node.config.at })),
     ...keepsakes.map((thing) => ({ what: thing as object, at: thing.at })),
     ...birds.map((bird) => ({ what: bird as object, at: bird.at })),
     ...memories.slice(0, 1).map((memory) => ({ what: memory as object, at: memory.at })),
-  ].filter(({ what, at }) => !tired.has(what) && distance(at, player.pos) < (what === wished ? 3 : 1) * CURIOSITY && paths.reaches(at)).sort((a, b) => distance(a.at, player.pos) - distance(b.at, player.pos));
+  ].filter(({ what, at }) => !tired.has(what) && distance(at, player.pos) < (what === wished ? 3 : 1) * CURIOSITY && (what === wished || paths.reaches(at))).sort((a, b) => distance(a.at, player.pos) - distance(b.at, player.pos));
 }
 
 /** O que é que a mão de Lucius alcança agora. */
 const held = (world: World): object | null => {
   const reach = world.atHand;
   if (!reach) return null;
-  return reach.kind === 'chest' ? reach.chest : reach.kind === 'cave' ? reach.cave : reach.kind === 'boon' ? reach.boon : reach.kind === 'errand' ? reach.errand : reach.at;
+  return reach.kind === 'chest' ? reach.chest : reach.kind === 'cave' ? reach.cave : reach.kind === 'boon' ? reach.boon : reach.kind === 'errand' ? reach.errand : reach.kind === 'tale' ? reach.tale : reach.at;
 };
 
 /** Num mapa aberto procura-se: primeiro o que se prometeu, depois o que ainda não se viu, e no fim o que ficou para trás. */
@@ -126,7 +127,9 @@ export function createBot(skill: Skill, random: () => number): Bot {
   let waypoint = 0;
   let time = 0;
   let target: Enemy | null = null;
-  let wish: { what: object; since: number } | null = null;
+  let wish: { what: object } | null = null;
+  /** Há quanto tempo anda atrás de cada coisa, contando as vezes em que a perdeu de vista. */
+  const sought = new WeakMap<object, number>();
   let strayed = false;
   const tired = new WeakSet<object>();
   /** Quando é que cada golpe foi visto, e com quanta folga o jogador lhe vai fugir. */
@@ -203,8 +206,9 @@ export function createBot(skill: Skill, random: () => number): Bot {
       const chosen = near.find(({ what }) => what === wish?.what) ?? near[0];
       if (chosen) {
         strayed = true;
-        if (chosen.what !== wish?.what) wish = { what: chosen.what, since: time };
-        if (time - wish.since > PATIENCE) tired.add(chosen.what);
+        wish = { what: chosen.what };
+        sought.set(chosen.what, (sought.get(chosen.what) ?? 0) + dt);
+        if (sought.get(chosen.what)! > PATIENCE) tired.add(chosen.what);
         intent.open = held(world) === chosen.what;
         walk(distance(me, chosen.at) < 1.2 || intent.open ? me : chosen.at);
         return intent;

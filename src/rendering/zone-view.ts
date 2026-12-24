@@ -6,6 +6,7 @@ import { merge, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial, windUniforms } from '../assets/materials.ts';
 import { LANTERN_FLAME, lanternGeometry } from '../assets/cavern.ts';
 import '../assets/places.ts';
+import '../assets/roadside.ts';
 import { townHouse } from '../assets/town.ts';
 import { workPieces } from '../assets/works.ts';
 import { floorDialGeometry, type Ground, LAMP_LIGHT, lampGeometry, mushroomGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
@@ -31,7 +32,7 @@ const LANES = 4;
 const MOTES_BELOW = 34;
 const SLAB_KINDS = 3;
 /** O que se desenha à parte, por se mexer ou por mudar; ver `landmarks.ts` e, para as casas, `#addHomes`. */
-const APART = new Set(['home', 'mouth', 'sundial', 'hourglass']);
+const APART = new Set(['home', 'mouth', 'sundial', 'hourglass', 'cursed', 'fire']);
 /** Até onde chegam os anéis de laje de um adro, para lá do mostrador. */
 const COURT_EDGE = 5.6;
 
@@ -275,7 +276,9 @@ export class ZoneView {
         const model = OBSTACLE_MODELS[o.model];
         if (!model) throw new Error(`Obstáculo sem modelo: "${o.model}"`);
         const b = o.b ?? o.a;
-        const yaw = o.b ? -Math.atan2(b.z - o.a.z, b.x - o.a.x) : this.#random() * 6;
+        // Uma carroça mostra sempre o lado que tem os relógios.
+        const along = -Math.atan2(b.z - o.a.z, b.x - o.a.x);
+        const yaw = o.b ? (o.facing !== undefined && Math.cos(along - Math.PI / 4) < 0 ? along + Math.PI : along) : o.facing !== undefined ? MathUtils.degToRad(o.facing) : this.#random() * 6;
         return model(o, this.#random).rotateY(yaw).translate((o.a.x + b.x) / 2, 0, (o.a.z + b.z) / 2);
       }),
     );

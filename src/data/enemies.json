@@ -102,6 +102,10 @@
       {"id": "swing-hand", "kind": "cone", "minRange": 0, "maxRange": 2.1, "reach": 2.9, "windup": 0.5, "trackFraction": 0.45, "recover": 0.6, "cooldown": 0.3, "damage": 15, "angle": 130}
     ]
   },
+  "thief": {
+    "name": "Minute Thief", "model": "thief", "maxHealth": 150, "radius": 0.45, "height": 1.7, "patrolSpeed": 0, "chaseSpeed": 7.1, "turnSpeed": 12,
+    "aggroRange": 8.5, "reactionTime": 0.45, "holdDistance": 0, "dyingTime": 0.8, "worth": 30, "flees": 21, "attacks": []
+  },
   "sentry": {"like": "warrior", "name": "Sanctuary Guard", "tint": "#c2bcff"},
   "vigil": {"like": "archer", "name": "Choir Bowman", "tint": "#cfc6ff"},
   "tidal": {"like": "errant", "name": "Tide Echo", "tint": "#8ed6e6"},

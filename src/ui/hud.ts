@@ -5,6 +5,7 @@ import type { Find } from '../hero/journey.ts';
 import { COLD_VOICE } from '../story/cold-voice.ts';
 import { ChartView } from './chart.ts';
 import { Dial, showDodge, showGrasp, showRewind, showSkill } from './dial.ts';
+import tales from '../data/happenings.json' with { type: 'json' };
 import { el, replay } from './dom.ts';
 import { engrave, gauge, rule } from './engraving.ts';
 import { art, artOf, plate } from './folio/art.ts';
@@ -309,15 +310,21 @@ export class Hud {
     this.#glass.classList.toggle('late', boon.left < 6);
   }
 
-  #showRush({ rushLeft, zone }: World): void {
-    this.#rush.classList.toggle('on', rushLeft !== null);
-    if (rushLeft === null) return;
-    const seconds = Math.ceil(rushLeft);
+  /** O tempo que falta: para chegar ao fim de uma corrida, ou para uma fenda se fechar. */
+  #showRush({ rushLeft, zone, happenings: { leak, all } }: World): void {
+    const left = rushLeft ?? leak?.left ?? null;
+    this.#rush.classList.toggle('on', left !== null);
+    if (left === null) return;
+    const seconds = Math.ceil(left);
     const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     const face = this.#rush.firstElementChild!;
     if (face.textContent !== text) face.textContent = text;
-    this.#rush.classList.toggle('late', rushLeft <= 10);
-    this.#rush.style.setProperty('--share', (rushLeft / zone.rush!).toFixed(4));
+    this.#rush.classList.toggle('late', rushLeft !== null && left <= 10);
+    // Numa fenda, a barra mede quem já caiu, até à próxima recompensa.
+    const { steps, seconds: whole } = tales.leak;
+    const next = leak && all[leak.index] ? (steps.find((step) => leak.felled < step) ?? steps.at(-1)!) : 0;
+    this.#rush.dataset.of = leak ? `${leak.felled} of ${next}` : '';
+    this.#rush.style.setProperty('--share', (leak ? Math.min(1, leak.felled / next) : left / (zone.rush ?? whole)).toFixed(4));
   }
 
   #showGuards(world: World): void {

@@ -69,6 +69,19 @@ const MARKS = {
     shape(pen, 'M-3-10H3L1.6 2H-1.6ZM-2 5H2V9H-2Z', GOLD);
   },
   thing: (pen) => shape(pen, 'M0-8 8 0 0 8-8 0Z', GOLD),
+  altar: (pen) => {
+    shape(pen, 'M-7 0A7 7 0 1 0 7 0A7 7 0 1 0-7 0Z', '#ffc9a0');
+    shape(pen, 'M-1-5H1V0L4 2 3 4-1 1Z', INK);
+  },
+  camp: (pen) => shape(pen, 'M0-8 9 7H3L0 1-3 7H-9Z', '#ffb98a'),
+  caravan: (pen) => {
+    shape(pen, 'M-9-6H7V3H-9Z', GOLD);
+    shape(pen, 'M-8 5A3 3 0 1 0-2 5A3 3 0 1 0-8 5ZM0 5A3 3 0 1 0 6 5A3 3 0 1 0 0 5Z', '#d9cda8');
+  },
+  leak: (pen, time) => {
+    pen.scale(1 + 0.08 * Math.sin(time * 5), 1);
+    shape(pen, 'M0-10C5-3 5 3 0 10-5 3-5-3 0-10Z', '#cdb8ff');
+  },
   drop: (pen) => shape(pen, 'M0-4 4 0 0 4-4 0Z', IVORY),
 } satisfies Record<string, Mark>;
 
@@ -95,6 +108,10 @@ export function pinsOf(world: World): Pin[] {
   for (const { at } of keepsakes) if (seen(at)) pins.push({ mark: 'thing', at, far: true });
   const { errand } = zone;
   if (errand && state.errand !== 'kept' && seen(errand.at) && (state.errand === 'new' || state.deed)) pins.push({ mark: 'errand', at: errand.at, far: state.deed });
+  world.happenings.all.forEach(({ kind, at }, i) => {
+    // Quem vende continua lá; o resto acaba quando acaba. Um ladrão não tem sítio.
+    if (kind !== 'thief' && seen(at) && (kind === 'caravan' || !state.ended.includes(i))) pins.push({ mark: kind, at });
+  });
   if (state.exit) pins.push({ mark: zone.hollow || zone.keepsakes ? 'door' : 'exit', at: zone.exit, far: true });
   return pins;
 }
@@ -146,7 +163,7 @@ class Land {
     }
     pen.fillStyle = '#251e4a';
     for (const { a, b = a, radius, model } of zone.obstacles) {
-      if (model === 'sundial' || model === 'hourglass' || model === 'mouth') continue;
+      if (['sundial', 'hourglass', 'mouth', 'cursed', 'fire'].includes(model)) continue;
       const [[x0, y0], [x1, y1]] = [turned(a), turned(b)];
       pen.beginPath();
       pen.arc(x0, y0, radius, 0, Math.PI * 2);

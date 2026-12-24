@@ -18,6 +18,10 @@ export interface ChartState {
   deed: boolean;
   /** Já não há nada lá em baixo. */
   hollow: boolean;
+  /** O que já começou a acontecer, o que já acabou, e o que a vendedora já vendeu. */
+  begun: number[];
+  ended: number[];
+  sold: number[];
 }
 
 /** Por ouvir, aceite, ou agradecido. */
@@ -42,7 +46,9 @@ export class Chart {
 
   constructor(zone: ZoneConfig, state?: ChartState) {
     this.#zone = zone;
-    this.state = state ?? { map: stampOf(zone), seen: [], clearings: [], exit: false, dials: [], boons: [], errand: 'new', deed: false, hollow: false };
+    const blank: ChartState = { map: stampOf(zone), seen: [], clearings: [], exit: false, dials: [], boons: [], errand: 'new', deed: false, hollow: false, begun: [], ended: [], sold: [] };
+    // Continua a ser a mesma que está na gravação, com o que ela ainda não tinha.
+    this.state = state ? Object.assign(state, { ...blank, ...state }) : blank;
   }
 
   /** Lucius passou por aqui. Devolve a clareira que acabou de descobrir, ou `null`. */

@@ -1,3 +1,4 @@
+import type { HappeningKind } from './config/index.ts';
 import type { Gift } from './combat/gifts.ts';
 import { ALL_GIFTS } from './combat/gifts.ts';
 import { nameOf, RARITIES } from './hero/items.ts';
@@ -15,17 +16,21 @@ export interface Memoir {
   /** Grutas até ao fundo, e o que lá e noutros sítios alguém deixou. */
   caves: string[];
   curios: string[];
+  /** O que já se passou nos mapas, e quantas vezes acabou bem. */
+  tales: Partial<Record<HappeningKind, number>>;
 }
 
-export const newMemoir = (): Memoir => ({ foes: {}, champions: [], gifts: [], legends: [], caves: [], curios: [] });
+export const newMemoir = (): Memoir => ({ foes: {}, champions: [], gifts: [], legends: [], caves: [], curios: [], tales: {} });
 
 const names = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((name): name is string => typeof name === 'string'))] : []);
 
+const counts = (value: unknown): Record<string, number> =>
+  Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).filter(([, n]) => Number.isFinite(n) && n > 0));
+
 /** Uma gravação de antes do diário, ou estragada, começa-o em branco. */
 export function restoredMemoir(saved: Partial<Memoir> | undefined): Memoir {
-  const counts = Object.entries(saved?.foes ?? {}).filter(([, n]) => Number.isFinite(n) && n > 0);
   return {
-    foes: Object.fromEntries(counts), champions: names(saved?.champions), gifts: ALL_GIFTS.filter((gift) => saved?.gifts?.includes(gift)),
+    foes: counts(saved?.foes), tales: counts(saved?.tales), champions: names(saved?.champions), gifts: ALL_GIFTS.filter((gift) => saved?.gifts?.includes(gift)),
     legends: names(saved?.legends), caves: names(saved?.caves), curios: names(saved?.curios),
   };
 }
@@ -46,5 +51,6 @@ export function writeMemoir(memoir: Memoir, world: World, onGift: (gift: Gift) =
   });
   events.on('dropTaken', ({ drop: { item } }) => item.rarity === RARITIES.length - 1 && note(memoir.legends, nameOf(item)));
   events.on('keepsakeFound', ({ keepsake: { name } }) => note(memoir.curios, name));
+  events.on('taleEnded', ({ tale: { kind }, worth }) => worth >= 0 && (memoir.tales[kind] = (memoir.tales[kind] ?? 0) + 1));
   events.on('zoneCompleted', () => zone.hollow && note(memoir.caves, zone.name));
 }

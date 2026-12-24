@@ -103,6 +103,7 @@
     }
   },
   "cast": {
+    "thief": {"hit": "nas-folhas", "alert": "feira-alerta", "death": "papel-cai", "step": "passo-casco"},
     "warrior": {"hit": "no-ferro", "alert": "guarda-alerta", "windup": "guarda-ergue", "death": "guarda-cai", "step": "passo-ferro"},
     "archer": {"hit": "nas-folhas", "alert": "arqueiro-alerta", "death": "arqueiro-cai", "step": "passo-erva"},
     "errant": {"hit": "nas-folhas", "alert": "errante-chama", "death": "errante-desfaz", "step": "passo-casco"},
@@ -149,7 +150,7 @@
     "Halloran": "voz-da-forja",
     "The Gardener": "voz-do-jardineiro",
     "The Barker": "voz-do-pregoeiro",
-    "Tamsin": ["voz-de-mulher", -3],
+    "Nell Quarter": ["voz-de-mulher", 2], "Tamsin": ["voz-de-mulher", -3],
     "Mr. Almond": ["voz-do-barqueiro", 4],
     "Finch": ["voz-do-barqueiro", 0],
     "Pell": ["voz-da-forja", 5],

@@ -1,10 +1,13 @@
-import type { AmbushConfig, BoonConfig, Capsule, CaveConfig, ChestConfig, ErrandConfig, GatherConfig, KeepsakeConfig, ObstacleConfig, SpawnConfig, ZoneConfig } from '../config/types.ts';
+import type { AmbushConfig, BoonConfig, Capsule, CaveConfig, ChestConfig, ErrandConfig, GatherConfig, HappeningConfig, KeepsakeConfig, ObstacleConfig, SpawnConfig, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, distance, fromAngle, lerpVec, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
+import type { Gift } from '../combat/gifts.ts';
 import { createRandom } from '../core/random.ts';
+import happenings from '../data/happenings.json' with { type: 'json' };
 import player from '../data/player.json' with { type: 'json' };
 import { distanceToCapsule, distanceToUnion, Terrain } from '../world/collision.ts';
 import { DRESSING, type Recipe } from './recipe.ts';
 import { APART, between, CORRIDOR, edgeAlong, edgeOf, GAP, gapBetween, INTO, type Kind, pick, type Plan, type Random, type Room, SIZES, toward, UPWARDS } from './rooms.ts';
+import { type SetName, stage } from './sets.ts';
 import { sprawl } from './sprawl.ts';
 
 /** O caminho a direito anda sempre mais ou menos para o alto do ecrã: assim vê-se o que vem. */
@@ -141,7 +144,10 @@ function furnish(recipe: Recipe, { rooms, corridors, road, paths, nooks }: Plan,
   const reserve = (at: Vec2, radius: number) => taken.push({ a: at, b: at, radius });
 
   // De onde e para onde se salta, não pode haver nada.
-  for (const { links } of rooms) for (const { leap } of links) if (leap) reserve(leap[0], 1.5);
+  const keepLeaps = () => {
+    for (const { links } of rooms) for (const { leap } of links) if (leap) reserve(leap[0], 1.5);
+  };
+  keepLeaps();
   // Primeiro o que se vem procurar; a mobília ajeita-se à volta.
   const offRoad = (at: Vec2, radius: number) => roadSegments.every((s) => distanceToCapsule(at, s) > radius);
   const stand = (room: Room, model: string, { radius, height }: { radius: number; height: number }): Vec2 | null => {
@@ -191,9 +197,38 @@ function furnish(recipe: Recipe, { rooms, corridors, road, paths, nooks }: Plan,
     errand = { ...told, at, facing: Math.round((angleOf(sub(meet.centre, at)) * 180) / Math.PI), group: quarry.group, target: round(quarry.centre), ...(foe ? { foe } : {}), ...(thing ? { thing } : {}) };
   }
 
+  /** Põe um cenário inteiro na sala, fora dos caminhos. Devolve onde ficou o meio dele. */
+  const set = (room: Room, name: SetName): Vec2 | null => {
+    for (let i = 0; i < 120; i++) {
+      const at = round(toward(room.centre, random() * Math.PI * 2, Math.sqrt(random()) * room.shape.radius * 0.6));
+      const pieces = stage(name, at, random() < 0.5);
+      const fits = pieces.every(({ a, b = a, radius }) => [a, lerpVec(a, b, 0.5), b].every((p) => free(p, radius + 1.3) && offRoad(p, radius + (i < 60 ? 1 : 0.7)) && distance(p, exit) > 5));
+      if (!fits) continue;
+      obstacles.push(...pieces);
+      return at;
+    }
+    return null;
+  };
+  // O que está a acontecer escolhe lugar antes das pedras. Se não couber, é uma clareira como as outras.
+  const tales: (HappeningConfig & { room: Room })[] = [];
+  const stories = [...(recipe.happenings ?? [])];
+  for (const room of rooms.filter(({ kind }) => kind === 'tale')) {
+    const kind = stories.shift()!;
+    const at = kind === 'altar' || kind === 'camp' || kind === 'caravan' ? set(room, kind) : spot(room, 1.4, [0, 0.35]);
+    if (!at) {
+      room.kind = 'fight';
+      continue;
+    }
+    reserve(at, kind === 'thief' ? 1 : 1.9);
+    tales.push({
+      kind, at, facing: 45, group: room.group, room,
+      ...(kind === 'altar' ? { curse: pick(random, happenings.altar.curses) as Gift } : {}), ...(kind === 'leak' ? { pool: Object.keys(recipe.foes) } : {}),
+    });
+  }
+
   for (const room of rooms) {
     if (room.kind === 'bell') reserve(room.centre, 1.6);
-    const wanted = room.kind === 'start' ? 1 : room.kind === 'rest' || room.kind === 'meet' || room.kind === 'cave' ? 1 : room.kind === 'last' ? (recipe.boss ? 5 : 3) : room.kind === 'side' ? 1 : 2 + Math.floor(random() * 2);
+    const wanted = room.kind === 'start' ? 1 : room.kind === 'rest' || room.kind === 'meet' || room.kind === 'cave' || room.kind === 'tale' ? 1 : room.kind === 'last' ? (recipe.boss ? 5 : 3) : room.kind === 'side' ? 1 : 2 + Math.floor(random() * 2);
     for (let i = 0, made = 0; i < 50 && made < wanted; i++) {
       const [model, radius, height, length = 0] = pick(random, dressing.obstacles);
       const at = spot(room, radius + 1.5, recipe.boss && room.kind === 'last' ? [0.6, 0.75] : [0.35, 0.8], 12);
@@ -220,10 +255,33 @@ function furnish(recipe: Recipe, { rooms, corridors, road, paths, nooks }: Plan,
   const spine = rooms.filter(({ kind }) => kind !== 'side');
   /** Num mapa aberto só conta o que a etapa pede; o resto é de quem o quiser. */
   const asked = (kind: Kind) => !recipe.wide || kind === 'last' || kind === 'bell' || kind === 'den';
+  /** Quem está metido no que se passa numa clareira. */
+  const castOf = ({ kind, room, at: centre, curse }: (typeof tales)[number]): SpawnConfig[] => {
+    const { group } = room;
+    const cast: SpawnConfig[] = [];
+    const wave = (load: number, more: (i: number) => Partial<SpawnConfig>, reach: readonly [number, number] = [0.3, 0.8]) => {
+      for (const [i, type] of party(load).entries()) {
+        const at = spot(room, BODY + 0.65, reach);
+        if (at) cast.push({ type, group, at, patrol: [], optional: true, ...more(i) });
+      }
+    };
+    const { weight = 3 } = recipe;
+    if (kind === 'thief') cast.push({ type: 'thief', group, at: centre, patrol: [], optional: true });
+    if (kind === 'altar') for (let n = 1; n <= happenings.altar.waves; n++) wave(weight * (0.75 + 0.15 * n), (i) => ({ wave: n, curse: curse!, ...(n === happenings.altar.waves && i === 0 ? { elite: true } : {}) }));
+    if (kind === 'camp') wave(weight * happenings.camp.weight, (i) => ({ drowsy: true, ...(i < happenings.camp.elites ? { elite: true } : {}) }), [0.1, 0.65]);
+    if (kind === 'caravan') for (const n of [0, 1]) wave(weight * happenings.caravan.weight, (i) => ({ ...(n ? { wave: 1 } : {}), ...(n && i === 0 ? { elite: true } : {}) }), [0.15, 0.7]);
+    // Quem lá está olha para o que lhe interessa.
+    if (kind === 'camp' || kind === 'caravan') for (const one of cast) one.facing = Math.round((angleOf(sub(centre, one.at)) * 180) / Math.PI);
+    return cast;
+  };
   for (const room of rooms) {
     const { kind, group } = room;
     if (kind === 'start' || kind === 'rest' || recipe.company) continue;
     if (kind === 'meet' && errand?.kind !== 'stand') continue;
+    if (kind === 'tale') {
+      enemies.push(...castOf(tales.find((tale) => tale.room === room)!));
+      continue;
+    }
     const optional = kind === 'side' || recipe.rush || !asked(kind) ? { optional: true } : {};
     if (kind === 'last' && recipe.boss) {
       enemies.push({ type: recipe.boss, group, at: round(toward(room.centre, room.heading, 3)), patrol: [], facing: Math.round(((room.heading + Math.PI) * 180) / Math.PI) });
@@ -254,6 +312,8 @@ function furnish(recipe: Recipe, { rooms, corridors, road, paths, nooks }: Plan,
     }
   }
   taken.length = 0;
+  keepLeaps();
+  for (const { at } of tales) reserve(at, 1.5);
   // Quem se levanta do chão a meio do combate não pode sair de dentro de uma arca.
   for (const { at } of enemies) reserve(at, 0.6);
   for (const room of rooms) if (room.kind === 'bell') reserve(room.centre, 2.2);
@@ -279,6 +339,12 @@ function furnish(recipe: Recipe, { rooms, corridors, road, paths, nooks }: Plan,
   for (const segment of roadSegments) taken.push({ ...segment, radius: 0.6 });
   // Cada sala lateral guarda uma arca boa; no caminho há mais uma ou duas, pequenas.
   for (const room of rooms) {
+    if (room.kind === 'tale') {
+      const { kind } = tales.find((tale) => tale.room === room)!;
+      const at = kind === 'altar' || kind === 'camp' ? place(room, 1.1, [0.3, 0.7]) : null;
+      if (at) chests.push({ at, after: room.group, worth: happenings[kind as 'altar' | 'camp'].worth });
+      continue;
+    }
     if (!['side', 'bell', 'den'].includes(room.kind) && !(room.kind === 'last' && !recipe.boss) && random() > 0.18) continue;
     if (recipe.company || room.kind === 'start' || room.kind === 'rest' || room.kind === 'meet' || (room.kind === 'last' && recipe.boss)) continue;
     const at = place(room, 1.1, [0.55, 0.85]);
@@ -308,7 +374,7 @@ function furnish(recipe: Recipe, { rooms, corridors, road, paths, nooks }: Plan,
     ...(recipe.wide ? {
       paths: paths.map((way) => way.map(round)),
       wide: rooms.map(({ centre, shape, links }) => ({ at: round(centre), radius: Math.round((shape.radius + distance(shape.a, shape.b) / 2) * 10) / 10, links: links.map(({ to, leap }) => ({ to, ...(leap ? { leap: [round(leap[0]), round(leap[1])] as [Vec2, Vec2] } : {}) })) })),
-      caves, dials, boons, ...(errand ? { errand } : {}),
+      caves, dials, boons, ...(errand ? { errand } : {}), ...(tales.length ? { happenings: tales.map(({ room: _, ...tale }) => tale) } : {}),
     } : {}),
     obstacles, enemies, ambushes, gather, chests, birds, ...(recipe.omen ? { omen: recipe.omen } : {}),
     ...(keepsakes.length ? { keepsakes } : {}), ...(recipe.company ? { company: recipe.company } : {}),

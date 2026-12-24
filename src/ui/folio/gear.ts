@@ -1,23 +1,15 @@
 import { baseLucius } from '../../config/index.ts';
 import { affords, BAG_SIZE, equip, itemOf, outfitOf, reforge, salvage, unequip, upgrade } from '../../hero/hero.ts';
-import {
-  flavorOf, type Item, MAX_UPGRADE, modsOf, nameOf, perkOf, powerOf, RARITIES, ratingOf, reforgeCost, salvageOf, type Slot, SLOTS, upgradeCost,
-} from '../../hero/items.ts';
-import { addMods, type Form, type Mods, PERKS } from '../../hero/stats.ts';
+import { type Item, MAX_UPGRADE, nameOf, RARITIES, ratingOf, reforgeCost, salvageOf, type Slot, SLOTS, upgradeCost } from '../../hero/items.ts';
 import { CLASSES, classOf } from '../../hero/weave.ts';
 import data from '../../data/items.json' with { type: 'json' };
 import { el } from '../dom.ts';
 import { crown } from '../engraving.ts';
 import { type ArtName, plate, ROMAN } from './art.ts';
-import { costList, deed, type Desk, statLines, type Tab } from './shared.ts';
+import { costList, deed, type Desk, itemLines, type Tab } from './shared.ts';
 
 /** As horas do mostrador onde fica cada peça. */
 const HOURS: Record<Slot, number> = { hood: 0, amulet: 2, ring: 4, boots: 6, weapon: 8, coat: 10 };
-
-const total = (item: Item): Mods => {
-  const { own, extra } = modsOf(item);
-  return addMods(addMods({}, own), extra);
-};
 
 /** O que Lucius tem vestido, o que traz na mala, e a peça que se está a ver. */
 export class Gear implements Tab {
@@ -118,30 +110,6 @@ export class Gear implements Tab {
     const worn = hero.worn[item.slot];
     const wearing = worn?.id === item.id;
     const rarity = RARITIES[item.rarity]!;
-    const versus = wearing ? undefined : worn;
-    const { own, extra } = modsOf(item);
-    const against = wearing ? undefined : versus ? total(versus) : {};
-    const lines: HTMLElement[] = [];
-    if (item.slot === 'weapon') {
-      const might = Math.round(powerOf(item) * 100);
-      const line = el('li', 'might', el('b', '', String(might)), ' Might');
-      if (versus) {
-        const change = might - Math.round(powerOf(versus) * 100);
-        if (change) line.append(el('i', change > 0 ? 'better' : 'worse', `${change > 0 ? '+' : '−'}${Math.abs(change)}`));
-      }
-      lines.push(line, el('li', 'form', data.forms[item.kind as Form].text));
-    }
-    lines.push(...statLines(own, against), ...statLines(extra, against).map((line) => (line.classList.add('extra'), line)));
-    // O que se perde ao trocar também conta.
-    if (versus) {
-      const mine = total(item);
-      const lost = Object.fromEntries(Object.entries(total(versus)).filter(([stat]) => !(stat in mine)));
-      for (const line of statLines(lost)) {
-        line.classList.add('lost');
-        lines.push(line);
-      }
-    }
-    const perk = perkOf(item);
     const deeds: HTMLElement[] = [];
     // O que mais se faz fica ao alcance, sem ter de descer a página.
     const wear = wearing ? null : deed('Equip', true, () => { equip(hero, item.id); changed('equip'); }, refuse, 'main');
@@ -169,9 +137,7 @@ export class Gear implements Tab {
       el('h3', '', nameOf(item)),
       el('p', 'kind', `${rarity.name} · Tier ${ROMAN[item.tier - 1]}${item.plus ? ` · +${item.plus}` : ''}${wearing ? ' · Equipped' : ''}`),
       ...(wear ? [wear] : []),
-      el('ul', 'lines', ...lines),
-      ...(perk ? [el('p', 'perk', PERKS[perk])] : []),
-      ...(flavorOf(item) ? [el('p', 'flavor', flavorOf(item))] : []),
+      ...itemLines(item, wearing ? item : worn),
       el('div', 'deeds', ...deeds),
     );
   }

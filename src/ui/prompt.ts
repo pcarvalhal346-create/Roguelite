@@ -1,10 +1,12 @@
-import type { BoonKind } from '../config/index.ts';
+import { GIFTS } from '../combat/gifts.ts';
+import type { BoonKind, HappeningConfig } from '../config/index.ts';
+import happenings from '../data/happenings.json' with { type: 'json' };
 import type { Reach, World } from '../world/world.ts';
 import { el, replay } from './dom.ts';
 import type { Projector } from './world-labels.ts';
 
 /** Altura a que fica o aviso, por cima de cada coisa. */
-const ABOVE: Record<Reach['kind'], number> = { chest: 1.75, cave: 3.1, climb: 2.6, dial: 2, boon: 2.3, errand: 2.7 };
+const ABOVE: Record<Reach['kind'], number> = { chest: 1.75, cave: 3.1, climb: 2.6, dial: 2, boon: 2.3, errand: 2.7, tale: 2.9 };
 
 /** O que cada ampulheta dá a quem a vira. */
 export const GLASSES: Record<BoonKind, readonly [name: string, gives: string]> = {
@@ -14,6 +16,13 @@ export const GLASSES: Record<BoonKind, readonly [name: string, gives: string]> =
   well: ['Glass of Rain', 'Mana returns three times as fast'],
 };
 
+/** Quem mexe num relógio amaldiçoado sabe ao que vai. */
+function taleWording({ kind, curse }: HappeningConfig): readonly [act: string, what: string] {
+  if (kind === 'altar') return ['Wind the Cursed Clock', `Three waves. Their curse: ${GIFTS[curse!].name}`];
+  if (kind === 'leak') return ['Hold It Open', `${happenings.leak.seconds} seconds. The more that fall, the more it leaves`];
+  return ['See What She’s Got', happenings.caravan.name];
+}
+
 /** O que se faz com o que está à mão, e o que é. */
 function wording(reach: Reach, world: World): readonly [act: string, what?: string] {
   switch (reach.kind) {
@@ -22,6 +31,7 @@ function wording(reach: Reach, world: World): readonly [act: string, what?: stri
     case 'climb': return ['Climb Out'];
     case 'dial': return ['Read the Shadow'];
     case 'boon': return ['Turn the Glass', GLASSES[reach.boon.kind].join(': ')];
+    case 'tale': return taleWording(reach.tale);
     case 'errand': return [world.chart.state.deed ? 'It’s Done' : 'Listen', reach.errand.who];
   }
 }

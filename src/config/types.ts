@@ -294,6 +294,8 @@ export interface EnemyConfig {
   /** Quem luta à distância recua quando Lucius está mais perto do que isto. */
   keepAway?: number;
   boss?: BossConfig;
+  /** Não luta: foge com o que roubou, durante estes segundos. */
+  flees?: number;
   elite?: boolean;
   /** Nome próprio de um chefe de sala: aparece com o nome por cima. */
   champion?: boolean;
@@ -336,6 +338,12 @@ export interface SpawnConfig {
   weakened?: boolean;
   /** O que sabe fazer a mais, se já estiver decidido. Sem isto, sorteia-se. */
   gifts?: readonly Gift[];
+  /** Um dom que o sítio dá a toda a gente que lá está. */
+  curse?: Gift;
+  /** Está a dormir: só acorda com Lucius quase em cima. */
+  drowsy?: boolean;
+  /** Vem de uma fenda, à pressa: rende pouco e não larga nada. */
+  thin?: boolean;
 }
 
 /** Um grupo que só aparece quando Lucius chega aqui. Com sino, é ele que os chama. */
@@ -500,6 +508,7 @@ export interface ZoneConfig {
   dials?: Vec2[];
   boons?: BoonConfig[];
   errand?: ErrandConfig;
+  happenings?: HappeningConfig[];
   /** Evenfall: aqui ninguém luta. Não conta como partida. */
   haven?: HavenConfig;
   /** O fim: três segundos sem inimigos, e uma mão para dar. */
@@ -572,6 +581,20 @@ export interface ErrandConfig {
   target: Vec2;
   foe?: readonly [type: string, name: string];
   thing?: string;
+}
+
+/** O que pode estar a acontecer num mapa quando Lucius lá passa; ver `src/world/happenings.ts`. */
+export type HappeningKind = 'thief' | 'altar' | 'caravan' | 'camp' | 'leak';
+export interface HappeningConfig {
+  kind: HappeningKind;
+  at: Vec2;
+  facing: number;
+  /** Quem lá está, ou quem se levanta. */
+  group: number;
+  /** O que o relógio amaldiçoado dá a quem chama. */
+  curse?: Gift;
+  /** Quem sai da fenda. */
+  pool?: string[];
 }
 
 /** Uma arca: abre-se quando o grupo que a guarda cai. */

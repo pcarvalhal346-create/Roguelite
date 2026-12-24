@@ -7,6 +7,7 @@ import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
 import { forfeit, type Hero, newHaul, outfitOf, pocket } from './hero/hero.ts';
 import { Journey, type Spoils } from './hero/journey.ts';
+import happenings from './data/happenings.json' with { type: 'json' };
 import view from './data/view.json' with { type: 'json' };
 import type { EffectName } from './audio/mixer.ts';
 import type { Enemy } from './entities/enemy.ts';
@@ -21,12 +22,14 @@ import { writeMemoir } from './memoir.ts';
 import { GIFTS } from './combat/gifts.ts';
 import { conversation, type Direction } from './story/talk.ts';
 import { raising, wholeAgain } from './story/works.ts';
+import { buy, waresOf } from './hero/stall.ts';
 import { stageOf, STAGES, whole, workOf } from './hero/works.ts';
 import { rebuilt } from './campaign/evenfall.ts';
 import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
 import { Folio, type FolioPage } from './ui/folio/folio.ts';
+import type { StallInfo } from './ui/folio/stall.ts';
 import { Prompt } from './ui/prompt.ts';
 import { Talk } from './ui/talk.ts';
 import { Hud } from './ui/hud.ts';
@@ -210,11 +213,11 @@ export class Game {
     this.#hud.showHero(this.hero);
   }
 
-  #openFolio(page?: FolioPage, who?: string): void {
+  #openFolio(page?: FolioPage, who?: string, stall?: StallInfo): void {
     if (this.#mode !== 'playing' && !this.#folio.open) return;
     if (this.#mode === 'playing') this.#setMode('paused');
     this.#hud.fresh = false;
-    this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon' }, page, null, who);
+    this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon', ...(stall ? { stall } : {}) }, page, null, who);
   }
 
   #closeFolio(): void {
@@ -629,6 +632,7 @@ export class Game {
     events.on('chestOpened', () => this.#sound.cue('chest'));
     events.on('dropFell', ({ drop: { item } }) => item.rarity >= 2 && this.#sound.cue('relic'));
     this.#wander();
+    this.#happen();
   }
 
   /** O que se encontra num mapa aberto: grutas, relógios de sol, ampulhetas e quem precisa de alguma coisa. */
@@ -646,6 +650,49 @@ export class Game {
     events.on('errandAsked', ({ errand: { who, ask } }) => this.#hud.talk(who, ask));
     events.on('errandDone', () => this.#sound.cue('littleBell'));
     events.on('errandKept', ({ errand: { who, thanks } }) => this.#hud.talk(who, thanks));
+  }
+
+  /** O que está a acontecer no mapa: anuncia-se quando começa, e diz-se como acabou. */
+  #happen(): void {
+    const { events } = this.world;
+    const { thief, caravan } = happenings;
+    events.on('taleBegun', ({ tale: { kind, curse } }) => {
+      if (kind === 'altar') this.#hud.whisper({ text: `The clock runs backward. ${GIFTS[curse!].name}: ${GIFTS[curse!].text}` });
+      if (kind === 'thief') {
+        this.#hud.announce(thief.name, this.world.player.skills.has('stasis') ? 'Stop it before it’s gone. Stasis holds anything.' : 'Stop it before it’s gone.', 'It has your minutes');
+        this.#sound.cue('littleBell');
+      }
+      if (kind === 'leak') this.#hud.whisper({ text: 'It’s open. Stay inside the ring, and don’t let up.' });
+      this.#sound.cue(kind === 'altar' ? 'chimeCall' : kind === 'leak' ? 'tear' : 'tock');
+    });
+    events.on('taleEnded', ({ tale: { kind, at }, worth }) => {
+      if (kind === 'caravan') return this.#hud.talk(caravan.name, this.#nell());
+      if (kind === 'leak') {
+        this.view.gain(at, worth);
+        this.#sound.cue(worth < 0 ? 'fizzle' : 'chest');
+        return this.#hud.whisper({ text: worth < 0 ? 'It closed on nothing. You have to hold it longer.' : ['It closed. Something stayed on this side.', 'It closed hard. It left a good deal behind.', 'It closed on empty hands. You took everything it had.'][worth]! });
+      }
+      if (worth < 0) this.#hud.whisper({ text: 'Gone, and the minutes with it.' });
+    });
+    events.on('traded', () => {
+      const { state } = this.world.chart;
+      const wares = waresOf(this.world.zone);
+      this.#openFolio('stall', undefined, {
+        who: caravan.name, line: this.#nell().at(-1)!, wares, sold: state.sold,
+        buy: (index) => {
+          const item = buy(this.hero, wares[index]!);
+          if (!item) return;
+          state.sold.push(index);
+          this.world.mark();
+        },
+      });
+    });
+  }
+
+  /** De cada vez que se encontram, Nell lembra-se de mais um bocado. */
+  #nell(): readonly string[] {
+    const { meetings, after } = happenings.caravan;
+    return meetings[(this.#progress.memoir.tales.caravan ?? 1) - 1] ?? after;
   }
 
   /** O aviso de nível novo só aparece com calma. */

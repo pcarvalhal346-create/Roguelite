@@ -4,6 +4,8 @@ import {
 import { arcOutline, bevelBox, bevelPrism, lathe, part, taperedTube, type Triple } from '../assets/geometry.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { boulder } from '../assets/props.ts';
+import { campfirePieces } from '../assets/roadside.ts';
+import { Rift } from './rift.ts';
 import type { BoonConfig, BoonKind, ObstacleConfig } from '../config/index.ts';
 import { angleOf, clamp, damp, distance, sub, type Vec2 } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
@@ -260,5 +262,138 @@ export class Plea extends Landmark {
     this.#hand.position.y += (Math.sin(time * 2.2) * 0.16) * dt;
     this.#glow.material.opacity = this.#on * (0.4 + 0.14 * Math.sin(time * 2.6));
     this.#pool.material.opacity = this.#on * 0.24;
+  }
+}
+
+/** Um relógio de pé com o mostrador partido. Quem lhe der corda acorda o que ele deve. */
+export class CursedClock extends Landmark {
+  readonly #hands: Group[];
+  readonly #glow: Sprite;
+  readonly #pool: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  #awake = 0;
+  #turned = 0;
+
+  constructor({ a, facing = 45 }: ObstacleConfig) {
+    super(a, (facing * Math.PI) / 180);
+    const wood = { top: 0x7a5a78 } as const;
+    const face = 2.12;
+    const thorns = Array.from({ length: 7 }, (_, i) => {
+      const angle = (i / 7) * TURN + 0.3;
+      const [x, z] = [Math.cos(angle), Math.sin(angle)];
+      return part(taperedTube([[x * 1.15, -0.1, z * 0.95], [x * 0.75, 0.35 + (i % 3) * 0.2, z * 0.62], [x * 0.5, 0.75 + (i % 2) * 0.5, z * 0.42], [x * 0.56, 1.2 + (i % 3) * 0.3, z * 0.38]] as Triple[], (t) => 0.09 * (1 - t * 0.85), { segments: 9, sides: 5 }), 0x2a1c38, { top: 0x5a4068 });
+    });
+    const body = this.build([
+      part(bevelBox(1.35, 0.26, 0.95, 0.06), PALETTE.stoneDark, { at: [0, 0.1, 0], top: PALETTE.stone[1] }),
+      part(bevelBox(0.98, 0.42, 0.66, 0.06), 0x3a2742, { at: [0, 0.42, 0], ...wood }),
+      part(bevelBox(0.72, 1.1, 0.5, 0.05), 0x3a2742, { at: [0, 1.1, 0], ...wood }),
+      part(bevelBox(0.5, 0.86, 0.06, 0.03), 0x120a1c, { at: [0, 1.1, 0.24] }),
+      part(bevelBox(1.02, 0.9, 0.6, 0.08), 0x46304e, { at: [0, face, 0], ...wood }),
+      part(bevelPrism([[-0.62, 0], [0.62, 0], [0.2, 0.38], [0, 0.5], [-0.2, 0.38]], 0.62, 0.04), 0x46304e, { at: [0, face + 0.42, -0.31], ...wood }),
+      part(new CylinderGeometry(0.37, 0.37, 0.05, 26), 0xe6d8c2, { at: [0, face, 0.31], rotate: [Math.PI / 2, 0, 0] }),
+      part(new TorusGeometry(0.38, 0.045, 7, 28), PALETTE.brass, { ...BRASS, at: [0, face, 0.32] }),
+      ...Array.from({ length: 12 }, (_, i) => part(new BoxGeometry(i % 3 ? 0.05 : 0.1, 0.022, 0.02), 0x2a1530, { at: [Math.cos((i / 12) * TURN) * 0.29, face + Math.sin((i / 12) * TURN) * 0.29, 0.34], rotate: [0, 0, (i / 12) * TURN] })),
+      // O vidro estalou de um lado ao outro.
+      part(taperedTube([[-0.34, face + 0.12, 0.35], [-0.1, face + 0.02, 0.35], [0.02, face - 0.14, 0.35], [0.3, face - 0.2, 0.35]], () => 0.009, { segments: 6, sides: 4 }), 0x2a1530),
+      // O pêndulo e os pesos.
+      part(new CylinderGeometry(0.012, 0.012, 0.6, 5), PALETTE.brass, { ...BRASS, at: [0.05, 1.2, 0.29], rotate: [0, 0, 0.16] }),
+      part(new CylinderGeometry(0.12, 0.12, 0.04, 18), PALETTE.goldBright, { ...BRASS, at: [0.1, 0.9, 0.29], rotate: [Math.PI / 2, 0, 0] }),
+      // A chave de dar corda, espetada de lado, à espera de uma mão.
+      part(new CylinderGeometry(0.03, 0.03, 0.26, 7), PALETTE.brass, { ...BRASS, at: [0.62, face - 0.12, 0.05], rotate: [0, 0, Math.PI / 2] }),
+      ...[-1, 1].map((side) => part(new TorusGeometry(0.085, 0.026, 6, 14), PALETTE.goldBright, { at: [0.77, face - 0.12 + side * 0.09, 0.05], metal: 1 })),
+      ...thorns,
+    ], 0.024);
+    this.#hands = [0.3, 0.2].map((length, i) => {
+      const hand = new Group();
+      hand.add(this.build([part(bevelPrism([[-0.025, -0.05], [0.025, -0.05], [0.012, length], [-0.012, length]], 0.02, 0.004), 0xff7a4c, { glow: 0.9 })], 0.008));
+      hand.position.set(0, face, 0.36 + i * 0.02);
+      return hand;
+    });
+    this.#glow = this.glow(0xff7a4c, 2.4, 0.2, face, 0.5);
+    this.#pool = new Mesh(new PlaneGeometry(7, 7).rotateX(-Math.PI / 2), light(0xff6a3c, 0));
+    this.#pool.material.map = glowTexture();
+    this.#pool.position.y = 0.11;
+    this.waste.push(this.#pool.geometry, this.#pool.material);
+    this.root.add(body, ...this.#hands, this.#glow, this.#pool);
+  }
+
+  /** `idle`: à espera de corda; `awake`: a cobrar; `quiet`: já se pagou tudo. */
+  update(time: number, dt: number, state: 'idle' | 'awake' | 'quiet'): void {
+    this.#awake += ((state === 'awake' ? 1 : 0) - this.#awake) * damp(3, dt);
+    this.#turned += dt * (state === 'quiet' ? 0 : 0.12 + 7 * this.#awake);
+    // Anda para trás, e aos solavancos enquanto ninguém lhe mexe.
+    const beat = state === 'idle' ? Math.floor(time * 1.2) * 0.12 : this.#turned;
+    this.#hands[0]!.rotation.z = beat * 3;
+    this.#hands[1]!.rotation.z = 2 + beat * 0.7;
+    const calm = state === 'quiet' ? 0 : 0.2 + 0.09 * Math.sin(time * 2.4);
+    this.#glow.material.opacity = calm + this.#awake * (0.4 + 0.12 * Math.sin(time * 11));
+    this.#pool.material.opacity = calm * 0.4 + this.#awake * 0.28;
+  }
+}
+
+const FLAMES = 5;
+
+/** Uma fogueira pequena: o único sítio quente num raio de muitos passos. */
+export class Campfire extends Landmark {
+  readonly #flames: Mesh[];
+  readonly #glow: Sprite;
+  readonly #pool: Mesh<PlaneGeometry, MeshBasicMaterial>;
+
+  constructor({ a, radius }: ObstacleConfig) {
+    super(a, Math.PI / 4);
+    this.root.add(this.build(campfirePieces(radius * 0.8, createRandom(Math.round(a.x * 53 + a.z * 17) >>> 0)), 0.02));
+    const drop = lathe([[0, 0], [0.15, 0.1], [0.17, 0.24], [0.09, 0.5], [0, 0.82]], 7);
+    const paints = [0xffb347, 0xffd98a, 0xff8a3c].map((color) => light(color, 0.55));
+    this.waste.push(drop, ...paints);
+    this.#flames = Array.from({ length: FLAMES }, (_, i) => {
+      const flame = new Mesh(drop, paints[i % paints.length]!);
+      const angle = (i / (FLAMES - 1)) * TURN;
+      flame.position.set(i ? Math.cos(angle) * 0.13 : 0, 0.12, i ? Math.sin(angle) * 0.13 : 0);
+      return flame;
+    });
+    this.#glow = this.glow(0xffb060, 3.4, 0.4, 0.6);
+    this.#pool = new Mesh(new PlaneGeometry(9, 9).rotateX(-Math.PI / 2), light(0xffa050, 0.24));
+    this.#pool.material.map = glowTexture();
+    this.#pool.position.y = 0.11;
+    this.waste.push(this.#pool.geometry, this.#pool.material);
+    this.root.add(...this.#flames, this.#glow, this.#pool);
+  }
+
+  update(time: number): void {
+    const breath = 0.08 * Math.sin(time * 7.3) + 0.06 * Math.sin(time * 12.1);
+    this.#flames.forEach((flame, i) => {
+      flame.scale.set(1 + 0.12 * Math.sin(time * 9 + i * 2), (i ? 0.72 : 1.05) + 0.22 * Math.sin(time * (8 + i) + i * 1.7), 1);
+      flame.rotation.z = 0.12 * Math.sin(time * 5 + i * 2.3);
+    });
+    this.#glow.material.opacity = 0.38 + breath;
+    this.#pool.material.opacity = 0.24 + breath * 0.6;
+  }
+}
+
+/** Uma fenda pequena que ainda não se decidiu a fechar. */
+export class LeakView extends Landmark {
+  readonly #rift: Rift;
+  readonly #ring: Mesh;
+  readonly #edge: MeshBasicMaterial;
+  #open = 0;
+  #there = 1;
+
+  constructor(at: Vec2, leash: number) {
+    super(at);
+    this.#rift = new Rift({ x: 0, z: 0 }, createRandom(Math.round(at.x * 71 + at.z * 13) >>> 0), 0.62);
+    // Até onde se pode ir sem a largar.
+    this.#edge = light(PALETTE.violet, 0);
+    this.#ring = new Mesh(new TorusGeometry(leash, 0.06, 4, 96).rotateX(Math.PI / 2), this.#edge);
+    this.#ring.position.y = 0.16;
+    this.waste.push(this.#rift, this.#ring.geometry, this.#edge);
+    this.root.add(this.#rift.root, this.#ring);
+  }
+
+  /** `idle`: por agarrar; `open`: segura por Lucius; `shut`: acabou. */
+  update(time: number, dt: number, state: 'idle' | 'open' | 'shut'): void {
+    this.#open += ((state === 'open' ? 1 : 0) - this.#open) * damp(3, dt);
+    this.#there += ((state === 'shut' ? 0 : 1) - this.#there) * damp(3.5, dt);
+    this.#rift.update(time, 0.15 + this.#open * 0.85, this.#there);
+    this.#edge.opacity = this.#open * (0.42 + 0.12 * Math.sin(time * 4));
+    this.#ring.visible = this.#open > 0.01;
   }
 }

@@ -1,8 +1,8 @@
 import type { Place } from '../../campaign/atlas.ts';
 import type { Progress } from '../../progress.ts';
 import { amount, type Hero } from '../../hero/hero.ts';
-import { type Cost, type Material } from '../../hero/items.ts';
-import { type Mods, type Stat, STATS } from '../../hero/stats.ts';
+import { type Cost, flavorOf, type Item, type Material, modsOf, perkOf, powerOf } from '../../hero/items.ts';
+import { addMods, type Form, type Mods, PERKS, type Stat, STATS } from '../../hero/stats.ts';
 import data from '../../data/items.json' with { type: 'json' };
 import { el } from '../dom.ts';
 import { art } from './art.ts';
@@ -46,6 +46,42 @@ export function statLine(stat: Stat, value: number, against?: number): HTMLEleme
 
 export const statLines = (mods: Mods, against?: Mods): HTMLElement[] =>
   (Object.entries(mods) as [Stat, number][]).map(([stat, value]) => statLine(stat, value, against && (against[stat] ?? 0)));
+
+const total = (item: Item): Mods => {
+  const { own, extra } = modsOf(item);
+  return addMods(addMods({}, own), extra);
+};
+
+/** Tudo o que uma peça faz, já comparado com a que está vestida. Sendo a própria, não se compara. */
+export function itemLines(item: Item, worn: Item | undefined): HTMLElement[] {
+  const versus = worn === item ? undefined : worn;
+  const { own, extra } = modsOf(item);
+  const against = worn === item ? undefined : versus ? total(versus) : {};
+  const lines: HTMLElement[] = [];
+  if (item.slot === 'weapon') {
+    const might = Math.round(powerOf(item) * 100);
+    const line = el('li', 'might', el('b', '', String(might)), ' Might');
+    const change = versus ? might - Math.round(powerOf(versus) * 100) : 0;
+    if (change) line.append(el('i', change > 0 ? 'better' : 'worse', `${change > 0 ? '+' : '−'}${Math.abs(change)}`));
+    lines.push(line, el('li', 'form', data.forms[item.kind as Form].text));
+  }
+  lines.push(...statLines(own, against), ...statLines(extra, against).map((line) => (line.classList.add('extra'), line)));
+  // O que se perde ao trocar também conta.
+  if (versus) {
+    const mine = total(item);
+    const lost = Object.fromEntries(Object.entries(total(versus)).filter(([stat]) => !(stat in mine)));
+    for (const line of statLines(lost)) {
+      line.classList.add('lost');
+      lines.push(line);
+    }
+  }
+  const perk = perkOf(item);
+  return [
+    el('ul', 'lines', ...lines),
+    ...(perk ? [el('p', 'perk', PERKS[perk])] : []),
+    ...(flavorOf(item) ? [el('p', 'flavor', flavorOf(item))] : []),
+  ];
+}
 
 export const materialName = (name: string): string => (name === 'dust' ? 'Time Dust' : data.materials[name as Material].name);
 

@@ -1,0 +1,22 @@
+{
+  "deck": ["camp", "altar", "thief", "caravan", "leak"],
+  "altar": { "name": "The Cursed Clock", "track": "Wind the cursed clock", "from": 4, "waves": 3, "worth": 2, "curses": ["quickened", "lastword", "mending", "thirsty"] },
+  "thief": { "name": "The Minute Thief", "track": "Stop the Minute Thief", "run": 1.9, "rest": 0.9, "items": 2, "rarity": 1, "dust": 14, "materials": 6, "spill": 2 },
+  "camp": { "name": "A Sleeping Camp", "track": "Clear the sleeping camp", "weight": 1.5, "elites": 2, "worth": 2, "ears": 0.42 },
+  "leak": { "name": "The Leak", "track": "Hold the leak open", "seconds": 40, "every": 0.95, "crowd": [5, 0.12], "steps": [9, 18, 28], "leash": 15, "health": 0.45 },
+  "caravan": {
+    "name": "Nell Quarter", "track": "Help the stranded peddler", "weight": 1.15, "model": "nell",
+    "prices": [6, 16, 40, 120, 400], "sealed": 30,
+    "meetings": [
+      ["You took your time. I mean that as a compliment.", "Quarter’s the name. Nell Quarter. I deal in secondhand hours."],
+      ["Everything on this cart, somebody dropped.", "I only sell what nobody came back for."],
+      ["I’m late for something. Fifteen minutes.", "It’s been fifteen minutes for as long as I can remember."],
+      ["Is Evenfall lit again? Huh.", "I used to know a kitchen there."],
+      ["It had a blue door. The kitchen.", "I don’t know why I’m telling you that. Buy something."],
+      ["Soup. It was soup.", "I was late for supper, and I stopped to sell a man a watch."],
+      ["She’d have kept it warm. My mother.", "She’d have put a plate on top."],
+      ["When you fix it, the whole thing, don’t rush on my account.", "...Rush a little."]
+    ],
+    "after": ["Still fifteen minutes late. Getting closer, though.", "For you? Half off. Don’t check my math."]
+  }
+}

@@ -94,3 +94,19 @@ test('derrotar todos abre a saída; só então chegar lá termina a zona', () =>
   assert.ok(cleared);
   assert.equal(world.phase, 'won');
 });
+
+test('quem não alcança Lucius desiste, volta ao posto e deixa de contar como combate', () => {
+  const ground = [{ a: vec(-14, 0), b: vec(-14, 0), radius: 6 }, { a: vec(6, 0), b: vec(6, 0), radius: 6 }];
+  const world = arena({ start: vec(-14, 0), zone: { ground, enemies: [{ type: 'warrior', group: 1, at: vec(7, 0), patrol: [] }] } });
+  const guard = world.enemies[0]!;
+  world.alertGroup(1);
+  run(world, 3);
+  assert.ok(world.inCombat && guard.pos.x < 2, 'veio até à beira');
+  run(world, 3);
+  assert.equal(world.inCombat, false);
+  run(world, 6);
+  assert.ok(distance(guard.pos, guard.spawn.at) < 0.6);
+  // Uma ferida volta a acordá-lo.
+  world.hurtEnemy(guard, 5, vec(1, 0), 0);
+  assert.ok(world.inCombat);
+});

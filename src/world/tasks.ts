@@ -1,3 +1,4 @@
+import happenings from '../data/happenings.json' with { type: 'json' };
 import type { World } from './world.ts';
 
 /** Uma coisa por fazer, tal como fica escrita por baixo do mapa. */
@@ -36,6 +37,10 @@ export function tasksOf(world: World): Task[] {
   const { errand } = zone;
   if (errand && state.errand !== 'new') side(state.deed ? `Go back to ${lowered(errand.who)}` : errand.track, state.errand === 'kept');
   for (const { name, at } of zone.caves ?? []) if (state.hollow || world.chart.sees(at)) side(name, state.hollow);
+  // O que acontece só se escreve depois de se ver; um ladrão, só depois de ele fugir.
+  world.happenings.all.forEach(({ kind, at }, i) => {
+    if (kind === 'thief' ? state.begun.includes(i) : world.chart.sees(at)) side(happenings[kind].track, state.ended.includes(i));
+  });
   return tasks;
 }
 

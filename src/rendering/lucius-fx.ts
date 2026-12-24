@@ -349,6 +349,29 @@ export class LuciusFx {
     this.#fx.wave(at, 2.6 + rarity * 0.4, WHITE, color, 0.6);
   }
 
+  /** Cada golpe num ladrão sacode-lhe mais uns minutos do saco. */
+  spill(at: Vec2): void {
+    this.#fx.particles.emit({ at: at3(at, 1.1), shape: 'star', count: 9, color: WHITE, fade: PALE_GOLD, force: 1.6, size: [0.1, 0.22], life: [0.5, 0.95], speed: [2, 5], gravity: 11 });
+  }
+
+  /** Quem escapa fecha a porta atrás de si. */
+  slipAway(at: Vec2): void {
+    const { particles } = this.#fx;
+    this.#fx.wave(at, 2.4, PALE_GOLD, BLUE, 0.4, { inward: true });
+    this.#fx.pillar(at, 0.4, 4, WHITE, PALE_GOLD, 0.45, 0.7);
+    particles.emit({ at: at3(at, 0.9), shape: 'star', count: 16, color: WHITE, fade: PALE_GOLD, force: 1.4, size: [0.1, 0.22], life: [0.4, 0.8], gather: [0.6, 2], swirl: 4 });
+  }
+
+  /** A fenda fecha-se: quanto mais se aguentou, maior o estoiro. */
+  shut(at: Vec2, worth: number): void {
+    const force = 1 + Math.max(0, worth);
+    this.#fx.wave(at, 4 + force * 2.4, WHITE, BLUE, 0.7);
+    this.#fx.ripple(at, 1, 5 + force * 3, 0.03, 0.6);
+    this.#fx.pillar(at, 0.8, 6 + force * 2, WHITE, BLUE, 0.8, 0.9);
+    this.#fx.light(at, 1.6, BLUE, 8, 12, 0.7);
+    this.#fx.particles.emit({ at: at3(at, 1.4), shape: 'shard', count: 20 + 12 * force, color: WHITE, fade: BLUE, force: 1.4, size: [0.08, 0.22], life: [0.5, 1.1], speed: [3, 9], gravity: 7 });
+  }
+
   /** Um nível a mais: o tempo sobe-lhe pelos pés. */
   grow(): void {
     const at = this.#where();

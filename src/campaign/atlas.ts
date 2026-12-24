@@ -1,9 +1,10 @@
 import { bestiary, campaign as crafted } from '../config/index.ts';
-import type { GameConfig, Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
+import type { GameConfig, HappeningKind, Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/campaign.json' with { type: 'json' };
 import errands from '../data/errands.json' with { type: 'json' };
+import happenings from '../data/happenings.json' with { type: 'json' };
 import hollows from '../data/hollows.json' with { type: 'json' };
 import oaths from '../data/promises.json' with { type: 'json' };
 import scenes from '../data/scenes.json' with { type: 'json' };
@@ -194,6 +195,14 @@ function shared<T>(list: readonly T[], stage: number, stages: number, times: num
   return at < 0 ? undefined : list[(at + times * 3) % list.length];
 }
 
+const DECK = happenings.deck as readonly HappeningKind[];
+/** O que está a acontecer lá desta vez: uma coisa à primeira passagem, duas a quem volta. Dois sítios seguidos nunca têm a mesma. */
+const happeningsAt = (turn: number, times: number, level: number, count = times ? 2 : 1): Pick<Recipe, 'happenings'> => {
+  const drawn = Array.from({ length: count }, (_, k) => DECK[(turn + times * 3 + k * 2) % DECK.length]!);
+  // Antes de haver dons não há maldições.
+  return { happenings: drawn.map((kind) => (kind === 'altar' && level < happenings.altar.from ? 'leak' : kind)) };
+};
+
 /** Uma gruta despacha-se depressa: quase nunca vem mais gente. */
 const HOLLOW_WAVES = 1.1;
 
@@ -245,6 +254,7 @@ for (const [index, chapter] of CHAPTERS.entries()) {
     const base = { id: `${chapter.numeral.toLowerCase()}-${i + 1}`, chapter: number, kind: 'story' as const, name: stage.name, objective: stage.objective, look, level: levelAt(i + 0.4), floors: 1, twist: stage.kind as Twist, birds: stage.bird ? [stage.bird] : [] };
     const { champion } = stage;
     const guests = stage.foes ?? foes;
+    const turn = story.length;
     const hollow = (times: number) => shared(HOLLOWS[chapter.numeral]!, i, stages.length, times);
     const made = make(base, (_, times) => {
       const below = hollow(times);
@@ -254,6 +264,8 @@ for (const [index, chapter] of CHAPTERS.entries()) {
         ...(below ? { caves: 1, cellars: [below.name] } : {}), ...(errand ? { errand } : {}), ...drawnAs(base.id, i + index, times),
         // O bosque já se atravessou uma vez, ao natural.
         ...hourAt(number === 1 ? i + 1 : i, times),
+        // O primeiro mapa aberto já tem novidades que cheguem.
+        ...(number === 1 && i === 0 && !times ? {} : happeningsAt(turn, times, base.level)),
       }, base.level, alsoAt(base, i)));
     });
     if (hollow(0)) made.cave = (times = 0) => hollowOf(base, guests, hollow(times)!, times);
@@ -274,7 +286,7 @@ for (const [index, chapter] of CHAPTERS.entries()) {
     const base = { id, chapter: number, kind, name, objective, look, level: final, floors: 1, boss, birds: [], blurb, legend: { slot: slot as Slot, ...(form ? { kind: form as Form } : {}) } };
     const guests = look === chapter.look ? foes : { ...foes, errant: 2 };
     // Abre a meio do capítulo; os covis pedem que se siga caminho, as terras bravas que se explore.
-    detours.push({ ...make(base, (_, times) => generate(recipeFor(base, guests, { boss, rooms: kind === 'wild' ? 8 : 5, sides: kind === 'wild' ? 4 : 2, gaps: 0, elites: 3, story: {}, ...(kind === 'wild' ? { ...drawnAs(id, index, times), ...hourAt(index + 2, times) } : { seed: seedOf(id) + times * 1009 }) }))), opens: story.length - Math.ceil(stages.length / 2) });
+    detours.push({ ...make(base, (_, times) => generate(recipeFor(base, guests, { boss, rooms: kind === 'wild' ? 8 : 5, sides: kind === 'wild' ? 4 : 2, gaps: 0, elites: 3, story: {}, ...(kind === 'wild' ? { ...drawnAs(id, index, times), ...hourAt(index + 2, times), ...happeningsAt(index + 1, times, final, 2) } : { seed: seedOf(id) + times * 1009 }) }))), opens: story.length - Math.ceil(stages.length / 2) });
   }
 }
 
@@ -287,7 +299,7 @@ export const promises: Place[] = Object.keys(OATHS).flatMap((who) => {
     const base = { id: `${who}-${i + 1}`, chapter: from, kind: 'promise' as const, name, objective, look, level: Math.min(CHAPTERS.length * SPAN, from * SPAN + 2), floors: 1, twist: twist as Twist, birds: [], whose: who };
     const opens = story.findIndex(({ chapter }) => chapter > from);
     // A canção corre a direito, e um passeio também; o resto procura-se.
-    const short = twist === 'race' || twist === 'quiet' ? {} : { rooms: data.rooms.promise, sides: 1, ...drawnAs(base.id, i, 0), ...(look === 'evening' ? {} : hourAt(i + from, 0)) };
+    const short = twist === 'race' || twist === 'quiet' ? {} : { rooms: data.rooms.promise, sides: 1, ...drawnAs(base.id, i, 0), ...happeningsAt(i + from, 0, base.level), ...(look === 'evening' ? {} : hourAt(i + from, 0)) };
     const recipe = { ...recipeFor(base, foes, { ...short, keepsakes: finds, ...(champion ? { champion } : {}), ...(twist === 'quiet' ? { company: who } : {}) }), chapter: `A promise to ${called}` };
     return { ...base, opens: opens < 0 ? story.length : opens, zone: lazily(() => generate(recipe)) };
   });
@@ -308,6 +320,9 @@ function lastSeconds(): ZoneConfig {
   };
 }
 
+/** Lá em baixo não há caravanas nem fogueiras. O primeiro andar é só o que é. */
+const BELOW: readonly (HappeningKind | null)[] = [null, 'altar', 'thief', 'leak'];
+
 /** Um andar de masmorra. Depois dos que a história pede continua a haver mais, cada vez mais fundos. */
 function floorOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, champions: readonly string[], floor: number, times: number): ZoneConfig {
   const lead = leadOf(foes, createRandom(seedOf(base.id) + floor * 101 + times));
@@ -317,7 +332,7 @@ function floorOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, numbe
   // Conta-se uma coisa à entrada, e outra ao fim do último andar que a história pede.
   const { start, end } = scenesOf(base.id) ?? {};
   const story = { ...(start && floor === 0 ? { start } : {}), ...(end && floor === base.floors - 1 ? { end } : {}) };
-  const drawn = generate(recipeFor({ ...base, twist }, foes, { rooms: data.rooms.dungeon, sides: 1, ambush: 0.5, elites: 2, champion, story, below: true, ...drawnAs(`${base.id}-${floor}`, floor, times) }, level));
+  const drawn = generate(recipeFor({ ...base, twist }, foes, { rooms: data.rooms.dungeon, sides: 1, ambush: 0.5, elites: 2, champion, story, below: true, ...drawnAs(`${base.id}-${floor}`, floor, times), ...(BELOW[(floor + times) % BELOW.length] ? { happenings: [BELOW[(floor + times) % BELOW.length]!] } : {}) }, level));
   return {
     ...drawn, below: true, scenery: { ...drawn.scenery, ruins: [] },
     id: `${base.id}-${floor}`, name: `${base.name} · Floor ${floor + 1}`,

@@ -271,6 +271,24 @@ const HEADS = {
       feature(faceDecal([[-0.014, -0.106], [0.0, -0.11], [0.0, -0.1], [-0.014, -0.097]], HEAD, 0.008), 0xffffff),
     ],
   }, 1.5, [0, -0.05, 0]),
+  /** Nell Quarter: chapéu de estrada com um relógio na fita, e caracóis que não cabem lá dentro. */
+  nell: ({ skin, hair, trim }) => portrait({
+    skin, brow: 0x1e1220, left: MOSS, right: MOSS, wide: 1.04, blush: 0xb8604c,
+    hair: [
+      ...scalp(hair),
+      ...Array.from({ length: 11 }, (_, i) => {
+        const a = -0.35 + (i / 10) * (Math.PI + 0.7);
+        return part(new SphereGeometry(1, 10, 8), hair, { at: [Math.cos(a) * 0.17, 0.14 - (i % 2) * 0.07, -0.03 - Math.abs(Math.sin(a)) * 0.13], scale: [0.068, 0.075, 0.068], top: 0x5a3a48 });
+      }),
+      lock([[0.02, 0.36, 0.12], [-0.05, 0.35, 0.185], [-0.1, 0.3, 0.18], [-0.12, 0.23, 0.16]], 0.04, hair),
+      lock([[0.03, 0.36, 0.12], [0.085, 0.345, 0.175], [0.12, 0.29, 0.16], [0.135, 0.22, 0.14]], 0.036, hair),
+      part(lathe([[0.33, -0.05], [0.3, 0.0], [0.19, 0.01], [0.17, 0.13], [0.12, 0.19], [0.05, 0.165], [0, 0.17]], 24), 0x4a5a86, { at: [0, 0.32, -0.03], rotate: [-0.16, 0, -0.1], top: 0x8c9cc8 }),
+      part(new TorusGeometry(0.184, 0.02, 6, 24), 0x7a2f48, { at: [0, 0.35, -0.035], rotate: [Math.PI / 2 - 0.16, -0.1, 0] }),
+      part(new CylinderGeometry(0.046, 0.046, 0.02, 16), 0xfff3d8, { at: [0.1, 0.37, 0.14], rotate: [Math.PI / 2 - 0.2, 0, -0.4], glow: 0.25 }),
+      part(new TorusGeometry(0.047, 0.01, 6, 18), trim, { at: [0.1, 0.37, 0.145], rotate: [-0.2, 0.5, 0], metal: 1 }),
+      part(new TorusGeometry(0.115, 0.044, 9, 20), 0x3f8f9a, { at: [0, 0.005, 0], rotate: [Math.PI / 2, 0, 0], top: 0x8fd0d0 }),
+    ],
+  }, 1, [0, -0.06, 0]),
   /** Miss Oriole: óculos redondos e nem um cabelo fora do sítio. */
   oriole: ({ skin, hair, trim }) => portrait({
     skin, brow: 0x8d84a2, left: LILAC, right: LILAC, wide: 1, blush: 0xe09a90,
@@ -375,6 +393,29 @@ const BACKS = {
       return part(bevelBox(0.12, 0.09, 0.08, 0.02), trim, { at: [Math.cos(a) * 0.6, 0.35 + Math.sin(a) * 0.6, -0.3], rotate: [0, 0, a], metal: 1 });
     }),
     part(new TorusGeometry(0.42, 0.012, 5, 30, Math.PI * 1.3), glow, { at: [0, 0.35, -0.29], rotate: [0, 0, -0.5], glow: 1 }),
+  ],
+  /** Um saco cheio de minutos que não são dele. */
+  sack: ({ cloth, trim, glow }) => [
+    part(new SphereGeometry(0.36, 16, 12), cloth[1], { at: [0, 0.16, -0.42], scale: [1, 1.08, 0.92], top: cloth[2] }),
+    part(lathe([[0.1, 0], [0.085, 0.05], [0.15, 0.16], [0.13, 0.17]], 12), cloth[1], { at: [0.02, 0.5, -0.4], rotate: [0.25, 0, 0], top: cloth[2] }),
+    part(new TorusGeometry(0.095, 0.022, 6, 16), trim, { at: [0.02, 0.54, -0.39], rotate: [Math.PI / 2 + 0.25, 0, 0], metal: 1 }),
+    // O que já não cabia lá dentro.
+    ...[[0.05, 0.68, -0.37, 0.4], [-0.07, 0.65, -0.34, -0.5], [0.3, 0.3, -0.52, 1.1], [-0.28, 0.02, -0.56, 0.2]].map(([x, y, z, turn], i) => part(new CylinderGeometry(0.075, 0.075, 0.022, 14), i % 2 ? trim : glow, { at: [x!, y!, z!], rotate: [Math.PI / 2 - 0.5, turn!, 0], glow: 0.8 })),
+    part(taperedTube([[-0.2, 0.3, 0.12], [-0.26, 0.42, -0.1], [-0.12, 0.42, -0.32]], () => 0.022, { sides: 5 }), trim),
+  ],
+  /** Mochila mais alta do que ela: relógios, uma frigideira, e um tapete enrolado por cima. */
+  wares: ({ cloth, trim, glow }) => [
+    part(bevelBox(0.5, 0.62, 0.26, 0.05), 0x6a4a44, { at: [0, 0.14, -0.36], top: 0x9a7058 }),
+    part(new CylinderGeometry(0.1, 0.1, 0.72, 12), 0x7a2f48, { at: [0, 0.55, -0.36], rotate: [0, 0, Math.PI / 2], top: 0xc06a78 }),
+    ...[-1, 1].map((side) => part(new TorusGeometry(0.102, 0.012, 5, 16), trim, { at: [side * 0.22, 0.55, -0.36], rotate: [0, Math.PI / 2, 0], metal: 1 })),
+    ...[[-0.31, 0.24, 0.11], [0.31, 0.06, 0.13], [-0.3, -0.06, 0.085]].flatMap(([x, y, r]) => [
+      part(new CylinderGeometry(r!, r!, 0.05, 18), 0xfff3d8, { at: [x!, y!, -0.34], rotate: [0, 0, Math.PI / 2], glow: 0.18 }),
+      part(new TorusGeometry(r!, 0.018, 6, 20), trim, { at: [x! * 1.06, y!, -0.34], rotate: [0, Math.PI / 2, 0], metal: 1 }),
+    ]),
+    part(new CylinderGeometry(0.13, 0.11, 0.04, 16), IRON, { at: [0.12, 0.02, -0.52], rotate: [Math.PI / 2, 0, 0], metal: 0.9 }),
+    part(new CylinderGeometry(0.016, 0.016, 0.24, 6), IRON, { at: [0.12, 0.24, -0.52], metal: 0.9 }),
+    part(new IcosahedronGeometry(0.06, 0), glow, { at: [-0.14, -0.06, -0.52], glow: 0.9 }),
+    ...[-1, 1].map((side) => part(taperedTube([[side * 0.16, 0.36, -0.2], [side * 0.2, 0.36, 0.08], [side * 0.2, 0.06, 0.19], [side * 0.22, -0.12, -0.1]], () => 0.022, { sides: 5, squash: 0.6 }), cloth[0])),
   ],
   /** Capa rasgada. */
   cloak: ({ cloth }) => Array.from({ length: 5 }, (_, i) => {

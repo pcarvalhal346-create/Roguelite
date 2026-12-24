@@ -1,5 +1,6 @@
 import type { Vec2 } from '../core/math.ts';
 import data from '../data/hero.json' with { type: 'json' };
+import happenings from '../data/happenings.json' with { type: 'json' };
 import type { World } from '../world/world.ts';
 import type { Form } from './stats.ts';
 import { earn, gainXp, type Hero, luckOf, modsFor, stow, tierAt, xpFor, xpToNext } from './hero.ts';
@@ -14,6 +15,9 @@ export interface Find {
 }
 
 const { loot } = data;
+const { thief } = happenings;
+/** Quem vem de uma fenda ensina pouco: são muitos, e vêm à pressa. */
+const THIN = 0.35;
 const LEGENDARY = RARITIES.length - 1;
 
 /** O que muda no que se encontra, conforme o sítio. */
@@ -43,8 +47,11 @@ export class Journey {
     this.#world = world;
     const level = world.zone.level ?? 1;
     const tier = tierAt(level);
-    world.events.on('enemyDied', ({ enemy: { config, pos, gifts } }) => {
-      this.learn(xpFor(config.worth ?? 10, level, this.hero.level, config.champion ? 'champion' : config.elite ? 'elite' : null));
+    world.events.on('enemyDied', ({ enemy: { config, pos, gifts, gone, spawn } }) => {
+      if (gone) return;
+      this.learn(xpFor((config.worth ?? 10) * (spawn.thin ? THIN : 1), level, this.hero.level, config.champion ? 'champion' : config.elite ? 'elite' : null));
+      if (spawn.thin) return;
+      if (config.flees) return this.#find(pos, tier, { ...thief, dust: thief.dust * tier });
       // Os de elite e os guardiões largam sempre melhor; os outros, só com sorte.
       const rich = config.champion ? loot.champion : config.elite ? loot.elite : null;
       // Quanto mais sabe fazer, mais traz.
@@ -56,6 +63,19 @@ export class Journey {
         const materials = config.elite ? 3 : this.#random() < loot.kill.material ? 1 : 0;
         this.#find(pos, tier, { items, rarity: rich?.rarity ?? 0, dust, materials });
       }
+    });
+    // A cada golpe cai-lhe mais um punhado do que roubou.
+    world.events.on('enemyHurt', ({ enemy: { config, pos, alive } }) => {
+      if (!config.flees || !alive) return;
+      const gain = { dust: thief.spill * tier };
+      earn(this.hero, gain, tier);
+      this.onFind({ at: pos, tier, items: [], gain });
+    });
+    // O que saiu da fenda paga-se todo junto, quando ela se fecha.
+    world.events.on('taleEnded', ({ tale: { kind }, at, worth }) => {
+      if (kind !== 'leak' || worth < 0) return;
+      const { items, rarity, materials } = loot.chest[worth]!;
+      this.#find(at, tier, { items, rarity, dust: 5 * tier * (worth + 1), materials });
     });
     world.events.on('gathered', ({ node: { config } }) => {
       const [low, high] = loot.gather as [number, number];

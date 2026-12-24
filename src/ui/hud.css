@@ -99,6 +99,7 @@
 .rush.on { visibility: inherit; }
 .rush b { font: 700 46px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; color: var(--ivory); }
 .rush i { width: min(300px, 46vw); height: 4px; background: linear-gradient(90deg, var(--brass-light) calc(var(--share) * 100%), rgb(11 9 25 / 0.6) 0); box-shadow: 0 0 0 2px rgb(11 9 25 / 0.55); }
+.rush:not([data-of=''])::after { content: attr(data-of); font: 500 20px/1 var(--carved); font-variant-numeric: lining-nums; color: var(--brass-light); }
 .rush.late b { color: #ffb089; } .rush.late i { filter: hue-rotate(-24deg) saturate(1.6); }
 @media (max-height: 479px) { .rush b { font-size: 32px; } }
 
