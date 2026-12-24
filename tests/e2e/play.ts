@@ -284,14 +284,17 @@ async function fullRun(name: string, skill: string, seed: number, width: number,
   const { page, problems } = await open(width, height, touch);
   const at = story.findIndex((place) => place.id === name);
   const place = story[at]!;
-  const level = place.zone(0).level ?? 1;
+  // De uma masmorra joga-se o último andar: tem guardião, a cena do fim e a saída.
+  const below = place.kind === 'dungeon';
+  const floor = below ? place.floors - 1 : 0;
+  const level = place.zone(floor).level ?? 1;
   if (at > 0) {
     await page.evaluate(
-      ({ name, at, level }: any) => {
+      ({ name, at, level, floor, run }: any) => {
         const game = (window as any).lucius;
-        game.play({ ...game.progress, place: name, story: at, hero: { ...game.hero, level, tier: Math.min(8, 1 + Math.floor((level - 1) / 5)) } });
+        game.play({ ...game.progress, place: name, story: at, floor, run, hero: { ...game.hero, level, tier: Math.min(8, 1 + Math.floor((level - 1) / 5)) } });
       },
-      { name, at, level },
+      { name, at, level, floor, run: below ? { paradoxes: [], haul: { items: [], stock: {}, dust: 0, xp: 0 } } : null },
     );
   }
   await inject(page, 'tests/e2e/driver.ts', 'driver');
@@ -324,7 +327,7 @@ async function fullRun(name: string, skill: string, seed: number, width: number,
 }
 
 /** Uma amostra da campanha: o começo, um caminho, uma descida, e guardiões com e sem a mão fria. */
-const ROUTE = ['fratura', 'i-1', 'oriel', 'gardener', 'vi-2', 'father'];
+const ROUTE = ['fratura', 'i-1', 'oriel', 'harbor-below', 'gardener', 'vi-2', 'father'];
 
 /** Uma página de cada vez: sem placa gráfica, com mais do que isso o jogo passa a câmara lenta. */
 const GROUPS: Record<string, (() => Promise<void>)[]> = {

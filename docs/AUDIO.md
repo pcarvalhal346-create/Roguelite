@@ -34,6 +34,7 @@ Em `foley.py`, a tabela `REAL` diz que gravação entra em cada som, com que vol
 ## Como toca
 
 `Bank` abre os ficheiros, `Mixer` mistura, `Music` escolhe a peça pelo momento (`calm`, `fight`, `second`, `after`, `hush`), `Sound` liga tudo aos eventos do jogo.
+Debaixo de terra (`below`) o vento quase se cala, o tique-taque desaparece, a sala fica maior e ouvem-se pingos (`gota`) e pedrinhas a cair (`seixo`).
 Cada efeito em `src/data/audio.json` diz a gravação (`clip`), o volume dela (`gain`) e quanta síntese fica por baixo (`synth`). Sem as gravações, o jogo soa só com a síntese.
 
 `npm run test:e2e sons -- --som` mede todos: volume, distorção, e se os avisos passam por cima da música.
