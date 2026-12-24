@@ -66,27 +66,31 @@
     "relic": {"bus": "player", "volume": 1, "vary": 0, "gap": 0.4, "priority": 8, "clip": "reliquia", "gain": 0.8},
     "chest": {"bus": "player", "volume": 1, "vary": 20, "gap": 0.3, "priority": 7, "clip": "arca", "gain": 0.9},
     "gatherNode": {"bus": "player", "volume": 1, "vary": 80, "gap": 0.08, "priority": 5, "clip": "recolhe", "gain": 0.9},
+    "finisher": {"bus": "player", "volume": 0.9, "vary": 30, "gap": 0.08, "priority": 4, "clip": "remate", "gain": 0.8},
+    "counted": {"bus": "player", "volume": 1, "vary": 0, "gap": 0.2, "priority": 9, "clip": "segundo-um", "gain": 0.9},
     "page": {"bus": "ui", "volume": 1, "vary": 60, "gap": 0.05, "priority": 6, "clip": "pagina", "gain": 1}
   },
   "music": {
     "volumes": {"calm": 0.47, "fight": 0.355, "air": 0.9, "around": 1},
     "wind": 0.03,
     "clock": 0.03,
-    "loops": {"rua": 48, "rua-luta": 48, "bosque": 48, "bosque-luta": 45.714, "adro": 48, "adro-2": 44},
+    "loops": {"rua": 48, "rua-luta": 48, "bosque": 48, "bosque-luta": 45.714, "adro": 48, "adro-2": 44, "santuario": 48, "cais": 48, "forja": 48, "inverno": 48, "feira": 48, "paradoxo": 48, "serao": 48, "forja-luta": 48, "feira-luta": 47.368, "guardiao": 48, "pai": 48, "fim": 54, "lembranca": 40},
     "looks": {
       "street": {"calm": "rua", "fight": "rua-luta", "wind": 1, "clock": 1, "around": [["portada", 14, 34], ["sino-ao-longe", 25, 55]]},
       "woods": {"calm": "bosque", "fight": "bosque-luta", "wind": 0.7, "clock": 0, "around": [["lufada", 6, 14], ["coruja", 13, 32], ["ramo", 10, 26], ["chamamento-ao-longe", 28, 60]]},
       "court": {"fight": "adro", "second": "adro-2", "after": "rua", "wind": 1.2, "clock": 0.6, "around": [["grilo", 1.5, 5], ["sino-ao-longe", 9, 16], ["lufada", 12, 26]]},
-      "sanctuary": {"calm": "rua", "fight": "rua-luta", "wind": 0.5, "clock": 1, "around": [["portada", 18, 40], ["sino-ao-longe", 20, 48]]},
-      "harbor": {"calm": "bosque", "fight": "bosque-luta", "wind": 1.5, "clock": 0, "around": [["lufada", 5, 12], ["portada", 9, 22], ["sino-ao-longe", 18, 40]]},
-      "foundry": {"calm": "rua", "fight": "rua-luta", "wind": 0.8, "clock": 0.6, "around": [["ramo", 4, 11], ["sino-ao-longe", 14, 34]]},
-      "winter": {"calm": "bosque", "fight": "bosque-luta", "wind": 1.7, "clock": 0, "around": [["lufada", 4, 9], ["ramo", 12, 30]]},
-      "carnival": {"calm": "rua", "fight": "rua-luta", "wind": 0.6, "clock": 0, "around": [["portada", 10, 25], ["chamamento-ao-longe", 16, 36]]},
-      "paradox": {"calm": "bosque", "fight": "rua-luta", "wind": 1, "clock": 1.6, "around": [["sino-ao-longe", 7, 18], ["chamamento-ao-longe", 14, 32]]},
-      "evening": {"calm": "rua", "fight": "rua-luta", "wind": 0.4, "clock": 0.8, "around": [["grilo", 1.5, 6], ["portada", 14, 34]]}
+      "sanctuary": {"calm": "santuario", "fight": "rua-luta", "wind": 0.5, "clock": 1, "around": [["portada", 18, 40], ["sino-ao-longe", 20, 48]]},
+      "harbor": {"calm": "cais", "fight": "bosque-luta", "wind": 1.5, "clock": 0, "around": [["lufada", 5, 12], ["portada", 9, 22], ["sino-ao-longe", 18, 40]]},
+      "foundry": {"calm": "forja", "fight": "forja-luta", "wind": 0.8, "clock": 0.6, "around": [["ramo", 4, 11], ["sino-ao-longe", 14, 34]]},
+      "winter": {"calm": "inverno", "fight": "bosque-luta", "wind": 1.7, "clock": 0, "around": [["lufada", 4, 9], ["ramo", 12, 30]]},
+      "carnival": {"calm": "feira", "fight": "feira-luta", "wind": 0.6, "clock": 0, "around": [["portada", 10, 25], ["chamamento-ao-longe", 16, 36]]},
+      "paradox": {"calm": "paradoxo", "fight": "forja-luta", "wind": 1, "clock": 1.6, "around": [["sino-ao-longe", 7, 18], ["chamamento-ao-longe", 14, 32]]},
+      "evening": {"calm": "serao", "fight": "rua-luta", "wind": 0.4, "clock": 0.8, "around": [["grilo", 1.5, 6], ["portada", 14, 34]]}
     },
     "bosses": {
-      "any": {"fight": "adro", "second": "adro-2", "after": "rua"}
+      "any": {"fight": "guardiao", "second": "adro-2", "after": "lembranca"},
+      "guardian": {"fight": "adro", "second": "adro-2", "after": "rua"},
+      "father": {"fight": "pai", "after": "lembranca"}
     }
   },
   "cast": {

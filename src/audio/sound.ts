@@ -34,6 +34,9 @@ function onPaving({ road, scenery: { dial } }: World['zone'], pos: Vec2): boolea
   return road.some((a, i) => i > 0 && distance(pos, closestOnSegment(pos, road[i - 1]!, a)) < PAVING);
 }
 
+/** Os quatro segundos: cada um é mais uma nota do tema dela. O primeiro da lista é perdê-los. */
+const COUNT = ['segundos-perdidos', 'segundo-um', 'segundo-dois', 'segundo-tres', 'segundo-quatro'];
+
 /**
  * Liga os eventos do jogo aos sons e trata do que os browsers exigem ao áudio.
  * Se alguma coisa falhar, cala-se de vez: o jogo nunca para por causa do som.
@@ -103,7 +106,12 @@ export class Sound {
     const { events } = world;
     const { perfect } = world.player.config.dodge;
     this.#unsubscribe = [
-      events.on('playerCast', () => this.#play('bolt')),
+      events.on('playerCast', ({ finisher }) => {
+        this.#play('bolt');
+        if (finisher) this.#play('finisher');
+      }),
+      events.on('counted', ({ seconds }) => this.#play('counted', { clip: COUNT[seconds] ?? COUNT[0] })),
+      events.on('looped', ({ turns }) => turns > 0 && this.#play('counted', { clip: COUNT[0] })),
       events.on('playerDodged', () => this.#play('dodge')),
       events.on('perfectDodge', () => {
         this.#safely(() => this.#mixer?.sink(perfect.slowDuration));
@@ -222,6 +230,12 @@ export class Sound {
   hush(on: boolean): void {
     this.#hushed = on;
     this.#safely(() => this.#mixer?.setVolumes(on ? 0 : this.#volumes.music, this.#volumes.effects, 0.35));
+  }
+
+  /** A peça que uma cena pede. Sem nome, volta a música do lugar. */
+  score(name: string | null): void {
+    if (name) this.hush(false);
+    this.#safely(() => this.#music?.lead(name));
   }
 
   /** Sons dos menus. Ouvem-se também em pausa, com o resto calado. */

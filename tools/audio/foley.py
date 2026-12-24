@@ -309,6 +309,24 @@ def sineiro_cala(_): return mix((clip(f'{C}-metal-massive', .9, length=2.8), .9)
 @sound(-19)
 def martela_o_ar(_): return mix((clip(f'{W}-slow-hard', .8), 1), (giant(.6, 88, 66, [(0, 'a'), (1, 'o')]), .6, .05))
 
+# Os quatro segundos ao lado dela: as primeiras notas da Wren, cada uma com mais luz por baixo.
+SECONDS = [['C5'], ['F5', 'C4'], ['G5', 'E4', 'C4'], ['A5', 'F5', 'C5', 'A4', 'F3']]
+def second(i): return mix((instrument(score.CELESTA, SECONDS[i][:1], 1.9, 100 + 5 * i), 1), (instrument(score.OOH, SECONDS[i], 1.7 + .5 * (i == 3), 62 + 10 * i), .5, .02), (clip('time-clock', 1.2, 500, length=.3), .35))
+@sound(-19)
+def segundo_um(_): return second(0)
+@sound(-18.5)
+def segundo_dois(_): return second(1)
+@sound(-18)
+def segundo_tres(_): return second(2)
+@sound(-16.5)
+def segundo_quatro(_): return second(3)
+@sound(-20)
+def segundos_perdidos(_): return mix((instrument(score.CELESTA, ['G5', 'C5'], 1.1, 80)[::-1], .8), (clip(f'{S}-medium-soft', .8, 900), .4, .1))
+
+# O golpe que fecha a sequência de três: a lâmina inteira, com um sino por dentro.
+@sound(-16.5, 2)
+def remate(i): return mix((clip(f'{W}-slow-hard', [1.05, .96][i]), 1), (clip(f'{I}-heavy-hard', [.95, .88][i], 60), .55, .07), (ring([587.3, 698.5][i], CHURCH, .9, .02), .22, .07), (clip(f'{S}-short-bright', 1, 1500), .35, .08))
+
 # O mundo
 @sound(-22, 2)
 def pedra(i): return mix((clip(f'{I}-light-hard', [.8, .95][i]), 1), (grains(.3, 26, 1200, 7000), .5, .02), (clip(f'{F}-glass-touch', 1.8, 2500, length=.14), .2))

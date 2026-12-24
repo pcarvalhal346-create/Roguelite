@@ -31,6 +31,7 @@ export interface Crew {
   whole: boolean;
   onSound(name: string): void;
   onHush(on: boolean): void;
+  onScore(name: string): void;
 }
 
 /** Passo com que as pernas de Lucius acompanham o caminho. */
@@ -199,10 +200,11 @@ export class Cutscene {
   }
 
   #perform({ do: action, name = '', amount = 1, x = 0, z = 0 }: Cue): void {
-    const { camera, effects: fx, world, onSound, onHush } = this.#crew;
+    const { camera, effects: fx, world, onSound, onHush, onScore } = this.#crew;
     const at = world.player.pos;
     if (action === 'sound') onSound(name);
     if (action === 'hush') onHush(amount > 0);
+    if (action === 'score') onScore(name);
     if (action === 'shake') camera.shake(amount);
     if (action === 'flash') fx.flash(at, 1.2, PALETTE.timeBright, 7 * amount, 0.5);
     if (action === 'shield') {

@@ -144,3 +144,12 @@ test('diante dela e em casa, Lucius não levanta a arma', () => {
     assert.deepEqual([seen, world.projectiles.length], [{ playerCast: 0, skillUsed: 0 }, 0]);
   }
 });
+
+test('toda a música pedida existe e sabe onde recomeça', () => {
+  const bank = new Set(readdirSync(new URL('../../src/audio/bank', import.meta.url)));
+  const { loops, looks, bosses } = audio.music;
+  const asked = [...Object.values(looks), ...Object.values(bosses)].flatMap((zone) => ['calm', 'fight', 'second', 'after'].map((mood) => (zone as Record<string, unknown>)[mood]));
+  const scores = Object.values(STORY).flatMap(({ cues = [] }) => cues.filter((cue) => cue.do === 'score').map(({ name }) => name));
+  assert.ok(scores.includes('fim') && scores.includes('lembranca'));
+  for (const name of [...asked, ...scores]) if (name) assert.ok((loops as Record<string, number>)[name as string]! > 30 && bank.has(`${name as string}.mp3`), `falta a peça ${name as string}`);
+});

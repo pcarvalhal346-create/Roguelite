@@ -91,6 +91,8 @@ export class Music {
   #battle: Track | null = null;
   #nextTick = 2;
   #low = false;
+  /** A peça que uma cena pediu: cala a do lugar enquanto durar. */
+  #lead: string | null = null;
   #around: { clip: string; min: number; max: number; at: number }[] = [];
 
   constructor(mixer: Mixer, bank: Bank) {
@@ -115,6 +117,7 @@ export class Music {
   enter(sound: ZoneSound): void {
     const now = this.#mixer.ctx.currentTime;
     this.#zone = sound;
+    this.#lead = null;
     this.#battle?.stop(now, 1.2);
     this.#battle = null;
     if (this.#stroll && this.#stroll.name !== this.#zone.calm) {
@@ -126,12 +129,20 @@ export class Music {
     void this.#bank.keep(tracksOf(sound));
   }
 
+  /** Uma cena traz a sua própria peça; sem nome, volta a do lugar. */
+  lead(name: string | null): void {
+    if (name === this.#lead) return;
+    this.#lead = name;
+    void this.#bank.keep([...tracksOf(this.#zone), ...(name ? [name] : [])]);
+  }
+
   /** Chama-se em cada fotograma; marca o que falta até `horizon` segundos à frente. */
   update(mood: Mood, horizon = LOOKAHEAD): void {
     const now = this.#mixer.ctx.currentTime;
     const until = now + horizon;
+    if (this.#lead) mood = 'calm';
     if (mood !== this.#mood) this.#change(mood, now);
-    this.#stroll = this.#start(this.#stroll, mood === 'after' ? this.#zone.after : this.#zone.calm, this.#calm, now);
+    this.#stroll = this.#start(this.#stroll, this.#lead ?? (mood === 'after' ? this.#zone.after : this.#zone.calm), this.#calm, now);
     if (mood === 'fight' || mood === 'second') {
       const piece = mood === 'second' ? (this.#zone.second ?? this.#zone.fight) : this.#zone.fight;
       this.#battle = this.#start(this.#battle, piece, this.#fight, now);

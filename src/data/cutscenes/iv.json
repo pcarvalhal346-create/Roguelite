@@ -42,6 +42,7 @@
       "open": [[0, 1]]
     },
     "cues": [
+      {"at": 0, "do": "score", "name": "lembranca"},
       {"at": 13.47, "do": "sound", "name": "littleBell"}
     ],
     "camera": [

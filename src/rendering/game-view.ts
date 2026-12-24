@@ -69,6 +69,7 @@ export class GameView {
   readonly #sky = new HemisphereLight();
   onSound: (name: string) => void = () => {};
   onHush: (on: boolean) => void = () => {};
+  onScore: (name: string) => void = () => {};
   /** Já se encontraram todos os pássaros de papel: o fim mostra mais. */
   whole = false;
   onStep: (model: string, pos: Vec2, effort: number) => void = () => {};
@@ -115,6 +116,7 @@ export class GameView {
       sun: this.#sun, sky: this.#sky, lucius: this.#player, whole: this.whole,
       onSound: (name) => this.onSound(name),
       onHush: (on) => this.onHush(on),
+      onScore: (name) => this.onScore(name),
     });
   }
 

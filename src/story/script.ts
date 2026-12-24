@@ -7,6 +7,8 @@ import { angleDelta, clamp, lerp, lerpAngle, smoothstep } from '../core/math.ts'
  */
 export interface Script {
   length: number;
+  /** A música desta cena continua depois dela. */
+  lingers?: boolean;
   /** O mundo continua a andar por baixo, sem o jogador lhe tocar. */
   live?: boolean;
   camera: CameraKey[];
@@ -103,7 +105,7 @@ export interface Line {
 }
 
 export type TrackName = 'city' | 'dark' | 'white' | 'grey' | 'clock' | 'tear' | 'erase' | 'fall' | 'open' | 'stranger' | 'mood' | 'visitor' | 'raise';
-export type CueName = 'sound' | 'hush' | 'shake' | 'shield' | 'depart' | 'arrive' | 'flash' | 'leap' | 'still' | 'toll';
+export type CueName = 'sound' | 'hush' | 'shake' | 'shield' | 'depart' | 'arrive' | 'flash' | 'leap' | 'still' | 'toll' | 'score';
 
 export interface Cue {
   at: number;

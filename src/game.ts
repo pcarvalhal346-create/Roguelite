@@ -104,6 +104,7 @@ export class Game {
     this.view.onStep = (model, pos, effort) => this.#sound.step(model, pos, effort);
     this.#cinema.onLine = (who) => this.#sound.speak(who);
     this.view.onHush = (on) => this.#sound.hush(on);
+    this.view.onScore = (name) => this.#sound.score(name);
     this.#controls.onFocusLost = () => this.#mode === 'playing' && this.#pause();
     this.#controls.onDeviceChange = (touch) => host.classList.toggle('touch', touch);
     this.#controls.useTouch(matchMedia('(pointer: coarse)').matches);
@@ -296,6 +297,8 @@ export class Game {
       this.#sound.silence();
       this.#veil();
     }
+    // A música de uma cena acaba com ela. A da última fica.
+    if (skipped || !this.view.cutscene?.script.lingers) this.#sound.score(null);
     this.view.cut();
     this.#cinema.close();
     this.#setMode('playing');
