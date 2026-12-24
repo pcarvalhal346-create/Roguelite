@@ -60,7 +60,7 @@ test('o ladrão foge de Lucius, deixa cair pó a cada golpe, e desaparece se nin
   assert.equal(hero.dust, data.thief.spill);
   const ends: number[] = [];
   world.events.on('taleEnded', ({ worth }) => ends.push(worth));
-  run(world, 18);
+  run(world, thief!.config.flees! - 1);
   assert.deepEqual([thief!.alive, thief!.gone, ends, world.drops.length], [false, true, [-1], 0]);
   assert.equal(world.player.health, world.player.config.maxHealth);
 });
