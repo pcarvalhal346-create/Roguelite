@@ -12,8 +12,8 @@
     "mood": [[0, 0], [1, 0.6], [8, 0.6], [9, 0]]
   },
   "lines": [
-    {"at": 0.7, "until": 3.8, "text": "Conta até quatro, Lucius. O mundo espera.", "who": "Voz de mulher"},
-    {"at": 5, "until": 8.2, "text": "Alguém me ensinou isto. Perdi-lhe o nome."}
+    {"at": 0.7, "until": 3.8, "text": "Count to four, Lucius. The world can wait.", "who": "Woman's Voice"},
+    {"at": 5, "until": 8.2, "text": "I know that voice. I can't find her name."}
   ],
   "cues": [
     {"at": 0, "do": "hush", "amount": 1},

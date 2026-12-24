@@ -16,6 +16,8 @@ const ICONS = {
   /** Tudo a cair em espiral para o mesmo ponto. */
   collapse: `<circle cx="24" cy="24" r="5.5"/><path d="M24 3a21 21 0 0 1 20 14.500l-4.3 1.300A17 17 0 0 0 24 8.500a14 14 0 0 1-3.6-.6Z"/><path d="M45 26a21 21 0 0 1-22.5 19l.6-4.500A17 17 0 0 0 39 29.500a14 14 0 0 1 2.4-2.700Z" opacity=".75"/><path d="M12.5 41.500A21 21 0 0 1 7.5 11.500L11 14.300A17 17 0 0 0 13.5 36a14 14 0 0 1 1.2 3.500Z" opacity=".5"/><path d="M24 12.500l1.7 4.2-3.2.2ZM34.5 30l-4.5.2 1.5-2.900ZM13.8 30.500l2.7-3.6 1.8 2.700Z" opacity=".85"/>`,
   move: `<path d="M24 3l5.5 8h-11ZM24 45l5.5-8h-11ZM3 24l8-5.5v11ZM45 24l-8-5.5v11Z" opacity=".55"/><circle cx="24" cy="24" r="8.5"/>`,
+  /** A bolsa de Lucius: equipamento, grelha e oficina. */
+  satchel: '<path d="M8 17h32l3 27H5Z" opacity=".55"/><path d="M8 17h32l1.6 13-12.1 4h-11l-12.1-4Z"/><path d="M15.5 17C15.5 8.5 18.5 4 24 4s8.5 4.5 8.5 13H29c0-6-1.6-9.5-5-9.5S19 11 19 17Z" opacity=".8"/>',
   pause: '<path d="M15 11l6-1.5v29L15 37ZM33 11l-6-1.5v29L33 37Z"/>',
   turn: '<path d="M8 21h32v18H8Zm3 3v12h26V24Z" fill-rule="evenodd"/><path d="M12 13a17 17 0 0 1 21-1.6L35.6 7l2.4 11-11-2 3.6-2.2A14 14 0 0 0 14 15.4Z" opacity=".6"/>',
   mouseLeft: '<path d="M24 4C15 4 10.5 10 10.5 19v10c0 9 5 15 13.5 15s13.5-6 13.5-15V19C37.5 10 33 4 24 4Zm0 3c7 0 10.5 5 10.5 12v10c0 7.4-3.9 12-10.5 12s-10.5-4.6-10.5-12V19c0-7 3.5-12 10.5-12Z" fill-rule="evenodd" opacity=".6"/><path d="M22.6 7v14h-9V19c0-6.5 3-11.5 9-12Z"/>',
@@ -26,4 +28,6 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** Só o desenho, para o pôr dentro de outro. */
+export const glyph = (name: IconName): string => ICONS[name];
 export const icon = (name: IconName): SVGSVGElement => engrave('0 0 48 48', `icon ${name}`, ICONS[name]);

@@ -149,6 +149,7 @@
   -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; animation: rise var(--life) ease-out forwards;
 }
 .label.damage span { font-size: 27px; }
+.label.critical span { font-size: 38px; color: #ffe08a; }
 .label.hurt span { font-size: 32px; color: #ff9c86; }
 .label.good span { color: var(--brass-light); }
 .label.perfect span { font-size: 30px; color: #cfeaff; }

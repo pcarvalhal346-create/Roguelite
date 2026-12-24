@@ -12,8 +12,8 @@
     "open": [[3.4, 0], [3.5, 1]]
   },
   "lines": [
-    {"at": 0.9, "until": 2.7, "text": "…Doze.", "who": "Guardião da Meia-Noite"},
-    {"at": 3.5, "until": 6.2, "text": "E o dia, por fim, acabou."}
+    {"at": 0.9, "until": 2.7, "text": "…Twelve.", "who": "The Midnight Warden"},
+    {"at": 3.5, "until": 6.2, "text": "He'd been holding it back for so long."}
   ],
   "cues": [
     {"at": 0, "do": "hush", "amount": 1},

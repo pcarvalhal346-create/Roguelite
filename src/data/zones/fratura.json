@@ -1,12 +1,13 @@
 {
   "id": "fratura",
-  "chapter": "Prólogo",
-  "name": "Rua dos Relojoeiros",
-  "objective": "Derrota os guardas e chega à Fratura.",
+  "chapter": "Prologue",
+  "name": "Clockmakers' Row",
+  "objective": "Defeat the guards and reach the Fracture.",
   "look": "street",
   "skills": [],
   "memories": [],
   "story": { "start": "prologo", "open": "fratura", "end": "travessia" },
+  "level": 1,
   "seed": 11,
   "maxAttackers": 2,
   "playerStart": { "x": 1, "z": 4 },
@@ -48,6 +49,16 @@
     { "type": "warrior", "group": 3, "at": { "x": -27.5, "z": -25 }, "patrol": [] },
     { "type": "archer", "group": 3, "at": { "x": -28.5, "z": -22 }, "patrol": [] },
     { "type": "archer", "group": 3, "at": { "x": -22, "z": -17.5 }, "patrol": [] }
+  ],
+  "gather": [
+    { "kind": "metal", "at": { "x": 5.6, "z": 2.4 } },
+    { "kind": "cloth", "at": { "x": -5.4, "z": -21 } },
+    { "kind": "metal", "at": { "x": -13, "z": -26.4 } },
+    { "kind": "glass", "at": { "x": -29.6, "z": -20.8 } }
+  ],
+  "chests": [
+    { "at": { "x": 7.4, "z": -18.6 }, "after": 2, "worth": 0 },
+    { "at": { "x": -14.4, "z": -18.8 }, "after": 3, "worth": 1 }
   ],
   "scenery": {
     "groves": [

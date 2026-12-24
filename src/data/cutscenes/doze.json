@@ -11,7 +11,7 @@
     "open": [[0.8, 0], [0.9, 1]]
   },
   "lines": [
-    {"at": 1.2, "until": 4, "text": "Onze badaladas. Falta sempre uma."}
+    {"at": 1.2, "until": 4, "text": "Eleven bells. There's always one missing."}
   ],
   "cues": [
     {"at": 1, "do": "sound", "name": "chime"},

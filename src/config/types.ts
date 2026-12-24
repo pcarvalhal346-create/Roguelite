@@ -55,6 +55,10 @@ export interface ProjectileAbility {
   /** Abrandamento de quem dispara: é o preço de atacar. */
   slow: { multiplier: number; duration: number };
   manaOnHit: number;
+  /** Quantos estilhaços saem de cada vez, em quantos graus, e quantos inimigos atravessam. */
+  count: number;
+  spread: number;
+  pierce: number;
   projectile: ProjectileConfig;
 }
 
@@ -186,6 +190,7 @@ export interface EnemyConfig {
   /** Quem luta à distância recua quando Lucius está mais perto do que isto. */
   keepAway?: number;
   boss?: BossConfig;
+  elite?: boolean;
   attacks: AttackConfig[];
 }
 
@@ -211,6 +216,8 @@ export interface SpawnConfig {
   patrol: Vec2[];
   /** Para onde está virado, em graus. Sem isto, calha. */
   facing?: number;
+  /** Maior, mais forte, e larga melhor. */
+  elite?: boolean;
 }
 
 /** Uma memória de Lucius perdida no caminho. Encontrá-la devolve-lhe uma habilidade. */
@@ -259,12 +266,44 @@ export interface ZoneConfig {
   ground: Capsule[];
   obstacles: ObstacleConfig[];
   enemies: SpawnConfig[];
+  /** Nível dos inimigos e do que se encontra. Sem isto, 1. */
+  level?: number;
+  gather?: GatherConfig[];
+  chests?: ChestConfig[];
   scenery: SceneryConfig;
+}
+
+/** O que distingue este Lucius e não cabe nos números das habilidades. */
+export interface Traits {
+  armor: number;
+  /** De 0 a 1. */
+  crit: number;
+  /** Quanto multiplica um golpe crítico. */
+  critPower: number;
+  /** Parte da vida que cada inimigo derrotado devolve. */
+  leech: number;
+  /** Regras especiais; ver `PERKS` em `src/hero/stats.ts`. */
+  perks: ReadonlySet<string>;
+}
+
+/** Um sítio onde se recolhe material, parando ao pé. */
+export interface GatherConfig {
+  at: Vec2;
+  kind: string;
+}
+
+/** Uma arca: abre-se quando o grupo que a guarda cai. */
+export interface ChestConfig {
+  at: Vec2;
+  after: number;
+  /** De 0 a 2: quanto melhor é o que lá está dentro. */
+  worth: number;
 }
 
 export interface GameConfig {
   player: PlayerConfig;
   abilities: AbilitiesConfig;
+  traits: Traits;
   enemies: Record<string, EnemyConfig>;
   zone: ZoneConfig;
 }

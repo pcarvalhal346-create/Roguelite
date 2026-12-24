@@ -18,7 +18,7 @@ const NUDGE = 22;
 export class TouchPad {
   readonly root: HTMLElement;
   readonly #projector: Projector;
-  readonly #zone = control(el('div', 'stick-zone'), 'stick', 'Mover');
+  readonly #zone = control(el('div', 'stick-zone'), 'stick', 'Move');
   readonly #knob = el('i');
   readonly #stick = el('div', 'stick', stickBase(), this.#knob);
   readonly #attack = new Dial('attack');
@@ -38,13 +38,13 @@ export class TouchPad {
       this.#mark,
       this.#zone,
       this.#stick,
-      control(this.#attack.root, 'attack', 'Atacar'),
-      control(this.#dodge.root, 'dodge', 'Esquivar'),
+      control(this.#attack.root, 'attack', 'Attack'),
+      control(this.#dodge.root, 'dodge', 'Dodge'),
       control(this.#rewind.root, 'rewind', 'Rewind'),
       control(this.#skills.shift.root, 'shift', 'Time Shift'),
       control(this.#skills.stasis.root, 'stasis', 'Stasis'),
       control(this.#skills.collapse.root, 'collapse', 'Time Collapse'),
-      control(el('div', 'pause-button', icon('pause')), 'pause', 'Pausa'),
+      control(el('div', 'pause-button', icon('pause')), 'pause', 'Pause'),
     );
   }
 

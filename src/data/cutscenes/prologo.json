@@ -46,15 +46,15 @@
     "fall": [[20.6, 0], [21.8, 1]]
   },
   "lines": [
-    {"at": 1.4, "until": 4.4, "text": "Esta era a Rua dos Relojoeiros."},
-    {"at": 4.7, "until": 8.2, "text": "Às oito em ponto, todos os relógios tocavam ao mesmo tempo."},
-    {"at": 9.9, "until": 12.1, "text": "Naquela noite, nenhum tocou."},
-    {"at": 16.4, "until": 18.7, "text": "A Fratura não destruiu a cidade."},
-    {"at": 19, "until": 20.8, "text": "Apagou-a."},
-    {"at": 21.1, "until": 24.2, "text": "Das ruas, dos mapas, da memória de toda a gente."},
-    {"at": 26.4, "until": 29, "text": "De toda a gente, menos da minha."},
-    {"at": 30.2, "until": 32.8, "text": "Se foi o tempo que a levou…"},
-    {"at": 33.5, "until": 36.4, "text": "…é ao tempo que a vou buscar."}
+    {"at": 1.4, "until": 4.4, "text": "This was Clockmakers' Row."},
+    {"at": 4.7, "until": 8.2, "text": "At eight o'clock, every clock in Evenfall rang at once."},
+    {"at": 9.9, "until": 12.1, "text": "That night, not one of them did."},
+    {"at": 16.4, "until": 18.7, "text": "The Fracture didn't destroy the city."},
+    {"at": 19, "until": 20.8, "text": "It erased it."},
+    {"at": 21.1, "until": 24.2, "text": "From maps, from songs, from everyone who loved it."},
+    {"at": 26.4, "until": 29, "text": "Everyone but me."},
+    {"at": 30.2, "until": 32.8, "text": "If time took it from me…"},
+    {"at": 33.5, "until": 36.4, "text": "…then I'll go through time to bring it home."}
   ],
   "cues": [
     {"at": 10.2, "do": "hush", "amount": 1},

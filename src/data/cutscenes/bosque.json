@@ -24,9 +24,9 @@
     "mood": [[4.8, 0], [6, 1], [12, 1], [14, 0]]
   },
   "lines": [
-    {"at": 1.2, "until": 4.4, "text": "A Fratura não me levou para casa."},
-    {"at": 5, "until": 8.3, "text": "Aqui, o outono ficou a meio da queda."},
-    {"at": 8.9, "until": 12.1, "text": "E há quem ande às voltas no mesmo dia."}
+    {"at": 1.2, "until": 4.4, "text": "The Fracture didn't take me home."},
+    {"at": 5, "until": 8.3, "text": "Here, autumn stopped halfway down."},
+    {"at": 8.9, "until": 12.1, "text": "My left hand is cold. Like someone just let go of it."}
   ],
   "cues": [
     {"at": 2.9, "do": "sound", "name": "gather"},

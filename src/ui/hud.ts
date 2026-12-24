@@ -1,7 +1,12 @@
 import type { World } from '../world/world.ts';
+import { type Hero, MAX_LEVEL, pointsLeft, xpToNext } from '../hero/hero.ts';
+import { type Material, nameOf, RARITIES } from '../hero/items.ts';
+import type { Find } from '../hero/journey.ts';
 import { Dial, showDodge, showRewind, showSkill } from './dial.ts';
 import { el, replay } from './dom.ts';
 import { engrave, gauge, rule } from './engraving.ts';
+import { art, artOf, plate } from './folio/art.ts';
+import { materialName } from './folio/shared.ts';
 import type { Projector } from './world-labels.ts';
 
 /** Vida ou mana, num ponteiro que se esvazia. */
@@ -89,9 +94,9 @@ const EDGE = 74;
 export class Hud {
   readonly root: HTMLElement;
   readonly #projector: Projector;
-  readonly #life = new Gauge('life', 'Vida');
+  readonly #life = new Gauge('life', 'Health');
   readonly #mana = new Gauge('mana', 'Mana');
-  readonly #dodge = new Dial('dodge', el('kbd', '', 'Espaço'));
+  readonly #dodge = new Dial('dodge', el('kbd', '', 'Space'));
   readonly #rewind = new Dial('rewind', el('kbd', '', 'E'));
   readonly #skills = { shift: new Dial('shift', el('kbd', '', 'Q')), stasis: new Dial('stasis', el('kbd', '', 'W')), collapse: new Dial('collapse', el('kbd', '', 'R')) };
   readonly #guards = el('div', 'guards');
@@ -99,11 +104,20 @@ export class Hud {
   readonly #banner = el('div', 'banner');
   readonly #vignette = el('div', 'vignette');
   readonly #compass = el('div', 'compass', engrave('-20 -20 40 40', '', '<path d="M17 0-7 -10-2 0-7 10Z" fill="url(#brass)" stroke="#0b0919" stroke-width="2.4" paint-order="stroke"/>'));
+  readonly #level = el('b');
+  readonly #lifeLine = el('div', 'life-line', this.#level, el('i'));
+  readonly #finds = el('div', 'finds');
+  readonly #satchel = el('button', 'folio-button', art('satchel'), el('kbd', '', 'I'));
+  onSatchel: () => void = () => {};
   #fallen = -1;
   #total = -1;
 
   constructor(projector: Projector) {
     this.#projector = projector;
+    this.#satchel.type = 'button';
+    this.#satchel.tabIndex = -1;
+    this.#satchel.setAttribute('aria-label', 'Open the folio');
+    this.#satchel.addEventListener('click', () => this.onSatchel());
     this.root = el(
       'div',
       'hud',
@@ -113,6 +127,9 @@ export class Hud {
       this.#banner,
       this.#compass,
       el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills.shift.root, this.#skills.stasis.root, this.#rewind.root, this.#skills.collapse.root, this.#dodge.root), this.#mana.root),
+      this.#lifeLine,
+      this.#finds,
+      this.#satchel,
     );
   }
 
@@ -131,6 +148,42 @@ export class Hud {
   announce(title: string, line: string, above = ''): void {
     this.#banner.replaceChildren(el('p', 'above', above), el('h2', '', title), rule(), el('p', '', line));
     replay(this.#banner, 'on');
+  }
+
+  /** Nível, experiência, e se há pontos por gastar. */
+  showHero(hero: Hero): void {
+    this.#level.textContent = `Level ${hero.level}`;
+    this.#lifeLine.style.setProperty('--share', (hero.level >= MAX_LEVEL ? 1 : hero.xp / xpToNext(hero.level)).toFixed(3));
+    const points = pointsLeft(hero);
+    this.#satchel.querySelector('.badge')?.remove();
+    if (points > 0) this.#satchel.append(el('b', 'badge', String(points)));
+  }
+
+  /** Há peças novas na mala que ainda não se foram ver. */
+  set fresh(on: boolean) {
+    this.#satchel.classList.toggle('fresh', on);
+  }
+
+  /** O que se acabou de apanhar. As peças veem-se; o material soma-se numa linha só. */
+  found({ items, gain }: Find): void {
+    for (const item of items) {
+      const line = el('div', `find ${RARITIES[item.rarity]!.id}`, plate(item, artOf(item)), el('b', '', nameOf(item)));
+      this.#toast(line);
+    }
+    for (const [name, amount] of Object.entries(gain)) {
+      const held = this.#finds.querySelector<HTMLElement>(`[data-of="${name}"]`);
+      const sum = amount + Number(held?.dataset.sum ?? 0);
+      held?.remove();
+      const line = el('div', 'find', art(name as Material | 'dust'), el('b', '', `+${sum}`), materialName(name));
+      Object.assign(line.dataset, { of: name, sum: String(sum) });
+      this.#toast(line);
+    }
+  }
+
+  #toast(line: HTMLElement): void {
+    line.addEventListener('animationend', () => line.remove());
+    this.#finds.append(line);
+    while (this.#finds.childElementCount > 5) this.#finds.firstElementChild!.remove();
   }
 
   update(world: World): void {

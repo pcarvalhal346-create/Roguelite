@@ -9,8 +9,8 @@
     {"at": 10, "game": true}
   ],
   "lines": [
-    {"at": 0.7, "until": 3.5, "text": "Eu corria por este caminho."},
-    {"at": 4.2, "until": 8.2, "text": "Nunca dei a volta. O outro lado já era aqui."}
+    {"at": 0.7, "until": 3.5, "text": "I used to race someone down this trail."},
+    {"at": 4.2, "until": 8.2, "text": "I never went around. And she still beat me."}
   ],
   "cues": [
     {"at": 4.7, "do": "leap", "x": -21.8, "z": -33.7},

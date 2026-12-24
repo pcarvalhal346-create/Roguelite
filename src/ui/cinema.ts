@@ -20,7 +20,7 @@ export class Cinema {
   constructor() {
     this.#skip.type = 'button';
     this.#skip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="spent" cx="12" cy="12" r="10" pathLength="1"/><path d="M9 7.5 15 12 9 16.5Z"/></svg>';
-    this.#skip.append('Saltar', el('kbd', '', 'Esc'));
+    this.#skip.append('Skip', el('kbd', '', 'Esc'));
     this.#skip.addEventListener('click', () => this.onSkip());
     this.#line.setAttribute('aria-live', 'polite');
     this.root.append(el('div', 'bar'), el('div', 'bar'), this.#line, this.#skip);

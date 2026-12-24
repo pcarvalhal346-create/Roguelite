@@ -12,9 +12,9 @@ export interface SettingRow extends Stop {
   step(direction: number): void;
 }
 
-const ON_OFF: [boolean, string][] = [[true, 'Ligado'], [false, 'Desligado']];
-const QUALITY: [QualityChoice, string][] = [['auto', 'Automática'], ['high', 'Alta'], ['medium', 'Média'], ['low', 'Baixa']];
-const SHAKE: [Shake, string][] = [['full', 'Normal'], ['soft', 'Reduzido'], ['off', 'Desligado']];
+const ON_OFF: [boolean, string][] = [[true, 'On'], [false, 'Off']];
+const QUALITY: [QualityChoice, string][] = [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']];
+const SHAKE: [Shake, string][] = [['full', 'Normal'], ['soft', 'Reduced'], ['off', 'Off']];
 
 let nextId = 0;
 
@@ -36,7 +36,7 @@ function choice<T>(label: string, help: string, options: [T, string][], read: ()
   };
   value.addEventListener('click', () => step(1));
   show();
-  const node = el('div', 'setting', el('span', 'name', label), el('div', 'choice', arrow('previous', `${label}: anterior`, () => step(-1)), value, arrow('next', `${label}: seguinte`, () => step(1))));
+  const node = el('div', 'setting', el('span', 'name', label), el('div', 'choice', arrow('previous', `${label}: previous`, () => step(-1)), value, arrow('next', `${label}: next`, () => step(1))));
   return { node, focus: value, help, step };
 }
 
@@ -75,19 +75,19 @@ export function settingRows(settings: Settings, touch: boolean): SettingRow[] {
   const field = <K extends keyof SettingsData>(key: K) =>
     [() => settings.data[key], (value: SettingsData[K]) => settings.set(key, value)] as const;
   const rows = [
-    choice('Som', 'Liga ou desliga todo o som.', ON_OFF, ...field('sound')),
-    gradation('Música', 'Volume da música e do vento.', ...field('music')),
-    gradation('Efeitos', 'Volume dos golpes, dos avisos e dos menus.', ...field('effects')),
-    choice('Qualidade gráfica', 'Automática começa bonita e só desce se o aparelho não acompanhar.', QUALITY, ...field('quality')),
-    choice('Tremor da câmara', 'Reduz ou desliga o abanão dos impactos.', SHAKE, ...field('shake')),
-    choice('Números de dano', 'Mostra quanto tira cada acerto.', ON_OFF, ...field('damageNumbers')),
+    choice('Sound', 'Turns all sound on or off.', ON_OFF, ...field('sound')),
+    gradation('Music', 'Volume of the music and the wind.', ...field('music')),
+    gradation('Effects', 'Volume of hits, warnings, and menus.', ...field('effects')),
+    choice('Graphics Quality', 'Auto starts high and only steps down if your device can’t keep up.', QUALITY, ...field('quality')),
+    choice('Camera Shake', 'Reduces or removes the jolt of impacts.', SHAKE, ...field('shake')),
+    choice('Damage Numbers', 'Shows how much each hit deals.', ON_OFF, ...field('damageNumbers')),
   ];
   // Num telemóvel o ecrã inteiro é com o sistema, e no iPhone nem existe.
   if (document.fullscreenEnabled && !touch) {
     const read = () => document.fullscreenElement !== null;
     const write = (on: boolean) => void (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {});
     let wanted = read();
-    rows.push(choice('Ecrã inteiro', 'Também podes usar a tecla F11.', ON_OFF, () => wanted, (on) => write((wanted = on))));
+    rows.push(choice('Full Screen', 'You can also press F11.', ON_OFF, () => wanted, (on) => write((wanted = on))));
   }
   return rows;
 }

@@ -15,6 +15,8 @@ export interface Field {
 /** Quanto além do ponto pedido se procura chão, para atravessar um vão sem ter de acertar na borda. */
 const REACH_ACROSS = 2.5;
 const SEARCH_STEP = 0.25;
+/** Quanto dura a Stasis que o Time Collapse pode deixar. */
+const UNDERTOW_TIME = 1.4;
 /** Quem está a ser puxado para aqui perto do centro. */
 const CORE = 0.4;
 
@@ -96,5 +98,6 @@ function collapse(world: World, { at, radius, time, duration }: Field, dt: numbe
     world.hurtEnemy(enemy, damage, normalize(sub(enemy.pos, at)), knockback);
     if (enemy.alive && !enemy.config.boss) world.stunEnemy(enemy, stun);
   }
+  if (world.player.has('undertow')) world.fields.push({ kind: 'stasis', at, radius: radius * 0.7, time: 0, duration: UNDERTOW_TIME });
   world.events.emit('collapseBurst', { at });
 }

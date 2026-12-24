@@ -9,7 +9,7 @@
     {"at": 3.3, "game": true}
   ],
   "lines": [
-    {"at": 0.1, "until": 1.6, "text": "Voltem ao princípio.", "who": "Guardião da Meia-Noite"},
-    {"at": 1.8, "until": 3.2, "text": "Esse gesto era meu.", "who": "Lucius"}
+    {"at": 0.1, "until": 1.6, "text": "Back to the beginning.", "who": "The Midnight Warden"},
+    {"at": 1.8, "until": 3.2, "text": "That spell is mine.", "who": "Lucius"}
   ]
 }

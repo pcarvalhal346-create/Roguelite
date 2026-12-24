@@ -1,0 +1,200 @@
+import data from '../data/hero.json' with { type: 'json' };
+import {
+  type Cost, craftCost, type Item, makeItem, type Material, MAX_UPGRADE, modsOf, type Order, perkOf, powerOf, reforgeCost,
+  rollRarity, salvageOf, type Slot, TOP_TIER, upgradeCost,
+} from './items.ts';
+import { addMods, type Form, type Mods, type Outfit, outfit, type Perk } from './stats.ts';
+import { nodeOf, priceOf, reachable, spentOn } from './weave.ts';
+
+/** Quem é Lucius agora. É isto que se guarda. */
+export interface Hero {
+  level: number;
+  xp: number;
+  /** Pontos dados pela história, além dos do nível. */
+  gifts: number;
+  weave: string[];
+  worn: Partial<Record<Slot, Item>>;
+  bag: Item[];
+  /** Quanto há de cada material, por tier: `metal3`. */
+  stock: Record<string, number>;
+  dust: number;
+  /** Até que tier a história já deixa fabricar. */
+  tier: number;
+  nextId: number;
+}
+
+export const MAX_LEVEL = data.maxLevel;
+/** Cabe na mala; o resto desfaz-se em pó ao apanhar. */
+export const BAG_SIZE = 40;
+
+export function newHero(): Hero {
+  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1 };
+  hero.worn.weapon = { id: hero.nextId++, slot: 'weapon', kind: data.startingGear as Form, tier: 1, rarity: 0, plus: 0, affixes: [] };
+  return hero;
+}
+
+/** Tier do que se encontra numa zona deste nível. */
+export const tierAt = (level: number): number => Math.min(TOP_TIER, 1 + Math.floor((level - 1) / data.levelsPerTier));
+
+/** Quanto o nível da zona multiplica a vida e o dano dos inimigos. */
+export const threatAt = (level: number): { health: number; damage: number } => ({
+  health: data.threat.health ** (level - 1),
+  damage: data.threat.damage ** (level - 1),
+});
+
+const growth = (level: number) => 1 + data.xp.growth * (level - 1);
+
+/** Experiência para passar do nível dado ao seguinte. */
+export function xpToNext(level: number): number {
+  const { first, last, curve } = data.xp;
+  const kills = first + (last - first) * ((level - 1) / (MAX_LEVEL - 2)) ** curve;
+  return Math.round(kills * 10 * growth(level));
+}
+
+/** Quanto vale um inimigo. Abaixo do nível de Lucius rende cada vez menos: não compensa ficar para trás a moer. */
+export function xpFor(model: string, zoneLevel: number, heroLevel: number, elite = false): number {
+  const base = (data.xp as unknown as Record<string, number>)[model] ?? 10;
+  const stale = Math.max(0.1, Math.min(1, 1 - 0.18 * (heroLevel - zoneLevel - 2)));
+  return Math.max(1, Math.round(base * growth(zoneLevel) * (elite ? data.elite.xp : 1) * stale));
+}
+
+/** Devolve quantos níveis subiu. */
+export function gainXp(hero: Hero, amount: number): number {
+  const before = hero.level;
+  hero.xp += amount;
+  while (hero.level < MAX_LEVEL && hero.xp >= xpToNext(hero.level)) hero.xp -= xpToNext(hero.level++);
+  if (hero.level === MAX_LEVEL) hero.xp = 0;
+  return hero.level - before;
+}
+
+export const pointsLeft = (hero: Hero): number => hero.level - 1 + hero.gifts - spentOn(hero.weave);
+
+export function canTake(hero: Hero, id: string): boolean {
+  const node = nodeOf(id);
+  return node !== undefined && reachable(node, new Set(hero.weave)) && pointsLeft(hero) >= priceOf(node);
+}
+
+export function take(hero: Hero, id: string): boolean {
+  if (!canTake(hero, id)) return false;
+  hero.weave.push(id);
+  return true;
+}
+
+/** Desfaz a grelha toda. Custa pó, para a escolha contar sem ser para sempre. */
+export const unweaveCost = (hero: Hero): Cost => ({ dust: hero.weave.length * hero.level });
+
+export function unweave(hero: Hero): boolean {
+  if (!pay(hero, unweaveCost(hero))) return false;
+  hero.weave = [];
+  return true;
+}
+
+const slotOf = (name: string, tier: number) => (name === 'dust' ? null : `${name}${tier}`);
+const has = (hero: Hero, name: string, tier: number) => (name === 'dust' ? hero.dust : (hero.stock[slotOf(name, tier)!] ?? 0));
+
+export const amount = (hero: Hero, material: Material | 'dust', tier: number): number => has(hero, material, tier);
+export const affords = (hero: Hero, cost: Cost, tier = 1): boolean => Object.entries(cost).every(([name, n]) => has(hero, name, tier) >= n);
+
+export function earn(hero: Hero, gain: Cost, tier = 1, times = 1): void {
+  for (const [name, n] of Object.entries(gain)) {
+    if (name === 'dust') hero.dust += n * times;
+    else hero.stock[`${name}${tier}`] = has(hero, name, tier) + n * times;
+  }
+}
+
+function pay(hero: Hero, cost: Cost, tier = 1): boolean {
+  if (!affords(hero, cost, tier)) return false;
+  earn(hero, cost, tier, -1);
+  return true;
+}
+
+/** Guarda na mala. Se não couber, desfaz-se: nada fica pelo caminho. Devolve se coube. */
+export function stow(hero: Hero, item: Item): boolean {
+  if (hero.bag.length < BAG_SIZE) {
+    hero.bag.push(item);
+    return true;
+  }
+  earn(hero, salvageOf(item), item.tier);
+  return false;
+}
+
+function takeOut(hero: Hero, id: number): Item | null {
+  const at = hero.bag.findIndex((item) => item.id === id);
+  return at < 0 ? null : hero.bag.splice(at, 1)[0]!;
+}
+
+export function equip(hero: Hero, id: number): boolean {
+  const item = takeOut(hero, id);
+  if (!item) return false;
+  const old = hero.worn[item.slot];
+  hero.worn[item.slot] = item;
+  if (old) hero.bag.push(old);
+  return true;
+}
+
+/** A arma nunca se tira: troca-se. */
+export function unequip(hero: Hero, slot: Slot): boolean {
+  const item = hero.worn[slot];
+  if (!item || slot === 'weapon' || hero.bag.length >= BAG_SIZE) return false;
+  delete hero.worn[slot];
+  hero.bag.push(item);
+  return true;
+}
+
+export function salvage(hero: Hero, id: number): Cost | null {
+  const item = takeOut(hero, id);
+  if (!item) return null;
+  const gain = salvageOf(item);
+  earn(hero, gain, item.tier);
+  return gain;
+}
+
+/** `tuned`: 0 deixa a raridade à sorte, 1 garante incomum, 2 garante rara. */
+export function craft(hero: Hero, order: Required<Pick<Order, 'slot' | 'kind' | 'tier'>>, tuned: number, random: () => number): Item | null {
+  if (order.tier > hero.tier || hero.bag.length >= BAG_SIZE || !pay(hero, craftCost(order.slot, order.tier, tuned), order.tier)) return null;
+  const item = makeItem({ ...order, id: hero.nextId++, rarity: rollRarity(random, luckOf(hero), tuned) }, random);
+  hero.bag.push(item);
+  return item;
+}
+
+/** Encontra a peça, vestida ou na mala. */
+export const itemOf = (hero: Hero, id: number): Item | null => [...Object.values(hero.worn), ...hero.bag].find((item) => item.id === id) ?? null;
+
+export function upgrade(hero: Hero, id: number): boolean {
+  const item = itemOf(hero, id);
+  if (!item || item.plus >= MAX_UPGRADE || !pay(hero, upgradeCost(item), item.tier)) return false;
+  item.plus++;
+  return true;
+}
+
+export function reforge(hero: Hero, id: number): boolean {
+  const item = itemOf(hero, id);
+  if (!item || item.tier >= hero.tier || !pay(hero, reforgeCost(item), item.tier + 1)) return false;
+  item.tier++;
+  item.plus = 0;
+  return true;
+}
+
+/** Tudo somado: nível, grelha e equipamento. */
+export function modsFor(hero: Hero): Mods {
+  const mods = addMods({}, data.perLevel, hero.level - 1);
+  for (const id of hero.weave) addMods(mods, nodeOf(id)?.mods ?? {});
+  for (const item of Object.values(hero.worn)) {
+    const { own, extra } = modsOf(item);
+    addMods(addMods(mods, own), extra);
+  }
+  return mods;
+}
+
+export const luckOf = (hero: Hero): number => modsFor(hero).luck ?? 0;
+
+export function perksOf(hero: Hero): Perk[] {
+  const perks = [...hero.weave.map((id) => nodeOf(id)?.perk), ...Object.values(hero.worn).map(perkOf)];
+  return perks.filter((perk) => perk !== undefined && perk !== null);
+}
+
+/** O Lucius que entra na partida. */
+export function outfitOf(hero: Hero, base: Pick<Outfit, 'player' | 'abilities'>): Outfit {
+  const weapon = hero.worn.weapon!;
+  return outfit(base, modsFor(hero), { form: weapon.kind as Form, power: powerOf(weapon) }, perksOf(hero));
+}

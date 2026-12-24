@@ -4,6 +4,7 @@ import player from '../data/player.json' with { type: 'json' };
 import adro from '../data/zones/adro.json' with { type: 'json' };
 import bosque from '../data/zones/bosque.json' with { type: 'json' };
 import fratura from '../data/zones/fratura.json' with { type: 'json' };
+import { type Hero, newHero, outfitOf } from '../hero/hero.ts';
 import type { EnemyConfig, GameConfig, ZoneConfig } from './types.ts';
 
 export type * from './types.ts';
@@ -33,8 +34,11 @@ export function validate(config: GameConfig): GameConfig {
 /** As zonas da campanha, pela ordem em que se atravessam. */
 export const campaign: readonly ZoneConfig[] = [fratura, bosque, adro] as ZoneConfig[];
 
-/** Tudo o que uma partida precisa de saber para se jogar numa zona. */
-export const configFor = (zone: ZoneConfig): GameConfig =>
-  validate({ player, abilities, enemies: enemies as Record<string, EnemyConfig>, zone });
+/** Lucius sem nada: a origem de todos os números. */
+export const baseLucius = { player, abilities };
+
+/** Tudo o que uma partida precisa de saber para se jogar numa zona, com o Lucius dado. */
+export const configFor = (zone: ZoneConfig, lucius: Hero = newHero()): GameConfig =>
+  validate({ ...outfitOf(lucius, baseLucius), enemies: enemies as Record<string, EnemyConfig>, zone });
 
 export const gameConfig: GameConfig = configFor(campaign[0]!);

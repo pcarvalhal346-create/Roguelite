@@ -2,12 +2,15 @@ import { thinkEnemy } from '../ai/enemy-brain.ts';
 import { type Hazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, stepFields } from '../combat/skills.ts';
-import type { AttackConfig, GameConfig, MemoryConfig, SkillId, ZoneConfig } from '../config/index.ts';
+import type { AttackConfig, ChestConfig, GameConfig, GatherConfig, MemoryConfig, EnemyConfig, SkillId, SpawnConfig, ZoneConfig } from '../config/index.ts';
+import hero from '../data/hero.json' with { type: 'json' };
 import { EventBus } from '../core/events.ts';
-import { add, copy, distance, length, scale, sub, type Vec2, vec } from '../core/math.ts';
+import { createRandom } from '../core/random.ts';
+import { add, angleOf, copy, distance, fromAngle, length, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { Enemy } from '../entities/enemy.ts';
 import { Player, type PlayerIntent } from '../entities/player.ts';
 import { arrowFrom, Projectile } from '../entities/projectile.ts';
+import { threatAt } from '../hero/hero.ts';
 import { Terrain } from './collision.ts';
 import { FlowField, NavGrid } from './navigation.ts';
 
@@ -35,7 +38,7 @@ export interface GameEvents {
   enemyWindup: { enemy: Enemy; attack: AttackConfig };
   enemyStrike: { enemy: Enemy; attack: AttackConfig };
   enemyStunned: { enemy: Enemy };
-  enemyHurt: { enemy: Enemy; amount: number; dir: Vec2 };
+  enemyHurt: { enemy: Enemy; amount: number; dir: Vec2; critical: boolean };
   enemyDied: { enemy: Enemy };
   /** Caiu do ar onde estava o círculo. */
   enemyLanded: { enemy: Enemy };
@@ -43,9 +46,19 @@ export interface GameEvents {
   hazardStruck: { hazard: Hazard };
   /** O guardião chegou a meia vida: o combate para e muda. */
   bossTurned: { enemy: Enemy };
+  /** Parou ao pé de um veio e está a tirar material. */
+  gatherStarted: { node: GatherNode };
+  gathered: { node: GatherNode };
+  chestOpened: { chest: ChestConfig };
   /** Último inimigo derrotado: a saída abre. */
   zoneCleared: void;
   zoneCompleted: void;
+}
+
+/** Um veio por recolher. `progress` vai de 0 a 1. */
+export interface GatherNode {
+  config: GatherConfig;
+  progress: number;
 }
 
 export type WorldPhase = 'playing' | 'lost' | 'won';
@@ -62,6 +75,14 @@ export interface RunStats {
 /** A que distância Lucius toca numa memória, em metros. */
 const MEMORY_REACH = 2.1;
 
+/** Recolher: a que distância, quanto demora, e a que velocidade ainda conta como parado. */
+const GATHER_REACH = 1.9;
+const GATHER_TIME = 0.9;
+const GATHER_PACE = 1.2;
+const CHEST_REACH = 2;
+/** O que as regras especiais valem. */
+const PERK = { overflow: 1.3, shatterpoint: 1.35, shelter: 0.6, holdTheLine: 0.75, afterglow: 0.06, undertow: 1.4, splinters: 0.4 };
+
 /** Estado completo de uma tentativa. Não sabe o que é um ecrã. */
 export class World {
   readonly events = new EventBus<GameEvents>();
@@ -72,6 +93,8 @@ export class World {
   readonly player: Player;
   /** Memórias ainda por encontrar. */
   readonly memories: MemoryConfig[];
+  readonly nodes: GatherNode[];
+  readonly chests: ChestConfig[];
   readonly boss: Enemy | null;
   enemyTotal: number;
   readonly stats: RunStats = { time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0 };
@@ -85,6 +108,8 @@ export class World {
   /** Tempo real que falta de mundo abrandado. */
   slowLeft = 0;
 
+  /** Sorte do combate: só os golpes críticos. */
+  readonly #random: () => number;
   #nextProjectileId = 1;
   readonly #config: GameConfig;
 
@@ -101,16 +126,18 @@ export class World {
     this.memories = config.zone.memories.slice(recalled);
     const grid = new NavGrid(this.terrain);
     this.paths = new FlowField(grid);
+    this.#random = createRandom(config.zone.seed + 7);
+    this.nodes = (config.zone.gather ?? []).map((node) => ({ config: node, progress: 0 }));
+    this.chests = (config.zone.chests ?? []).filter((chest) => !last || chest.after > last.after);
     this.player = new Player(
-      config.player,
-      config.abilities,
+      config,
       [...config.zone.skills, ...found.map((m) => m.skill)],
       last?.at ?? config.zone.playerStart,
       new FlowField(grid),
     );
     this.enemies = config.zone.enemies
       .filter((spawn) => !last || spawn.group > last.after)
-      .map((spawn, i) => new Enemy(i, config.enemies[spawn.type]!, spawn));
+      .map((spawn, i) => new Enemy(i, enemyFor(config, spawn), spawn));
     this.enemyTotal = this.enemies.length;
     this.boss = this.enemies.find((e) => e.config.boss) ?? null;
   }
@@ -165,6 +192,8 @@ export class World {
     this.#stepProjectiles(dt, enemyDt);
     stepHazards(this, enemyDt);
     this.#findMemory();
+    this.#gather(dt);
+    this.#openChests();
     this.#checkExit();
   }
 
@@ -177,13 +206,29 @@ export class World {
     for (const blow of blows) blow.outplayed = true;
     this.slowLeft = slowDuration;
     this.player.gainMana(manaRefund);
+    if (this.player.has('afterglow')) this.player.heal(this.player.config.maxHealth * PERK.afterglow);
+    if (this.player.has('flicker')) this.player.skillCooldowns.shift = 0;
     this.events.emit('perfectDodge', { from: copy(vec(), this.player.pos) });
   }
 
-  spawnBolt(origin: Vec2, dir: Vec2): void {
-    const { projectile, manaOnHit } = this.player.bolt;
-    this.projectiles.push(new Projectile(this.#nextProjectileId++, projectile, manaOnHit, origin, dir));
-    this.stats.shots++;
+  /** `share`: que parte do dano leva, para os disparos do holograma. */
+  spawnBolt(origin: Vec2, dir: Vec2, share = 1): void {
+    const { player } = this;
+    const { count, spread } = player.bolt;
+    const force = share * (player.has('overflow') && player.mana >= player.config.maxMana - 0.5 ? PERK.overflow : 1);
+    for (let i = 0; i < count; i++) {
+      const turn = count > 1 ? (((i / (count - 1) - 0.5) * spread) * Math.PI) / 180 : 0;
+      this.#shard(origin, turn ? fromAngle(angleOf(dir) + turn) : dir, force);
+    }
+    if (share === 1) this.stats.shots++;
+  }
+
+  #shard(origin: Vec2, dir: Vec2, force: number): Projectile {
+    const { projectile, manaOnHit, pierce } = this.player.bolt;
+    const shard = new Projectile(this.#nextProjectileId++, force === 1 ? projectile : { ...projectile, damage: projectile.damage * force }, manaOnHit, origin, dir);
+    shard.pierce = pierce;
+    this.projectiles.push(shard);
+    return shard;
   }
 
   /** O disparo em curso deste inimigo passa a flecha. */
@@ -195,7 +240,11 @@ export class World {
   hurtPlayer(amount: number): boolean {
     const { player } = this;
     if (!player.alive) return false;
-    if (!player.hurt(amount)) {
+    const { armor } = player.traits;
+    const softened = (amount * 100) / (100 + armor) * (player.shelterLeft > 0 ? PERK.shelter : 1) * (player.has('holdTheLine') && this.fields.some((f) => f.kind === 'stasis') ? PERK.holdTheLine : 1);
+    // A armadura nunca chega a zero, e as contas fazem-se em números inteiros, como se veem.
+    amount = Math.max(1, Math.round(softened));
+    if (!player.hurt(amount, this)) {
       if (player.evading) this.events.emit('playerEvaded', undefined);
       return false;
     }
@@ -208,30 +257,37 @@ export class World {
     return true;
   }
 
-  hurtEnemy(enemy: Enemy, amount: number, dir: Vec2, knockback: number): void {
-    if (!enemy.solid || enemy.state === 'turning') return;
+  /** Devolve se o golpe foi crítico. */
+  hurtEnemy(enemy: Enemy, amount: number, dir: Vec2, knockback: number): boolean {
+    if (!enemy.solid || enemy.state === 'turning') return false;
     const { boss, maxHealth } = enemy.config;
+    const { traits } = this.player;
+    const critical = traits.crit > 0 && this.#random() < traits.crit;
+    amount = Math.round(amount * (critical ? traits.critPower : 1) * (this.player.has('shatterpoint') && this.paceAt(enemy.pos) === 0 ? PERK.shatterpoint : 1));
     enemy.health -= amount;
     const turns = boss !== undefined && enemy.phase === 1 && enemy.health <= maxHealth * boss.turnsAt;
     // Por muito forte que seja o golpe, a segunda fase nunca se salta.
     if (turns) enemy.health = Math.max(enemy.health, maxHealth * boss.turnsAt);
     if (!boss) copy(enemy.push, add(enemy.push, scale(dir, knockback)));
     this.alertGroup(enemy.group);
-    this.events.emit('enemyHurt', { enemy, amount, dir });
+    this.events.emit('enemyHurt', { enemy, amount, dir, critical });
     if (turns) this.#turn(enemy);
-    if (enemy.health > 0) return;
+    if (enemy.health > 0) return critical;
     this.#kill(enemy);
     // Quem o guardião trouxe de volta só existe enquanto ele existir.
     if (boss) for (const other of this.enemies) if (other.alive) this.#kill(other);
-    if (this.enemiesLeft > 0) return;
+    if (this.enemiesLeft > 0) return critical;
     // Com o último guarda vão-se as flechas dele: ninguém morre depois de ganhar.
     this.shatterArrows();
     if (this.cleared) this.events.emit('zoneCleared', undefined);
+    return critical;
   }
 
   #kill(enemy: Enemy): void {
     enemy.health = Math.min(enemy.health, 0);
     enemy.enter('dead');
+    this.player.heal(this.player.config.maxHealth * this.player.traits.leech);
+    if (this.player.has('bloodclock')) this.player.hasten(1);
     this.events.emit('enemyDied', { enemy });
   }
 
@@ -256,7 +312,7 @@ export class World {
     const { turn } = this.zone;
     if (turn) this.player.skills.add(turn.skill);
     for (const { type, at } of turn?.summons ?? []) {
-      const guard = new Enemy(this.enemyTotal++, this.#config.enemies[type]!, { type, at, group: enemy.group, patrol: [] });
+      const guard = new Enemy(this.enemyTotal++, enemyFor(this.#config, { type }), { type, at, group: enemy.group, patrol: [] });
       // Levantam-se enquanto os ponteiros correm.
       guard.enter('turning');
       guard.turnLeft = turnTime;
@@ -330,8 +386,10 @@ export class World {
       } else if (target) {
         this.stats.hits++;
         this.player.gainMana(p.manaOnHit);
-        this.#endProjectile(p, 'enemy');
-        this.hurtEnemy(target, p.config.damage, p.dir, p.config.knockback);
+        if (p.pierce-- > 0) p.passed.add(target);
+        else this.#endProjectile(p, 'enemy');
+        const critical = this.hurtEnemy(target, p.config.damage, p.dir, p.config.knockback);
+        if (critical && p.splits && this.player.has('splinter')) this.#splinter(p, target);
       } else if (p.blockedBy(this.terrain)) {
         this.#endProjectile(p, 'obstacle');
       } else if (p.remaining <= 0) {
@@ -339,6 +397,15 @@ export class World {
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.alive);
+  }
+
+  /** Dois estilhaços seguem para os lados de quem levou o golpe. */
+  #splinter(p: Projectile, struck: Enemy): void {
+    for (const side of [-0.6, 0.6]) {
+      const shard = this.#shard(copy(vec(), p.pos), fromAngle(angleOf(p.dir) + side), PERK.splinters);
+      shard.passed.add(struck);
+      shard.splits = false;
+    }
   }
 
   /** Uma flecha evitada passa por Lucius e segue caminho; já não lhe pode acertar. */
@@ -355,7 +422,7 @@ export class World {
     let best: Enemy | undefined;
     let bestDistance = Infinity;
     for (const enemy of this.enemies) {
-      if (!enemy.solid) continue;
+      if (!enemy.solid || p.passed.has(enemy)) continue;
       const d = distance(p.pos, enemy.pos);
       if (p.touches(enemy.pos, enemy.config.radius) && d < bestDistance) [best, bestDistance] = [enemy, d];
     }
@@ -378,12 +445,51 @@ export class World {
     if (this.cleared) this.events.emit('zoneCleared', undefined);
   }
 
+  /** Recolhe-se parado e fora de combate. Quem se afasta recomeça. */
+  #gather(dt: number): void {
+    const { player } = this;
+    const node = this.nodes.find(({ config, progress }) => progress < 1 && distance(config.at, player.pos) < GATHER_REACH);
+    for (const other of this.nodes) if (other !== node && other.progress < 1) other.progress = 0;
+    if (!node || !player.alive || this.inCombat || length(player.velocity) > GATHER_PACE) return;
+    if (node.progress === 0) this.events.emit('gatherStarted', { node });
+    node.progress = Math.min(1, node.progress + dt / GATHER_TIME);
+    if (node.progress === 1) this.events.emit('gathered', { node });
+  }
+
+  /** Já ninguém guarda esta arca. */
+  unguarded(chest: ChestConfig): boolean {
+    return !this.enemies.some((e) => e.alive && e.group === chest.after);
+  }
+
+  #openChests(): void {
+    if (this.chests.length === 0 || this.inCombat || !this.player.alive) return;
+    const at = this.chests.findIndex((chest) => distance(chest.at, this.player.pos) < CHEST_REACH && this.unguarded(chest));
+    if (at >= 0) this.events.emit('chestOpened', { chest: this.chests.splice(at, 1)[0]! });
+  }
+
   #checkExit(): void {
     if (this.phase !== 'playing' || !this.cleared || this.player.rewinding) return;
     if (distance(this.player.pos, this.zone.exit) > this.zone.exit.radius) return;
     this.phase = 'won';
     this.events.emit('zoneCompleted', undefined);
   }
+}
+
+/** O inimigo desta zona: o nível multiplica-lhe a vida e o dano, e os de elite são maiores. */
+function enemyFor({ enemies, zone }: GameConfig, { type, elite }: Pick<SpawnConfig, 'type' | 'elite'>): EnemyConfig {
+  const base = enemies[type]!;
+  const threat = threatAt(zone.level ?? 1);
+  if (!elite && threat.health === 1) return base;
+  const by = elite ? hero.elite : { health: 1, damage: 1, scale: 1 };
+  return {
+    ...base,
+    name: elite ? `Elder ${base.name.split(' ').at(-1)}` : base.name,
+    elite: elite ?? false,
+    maxHealth: Math.round(base.maxHealth * threat.health * by.health),
+    radius: base.radius * by.scale,
+    height: base.height * by.scale,
+    attacks: base.attacks.map((attack) => ({ ...attack, damage: Math.round(attack.damage * threat.damage * by.damage) })),
+  };
 }
 
 /** Um guardião não sai do sítio por ninguém. */

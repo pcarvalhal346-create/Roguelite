@@ -12,6 +12,11 @@ export class Projectile {
   readonly prevPos: Vec2;
   remaining: number;
   alive = true;
+  /** Quantos inimigos ainda pode atravessar, e por quais já passou. */
+  pierce = 0;
+  readonly passed = new Set<Enemy>();
+  /** Um estilhaço de estilhaço já não se parte. */
+  splits = true;
   /** O golpe de onde veio, se for de um inimigo: a flecha é a continuação do disparo. */
   readonly blow: ActiveAttack | null;
 

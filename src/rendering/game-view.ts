@@ -3,8 +3,9 @@ import {
 } from 'three';
 import { createCharacter } from '../assets/index.ts';
 import { add, damp, distance, scale, type Vec2 } from '../core/math.ts';
+import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
-import type { MemoryConfig, ZoneConfig } from '../config/index.ts';
+import type { ChestConfig, MemoryConfig, ZoneConfig } from '../config/index.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { Script } from '../story/script.ts';
 import type { World } from '../world/world.ts';
@@ -20,6 +21,7 @@ import { TelegraphLayer } from './telegraphs.ts';
 import { PostProcess, RIPPLES } from './post.ts';
 import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { FoeFx } from './foe-fx.ts';
+import { Coffer, Deposit } from './finds.ts';
 import { Shrine } from './shrine.ts';
 import { ZoneView } from './zone-view.ts';
 
@@ -29,6 +31,9 @@ const SUN_OFFSET = { x: -5, y: 24, z: 19 };
 const OFFSCREEN = 3;
 /** Velocidade com que a cor do mundo muda quando ele abranda ou acaba. */
 const MOOD_SPEED = { slow: 14, back: 5, grey: 1.6, stop: 9 };
+
+/** Quanto maior é um inimigo de elite. Igual a `elite.scale` em `hero.json`. */
+const ELDER = hero.elite.scale;
 
 /** Desenha um `World`. Lê o estado e ouve os eventos; nunca altera nada na simulação. */
 export class GameView {
@@ -44,6 +49,8 @@ export class GameView {
   readonly #magic: LuciusFx;
   readonly #foes: FoeFx;
   readonly #shrines = new Map<MemoryConfig, Shrine>();
+  #deposits: Deposit[] = [];
+  readonly #coffers = new Map<ChestConfig, Coffer>();
   readonly #telegraphs: TelegraphLayer;
   readonly #projectiles: ProjectileLayer;
   readonly #sun = new DirectionalLight();
@@ -137,6 +144,11 @@ export class GameView {
       this.#shrines.set(memory, shrine);
       this.#scene.add(shrine.root);
     }
+    for (const thing of [...this.#deposits, ...this.#coffers.values()]) thing.dispose();
+    this.#deposits = world.nodes.map(({ config }, i) => new Deposit(config, i));
+    this.#coffers.clear();
+    for (const chest of world.chests) this.#coffers.set(chest, new Coffer(chest));
+    for (const thing of [...this.#deposits, ...this.#coffers.values()]) this.#scene.add(thing.root);
     this.#meet();
     this.#zone.reset();
     this.#post.slow = this.#post.grey = 0;
@@ -147,7 +159,7 @@ export class GameView {
   /** Dá corpo a quem ainda não o tem: um guardião pode chamar outros a meio do combate. */
   #meet(): void {
     for (const enemy of this.#world.enemies) {
-      if (!this.#enemies.has(enemy)) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing));
+      if (!this.#enemies.has(enemy)) this.#enemies.set(enemy, this.#spawn(enemy.config.model, enemy.facing, enemy.config.elite ? ELDER : 1));
     }
   }
 
@@ -231,6 +243,8 @@ export class GameView {
     this.#telegraphs.update(this.#world.enemies, this.#world.hazards, (e) => this.positionOf(e));
     const { goal } = this.#world;
     for (const [memory, shrine] of this.#shrines) shrine.update(this.#time, dt, goal === memory.at);
+    this.#deposits.forEach((deposit, i) => deposit.update(this.#time, dt, this.#world.nodes[i]!.progress));
+    for (const [chest, coffer] of this.#coffers) coffer.update(this.#time, dt, this.#world.unguarded(chest), !this.#world.chests.includes(chest));
     this.#effects.update(dt);
 
     this.camera.update(this.#player.position, aim, dt);
@@ -279,8 +293,9 @@ export class GameView {
     this.#effects.dial(at, 0.13, PALETTE.gold, 0.5, 0.4);
   }
 
-  #spawn(model: string, facing: number): CharacterView {
+  #spawn(model: string, facing: number, size = 1): CharacterView {
     const character = new CharacterView(createCharacter(model), facing);
+    character.rig.root.scale.setScalar(size);
     this.#actors.add(character.rig.root);
     if (character.rig.loose) this.#actors.add(character.rig.loose);
     return character;
@@ -377,6 +392,11 @@ export class GameView {
       this.#shrines.get(memory)?.find();
       magic.memory(memory.at);
       this.camera.shake(shake.stun);
+    });
+    events.on('gathered', ({ node }) => magic.reap(node.config.at, this.#deposits[this.#world.nodes.indexOf(node)]!.hue));
+    events.on('chestOpened', ({ chest }) => {
+      this.camera.shake(shake.kill);
+      magic.coffer(chest.at, chest.worth);
     });
     events.on('enemyDied', ({ enemy }) => {
       if (enemy.config.boss) {

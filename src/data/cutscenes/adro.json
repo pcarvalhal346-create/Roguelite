@@ -24,9 +24,9 @@
     "raise": [[12.4, 0], [14.5, 1], [14.9, 1], [14.91, 0]]
   },
   "lines": [
-    {"at": 4.4, "until": 7.4, "text": "Onze. Falta sempre a última.", "who": "Guardião da Meia-Noite"},
-    {"at": 8, "until": 10.8, "text": "Eras o sineiro da torre. Eu lembro-me.", "who": "Lucius"},
-    {"at": 11.3, "until": 14.6, "text": "Enquanto ela não tocar, este dia não acaba.", "who": "Guardião da Meia-Noite"}
+    {"at": 4.4, "until": 7.4, "text": "Eleven. I never ring the last one.", "who": "The Midnight Warden"},
+    {"at": 8, "until": 10.8, "text": "You rang the tower bell. I remember you.", "who": "Lucius"},
+    {"at": 11.3, "until": 14.6, "text": "Until it rings, nobody has to say goodbye.", "who": "The Midnight Warden"}
   ],
   "cues": [
     {"at": 0, "do": "hush", "amount": 1},

@@ -3,6 +3,7 @@ import './ui/hud.css';
 import './ui/touch.css';
 import './ui/menus.css';
 import './ui/cinema.css';
+import './ui/folio/folio.css';
 import { Game } from './game.ts';
 import type { QualityChoice } from './rendering/quality.ts';
 
@@ -17,5 +18,5 @@ try {
   if (query.has('debug')) Object.assign(window, { lucius: game });
 } catch (error) {
   console.error(error);
-  host.textContent = 'Não foi possível iniciar o jogo. É preciso um browser com WebGL 2 ativo.';
+  host.textContent = 'The game could not start. It needs a browser with WebGL 2 enabled.';
 }

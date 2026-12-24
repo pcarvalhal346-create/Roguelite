@@ -1,6 +1,6 @@
 {
   "warrior": {
-    "name": "Guarda Esquecido",
+    "name": "Forgotten Guard",
     "model": "warrior",
     "maxHealth": 96,
     "radius": 0.6,
@@ -44,7 +44,7 @@
     ]
   },
   "archer": {
-    "name": "Vigia Esquecido",
+    "name": "Forgotten Watchman",
     "model": "archer",
     "maxHealth": 60,
     "radius": 0.5,
@@ -75,7 +75,7 @@
     ]
   },
   "errant": {
-    "name": "Eco Errante",
+    "name": "Wandering Echo",
     "model": "errant",
     "maxHealth": 54,
     "radius": 0.5,
@@ -106,7 +106,7 @@
     ]
   },
   "guardian": {
-    "name": "Guardião da Meia-Noite",
+    "name": "The Midnight Warden",
     "model": "guardian",
     "maxHealth": 860,
     "radius": 1.1,
@@ -118,7 +118,7 @@
     "reactionTime": 0.5,
     "holdDistance": 4,
     "dyingTime": 2.4,
-    "boss": { "title": "O sineiro que não deixou o dia acabar", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4 },
+    "boss": { "title": "The bell-ringer who would not let the day end", "pace": 0.45, "turnsAt": 0.5, "turnTime": 3.4 },
     "attacks": [
       {
         "id": "hours",

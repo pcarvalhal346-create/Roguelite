@@ -11,6 +11,6 @@
     "open": [[0.8, 0], [0.9, 1]]
   },
   "lines": [
-    {"at": 1.1, "until": 3.6, "text": "A Fratura reconhece-me."}
+    {"at": 1.1, "until": 3.6, "text": "It knows me."}
   ]
 }

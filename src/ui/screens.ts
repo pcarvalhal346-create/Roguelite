@@ -8,22 +8,22 @@ import { settingRows } from './settings-rows.ts';
 import { type Stop, Wheel, type WheelOptions } from './wheel.ts';
 
 const TIPS = [
-  'Esquivar no último instante abranda o mundo.',
-  'O holograma repete o que fizeste há três segundos. O Rewind leva-te até ele, com a vida que tinhas, e rebenta à chegada.',
-  'Se o aro à volta do holograma se acender, há alguém ao alcance do Rewind.',
-  'A marca azul na barra de vida mostra a vida que o Rewind te devolve.',
-  'Quando o contorno do ataque fica claro, a direção já não muda. É a altura de sair.',
-  'Se um guarda investir contra um pilar, fica atordoado.',
-  'Disparar abranda-te. Alterna entre atacar e andar.',
-  'Acertar recupera mana. Esquivar gasta-a.',
-  'Fora de combate, a vida volta sozinha.',
+  'Dodge at the last instant and the world slows down.',
+  'The hologram repeats what you did three seconds ago. Rewind takes you back to it, with the health you had, and bursts on arrival.',
+  'When the ring around the hologram lights up, Rewind will hit someone.',
+  'The blue mark on your health shows how much Rewind would give back.',
+  'When an attack’s outline turns bright, its direction is locked. That’s when to move.',
+  'A guard who charges into a pillar is stunned.',
+  'Shooting slows you down. Mix shots with steps.',
+  'Landing hits restores mana. Dodging spends it.',
+  'Out of combat, your health comes back on its own.',
 ];
 
 /** Estas só fazem sentido depois de recordar a habilidade. */
 const SKILL_TIPS: Record<SkillId, string> = {
-  shift: 'O Time Shift atravessa golpes, inimigos e abismos. Usado no último instante, conta como esquiva perfeita.',
-  stasis: 'O que atirares para dentro da Stasis fica à espera. Quando o tempo volta, acerta tudo ao mesmo tempo.',
-  collapse: 'O Time Collapse puxa os inimigos para o mesmo sítio. Prende-os primeiro com a Stasis.',
+  shift: 'Time Shift passes through attacks, enemies, and chasms. Used at the last instant, it counts as a perfect dodge.',
+  stasis: 'Whatever you fire into Stasis hangs there. When time resumes, it all lands at once.',
+  collapse: 'Time Collapse drags enemies to one spot. Pin them with Stasis first.',
 };
 
 interface Command {
@@ -38,29 +38,30 @@ interface Command {
 const ICON_KEYS = new Set<string>(['mouseLeft', 'mouseRight']);
 
 const COMMANDS: Command[] = [
-  { name: 'Mover', text: 'Clica no chão, ou mantém premido.', keys: ['mouseRight'], touch: 'move' },
-  { name: 'Atacar', text: 'Lança estilhaços para o cursor.', keys: ['mouseLeft'], touch: 'attack' },
-  { name: 'Esquivar', text: 'No último instante, abranda o mundo.', keys: ['Espaço'], touch: 'dodge' },
-  { name: 'Rewind', text: 'Volta ao holograma e rebenta à chegada.', keys: ['E'], touch: 'rewind' },
-  { name: 'Time Shift', text: 'Atravessa o espaço, e os vãos, até ao cursor.', keys: ['Q'], touch: 'shift', skill: 'shift' },
-  { name: 'Stasis', text: 'Para o tempo onde apontares.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
-  { name: 'Time Collapse', text: 'Puxa tudo para um ponto, e rebenta.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
-  { name: 'Pausa', text: 'O tempo para, literalmente.', keys: ['Esc'] },
-  { name: 'Som', text: 'Liga e desliga em qualquer altura.', keys: ['M'] },
+  { name: 'Move', text: 'Click the ground, or hold.', keys: ['mouseRight'], touch: 'move' },
+  { name: 'Attack', text: 'Hurl shards of time at the cursor.', keys: ['mouseLeft'], touch: 'attack' },
+  { name: 'Dodge', text: 'At the last instant, it slows the world.', keys: ['Space'], touch: 'dodge' },
+  { name: 'Rewind', text: 'Return to your hologram and burst on arrival.', keys: ['E'], touch: 'rewind' },
+  { name: 'Time Shift', text: 'Cross space, and chasms, to the cursor.', keys: ['Q'], touch: 'shift', skill: 'shift' },
+  { name: 'Stasis', text: 'Stop time where you point.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
+  { name: 'Time Collapse', text: 'Drag everything to one point, then burst.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
+  { name: 'Folio', text: 'Gear, the Weave, and your workshop.', keys: ['I'], touch: 'satchel' },
+  { name: 'Pause', text: 'Time stops. Literally.', keys: ['Esc'] },
+  { name: 'Sound', text: 'Turn it on or off at any time.', keys: ['M'] },
 ];
 const TOUCH_TEXT: Record<string, string> = {
-  Mover: 'Pousa o polegar à esquerda e arrasta.',
-  Atacar: 'Mantém premido, ou arrasta para mirar.',
-  Esquivar: 'No último instante, abranda o mundo.',
-  'Time Shift': 'Salta para onde apontas o manípulo, mesmo sobre vãos.',
-  Stasis: 'Para o tempo onde houver mais inimigos.',
-  'Time Collapse': 'Puxa os inimigos mais juntos, e rebenta.',
+  Move: 'Rest your thumb on the left and drag.',
+  Attack: 'Hold, or drag to aim.',
+  Dodge: 'At the last instant, it slows the world.',
+  'Time Shift': 'Blink where the stick points, even across chasms.',
+  Stasis: 'Stops time where the most enemies are.',
+  'Time Collapse': 'Drags in the tightest group, then bursts.',
 };
 
 /** Como se usa uma habilidade acabada de recordar. */
 export function skillHint(id: SkillId, touch: boolean): string {
   const { name, text, keys } = COMMANDS.find((command) => command.skill === id)!;
-  return touch ? `Tens um botão novo. ${TOUCH_TEXT[name]}` : `Tecla ${keys[0]}. ${text}`;
+  return touch ? `You have a new button. ${TOUCH_TEXT[name]}` : `Tecla ${keys[0]}. ${text}`;
 }
 
 interface Page {
@@ -141,22 +142,22 @@ export class Screens {
   title(info: TitleInfo, selected = 0): void {
     const { start, saved, record } = info;
     const again = (index: number) => () => this.title(info, index);
-    const play = saved ? [option('Continuar', saved.resume), option('Nova história', () => this.#beginAgain(start, again(1)))] : [option('Começar', start)];
-    const epigraph = saved ? `${saved.chapter} · ${saved.place}` : record ? `Melhor tempo: ${clock(record)}` : 'Ontem havia aqui uma cidade. Hoje só eu me lembro dela.';
+    const play = saved ? [option('Continue', saved.resume), option('New Story', () => this.#beginAgain(start, again(1)))] : [option('Begin', start)];
+    const epigraph = saved ? `${saved.chapter} · ${saved.place}` : record ? `Best time: ${clock(record)}` : 'Yesterday there was a city here. Today I’m the only one who remembers it.';
     this.#show({
       kind: 'title',
       label: 'Lucius — Echoes of Time',
       stops: [
         ...play,
-        option('Comandos', () => this.#commands(again(play.length))),
-        option('Definições', () => this.#options(again(play.length + 1))),
+        option('Controls', () => this.#commands(again(play.length))),
+        option('Settings', () => this.#options(again(play.length + 1))),
       ],
       wheel: { pitch: 62, at: 0.66, selected },
       around: [
         el('header', 'brand', logo(), el('p', 'subtitle', 'Echoes of Time')),
         el('p', 'epigraph', epigraph),
       ],
-      hints: [[['↑', '↓'], 'Escolher'], [['Enter'], 'Confirmar']],
+      hints: [[['↑', '↓'], 'Select'], [['Enter'], 'Confirm']],
     });
   }
 
@@ -164,35 +165,35 @@ export class Screens {
     const again = (index: number) => () => this.pause(info, actions, index);
     this.#show({
       kind: 'pause',
-      label: 'Pausa',
+      label: 'Paused',
       stops: [
-        option('Continuar', actions.resume),
-        option('Comandos', () => this.#commands(again(1))),
-        option('Definições', () => this.#options(again(2))),
-        option(info.remembered ? 'Voltar à memória' : 'Recomeçar', actions.restart),
-        option('Sair para o título', actions.leave),
+        option('Continue', actions.resume),
+        option('Controls', () => this.#commands(again(1))),
+        option('Settings', () => this.#options(again(2))),
+        option(info.remembered ? 'Return to Memory' : 'Restart', actions.restart),
+        option('Quit to Title', actions.leave),
       ],
       wheel: { pitch: 58, at: 0.54, selected },
       around: [
-        heading('Pausa'),
+        heading('Paused'),
         el(
           'aside',
           'journal',
           el('p', 'chapter', info.chapter),
           el('h2', '', info.zone),
           rule(),
-          el('p', 'figures', el('span', '', `${info.fallen} de ${info.total} inimigos derrotados`), el('span', '', clock(info.time))),
+          el('p', 'figures', el('span', '', `${info.fallen} of ${info.total} enemies defeated`), el('span', '', clock(info.time))),
           el('p', 'tip', this.#nextTip()),
         ),
       ],
-      hints: [[['↑', '↓'], 'Escolher'], [['Enter'], 'Confirmar'], [['Esc'], 'Continuar']],
+      hints: [[['↑', '↓'], 'Select'], [['Enter'], 'Confirm'], [['Esc'], 'Continue']],
     });
   }
 
   defeat(actions: { restart(): void; leave(): void }): void {
-    this.#end('defeat', 'O tempo recua', 'Ninguém se vai lembrar desta tentativa, exceto tu.', [el('p', 'tip', this.#nextTip())], [
-      option('Tentar de novo', actions.restart),
-      option('Sair para o título', actions.leave),
+    this.#end('defeat', 'Time Pulls Back', 'No one will remember this attempt but you.', [el('p', 'tip', this.#nextTip())], [
+      option('Try Again', actions.restart),
+      option('Quit to Title', actions.leave),
     ]);
   }
 
@@ -202,14 +203,14 @@ export class Screens {
     const results = el(
       'dl',
       'results',
-      figure('Tempo', clock(stats.time), record ? 'Novo recorde' : ''),
-      figure('Dano sofrido', String(stats.damageTaken)),
-      figure('Golpes evitados', String(stats.evaded)),
-      figure('Pontaria', `${accuracy}%`),
+      figure('Time', clock(stats.time), record ? 'New record' : ''),
+      figure('Damage taken', String(stats.damageTaken)),
+      figure('Hits evaded', String(stats.evaded)),
+      figure('Accuracy', `${accuracy}%`),
     );
-    this.#end('victory', 'O dia acabou', `Fim do ${chapter.replace(' · ', ', ')}. Ainda faltam os outros dias.`, [results], [
-      option('Jogar outra vez', actions.restart),
-      option('Sair para o título', actions.leave),
+    this.#end('victory', 'The Day Is Over', `End of ${chapter.replace(' · ', ', ')}. Other days are still waiting for theirs.`, [results], [
+      option('Play Again', actions.restart),
+      option('Quit to Title', actions.leave),
     ]);
   }
 
@@ -222,7 +223,7 @@ export class Screens {
       stops: [],
       wheel: { pitch: 0, at: 0.5 },
       around: [el('section', 'finale', el('div', 'medal', crown(), el('h1', '', title)), el('p', 'line', line), ...extra, list)],
-      hints: [[['←', '→'], 'Escolher'], [['Enter'], 'Confirmar']],
+      hints: [[['←', '→'], 'Select'], [['Enter'], 'Confirm']],
     });
     stops.forEach(({ focus }) => focus!.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && document.activeElement !== focus && focus!.focus()));
     stops.forEach(({ focus }) => focus!.addEventListener('focus', () => this.onSound('select')));
@@ -233,11 +234,11 @@ export class Screens {
   #beginAgain(start: () => void, back: () => void): void {
     this.#show({
       kind: 'options',
-      label: 'Nova história',
-      stops: [option('Voltar', back), option('Esquecer tudo', start)],
+      label: 'New Story',
+      stops: [option('Back', back), option('Forget Everything', start)],
       wheel: { pitch: 58, at: 0.55 },
-      around: [heading('Nova história'), el('p', 'help', 'Recomeças na Rua dos Relojoeiros, e o caminho que já fizeste perde-se.')],
-      hints: [[['Esc'], 'Voltar']],
+      around: [heading('New Story'), el('p', 'help', 'You start over on Clockmakers’ Row, and the road you’ve walked is lost.')],
+      hints: [[['Esc'], 'Back']],
       back,
     });
   }
@@ -250,11 +251,11 @@ export class Screens {
     });
     this.#show({
       kind: 'commands',
-      label: 'Comandos',
-      stops: [...rows, option('Voltar', back)],
+      label: 'Controls',
+      stops: [...rows, option('Back', back)],
       wheel: { pitch: rows.length > 7 ? 52 : 62, at: 0.55 },
-      around: [heading('Comandos'), el('p', 'help turn-hint', icon('turn'), 'Deitado vês mais do campo de batalha.')],
-      hints: [[['Esc'], 'Voltar']],
+      around: [heading('Controls'), el('p', 'help turn-hint', icon('turn'), 'Turn your phone sideways to see more of the battlefield.')],
+      hints: [[['Esc'], 'Back']],
       back,
     });
   }
@@ -265,11 +266,11 @@ export class Screens {
     const explain = (index: number) => (help.textContent = rows[index]?.help ?? '');
     this.#show({
       kind: 'options',
-      label: 'Definições',
-      stops: [...rows, option('Voltar', back)],
+      label: 'Settings',
+      stops: [...rows, option('Back', back)],
       wheel: { pitch: 58, at: 0.55 },
-      around: [heading('Definições'), help],
-      hints: [[['↑', '↓'], 'Escolher'], [['←', '→'], 'Alterar'], [['Esc'], 'Voltar']],
+      around: [heading('Settings'), help],
+      hints: [[['↑', '↓'], 'Select'], [['←', '→'], 'Change'], [['Esc'], 'Back']],
       back,
       onSelect: explain,
       sideways: (direction) => {

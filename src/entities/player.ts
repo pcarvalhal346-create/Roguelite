@@ -1,5 +1,5 @@
 import { releaseRewind, useSkill } from '../combat/skills.ts';
-import type { AbilitiesConfig, PlayerConfig, ProjectileAbility, SkillId } from '../config/index.ts';
+import type { AbilitiesConfig, GameConfig, PlayerConfig, ProjectileAbility, SkillId, Traits } from '../config/index.ts';
 import {
   add, angleOf, clamp, copy, damp, distance, fromAngle, length, lerp, lerpVec, normalize, scale, sub, type Vec2, vec,
 } from '../core/math.ts';
@@ -48,10 +48,14 @@ const ARRIVE = 0.02;
 const MIN_PAST = 0.5;
 /** Destino tapado por um inimigo ou inalcançável: ao fim deste tempo sem avançar, Lucius para. */
 const STUCK_TIME = 0.25;
+/** Duração do abrigo depois de um Rewind, e a força dos disparos do holograma. */
+const SHELTER_TIME = 3;
+const ECHO_SHARE = 0.5;
 
 export class Player {
-  readonly config: PlayerConfig;
-  readonly abilities: AbilitiesConfig;
+  config: PlayerConfig;
+  abilities: AbilitiesConfig;
+  traits: Traits;
   readonly pos: Vec2;
   readonly prevPos: Vec2;
   readonly velocity = vec();
@@ -71,6 +75,8 @@ export class Player {
   sinceHurt = Infinity;
 
   rewindCooldown = 0;
+  /** Tempo que falta de abrigo, depois de um Rewind. */
+  shelterLeft = 0;
   /** O instante a que o Rewind volta agora. `null` enquanto não há passado suficiente. */
   echo: Echo | null = null;
 
@@ -89,17 +95,45 @@ export class Player {
   #clock = 0;
   /** Os últimos segundos de Lucius, do mais antigo para o mais recente. */
   #past: Moment[] = [];
+  /** O primeiro de dois saltos já foi. */
+  #shiftSpent = false;
+  /** Disparos à espera de que o holograma os repita. */
+  #shots: { at: number; dir: Vec2 }[] = [];
   readonly #path: FlowField;
 
-  constructor(config: PlayerConfig, abilities: AbilitiesConfig, skills: Iterable<SkillId>, start: Vec2, path: FlowField) {
+  constructor({ player: config, abilities, traits }: Pick<GameConfig, 'player' | 'abilities' | 'traits'>, skills: Iterable<SkillId>, start: Vec2, path: FlowField) {
     this.#path = path;
     this.config = config;
     this.abilities = abilities;
+    this.traits = traits;
     this.skills = new Set(skills);
     this.pos = copy(vec(), start);
     this.prevPos = copy(vec(), start);
     this.health = config.maxHealth;
     this.mana = config.maxMana;
+  }
+
+  /** Subiu de nível ou mudou de equipamento: a vida e a mana mantêm a proporção. */
+  retune({ player, abilities, traits }: Pick<GameConfig, 'player' | 'abilities' | 'traits'>): void {
+    this.health *= player.maxHealth / this.config.maxHealth;
+    this.mana *= player.maxMana / this.config.maxMana;
+    this.config = player;
+    this.abilities = abilities;
+    this.traits = traits;
+  }
+
+  has(perk: string): boolean {
+    return this.traits.perks.has(perk);
+  }
+
+  heal(amount: number): void {
+    if (this.alive) this.health = Math.min(this.config.maxHealth, this.health + amount);
+  }
+
+  /** Tira tempo a todas as recargas. */
+  hasten(seconds: number): void {
+    this.rewindCooldown = Math.max(0, this.rewindCooldown - seconds);
+    for (const id of this.skills) this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - seconds);
   }
 
   get bolt(): ProjectileAbility {
@@ -146,8 +180,10 @@ export class Player {
   }
 
   /** Devolve `false` se o golpe foi evitado. */
-  hurt(amount: number): boolean {
+  hurt(amount: number, world: World): boolean {
     if (!this.alive || this.rewinding || this.invulnerableLeft > 0) return false;
+    // A última oportunidade: o golpe que o matava manda-o para trás.
+    if (amount >= this.health && this.has('lastSecond') && this.#rewind(world, true)) return true;
     this.health = Math.max(0, this.health - amount);
     this.invulnerableLeft = this.config.hitInvulnerability;
     this.sinceHurt = 0;
@@ -160,6 +196,8 @@ export class Player {
 
   #tick(dt: number, world: World): void {
     this.#clock += dt;
+    this.shelterLeft = Math.max(0, this.shelterLeft - dt);
+    this.#repeatShots(world);
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
     // Conta no tempo dos inimigos: com o mundo abrandado, o golpe esquivado também chega mais tarde.
@@ -176,6 +214,14 @@ export class Player {
     }
   }
 
+  /** O holograma faz o que Lucius fez há três segundos, e isso inclui disparar. */
+  #repeatShots(world: World): void {
+    while (this.#shots.length > 0 && this.#clock - this.#shots[0]!.at >= this.config.rewind.seconds) {
+      const { dir } = this.#shots.shift()!;
+      if (this.echo) world.spawnBolt(add(this.echo.pos, scale(dir, 0.5)), dir, ECHO_SHARE);
+    }
+  }
+
   #remember(): void {
     this.#past.push({ at: this.#clock, pos: copy(vec(), this.pos), facing: this.facing, health: this.health });
     while (this.#clock - this.#past[0]!.at > this.config.rewind.seconds + 1e-6) this.#past.shift();
@@ -184,9 +230,10 @@ export class Player {
   }
 
   /** Sai do tempo e começa a voltar ao eco. Devolve se partiu mesmo. */
-  #rewind(world: World): boolean {
+  #rewind(world: World, free = false): boolean {
     const cfg = this.config.rewind;
     if (this.rewindCooldown > 0 || !this.echo) return false;
+    if (free) this.gainMana(cfg.manaCost);
     if (this.mana < cfg.manaCost) {
       world.events.emit('manaDenied', undefined);
       return false;
@@ -200,6 +247,7 @@ export class Player {
     this.#return = { time: 0, path: this.#past.map(({ pos }) => pos), echo: this.echo };
     // A história recomeça aqui, senão dava para saltar entre dois pontos.
     this.#past = [];
+    this.#shots = [];
     this.echo = null;
     world.events.emit('rewindStarted', { from: copy(vec(), this.pos), to: copy(vec(), this.#return.echo.pos) });
     return true;
@@ -226,6 +274,7 @@ export class Player {
     world.terrain.resolve(this.pos, this.config.radius);
     copy(this.prevPos, this.pos);
     this.invulnerableLeft = Math.max(this.invulnerableLeft, cfg.invulnerability);
+    if (this.has('shelter')) this.shelterLeft = SHELTER_TIME;
     world.events.emit('playerRewound', { at: copy(vec(), this.pos), healed, struck: releaseRewind(world) });
   }
 
@@ -278,7 +327,12 @@ export class Player {
       return false;
     }
     this.mana -= manaCost;
-    this.skillCooldowns[wish.id] = cooldown;
+    // Com dois saltos, o primeiro só começa a recarga; o segundo gasta-a.
+    if (wish.id === 'shift' && this.has('doubleShift') && !this.#shiftSpent) this.#shiftSpent = true;
+    else {
+      this.skillCooldowns[wish.id] = cooldown;
+      if (wish.id === 'shift') this.#shiftSpent = false;
+    }
     this.windupLeft = null;
     const from = copy(vec(), this.pos);
     this.facing = angleOf(normalize(sub(wish.at, from), fromAngle(this.facing)));
@@ -310,6 +364,7 @@ export class Player {
     if (this.windupLeft <= 0) {
       this.windupLeft = null;
       world.spawnBolt(add(this.pos, scale(dir, 0.5)), dir);
+      if (this.has('echoShots')) this.#shots.push({ at: this.#clock, dir });
     }
   }
 

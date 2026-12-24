@@ -22,15 +22,15 @@ async function menus(): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/pausa.png` });
   // Só com o teclado: definições, tremor desligado, voltar, continuar.
   for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(key);
-  const shake = page.getByRole('spinbutton', { name: 'Tremor da câmara' });
+  const shake = page.getByRole('spinbutton', { name: 'Camera Shake' });
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowLeft');
-  assert.equal(await shake.getAttribute('aria-valuetext'), 'Desligado');
+  assert.equal(await shake.getAttribute('aria-valuetext'), 'Off');
   assert.equal(await page.evaluate(() => (window as any).lucius.view.camera.shakeScale), 0, 'a definição chega à câmara');
   await page.screenshot({ path: `${SHOTS}/definicoes.png` });
   await page.keyboard.press('Escape');
   assert.equal((await state(page)).mode, 'paused', 'Esc nas definições volta à pausa, e não ao jogo');
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   assert.equal((await state(page)).mode, 'playing');
 
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -63,9 +63,9 @@ async function menus(): Promise<void> {
     world.player.invulnerableLeft = 0;
     world.hurtPlayer(1e6);
   });
-  await page.getByRole('button', { name: 'Tentar de novo' }).waitFor();
+  await page.getByRole('button', { name: 'Try Again' }).waitFor();
   await page.screenshot({ path: `${SHOTS}/derrota.png` });
-  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await page.getByRole('button', { name: 'Try Again' }).click();
   const fresh = await state(page);
   assert.equal(fresh.health, gameConfig.player.maxHealth);
   assert.equal(fresh.enemies, gameConfig.zone.enemies.length);
@@ -116,15 +116,15 @@ async function phone(width: number, height: number): Promise<void> {
     const box = await button.boundingBox();
     if (box) assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
   }
-  await page.getByRole('button', { name: 'Definições' }).tap();
+  await page.getByRole('button', { name: 'Settings' }).tap();
   await page.waitForTimeout(500);
   for (const control of await page.locator('.stop button, .stop input, .stop [role=spinbutton]').all()) {
     const box = await control.boundingBox();
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, 'as definições cabem no ecrã');
     assert.ok(box.height >= 40, 'as definições usam-se com o dedo');
   }
-  await page.getByRole('button', { name: 'Voltar' }).tap();
-  await page.getByRole('button', { name: 'Continuar' }).tap();
+  await page.getByRole('button', { name: 'Back' }).tap();
+  await page.getByRole('button', { name: 'Continue' }).tap();
   assert.equal((await state(page)).mode, 'playing');
   await page.close();
   assert.deepEqual(problems, []);
@@ -146,7 +146,7 @@ async function story(): Promise<void> {
   await page.keyboard.press('Space');
   await page.mouse.click(200, 150);
   assert.equal((await state(page)).mode, 'story', 'um toque à pressa não salta o prólogo');
-  await page.getByText('Esta era a Rua dos Relojoeiros.').waitFor();
+  await page.getByText("This was Clockmakers' Row.").waitFor();
   await skim(page, 20);
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/prologo.png` });
@@ -159,7 +159,7 @@ async function story(): Promise<void> {
   assert.ok(begun.stats.time < 1, 'a história não conta para o tempo');
 
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Recomeçar' }).click();
+  await page.getByRole('button', { name: 'Restart' }).click();
   assert.equal((await state(page)).mode, 'playing', 'recomeçar não repete o prólogo');
 
   const clear = () =>
@@ -170,7 +170,7 @@ async function story(): Promise<void> {
     });
   const cleared = await clear();
   assert.equal((await state(page)).mode, 'story');
-  await page.getByText('A Fratura reconhece-me.').waitFor();
+  await page.getByText('It knows me.').waitFor();
   await page.screenshot({ path: `${SHOTS}/fratura.png` });
   await mode('playing');
   assert.ok((await state(page)).stats.time - cleared < 1, 'ver a Fratura abrir não conta para o tempo');
@@ -181,10 +181,10 @@ async function story(): Promise<void> {
   });
   await mode('story');
   await skim(page, 11);
-  await page.getByText('Tu não devias lembrar-te.').waitFor();
+  await page.getByText("You weren't supposed to remember.").waitFor();
   await page.screenshot({ path: `${SHOTS}/travessia.png` });
   await page.keyboard.press('Escape');
-  await page.getByText('A Fratura não me levou para casa.').waitFor();
+  await page.getByText("The Fracture didn't take me home.").waitFor();
   await page.keyboard.press('Escape');
   assert.deepEqual([(await state(page)).mode, (await state(page)).zone], ['playing', campaign[1]!.id], 'a rua dá para o bosque');
 
@@ -195,7 +195,7 @@ async function story(): Promise<void> {
     for (const enemy of [...world.enemies]) if (enemy.group <= after) world.hurtEnemy(enemy, 1e6, { x: 0, z: 1 }, 0);
     Object.assign(world.player.pos, at);
   }, memory);
-  await page.getByText('Eu corria por este caminho.').waitFor();
+  await page.getByText('I used to race someone down this trail.').waitFor();
   await page.screenshot({ path: `${SHOTS}/memoria.png` });
   await page.keyboard.press('Escape');
   await page.locator('.banner').getByText('Time Shift').waitFor();
@@ -203,24 +203,24 @@ async function story(): Promise<void> {
 
   // Fechar o separador não perde o caminho feito.
   await page.reload();
-  await page.getByRole('button', { name: 'Continuar' }).waitFor();
+  await page.getByRole('button', { name: 'Continue' }).waitFor();
   assert.match(await page.locator('.epigraph').textContent(), new RegExp(campaign[1]!.name));
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/continuar.png` });
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   const resumed = await state(page);
   assert.deepEqual([resumed.mode, resumed.zone, resumed.skills], ['playing', campaign[1]!.id, ['shift']], 'continua na última memória');
   assert.ok(Math.hypot(resumed.pos.x - memory!.at.x, resumed.pos.z - memory!.at.z) < 3);
   assert.ok(resumed.enemies < campaign[1]!.enemies.length, 'os que já caíram ficam caídos');
 
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Voltar à memória' }).waitFor();
-  await page.getByRole('button', { name: 'Sair para o título' }).click();
-  await page.getByRole('button', { name: 'Nova história' }).click();
+  await page.getByRole('button', { name: 'Return to Memory' }).waitFor();
+  await page.getByRole('button', { name: 'Quit to Title' }).click();
+  await page.getByRole('button', { name: 'New Story' }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/nova-historia.png` });
-  await page.getByRole('button', { name: 'Esquecer tudo' }).click();
-  await page.getByText('Esta era a Rua dos Relojoeiros.').waitFor();
+  await page.getByRole('button', { name: 'Forget Everything' }).click();
+  await page.getByText("This was Clockmakers' Row.").waitFor();
   assert.equal((await state(page)).zone, campaign[0]!.id);
   await page.close();
   assert.deepEqual(problems, []);
@@ -240,9 +240,9 @@ async function soundSwitch(): Promise<void> {
   await page.keyboard.press('m');
   await audio('suspended');
   await page.reload();
-  await page.getByRole('button', { name: 'Definições' }).click();
-  const sound = page.getByRole('spinbutton', { name: 'Som' });
-  assert.equal(await sound.getAttribute('aria-valuetext'), 'Desligado', 'lembra-se de que o som estava desligado');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const sound = page.getByRole('spinbutton', { name: 'Sound' });
+  assert.equal(await sound.getAttribute('aria-valuetext'), 'Off', 'lembra-se de que o som estava desligado');
   await sound.click();
   await audio('running');
   await page.close();
@@ -312,7 +312,7 @@ async function fullRun(zone: number, skill: string, seed: number, width: number,
   if (next) assert.equal(now.zone, next.id, 'um bom jogador acaba a zona e segue para a próxima');
   else {
     assert.equal(now.phase, 'won', 'um bom jogador acaba o capítulo');
-    await page.getByRole('button', { name: 'Jogar outra vez' }).waitFor();
+    await page.getByRole('button', { name: 'Play Again' }).waitFor();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${folder}/vitoria.png` });
     // Passado o fim da partida só resta a música: se os nós se acumulassem, via-se aqui.

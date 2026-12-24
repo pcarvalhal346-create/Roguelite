@@ -201,6 +201,25 @@ export class LuciusFx {
     particles.emit({ at: at3(me, CHEST), shape: 'shard', count: 36, color: GOLD, fade: VIOLET, force: 1.4, size: [0.08, 0.17], life: [0.5, 0.9], gather: [1.2, 4], flat: 0.8, swirl: -2, delay: [0.1, 1] });
   }
 
+  /** O que se recolheu desfaz-se e vem ter com ele. */
+  reap(at: Vec2, color: number): void {
+    const { particles } = this.#fx;
+    this.#fx.burst({ at, height: 0.5, color, count: 12, speed: 4.5, life: 0.5 });
+    this.#fx.ripple(at, 0.4, 2.2, 0.012, 0.4);
+    particles.emit({ at: at3(this.#where(), CHEST), shape: 'star', count: 9, color: WHITE, fade: color, force: 1.5, size: [0.16, 0.3], life: [0.35, 0.6], gather: [1, 1.9], flat: 0.5, swirl: 1.6, delay: [0, 0.3] });
+  }
+
+  /** Uma arca a abrir: a luz sai para cima e o que lá estava vem para ele. */
+  coffer(at: Vec2, worth: number): void {
+    const { particles } = this.#fx;
+    const color = worth === 2 ? VIOLET : GOLD;
+    this.#fx.pillar(at, 0.55 + worth * 0.12, 5 + worth * 2, WHITE, color, 1.1, 0.8);
+    this.#fx.light(at, 1.2, color, 8, 9, 0.9);
+    this.#fx.sigil(at, { radius: 1.8 + worth * 0.4, life: 1.4, rim: GOLD, core: color, draw: 0.3, fade: 0.5, spin: 1.4 });
+    particles.emit({ at: at3(at, 0.9), shape: 'spark', count: 26 + worth * 14, color: WHITE, fade: color, force: 1.7, size: [0.08, 0.17], life: [0.5, 1], speed: [3, 7], dir: { x: 0, y: 1, z: 0 }, spread: 0.45, gravity: 7 });
+    particles.emit({ at: at3(this.#where(), CHEST), shape: 'star', count: 14, color: GOLD, fade: color, force: 1.5, size: [0.14, 0.28], life: [0.4, 0.7], gather: [1, 2.6], flat: 0.6, swirl: 1.8, delay: [0.35, 0.9] });
+  }
+
   /** Time Shift: rasga o ar de um lado e sai do outro, com o caminho inteiro por desenhar de uma vez. */
   shift(from: Vec2, to: Vec2, radius: number): void {
     const { particles } = this.#fx;

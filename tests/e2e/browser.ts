@@ -45,8 +45,8 @@ export async function open(width: number, height: number, touch = false, story =
   await page.addInitScript(watchAudio);
   await page.goto(`http://localhost:${PORT}/?debug&quality=low`);
   const press = touch ? 'tap' : 'click';
-  await page.getByRole('button', { name: 'Começar' })[press]();
-  if (!story) await page.getByRole('button', { name: 'Saltar' })[press]();
+  await page.getByRole('button', { name: 'Begin' })[press]();
+  if (!story) await page.getByRole('button', { name: 'Skip' })[press]();
   return { page, problems };
 }
 

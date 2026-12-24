@@ -5,6 +5,9 @@
     "cooldown": 0.42,
     "slow": { "multiplier": 0.38, "duration": 0.26 },
     "manaOnHit": 4,
+    "count": 1,
+    "spread": 0,
+    "pierce": 0,
     "projectile": {
       "speed": 21,
       "range": 11.5,

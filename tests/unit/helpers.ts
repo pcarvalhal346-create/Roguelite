@@ -29,12 +29,16 @@ interface ArenaOptions {
   enemies?: { at: Vec2; group?: number; type?: string }[];
   pillars?: { at: Vec2; radius?: number }[];
   start?: Vec2;
+  traits?: Partial<GameConfig['traits']>;
+  zone?: Partial<GameConfig['zone']>;
 }
 
 /** Uma arena redonda e vazia com os números reais do jogo. */
-export function arena({ enemies = [], pillars = [], start = vec() }: ArenaOptions = {}): World {
+export function arena({ enemies = [], pillars = [], start = vec(), traits, zone }: ArenaOptions = {}): World {
   const config: GameConfig = {
     ...gameConfig,
+    // Sem golpes críticos ao calhas, as contas dos testes são exatas.
+    traits: { ...gameConfig.traits, crit: 0, ...traits },
     zone: {
       ...gameConfig.zone,
       playerStart: start,
@@ -42,6 +46,7 @@ export function arena({ enemies = [], pillars = [], start = vec() }: ArenaOption
       ground: [{ a: vec(), b: vec(), radius: 20 }],
       obstacles: pillars.map((p) => ({ model: 'pillar', a: p.at, radius: p.radius ?? 0.8, height: 2 })),
       enemies: enemies.map((e): SpawnConfig => ({ type: e.type ?? 'warrior', group: e.group ?? 1, at: e.at, patrol: [] })),
+      ...zone,
     },
   };
   return new World(config);

@@ -37,18 +37,18 @@ export class WorldLabels {
     this.#labels = [];
 
     const { events, player } = world;
-    events.on('enemyHurt', ({ enemy, amount }) => {
+    events.on('enemyHurt', ({ enemy, amount, critical }) => {
       this.#bars.get(enemy)?.style.setProperty('--share', Math.max(0, enemy.health / enemy.config.maxHealth).toFixed(3));
       if (!this.showDamage) return;
       const jitter = (Math.random() - 0.5) * 0.7;
-      this.#say(String(amount), 'damage', { x: enemy.pos.x + jitter, z: enemy.pos.z - jitter }, enemy.config.height, 0.65);
+      this.#say(String(amount), critical ? 'damage critical' : 'damage', { x: enemy.pos.x + jitter, z: enemy.pos.z - jitter }, enemy.config.height, 0.65);
     });
     events.on('enemyAlerted', ({ enemy }) => this.#say('!', 'alert', enemy.pos, enemy.config.height + 0.5, 0.7));
-    events.on('enemyStunned', ({ enemy }) => this.#say('Atordoado', 'good', enemy.pos, enemy.config.height + 0.4, 1.1));
+    events.on('enemyStunned', ({ enemy }) => this.#say('Stunned', 'good', enemy.pos, enemy.config.height + 0.4, 1.1));
     events.on('playerHurt', ({ amount }) => this.#say(`-${amount}`, 'hurt', player.pos, 2, 0.8));
-    events.on('perfectDodge', () => this.#say('Esquiva perfeita', 'perfect', player.pos, 2.3, 1.1));
-    events.on('playerEvaded', () => world.slowLeft > 0 || this.#say('Evitado', 'good', player.pos, 2.1, 0.8));
-    events.on('manaDenied', () => this.#say('Sem mana', 'mana', player.pos, 2.1, 0.8));
+    events.on('perfectDodge', () => this.#say('Perfect Dodge', 'perfect', player.pos, 2.3, 1.1));
+    events.on('playerEvaded', () => world.slowLeft > 0 || this.#say('Evaded', 'good', player.pos, 2.1, 0.8));
+    events.on('manaDenied', () => this.#say('No Mana', 'mana', player.pos, 2.1, 0.8));
   }
 
   /** Um guardião tem a vida ao alto do ecrã; os outros por cima da cabeça. */

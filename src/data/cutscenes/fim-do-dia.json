@@ -27,10 +27,10 @@
     "visitor": [[3.4, 0], [4.6, 1], [15, 1], [16.6, 0]]
   },
   "lines": [
-    {"at": 0.8, "until": 3.4, "text": "Nunca o silêncio me soube tão bem."},
-    {"at": 4.6, "until": 7.7, "text": "Deste-lhes um fim. Perguntaste se o queriam?", "who": "Voz desconhecida"},
-    {"at": 8.3, "until": 9.8, "text": "Outra vez tu.", "who": "Lucius"},
-    {"at": 10.3, "until": 13.4, "text": "Foste tu que me pediste para esqueceres.", "who": "Voz desconhecida"}
+    {"at": 0.8, "until": 3.4, "text": "I'd forgotten how kind the quiet is."},
+    {"at": 4.6, "until": 7.7, "text": "You gave him an ending. Could you bear one?", "who": "Stranger"},
+    {"at": 8.3, "until": 9.8, "text": "You again.", "who": "Lucius"},
+    {"at": 10.3, "until": 13.4, "text": "You're the one who asked me to make you forget.", "who": "Stranger"}
   ],
   "cues": [
     {"at": 0, "do": "hush", "amount": 1},

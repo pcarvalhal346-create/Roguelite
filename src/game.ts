@@ -1,7 +1,9 @@
 import { Sound } from './audio/sound.ts';
-import { campaign, configFor, gameConfig, type SkillId } from './config/index.ts';
+import { baseLucius, campaign, configFor, gameConfig, type SkillId } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
+import { type Hero, newHero, outfitOf } from './hero/hero.ts';
+import { Journey } from './hero/journey.ts';
 import view from './data/view.json' with { type: 'json' };
 import type { EffectName } from './audio/mixer.ts';
 import type { PlayerIntent } from './entities/player.ts';
@@ -12,6 +14,7 @@ import { STORY } from './story/index.ts';
 import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
+import { Folio, type FolioPage } from './ui/folio/folio.ts';
 import { Hud } from './ui/hud.ts';
 import { Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
@@ -23,6 +26,8 @@ type Mode = 'title' | 'story' | 'playing' | 'paused' | 'ended';
 /** Tempo entre morrer e o ecrã aparecer: deixa ver o que aconteceu. */
 const DEFEAT_DELAY = 1.1;
 const VICTORY_DELAY = 0.35;
+/** Teclas do caderno. */
+const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyO: 'workshop' };
 
 /** Junta simulação, desenho, controlos e interface, e decide em que modo o jogo está. */
 export class Game {
@@ -34,6 +39,7 @@ export class Game {
   readonly #labels: WorldLabels;
   readonly #pad: TouchPad;
   readonly #screens: Screens;
+  readonly #folio = new Folio();
   readonly #cinema = new Cinema();
   readonly #settings: Settings;
   readonly #loop: FixedLoop;
@@ -46,7 +52,9 @@ export class Game {
   /** Cutscenes já vistas desde o título: repetir uma tentativa não repete a história. */
   readonly #told = new Set<string>();
   #afterStory: () => void = () => {};
-  #progress: Progress = { zone: 0, recalled: 0, stats: noStats() };
+  #progress: Progress = { zone: 0, recalled: 0, stats: noStats(), hero: newHero() };
+  /** Subiu de nível há pouco: o aviso espera pelo fim da cena ou do combate. */
+  #grown = 0;
 
   constructor(host: HTMLElement, overrides: Partial<SettingsData> = {}) {
     this.#host = host;
@@ -64,10 +72,21 @@ export class Game {
     this.#hud = new Hud(projector);
     this.#labels = new WorldLabels(projector);
     this.#pad = new TouchPad(projector);
-    host.append(materials(), this.#labels.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root);
+    host.append(materials(), this.#labels.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root, this.#folio.root);
 
     this.#controls = new Controls(canvas, this.#pad.root);
-    this.#controls.onPause = () => (this.#mode === 'story' ? this.#endStory(true) : this.#screens.back() || this.#togglePause());
+    this.#controls.onPause = () => {
+      if (this.#mode === 'story') this.#endStory(true);
+      else if (this.#folio.open) this.#closeFolio();
+      else this.#screens.back() || this.#togglePause();
+    };
+    this.#hud.onSatchel = () => this.#openFolio();
+    this.#folio.onClose = () => this.#closeFolio();
+    this.#folio.onSound = (name) => this.#sound.menu(name === 'denied' ? 'select' : name);
+    this.#folio.onChange = () => {
+      this.#retune();
+      this.#save();
+    };
     this.#cinema.onSkip = () => this.#endStory(true);
     this.view.onSound = (name) => this.#sound.cue(name as EffectName);
     this.view.onStep = (model, pos, effort) => this.#sound.step(model, pos, effort);
@@ -90,7 +109,12 @@ export class Game {
     });
     this.#screens.onSound = (name) => this.#sound.menu(name);
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.#toggleSound();
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'KeyM') this.#toggleSound();
+      const page = FOLIO_KEYS[e.code];
+      if (!page) return;
+      if (this.#folio.open && this.#folio.page === page) this.#closeFolio();
+      else if (this.#folio.open || this.#mode === 'playing') this.#openFolio(page);
     });
     this.#settings.onChange(({ sound, music, effects, quality, shake, damageNumbers }) => {
       this.#sound.configure(!sound, music / VOLUME_STEPS, effects / VOLUME_STEPS);
@@ -105,15 +129,42 @@ export class Game {
     return this.#mode;
   }
 
+  get hero(): Hero {
+    return this.#progress.hero;
+  }
+
+  /** Guarda o que se ganhou, sem mexer no sítio onde se recomeça. */
+  #save(): void {
+    saveProgress({ ...this.#progress, stats: this.#spent });
+  }
+
+  /** Lucius mudou de nível, de equipamento ou de grelha a meio da partida. */
+  #retune(): void {
+    this.world.player.retune(outfitOf(this.hero, baseLucius));
+    this.#hud.showHero(this.hero);
+  }
+
+  #openFolio(page?: FolioPage): void {
+    if (this.#mode !== 'playing' && !this.#folio.open) return;
+    if (this.#mode === 'playing') this.#setMode('paused');
+    this.#hud.fresh = false;
+    this.#folio.show(this.hero, page);
+  }
+
+  #closeFolio(): void {
+    this.#folio.close();
+    this.#setMode('playing');
+  }
+
   start(): void {
     this.#loop.start();
   }
 
   /** Entra na campanha: `zone` é a posição em `campaign`, `recalled` as memórias já encontradas nela. */
-  play({ zone = 0, recalled = 0, stats = noStats() }: Partial<Progress> = {}): void {
-    this.#progress = { zone, recalled, stats };
+  play({ zone = 0, recalled = 0, stats = noStats(), hero = newHero() }: Partial<Progress> = {}): void {
+    this.#progress = { zone, recalled, stats, hero };
     saveProgress(this.#progress);
-    this.world = new World(configFor(campaign[zone]!), recalled);
+    this.world = new World(configFor(campaign[zone]!, hero), recalled);
     this.view.attach(this.world);
     this.#attach();
     this.#freeze = 0;
@@ -131,7 +182,7 @@ export class Game {
 
   /** Volta ao título. O que se gastou nesta tentativa conta na mesma. */
   #leave(): void {
-    saveProgress({ ...this.#progress, stats: this.#spent });
+    this.#save();
     this.#enterTitle();
   }
 
@@ -144,7 +195,7 @@ export class Game {
     const stats = this.#spent;
     const zone = this.#progress.zone + 1;
     if (zone < campaign.length) {
-      this.play({ zone, stats });
+      this.play({ zone, stats, hero: this.hero });
       return;
     }
     this.#progress = { ...this.#progress, stats };
@@ -224,8 +275,11 @@ export class Game {
     this.#labels.attach(this.world);
     this.#sound.attach(this.world);
     this.#screens.known = this.world.player.skills;
+    this.#hud.showHero(this.hero);
+    this.#hud.fresh = false;
+    if (this.world.enemyTotal > 0) this.#travel();
     const { story, memories, turn } = this.world.zone;
-    const recalled = (id: SkillId) => () => this.#hud.announce(this.world.player.abilities[id].name, skillHint(id, this.#host.classList.contains('touch')), 'Recordaste');
+    const recalled = (id: SkillId) => () => this.#hud.announce(this.world.player.abilities[id].name, skillHint(id, this.#host.classList.contains('touch')), 'You remember');
     const freeze = (seconds: number) => () => (this.#freeze = Math.max(this.#freeze, seconds));
     events.on('enemyDied', freeze(view.hitStop.kill));
     events.on('playerHurt', freeze(view.hitStop.hurt));
@@ -235,12 +289,43 @@ export class Game {
     events.on('playerDied', () => this.#end(DEFEAT_DELAY));
     events.on('memoryFound', ({ memory }) => {
       this.#progress = { ...this.#progress, recalled: memories.indexOf(memory) + 1 };
-      saveProgress({ ...this.#progress, stats: this.#spent });
+      this.#save();
       this.#tell(memory.story, recalled(memory.skill));
     });
     events.on('bossTurned', () => turn && this.#tell(story.turn, recalled(turn.skill)));
-    events.on('zoneCleared', () => this.#tell(story.open, () => this.#hud.announce('A Fratura abriu-se', 'Atravessa-a.')));
+    events.on('zoneCleared', () => this.#tell(story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.')));
     events.on('zoneCompleted', () => this.#tell(story.end, () => this.#advance()));
+  }
+
+  /** A partida conta para Lucius: experiência, saque e recolha. */
+  #travel(): void {
+    const journey = new Journey(this.hero);
+    journey.onFind = (find) => {
+      this.#hud.found(find);
+      const best = Math.max(-1, ...find.items.map(({ rarity }) => rarity));
+      if (best >= 0) this.#hud.fresh = true;
+      this.#sound.cue(best >= 2 ? 'relic' : 'loot');
+      this.#save();
+    };
+    journey.onLevel = (levels) => {
+      this.#grown += levels;
+      this.#retune();
+      // Subir de nível cura: é um bom momento, e sente-se logo.
+      this.world.player.heal(Infinity);
+    };
+    journey.attach(this.world);
+    const { events } = this.world;
+    events.on('enemyDied', () => this.#hud.showHero(this.hero));
+    events.on('gatherStarted', () => this.#sound.cue('gatherNode'));
+    events.on('chestOpened', () => this.#sound.cue('chest'));
+  }
+
+  /** O aviso de nível novo só aparece com calma. */
+  #celebrate(): void {
+    if (this.#grown === 0 || this.#mode !== 'playing' || this.world.inCombat) return;
+    this.#hud.announce(`Level ${this.hero.level}`, this.#grown === 1 ? 'One more point for the Weave.' : `${this.#grown} more points for the Weave.`, 'Time moves forward');
+    this.#sound.cue('levelUp');
+    this.#grown = 0;
   }
 
   #update(dt: number): void {
@@ -253,6 +338,7 @@ export class Game {
       const destination = this.#controls.clickedGround(this.view.camera);
       if (destination) this.view.markDestination(destination);
       this.world.step(dt, this.#controls.read(this.view.camera, this.world, dt));
+      this.#celebrate();
       return;
     }
     if (this.#mode === 'story') {
@@ -272,7 +358,7 @@ export class Game {
       return;
     }
     const { stats } = this.#progress;
-    this.#screens.victory(this.world.zone.chapter, stats, setBestTime(stats.time), { restart: () => this.play(), leave: () => this.#enterTitle() });
+    this.#screens.victory(this.world.zone.chapter, stats, setBestTime(stats.time), { restart: () => this.play({ hero: this.hero }), leave: () => this.#enterTitle() });
   }
 
   #render(alpha: number, frameDt: number): void {

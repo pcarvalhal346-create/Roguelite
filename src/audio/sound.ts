@@ -225,7 +225,7 @@ export class Sound {
   }
 
   /** Sons dos menus. Ouvem-se também em pausa, com o resto calado. */
-  menu(name: 'click' | 'select'): void {
+  menu(name: 'click' | 'select' | 'page' | 'node' | 'equip' | 'craft'): void {
     this.#safely(() => {
       if (this.#muted || !this.#ctx) return;
       this.#wake();

@@ -1,8 +1,8 @@
 {
   "id": "bosque",
-  "chapter": "Capítulo I · Ecos Perdidos",
-  "name": "Bosque dos Ecos",
-  "objective": "Segue o trilho. Há uma memória tua mais à frente.",
+  "chapter": "Chapter I · Lost Echoes",
+  "name": "Echo Woods",
+  "objective": "Follow the trail. One of your memories is up ahead.",
   "look": "woods",
   "skills": [],
   "memories": [
@@ -10,6 +10,7 @@
     { "at": { "x": -8.2, "z": -62.6 }, "skill": "stasis", "after": 2, "story": "pausa" }
   ],
   "story": { "start": "bosque", "open": "doze" },
+  "level": 2,
   "seed": 23,
   "maxAttackers": 2,
   "playerStart": { "x": 0, "z": 3.4 },
@@ -60,16 +61,30 @@
   "enemies": [
     { "type": "errant", "group": 1, "at": { "x": -3.4, "z": -18.6 }, "patrol": [{ "x": -1.6, "z": -19.6 }, { "x": -5, "z": -17.6 }] },
     { "type": "errant", "group": 1, "at": { "x": -9.4, "z": -23 }, "patrol": [] },
-    { "type": "warrior", "group": 2, "at": { "x": -22, "z": -57 }, "patrol": [{ "x": -24, "z": -55 }, { "x": -20, "z": -58.4 }] },
+    { "type": "warrior", "group": 2, "elite": true, "at": { "x": -22, "z": -57 }, "patrol": [{ "x": -24, "z": -55 }, { "x": -20, "z": -58.4 }] },
     { "type": "warrior", "group": 2, "at": { "x": -17.6, "z": -55.4 }, "patrol": [] },
     { "type": "archer", "group": 2, "at": { "x": -14, "z": -59.4 }, "patrol": [] },
     { "type": "errant", "group": 2, "at": { "x": -24.4, "z": -61 }, "patrol": [] },
-    { "type": "warrior", "group": 3, "at": { "x": 3.4, "z": -70.6 }, "patrol": [{ "x": 1.4, "z": -69 }, { "x": 5, "z": -72.6 }] },
+    { "type": "warrior", "group": 3, "elite": true, "at": { "x": 3.4, "z": -70.6 }, "patrol": [{ "x": 1.4, "z": -69 }, { "x": 5, "z": -72.6 }] },
     { "type": "errant", "group": 3, "at": { "x": 7.6, "z": -69.6 }, "patrol": [] },
     { "type": "errant", "group": 3, "at": { "x": -1.8, "z": -69 }, "patrol": [] },
     { "type": "errant", "group": 3, "at": { "x": 1.4, "z": -77 }, "patrol": [] },
     { "type": "archer", "group": 3, "at": { "x": 10, "z": -70.4 }, "patrol": [] },
     { "type": "archer", "group": 3, "at": { "x": 4.6, "z": -78 }, "patrol": [] }
+  ],
+  "gather": [
+    { "kind": "cloth", "at": { "x": -4.4, "z": 2.2 } },
+    { "kind": "metal", "at": { "x": 2.6, "z": -17.4 } },
+    { "kind": "cloth", "at": { "x": -27.2, "z": -35 } },
+    { "kind": "glass", "at": { "x": -26.4, "z": -47.4 } },
+    { "kind": "metal", "at": { "x": -13.6, "z": -51.6 } },
+    { "kind": "glass", "at": { "x": 11.6, "z": -66.4 } },
+    { "kind": "cloth", "at": { "x": -2.6, "z": -66.6 } }
+  ],
+  "chests": [
+    { "at": { "x": -11, "z": -18.4 }, "after": 1, "worth": 0 },
+    { "at": { "x": -29, "z": -54 }, "after": 2, "worth": 1 },
+    { "at": { "x": 10.4, "z": -72 }, "after": 3, "worth": 1 }
   ],
   "scenery": {
     "groves": [

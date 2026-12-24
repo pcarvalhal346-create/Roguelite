@@ -31,10 +31,10 @@
     "stranger": [[8.3, 0], [9.6, 1]]
   },
   "lines": [
-    {"at": 4.4, "until": 7.6, "text": "Por um instante, estava tudo lá."},
-    {"at": 9.4, "until": 11.6, "text": "Tu não devias lembrar-te.", "who": "Voz desconhecida"},
-    {"at": 11.9, "until": 13.6, "text": "Quem és tu?", "who": "Lucius"},
-    {"at": 14, "until": 17, "text": "Pergunta antes quem eras.", "who": "Voz desconhecida"}
+    {"at": 4.4, "until": 7.6, "text": "For one breath, it was all still there."},
+    {"at": 9.4, "until": 11.6, "text": "You weren't supposed to remember.", "who": "Stranger"},
+    {"at": 11.9, "until": 13.6, "text": "Who are you?", "who": "Lucius"},
+    {"at": 14, "until": 17, "text": "Ask me who you were.", "who": "Stranger"}
   ],
   "cues": [
     {"at": 0, "do": "hush", "amount": 1},

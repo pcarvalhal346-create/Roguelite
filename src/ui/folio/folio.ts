@@ -1,0 +1,142 @@
+import { type Hero, pointsLeft, xpToNext, MAX_LEVEL } from '../../hero/hero.ts';
+import { el } from '../dom.ts';
+import { icon } from '../icons.ts';
+import { Gear } from './gear.ts';
+import type { FolioSound, Tab } from './shared.ts';
+import { WeaveTab } from './weave.ts';
+import { Workshop } from './workshop.ts';
+
+export type FolioPage = 'gear' | 'weave' | 'workshop';
+
+const PAGES: [FolioPage, string][] = [['gear', 'Gear'], ['weave', 'The Weave'], ['workshop', 'Workshop']];
+
+/** O caderno de Lucius: equipamento, grelha e oficina. Cobre o jogo, que fica parado por trás. */
+export class Folio {
+  readonly root = el('div', 'folio');
+  /** Mudou alguma coisa em Lucius: há que o refazer e guardar. */
+  onChange: () => void = () => {};
+  onClose: () => void = () => {};
+  onSound: (name: FolioSound) => void = () => {};
+  readonly #gear = new Gear();
+  readonly #tabs: Record<FolioPage, Tab> = { gear: this.#gear, weave: new WeaveTab(), workshop: new Workshop() };
+  #page: FolioPage = 'gear';
+  #hero: Hero | null = null;
+
+  constructor() {
+    this.root.setAttribute('role', 'dialog');
+    this.root.setAttribute('aria-label', 'Lucius’s folio');
+    this.root.inert = true;
+    window.addEventListener('keydown', (e) => this.#key(e));
+  }
+
+  get open(): boolean {
+    return this.#hero !== null;
+  }
+
+  get page(): FolioPage {
+    return this.#page;
+  }
+
+  show(hero: Hero, page: FolioPage = this.#page, item: number | null = null): void {
+    this.#hero = hero;
+    this.#page = page;
+    if (item !== null) this.#gear.choose(item);
+    this.root.inert = false;
+    this.root.classList.add('open');
+    this.onSound('page');
+    this.#render();
+  }
+
+  close(): void {
+    if (!this.#hero) return;
+    this.#hero = null;
+    this.root.inert = true;
+    this.root.classList.remove('open');
+    (document.activeElement as HTMLElement | null)?.blur?.();
+  }
+
+  #turn(page: FolioPage): void {
+    if (page === this.#page) return;
+    this.#page = page;
+    this.onSound('page');
+    this.#render();
+  }
+
+  #render(): void {
+    const hero = this.#hero;
+    if (!hero) return;
+    // Refazer a página não pode tirar o foco a quem anda com o teclado, nem voltar ao cimo da mala.
+    const held = (document.activeElement as HTMLElement | null)?.dataset?.key;
+    const scrolled = this.root.querySelector('.pieces')?.scrollTop ?? 0;
+    const tab = this.#tabs[this.#page];
+    const points = pointsLeft(hero);
+    const tabs = PAGES.map(([id, name]) => {
+      const button = el('button', 'tab', el('span', '', name));
+      button.type = 'button';
+      button.dataset.key = `tab-${id}`;
+      button.setAttribute('aria-current', String(id === this.#page));
+      if (id === 'weave' && points > 0) button.append(el('b', 'badge', String(points)));
+      button.addEventListener('click', () => this.#turn(id));
+      return button;
+    });
+    const close = el('button', 'shut', icon('previous'), el('span', '', 'Back to the road'));
+    close.type = 'button';
+    close.addEventListener('click', () => this.onClose());
+    const next = xpToNext(hero.level);
+    const share = hero.level >= MAX_LEVEL ? 1 : hero.xp / next;
+    const growth = el('div', 'growth', el('b', '', `Level ${hero.level}`), el('small', '', hero.level >= MAX_LEVEL ? 'as far as time goes' : `${hero.xp} / ${next}`));
+    growth.style.setProperty('--share', share.toFixed(3));
+    tab.render({
+      hero,
+      changed: (sound) => {
+        this.onSound(sound);
+        this.onChange();
+        this.#render();
+      },
+      refuse: () => this.onSound('denied'),
+    });
+    this.root.className = `folio open on-${this.#page}`;
+    this.root.replaceChildren(el('header', 'top', el('nav', 'tabs', ...tabs), growth, close), tab.root);
+    if (held) this.root.querySelector<HTMLElement>(`[data-key="${held}"]`)?.focus({ preventScroll: true });
+    this.root.querySelector('.pieces')?.scrollTo(0, scrolled);
+  }
+
+  #key(e: KeyboardEvent): void {
+    if (!this.#hero || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Tab' || e.code === 'Escape') return;
+    const digit = { Digit1: 'gear', Digit2: 'weave', Digit3: 'workshop' }[e.code] as FolioPage | undefined;
+    if (digit) this.#turn(digit);
+    else if (!(e.code === 'Enter' && document.activeElement?.matches('button')) && this.#tabs[this.#page].key?.(e.code)) this.onSound('select');
+    else if (!this.#walk(e.code)) return;
+    e.preventDefault();
+  }
+
+  /** As setas passam ao botão mais próximo nessa direção. */
+  #walk(code: string): boolean {
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[code];
+    if (!way) return false;
+    const middle = (node: Element) => {
+      const { left, top, width, height } = node.getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
+    };
+    const buttons = [...this.root.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+    const now = buttons.find((button) => button === document.activeElement);
+    if (!now) {
+      buttons[0]?.focus();
+      return true;
+    }
+    const from = middle(now);
+    const [best] = buttons
+      .filter((button) => button !== now)
+      .map((button) => {
+        const to = middle(button);
+        const ahead = (to.x - from.x) * way[0]! + (to.y - from.y) * way[1]!;
+        const aside = Math.abs((to.x - from.x) * way[1]!) + Math.abs((to.y - from.y) * way[0]!);
+        return { button, ahead, cost: ahead + aside * 2.2 };
+      })
+      .filter(({ ahead }) => ahead > 6)
+      .sort((a, b) => a.cost - b.cost);
+    best?.button.focus();
+    return true;
+  }
+}

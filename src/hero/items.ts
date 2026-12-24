@@ -1,0 +1,134 @@
+import data from '../data/items.json' with { type: 'json' };
+import { addMods, type Form, type Mods, type Perk, type Stat } from './stats.ts';
+
+export type Slot = keyof typeof data.slots;
+export type Family = keyof typeof data.families;
+export type Material = keyof typeof data.materials;
+
+export const SLOTS = Object.keys(data.slots) as Slot[];
+export const FORMS = Object.keys(data.forms) as Form[];
+export const FAMILIES = Object.keys(data.families) as Family[];
+export const MATERIALS = Object.keys(data.materials) as Material[];
+export const RARITIES = data.rarities;
+export const TOP_TIER = data.tiers.length;
+export const MAX_UPGRADE = data.upgrade.max;
+const LEGENDARY = RARITIES.length - 1;
+
+export interface Affix {
+  stat: Stat;
+  /** Sorte da peça, de 0 a 1. */
+  roll: number;
+}
+
+/** Uma peça de equipamento. Guarda-se isto; os números calculam-se. */
+export interface Item {
+  id: number;
+  slot: Slot;
+  /** A forma, se for uma arma; a família, se não for. */
+  kind: Form | Family;
+  /** De 1 a 8. */
+  tier: number;
+  /** De 0 (comum) a 4 (lendária). */
+  rarity: number;
+  /** Quantas vezes foi melhorada. */
+  plus: number;
+  affixes: Affix[];
+}
+
+interface Legend {
+  form?: string;
+  name: string;
+  perk: string;
+  flavor: string;
+}
+
+const legendOf = ({ slot, kind, rarity }: Item): Legend | null =>
+  rarity === LEGENDARY ? ((data.legends[slot] as Legend[]).find(({ form }) => !form || form === kind) ?? null) : null;
+
+/** Quanto vale um atributo num tier, com a sorte dada. */
+function valueOf(stat: Stat, tier: number, share: number): number {
+  const [low, high] = (data.values as unknown as Record<string, [number, number]>)[stat]!;
+  const value = (low + ((high - low) * (tier - 1)) / (TOP_TIER - 1)) * share;
+  // Os pequenos precisam de casas decimais; os outros leem-se melhor inteiros.
+  return high < 6 ? Math.round(value * 10) / 10 : Math.max(1, Math.round(value));
+}
+
+/** O que a peça dá, separado para o ecrã: o que é dela e o que lhe calhou. */
+export function modsOf(item: Item): { own: Mods; extra: Mods } {
+  const worth = RARITIES[item.rarity]!.worth * (1 + item.plus * data.upgrade.worth);
+  const own: Mods = {};
+  if (item.slot !== 'weapon') {
+    const shares = (data.slots[item.slot] as unknown as Record<string, Record<string, number>>)[item.kind]!;
+    for (const [stat, share] of Object.entries(shares)) own[stat as Stat] = valueOf(stat as Stat, item.tier, share * worth);
+  }
+  const extra: Mods = {};
+  for (const { stat, roll } of item.affixes) addMods(extra, { [stat]: valueOf(stat, item.tier, (0.6 + 0.4 * roll) * (1 + item.plus * data.upgrade.worth)) });
+  return { own, extra };
+}
+
+/** Quanto a arma multiplica todo o dano. */
+export const powerOf = ({ tier, rarity, plus }: Item): number =>
+  data.weaponGrowth ** (tier - 1) * (1 + (RARITIES[rarity]!.worth - 1) * 0.45) * (1 + plus * data.upgrade.worth * 0.8);
+
+export const perkOf = (item: Item): Perk | null => (legendOf(item)?.perk as Perk | undefined) ?? null;
+export const flavorOf = (item: Item): string => legendOf(item)?.flavor ?? '';
+
+export function nameOf(item: Item): string {
+  const legend = legendOf(item);
+  if (legend) return legend.name;
+  const metal = data.tiers[item.tier - 1]!;
+  if (item.slot === 'weapon') return `${metal} ${data.forms[item.kind as Form].name}`;
+  return `${data.families[item.kind as Family].name}’s ${metal} ${data.slots[item.slot].name}`;
+}
+
+/** Um número só, para comparar peças de relance. */
+export function ratingOf(item: Item): number {
+  const spread = 0.12 * item.affixes.reduce((sum, { roll }) => sum + 0.6 + 0.4 * roll, 0);
+  const worth = RARITIES[item.rarity]!.worth + spread + (perkOf(item) ? 0.2 : 0);
+  return Math.round(100 * data.weaponGrowth ** (item.tier - 1) * worth * (1 + item.plus * data.upgrade.worth));
+}
+
+/** Sorteia a raridade. `luck` é uma percentagem que só mexe no que não é comum. */
+export function rollRarity(random: () => number, luck = 0, atLeast = 0): number {
+  const weights = RARITIES.map(({ weight }, i) => (i < atLeast ? 0 : i === 0 ? weight : weight * (1 + luck / 100)));
+  let left = random() * weights.reduce((a, b) => a + b);
+  return Math.max(atLeast, weights.findIndex((weight) => (left -= weight) < 0));
+}
+
+const pick = <T>(list: readonly T[], random: () => number): T => list[Math.floor(random() * list.length)]!;
+
+export interface Order {
+  id: number;
+  tier: number;
+  rarity: number;
+  slot?: Slot;
+  kind?: Form | Family;
+}
+
+export function makeItem({ id, tier, rarity, slot, kind }: Order, random: () => number): Item {
+  const where = slot ?? pick(SLOTS, random);
+  const what = kind ?? pick<Form | Family>(where === 'weapon' ? FORMS : FAMILIES, random);
+  const pool = [...(data.affixes[where] as Stat[])];
+  const affixes = Array.from({ length: RARITIES[rarity]!.affixes }, (): Affix => {
+    const [stat] = pool.splice(Math.floor(random() * pool.length), 1);
+    return { stat: stat!, roll: random() };
+  });
+  return { id, slot: where, kind: what, tier, rarity, plus: 0, affixes };
+}
+
+export type Cost = Partial<Record<Material | 'dust', number>>;
+
+const costOf = (slot: Slot): Partial<Record<Material, number>> => data.slots[slot].cost;
+const scaled = (cost: Partial<Record<Material, number>>, by: number): Cost =>
+  Object.fromEntries(Object.entries(cost).map(([name, n]) => [name, Math.max(1, Math.ceil(n * by))]));
+
+/** Fazer uma peça de raiz. A afinação gasta pó e garante pelo menos uma raridade. */
+export const craftCost = (slot: Slot, tier: number, tuned: number): Cost => ({ ...costOf(slot), dust: [4, 14, 60][tuned]! * tier });
+/** Mais um grau na mesma peça. */
+export const upgradeCost = ({ slot, tier, plus, rarity }: Item): Cost => ({ ...scaled(costOf(slot), 0.35 * (plus + 1)), dust: Math.round((5 + 4 * plus) * tier * (1 + rarity * 0.3)) });
+/** Passar a peça ao tier seguinte sem perder o que tem. Paga-se em material do tier novo. */
+export const reforgeCost = ({ slot, tier, rarity }: Item): Cost => ({ ...scaled(costOf(slot), 0.8), dust: Math.round(12 * (tier + 1) * (1 + rarity * 0.5)) });
+/** O que se recupera ao desfazer. */
+export function salvageOf({ slot, tier, rarity, plus }: Item): Cost {
+  return { ...scaled(costOf(slot), 0.25), dust: Math.round((3 + 2 * plus) * tier * [1, 2, 4.5, 11, 30][rarity]!) };
+}
