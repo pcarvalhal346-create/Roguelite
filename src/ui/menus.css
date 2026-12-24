@@ -111,6 +111,13 @@
 .help { position: absolute; right: max(var(--right), 5vw); bottom: calc(var(--bottom) + 58px); max-width: 21em; text-align: right; color: #cfc7e0; text-wrap: balance; }
 
 /* Fim --------------------------------------------------------------------- */
+/* Quem fez o quê: uma coluna à direita da roda. */
+.credits { position: absolute; left: calc(var(--column) + 210px); right: max(var(--right), 5vw); top: calc(var(--top) + 15vh); bottom: calc(var(--bottom) + 56px); overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8a6a3c transparent; pointer-events: auto; }
+.credits dl { display: grid; gap: clamp(8px, 2.2vh, 20px); margin: 0; }
+.credits dt { font: 500 17px/1.2 var(--carved); color: var(--brass-light); }
+.credits dd { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; margin: 0; } .credits dd b { font: 700 22px/1.2 var(--carved); } .credits dd span { color: #cfc7e0; }
+.credits > p { margin: clamp(12px, 3.4vh, 30px) 0 0; max-width: 34em; color: #cfc7e0; font-style: italic; }
+.licenses section { margin-bottom: 30px; } .licenses h2 { font: 700 22px/1.2 var(--carved); margin: 0 0 8px; } .licenses pre { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 15px/1.35 var(--plain); color: #cfc7e0; }
 .end .wheel { display: none; }
 .end .shade { background: radial-gradient(ellipse 62% 82% at 50% 48%, rgb(11 9 25 / 0.9) 30%, rgb(11 9 25 / 0.45) 100%); }
 .victory .shade { background: radial-gradient(ellipse 58% 70% at 50% 50%, rgb(11 9 25 / 0.86) 20%, rgb(11 9 25 / 0.12) 100%); }
@@ -169,6 +176,7 @@
 @media (max-height: 479px) {
   .heading { left: auto; right: calc(var(--right) + 8px); font-size: 30px; top: calc(var(--top) + 4px); }
   .options .heading, .hints { display: none; }
+  .credits { left: calc(var(--column) + 170px); top: calc(var(--top) + 8px); bottom: calc(var(--bottom) + 8px); } .credits dd b { font-size: 19px; } .credits dd span, .credits > p { font-size: 16px; }
   .brand { top: calc(var(--top) + 2px); width: 34vw; }
   .epigraph { display: none; }
   .journal { gap: 7px; width: 30vw; right: calc(var(--right) + 8px); top: 56%; }
@@ -181,7 +189,7 @@
   .gradation { width: 196px; }
   .command .text, .help { font-size: 16px; }
   .command .keys { width: 48px; }
-  .help { max-width: 9.500em; bottom: calc(var(--bottom) + 4px); right: calc(var(--right) + 8px); line-height: 1.25; }
+  .help { max-width: 9.500em; bottom: calc(var(--bottom) + 2px); right: calc(var(--right) + 8px); font-size: 15px; line-height: 1.22; }
   .medal { width: 48vh; }
   .finale { gap: 5px; }
   :is(.lent, .award) .choices { gap: 8px; } :is(.lent, .award) .choices .option.way { padding: 9px 8px 11px; font-size: 19px; }
@@ -204,6 +212,7 @@
   .command .name { font-size: 20px; width: 5em; line-height: 1; white-space: normal; }
   .command .text { font-size: 17px; }
   .help { left: var(--column); right: var(--right); bottom: calc(var(--bottom) + 10px); text-align: left; max-width: none; }
+  .credits { left: calc(var(--left) + 14px); right: calc(var(--right) + 10px); top: calc(var(--top) + 12vh); bottom: 53vh; } .credits dl { gap: 8px; } .credits dd b { font-size: 19px; } .credits dd span { font-size: 16px; }
   .hints { display: none; }
   .finale h1 { font-size: 11.5vw; }
   .results { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 40px; }

@@ -6,6 +6,7 @@ import type { Settings } from '../settings.ts';
 import type { RunStats } from '../world/world.ts';
 import { type Item, nameOf, RARITIES, ratingOf, type Slot } from '../hero/items.ts';
 import type { Mods } from '../hero/stats.ts';
+import { credits, licenses } from './credits.ts';
 import { el } from './dom.ts';
 import { crown, logo, rule } from './engraving.ts';
 import { artOf, plate } from './folio/art.ts';
@@ -406,8 +407,8 @@ export class Screens {
     this.#show({
       kind: 'options',
       label: 'Settings',
-      stops: [...rows, option('Back', back)],
-      wheel: { pitch: 58, at: 0.55 },
+      stops: [...rows, option('Credits', () => this.#credits(() => this.#options(back))), option('Back', back)],
+      wheel: { pitch: Math.min(58, innerHeight * 0.135), at: 0.55 },
       around: [heading('Settings'), help],
       hints: [[['↑', '↓'], 'Select'], [['←', '→'], 'Change'], [['Esc'], 'Back']],
       back,
@@ -418,6 +419,18 @@ export class Screens {
       },
     });
     explain(0);
+  }
+
+  #credits(back: () => void, full = false): void {
+    this.#show({
+      kind: 'options',
+      label: 'Credits',
+      stops: [option(full ? 'Credits' : 'Licenses', () => this.#credits(back, !full)), option('Back', back)],
+      wheel: { pitch: 58, at: 0.55 },
+      around: [heading('Credits'), full ? licenses() : credits()],
+      hints: [[['Esc'], 'Back']],
+      back,
+    });
   }
 
   get #touch(): boolean {
