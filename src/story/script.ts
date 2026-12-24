@@ -104,6 +104,14 @@ export interface Line {
   text: string;
   /** Quem fala, se não for Lucius a contar. */
   who?: string;
+  /** O que se diz se quem joga nunca voltou atrás; ver `recounted`. */
+  none?: string;
+}
+
+/** Há falas que contam os Rewinds de quem joga: `{rewinds}` é o número deles. */
+export function recounted(script: Script, rewinds: number): Script {
+  if (!script.lines.some(({ text }) => text.includes('{rewinds}'))) return script;
+  return { ...script, lines: script.lines.map((line) => ({ ...line, text: rewinds || line.none === undefined ? line.text.replace('{rewinds}', rewinds.toLocaleString('en-US')) : line.none })) };
 }
 
 export type TrackName = 'city' | 'dark' | 'white' | 'grey' | 'clock' | 'tear' | 'erase' | 'fall' | 'open' | 'stranger' | 'mood' | 'visitor' | 'raise' | 'drift' | 'snow' | 'wind';

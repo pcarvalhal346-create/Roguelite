@@ -89,7 +89,8 @@ test('os três lugares trocam entre si, e só levam o que se sabe', () => {
 
 test('uma gravação antiga recebe as lições dos guardiões que já venceu, e uma estragada não entra', () => {
   const bosses = story.filter(({ boss }) => boss);
-  const saved = { ...newProgress(), story: 12, place: 'i-1', cleared: { [bosses[0]!.id]: 3, 'i-1': 2 } };
+  const { version: _, ...before } = newProgress();
+  const saved = { ...before, story: 12, place: 'i-1', cleared: { [bosses[0]!.id]: 3, 'i-1': 2 } };
   delete (saved.hero as Partial<typeof saved.hero>).arts;
   assert.equal(restored(saved)!.hero.arts.lessons, 1);
   const odd = restoredArts({ known: ['hands', 'nada', 'lance.nada', 'hands.fan'], slots: ['hands', 'hands', 'parry'] as SkillId[], forms: { hands: 'fan', lance: 'prism' }, lessons: 4 }, 0);

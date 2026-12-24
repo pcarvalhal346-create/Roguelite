@@ -1,4 +1,5 @@
 import type { Place } from '../../campaign/atlas.ts';
+import type { Hour } from '../../campaign/hours.ts';
 import type { Progress } from '../../progress.ts';
 import type { SkillId } from '../../config/index.ts';
 import { lessonsLeft } from '../../hero/arts.ts';
@@ -36,6 +37,8 @@ export class Folio {
   /** Reconstruiu-se mais um pedaço da cidade. */
   onWorks: (who: string) => void = () => {};
   onTravel: (place: Place, floor: number, paradoxes: string[]) => void = () => {};
+  onEnter: (hour: Hour) => void = () => {};
+  onPrize: () => void = () => {};
   onSound: (name: FolioSound) => void = () => {};
   /** Onde se vê Lucius nesta página, em píxeis do ecrã, ou `null` se não se vê. */
   onPortrait: (at: { x: number; y: number; size: number } | null) => void = () => {};
@@ -143,6 +146,11 @@ export class Folio {
         this.onSound('page');
         this.onTravel(place, floor, paradoxes);
       },
+      enter: (hour) => {
+        this.onSound('page');
+        this.onEnter(hour);
+      },
+      prize: () => this.onPrize(),
       works: (who) => this.onWorks(who),
       changed: (sound) => {
         this.onSound(sound);

@@ -142,6 +142,15 @@
 .choices .way .lines b { min-width: 0; font: 700 20px/1.2 var(--carved); color: var(--metal, #7fd28c); }
 .choices .way:focus { background: linear-gradient(rgb(84 72 158 / 0.86), rgb(40 33 86 / 0.86)); }
 .parting .choices .option:last-child { grid-column: 1 / -1; justify-self: center; height: 44px; }
+/* Três cartões, e escolhe-se um. */
+:is(.lent, .award) .medal { width: min(24vh, 44vw); }
+:is(.lent, .award) .choices { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 17em); justify-content: center; width: min(1080px, 100%); }
+:is(.lent, .award) .choices .option:last-child { grid-column: auto; justify-self: stretch; height: auto; }
+.award .way .plate { width: clamp(52px, 10vh, 88px); }
+.award .way > span { color: color-mix(in srgb, var(--metal) 70%, #fff); }
+.award .way .perk { font-size: 17px; color: var(--brass-light); } .award .way .flavor { display: none; }
+.award .finale { overflow-y: auto; align-content: safe center; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8a6a3c transparent; }
+.award .way .lines i { margin-left: 6px; font-style: normal; font-size: 15px; } .award .way .lines .better { color: #7fd28c; } .award .way .lines .worse { color: #ff9f8a; } .award .way .lost { opacity: 0.55; text-decoration: line-through; }
 .results { display: flex; justify-content: center; gap: clamp(18px, 4vw, 54px); margin-block: 4px; }
 .results div { display: grid; align-content: start; }
 .results dt { color: var(--ash); font-size: 17px; }
@@ -173,6 +182,8 @@
   .help { max-width: 9.500em; bottom: calc(var(--bottom) + 4px); right: calc(var(--right) + 8px); line-height: 1.25; }
   .medal { width: 48vh; }
   .finale { gap: 5px; }
+  :is(.lent, .award) .choices { gap: 8px; } :is(.lent, .award) .choices .option.way { padding: 9px 8px 11px; font-size: 19px; }
+  :is(.lent, .award) .way .lines { font-size: 15px; } :is(.lent, .award) .way .lines b { font-size: 16.5px; } .award .way .perk { font-size: 15px; line-height: 1.2; } .award .results { margin: 0; }
 }
 /* Telemóvel em pé: a imagem fica em cima e o menu em baixo. */
 @media (max-width: 599px) {
@@ -197,6 +208,7 @@
   .choices { flex-direction: column; margin-top: 14px; }
   .parting .choices { grid-template-columns: minmax(0, 1fr); width: 100%; }
   .choices .option.way { padding: 12px 14px 14px; }
+  :is(.lent, .award) .choices { grid-auto-flow: row; grid-auto-columns: minmax(0, 1fr); }
 }
 @media (orientation: portrait) and (max-width: 599px) {
   .touch .turn-hint { display: flex; align-items: center; gap: 12px; }

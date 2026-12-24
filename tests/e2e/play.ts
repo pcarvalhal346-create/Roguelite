@@ -142,8 +142,9 @@ async function skillsPage(width: number, height: number, touch = false): Promise
   const { page, problems } = await open(width, height, touch);
   const press = async (key: string): Promise<void> => {
     const button = page.locator(`[data-key="${key}"]`);
-    await button.scrollIntoViewIfNeeded();
-    await button[touch ? 'tap' : 'click']();
+    // O lugar que pede para ser escolhido está sempre a pulsar: não se espera que pare.
+    await button.evaluate((node: HTMLElement) => node.scrollIntoView({ block: 'center' }));
+    await button[touch ? 'tap' : 'click']({ force: true });
   };
   await page.evaluate(() => {
     const game = (window as any).lucius;
@@ -165,8 +166,8 @@ async function skillsPage(width: number, height: number, touch = false): Promise
   await page.screenshot({ path: `${SHOTS}/habilidades-${width}x${height}.png` });
   const act = async (): Promise<void> => {
     const button = page.locator('.about .deed.main');
-    await button.scrollIntoViewIfNeeded();
-    await button[touch ? 'tap' : 'click']();
+    await button.evaluate((node: HTMLElement) => node.scrollIntoView({ block: 'center' }));
+    await button[touch ? 'tap' : 'click']({ force: true });
   };
   await act();
   await press('slot-0');
@@ -193,6 +194,76 @@ const skim = (page: any, to: number): Promise<void> =>
     const { cutscene } = (window as any).lucius.view;
     while (cutscene.time < t) cutscene.update(1 / 30);
   }, to);
+
+/** Depois do fim: uma gravação antiga, Maren, e uma noite do princípio ao prémio. */
+async function nights(width: number, height: number, touch = false): Promise<void> {
+  const { page, problems } = await open(width, height, touch);
+  const press = async (selector: string): Promise<void> => {
+    const button = page.locator(selector).first();
+    await button.waitFor();
+    await button.evaluate((node: HTMLElement) => node.scrollIntoView({ block: 'center' }));
+    await button[touch ? 'tap' : 'click']({ force: true });
+  };
+  const hours = () => page.evaluate(() => structuredClone((window as any).lucius.progress.hours));
+  const place = () => page.evaluate(() => (window as any).lucius.progress.place);
+  const atlas = async (): Promise<void> => {
+    if (touch) {
+      await page.locator('.folio-button').tap();
+      await press('[data-key="tab-atlas"]');
+    } else await page.keyboard.press('n');
+    await page.locator('.unwritten').waitFor();
+  };
+  // Uma gravação de quem acabou o jogo antes de haver isto.
+  await page.evaluate((over: number) => {
+    const game = (window as any).lucius;
+    const { hours: _, version: __, ...old } = game.progress;
+    const [key] = Object.keys(localStorage).filter((name) => name.endsWith('campanha'));
+    localStorage.setItem(key!, JSON.stringify({ ...old, place: 'evenfall', story: over, trail: null, hero: { ...old.hero, level: 40, tier: 8 } }));
+  }, story.length);
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.waitForFunction(() => (window as any).lucius.mode === 'story', null, { timeout: 30000 });
+  await press('.skip');
+  await page.waitForFunction(() => (window as any).lucius.progress.hours.told, null, { timeout: 30000 });
+  await atlas();
+  await page.screenshot({ path: `${SHOTS}/noites-${width}x${height}.png` });
+  // Entra-se numa, larga-se a meio, e aparecem outras.
+  await press('.unwritten + .detail .deed.main');
+  assert.equal(await place(), 'unwritten');
+  const { now } = await hours();
+  assert.equal(now.depth, 1);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.getByRole('button', { name: 'Leave This Night' }).click();
+  await page.getByRole('button', { name: 'Leave It Open' }).click();
+  assert.deepEqual([await place(), (await hours()).turn], ['evenfall', 1]);
+  await atlas();
+  await press('.unwritten + .detail .deed.main');
+  // Cai-se: fica menos para escolher. Depois acaba-se.
+  await page.waitForFunction(() => (window as any).lucius.world.hurtPlayer(1e6), null, { timeout: 40000 });
+  await page.getByRole('button', { name: 'Try Again' }).click({ timeout: 40000 });
+  assert.equal((await hours()).now.falls, 1);
+  for (let floor = 0; floor < 3 && (await place()) === 'unwritten'; floor++) {
+    await page.evaluate(() => (window as any).lucius.world.events.emit('zoneCompleted', undefined));
+    if (await page.locator('.lent').count()) await press('.lent .way');
+  }
+  await page.locator('.award').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.award .way').count(), 2, 'não se sai sem escolher');
+  await page.screenshot({ path: `${SHOTS}/premio-${width}x${height}.png` });
+  // Quem fecha o jogo a meio da escolha encontra tudo na mesma.
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await atlas();
+  await press('.unwritten + .detail .deed.main');
+  assert.equal(await page.locator('.award .way').count(), 2);
+  const bag = () => page.evaluate(() => (window as any).lucius.hero.bag.length);
+  const before = await bag();
+  await press('.award .way');
+  assert.deepEqual([await bag(), (await hours()).prize.length, (await hours()).depth, (await state(page)).mode], [before + 1, 0, 2, 'playing']);
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ ${width}×${height}: noites por acabar — a conversa, entrar, largar, cair, acabar e escolher`);
+}
 
 /** As cutscenes tocam até ao fim, saltam-se, e não se repetem a cada tentativa. */
 async function scenes(): Promise<void> {
@@ -430,6 +501,7 @@ const ROUTE = ['fratura', 'i-1', 'oriel', 'harbor-below', 'gardener', 'vi-2', 'f
 const GROUPS: Record<string, (() => Promise<void>)[]> = {
   menus: [menus, () => phone(667, 375), () => phone(390, 844)],
   habilidades: [() => skillsPage(1024, 576), () => skillsPage(667, 375, true), () => skillsPage(390, 844, true)],
+  noites: [() => nights(1024, 576), () => nights(667, 375, true)],
   cenas: [scenes, soundSwitch],
   quieto: [stillness],
   sons: [soundLevels],

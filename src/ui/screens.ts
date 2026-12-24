@@ -1,15 +1,17 @@
 import type { Loadout, SkillId } from '../config/index.ts';
 import { ARTS, SLOT_KEYS } from '../hero/arts.ts';
+import { type Borrowed, type Closing, FOCUS, type Hour, type Hours, hourName, nightsLeft, piecesFor } from '../campaign/hours.ts';
 import type { Settings } from '../settings.ts';
 import type { RunStats } from '../world/world.ts';
-import { type Item, nameOf, ratingOf } from '../hero/items.ts';
+import { type Item, nameOf, RARITIES, ratingOf, type Slot } from '../hero/items.ts';
 import type { Mods } from '../hero/stats.ts';
 import { el } from './dom.ts';
 import { crown, logo, rule } from './engraving.ts';
 import { artOf, plate } from './folio/art.ts';
-import { statLines } from './folio/shared.ts';
+import { itemLines, statLines } from './folio/shared.ts';
 import { icon, type IconName } from './icons.ts';
 import { settingRows } from './settings-rows.ts';
+import { clock } from './time.ts';
 import { type Stop, Wheel, type WheelOptions } from './wheel.ts';
 
 const TIPS = [
@@ -101,6 +103,8 @@ export interface PauseInfo {
   remembered: boolean;
   /** Está a meio de uma descida a uma masmorra? */
   dive: boolean;
+  /** Está a meio de uma noite por acabar? */
+  night: boolean;
   haven: boolean;
 }
 
@@ -161,6 +165,11 @@ export class Screens {
     (document.activeElement as HTMLElement | null)?.blur?.();
   }
 
+  /** Está-se à espera de uma resposta: não se fecha sem escolher. */
+  get firm(): boolean {
+    return this.#current?.kind.startsWith('end ') ?? false;
+  }
+
   /** Volta uma página atrás. Devolve `false` se já está na primeira. */
   back(): boolean {
     if (!this.#current?.back) return false;
@@ -200,7 +209,7 @@ export class Screens {
         option('Continue', actions.resume),
         option('Controls', () => this.#commands(again(1))),
         option('Settings', () => this.#options(again(2))),
-        ...(info.haven ? [] : [option(info.dive ? 'Give Up the Dive' : info.remembered ? 'Return to Last Memory' : 'Restart', info.dive ? () => this.#surrender(actions.restart, again(3)) : actions.restart)]),
+        ...(info.haven ? [] : [option(info.night ? 'Leave This Night' : info.dive ? 'Give Up the Dive' : info.remembered ? 'Return to Last Memory' : 'Restart', info.dive || info.night ? () => this.#surrender(actions.restart, again(3), info.night) : actions.restart)]),
         option('Quit to Title', actions.leave),
       ],
       wheel: { pitch: 58, at: 0.54, selected },
@@ -247,29 +256,63 @@ export class Screens {
     ], place);
   }
 
+  /** Num patamar: três coisas que alguém deixou, e só se leva uma. Servem até ao fundo. */
+  lent(offers: readonly Borrowed[], hour: Hour, floor: number, take: (one: Borrowed) => void): void {
+    this.#end('parting lent', 'Take One With You', 'Yours until the bottom of the stairs.', [], offers.map((one) => this.#way(one.name, '', statLines(one.mods), () => take(one))), `${hourName(hour)} · Floor ${floor + 1} cleared`);
+  }
+
+  /** Uma noite que chegou ao fim, e o que lá estava para trazer. Fica-se com uma peça só. */
+  award(items: readonly Item[], closing: Closing | null, { hours, rewinds, worn }: { hours: Hours; rewinds: number; worn: Partial<Record<Slot, Item>> }, take: (item: Item) => void): void {
+    const figure = (name: string, value: string, note = '') => el('div', '', el('dt', '', name), el('dd', '', value), note && el('small', '', note));
+    const summary = closing && el(
+      'dl', 'results',
+      figure('Nights closed', String(closing.nights), closing.opened ? `You opened ${closing.opened}` : 'You opened none'),
+      figure('Still open', nightsLeft(hours, rewinds).toLocaleString('en-US')),
+      figure('Spare Seconds', `+${closing.spare}`, closing.early ? 'Beat the bell' : ''),
+      figure('Time Dust', `+${closing.dust}`),
+    );
+    const line = closing?.deeper ? `Depth ${closing.deeper} is open.` : '';
+    this.#end('parting award', closing ? 'The Bell Rang' : 'Pick One', line, summary ? [summary] : [], items.map((item) => {
+      const stop = this.#way(nameOf(item), '', itemLines(item, worn[item.slot]), () => take(item));
+      stop.node.classList.add(RARITIES[item.rarity]!.name.toLowerCase());
+      stop.node.prepend(plate(item, artOf(item)));
+      return stop;
+    }), closing ? `${hourName(closing.hour)} · Depth ${closing.hour.depth}` : 'From your last night');
+  }
+
+  /** Caiu numa noite por acabar: ainda lá está, mas com menos para trazer. */
+  fell(hour: Hour, actions: { restart(): void; leave(): void }): void {
+    const left = piecesFor(hour);
+    const kept = left < 2 ? 'One piece left to bring home. That one stays.' : `${left} pieces left to choose from.`;
+    this.#end('defeat', 'Time Pulls Back', 'No one will remember this attempt but you.', [el('p', 'tip', `${kept} ${FOCUS[hour.focus].name}.`)], [option('Try Again', actions.restart), option('Leave This Night', actions.leave)]);
+  }
+
+  /** Um cartão para escolher: um nome, o que se diz dele, e o que dá. */
+  #way(title: string, text: string, gains: HTMLElement[], run: () => void): Stop {
+    const stop = option(title, run);
+    stop.node.classList.add('way');
+    const list = gains.every((node) => node.tagName === 'LI') ? [el('ul', 'lines', ...gains)] : gains;
+    stop.node.append(...(text ? [el('p', '', text)] : []), ...list);
+    return stop;
+  }
+
   /** O que se decide por alguém que Lucius ajudou. Não há resposta errada, e cada uma diz o que dá. */
   parting({ who, said, trade, mods }: { who: string; said: readonly string[]; trade: string; mods: Mods }, actions: { home(): void; gone(): void; later(): void }): void {
-    const way = (title: string, text: string, gains: HTMLElement[], run: () => void): Stop => {
-      const stop = option(title, run);
-      stop.node.classList.add('way');
-      stop.node.append(el('p', '', text), el('ul', 'lines', ...gains));
-      return stop;
-    };
     this.#end('parting', 'Where to Now?', '', [el('blockquote', 'told', ...said.map((text) => el('p', '', text)))], [
-      way('Come Home', `Evenfall gets a ${trade.toLowerCase()}. The company does you good.`, statLines(mods), actions.home),
-      way('Rest Now', 'They let go, and leave you the best thing they had.', [el('li', 'epic', el('b', '', 'Epic'), ' gear, or better')], actions.gone),
+      this.#way('Come Home', `Evenfall gets a ${trade.toLowerCase()}. The company does you good.`, statLines(mods), actions.home),
+      this.#way('Rest Now', 'They let go, and leave you the best thing they had.', [el('li', 'epic', el('b', '', 'Epic'), ' gear, or better')], actions.gone),
       option('Not Yet', actions.later),
     ], who, actions.later);
   }
 
-  /** Desistir de uma descida custa o mesmo que cair. */
-  #surrender(give: () => void, back: () => void): void {
+  /** Desistir de uma descida custa o mesmo que cair; largar uma noite deixa-a por acabar. */
+  #surrender(give: () => void, back: () => void, night = false): void {
     this.#show({
       kind: 'options',
-      label: 'Give Up the Dive',
-      stops: [option('Back', back), option('Drop It and Climb', give)],
+      label: night ? 'Leave This Night' : 'Give Up the Dive',
+      stops: [option('Back', back), option(night ? 'Leave It Open' : 'Drop It and Climb', give)],
       wheel: { pitch: 58, at: 0.55 },
-      around: [heading('Give Up?'), el('p', 'help', 'You climb out now, and half of what you found on this dive stays behind.')],
+      around: [heading(night ? 'Leave?' : 'Give Up?'), el('p', 'help', night ? 'You go home, and this night stays unfinished. You keep what you picked up, but there’s no prize.' : 'You climb out now, and half of what you found on this dive stays behind.')],
       hints: [[['Esc'], 'Back']],
       back,
     });
@@ -407,8 +450,3 @@ function option(label: string, run: () => void): Stop {
 }
 
 const heading = (text: string): HTMLElement => el('h1', 'heading', text);
-
-export function clock(time: number): string {
-  const seconds = Math.floor(time);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}

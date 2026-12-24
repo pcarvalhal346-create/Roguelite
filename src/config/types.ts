@@ -470,6 +470,8 @@ export interface SpawnConfig {
   drowsy?: boolean;
   /** Vem de uma fenda, à pressa: rende pouco e não larga nada. */
   thin?: boolean;
+  /** Anda atrás de Lucius: nunca o perde de vista nem volta para trás. */
+  hunts?: boolean;
 }
 
 /** Um grupo que só aparece quando Lucius chega aqui. Com sino, é ele que os chama. */
@@ -514,6 +516,16 @@ export interface Rules {
   crowd: number;
   /** Quantos dons a mais tem cada um dos que se destacam. */
   gifts: number;
+  /** Quantas vezes volta atrás um guardião que não o sabia fazer. */
+  returns: number;
+  /** Só se vê ao perto, e eles também. As habilidades de Lucius acendem a rua por um instante. */
+  dark: boolean;
+  /** Quem cai rebenta um segundo depois. */
+  broken: boolean;
+  /** Há alguém atrás de Lucius que volta sempre. */
+  follow: boolean;
+  /** Segundos que as outras habilidades esperam depois de se usar uma. */
+  single: number;
 }
 
 /** Uma memória de Lucius perdida no caminho. Encontrá-la devolve-lhe uma habilidade. */
@@ -621,6 +633,8 @@ export interface ZoneConfig {
   keepsakes?: KeepsakeConfig[];
   /** Segundos para lá chegar. Ninguém tem de ser vencido. */
   rush?: number;
+  /** Segundos para lá chegar a tempo de um prémio melhor. Passado esse tempo nada se perde. */
+  par?: number;
   /** Um passeio: aqui também não se luta. Quem vai ao lado de Lucius. */
   company?: string;
   /** Que hora é e que tempo faz; ver `src/rendering/airs.ts`. */

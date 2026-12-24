@@ -4,10 +4,11 @@ import { build, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 export const SHOTS = 'test-results';
-/** Com `PORT` diferente podem correr dois grupos ao mesmo tempo. */
+/** Com `PORT` diferente podem correr dois grupos ao mesmo tempo, e com `DIST` experimenta-se outra build. */
 const PORT = Number(process.env.PORT ?? 4199);
+const DIST = process.env.DIST ?? 'dist';
 
-const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'error' });
+const server = await preview({ build: { outDir: DIST }, preview: { port: PORT, strictPort: true }, logLevel: 'error' });
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required'],
 });

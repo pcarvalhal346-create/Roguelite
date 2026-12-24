@@ -1,0 +1,87 @@
+{
+  "name": "The Unwritten Hours",
+  "blurb": "Every time he went back, he left a night half finished. Somebody’s still in each one.",
+  "tries": 11406,
+  "waking": [
+    "Maren: Eleven thousand times, Lucius. You went back eleven thousand times.",
+    "Maren: Did you ever finish one?",
+    "Lucius: …No. I always left before the bell.",
+    "Maren: So they’re still out there. Half a night each. With somebody in it.",
+    "Lucius: …I can’t get her back.",
+    "Maren: No. But somebody’s standing in the dark, waiting for eight o’clock.",
+    "Lucius: Then I’ll go finish them.",
+    "Maren: …Come home in between."
+  ],
+  "depth": { "most": 20, "level": [40, 1.2], "twists": [[1, 1], [3, 2], [7, 3], [13, 4]], "gifts": [[4, 1], [12, 2]], "guests": 3, "returns": [[5, 1], [14, 2]] },
+  "offers": 3,
+  "modes": {
+    "wander": { "name": "Loose Ends", "text": "You left notes to yourself in here. Find all three, then find the way out.", "objective": "Find what you left yourself.", "wide": true, "recipe": { "rooms": 8, "sides": 3 } },
+    "hunt": { "name": "The One Who Stayed", "text": "Somebody with a name is still out there. Find them, then find the way out.", "objective": "Find the one who stayed.", "wide": true, "recipe": { "rooms": 8, "sides": 2, "hunt": true } },
+    "bells": { "name": "Wake the Bells", "text": "Three bells that never rang. Touch one, and hold your ground until it does.", "objective": "Ring the silent bells.", "wide": true, "recipe": { "rooms": 7, "sides": 2, "bells": 3 } },
+    "clock": { "name": "Before the Bell", "text": "Straight down the street to whoever’s waiting. Be quick, and there’s more in it for you.", "objective": "Get there before the bell.", "boss": true, "recipe": { "rooms": 4, "sides": 0 }, "par": { "room": 34, "boss": 90 } },
+    "stand": { "name": "Hold the Square", "text": "One square, and everybody’s coming. Be the one still standing.", "objective": "Hold the square.", "rules": { "crowd": 2 }, "recipe": { "rooms": 1, "sides": 0, "siege": 7 } },
+    "descent": { "name": "Down the Stairs", "text": "Three floors down. On every landing, somebody left you something to borrow.", "objective": "Go down.", "below": true, "floors": 3, "boss": true, "recipe": { "rooms": 3, "sides": 1 } }
+  },
+  "modifiers": [
+    { "id": "sharp", "luck": 15 },
+    { "id": "twice", "luck": 20 },
+    { "id": "shadow", "luck": 15 },
+    { "id": "bleak", "luck": 15 },
+    { "id": "crowd", "luck": 20 },
+    { "id": "dark", "name": "Lights Out", "text": "You can’t see far, and neither can they. Your skills light the street for a moment.", "rules": { "dark": true }, "luck": 15 },
+    { "id": "chimes", "name": "Falling Minutes", "text": "When you fight, chimes drop around you. Keep moving.", "omen": { "every": 3.4, "count": 3, "radius": 1.6, "fuse": 1.2, "spread": 5.5, "damage": 9 }, "luck": 15 },
+    { "id": "broken", "name": "Broken Hours", "text": "Whoever falls goes off a second later. Don’t stand on them.", "rules": { "broken": true }, "luck": 15 },
+    { "id": "follow", "name": "Footsteps", "text": "Something is following you. Put it down and it only stays down for a while.", "rules": { "follow": true }, "luck": 20 },
+    { "id": "single", "name": "One Thing at a Time", "text": "Use a skill, and the other two have to wait four seconds.", "rules": { "single": 4 }, "luck": 15 },
+    { "id": "plenty", "name": "Full House", "text": "Twice as many elites. Twice as many chests.", "recipe": { "elites": 4, "sides": 2 }, "luck": 10 },
+    { "id": "altars", "name": "Cursed Clocks", "text": "Two cursed clocks. Wind them if you dare. What’s next to them is worth it.", "happenings": ["altar", "altar"], "wide": true, "luck": 5 }
+  ],
+  "clash": [["twice", "broken"], ["bleak", "sharp"], ["dark", "follow"], ["shadow", "single"]],
+  "strains": {
+    "sight": 0.62,
+    "broken": { "radius": 2.1, "fuse": 1.15, "share": 0.75 },
+    "follow": { "type": "hollow", "name": "The One Behind You", "first": 25, "again": 45, "behind": 9 }
+  },
+  "focus": {
+    "arms": { "name": "Weapons", "slots": ["weapon"] },
+    "cloth": { "name": "Coats, hoods, and boots", "slots": ["coat", "hood", "boots"] },
+    "glass": { "name": "Rings and amulets", "slots": ["ring", "amulet"] }
+  },
+  "prize": { "pieces": 3, "legend": [0.05, 0.014], "sure": 4, "bonus": 0.06, "xp": 0.12, "dust": [160, 30], "materials": 5 },
+  "nights": [40, 9],
+  "spare": [2, 0.7, 2],
+  "borrowed": [
+    { "id": "coat", "name": "A Warm Coat", "mods": { "healthPct": 25 } },
+    { "id": "coffee", "name": "The Fourth Cup of Coffee", "mods": { "swift": 18 } },
+    { "id": "knife", "name": "A Kitchen Knife", "mods": { "power": 20 } },
+    { "id": "change", "name": "Loose Change", "mods": { "luck": 80 } },
+    { "id": "soles", "name": "New Soles", "mods": { "speed": 10, "dodgeRest": 20 } },
+    { "id": "breath", "name": "A Deep Breath", "mods": { "regenPct": 60 } },
+    { "id": "glasses", "name": "Somebody’s Glasses", "mods": { "crit": 14 } },
+    { "id": "cracker", "name": "A Firecracker", "mods": { "critPower": 60 } },
+    { "id": "page", "name": "The Page He Marked", "mods": { "skills": 35 } },
+    { "id": "skin", "name": "A Leather Apron", "mods": { "armor": 40 } },
+    { "id": "sandwich", "name": "Half a Sandwich", "mods": { "leech": 4 } },
+    { "id": "nap", "name": "A Short Nap", "mods": { "haste": 15, "rewindRest": 15 } }
+  ],
+  "tried": [
+    ["Try No. 12", "Run left at the fountain. Left is faster."],
+    ["Try No. 88", "It isn’t the fountain. Stop trying the fountain."],
+    ["Try No. 214", "Don’t buy the paper bird. She stops to look at it."],
+    ["Try No. 215", "Buy the bird. She cried."],
+    ["Try No. 640", "Finch lit the lamp early tonight. He never does that. Did I do that?"],
+    ["Try No. 1,003", "Tell the horses to be quiet. It’s worth a try."],
+    ["Try No. 1,377", "I ate something tonight. Mr. Almond made me. It was good."],
+    ["Try No. 2,090", "Hold her LEFT hand. Not the right one."],
+    ["Try No. 2,091", "It doesn’t matter which hand."],
+    ["Try No. 3,150", "She asked me why I look so tired."],
+    ["Try No. 3,151", "I told her. She patted my arm and said, “It’s okay, Papa. Try again.”"],
+    ["Try No. 4,400", "Maren knows. She counts with me now."],
+    ["Try No. 5,028", "I sat down on the steps and didn’t do anything. We had almond cookies. It was a good one."],
+    ["Try No. 6,811", "I forgot what song they were playing. I’ve heard it six thousand times."],
+    ["Try No. 7,500", "There’s frost on my hand. It won’t come off."],
+    ["Try No. 8,192", "The street’s wearing thin right here. You can see through it if you squint."],
+    ["Try No. 9,930", "I saw myself across the square. He didn’t wave back."],
+    ["Try No. 11,405", "One more."]
+  ]
+}

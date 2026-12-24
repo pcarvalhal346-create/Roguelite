@@ -111,6 +111,8 @@ export class Hud {
   /** Avisos à espera de vez. */
   readonly #next: [title: string, line: string, above: string][] = [];
   readonly #vignette = el('div', 'vignette');
+  /** Uma hora às escuras: só se vê à volta de Lucius. */
+  readonly #gloom = el('div', 'gloom');
   readonly #compass = el('div', 'compass', engrave('-20 -20 40 40', '', '<path d="M17 0-7 -10-2 0-7 10Z" fill="url(#brass)" stroke="#0b0919" stroke-width="2.4" paint-order="stroke"/>'));
   readonly #level = el('b');
   readonly #lifeLine = el('div', 'life-line', this.#level, el('i'));
@@ -152,7 +154,7 @@ export class Hud {
     this.root = el(
       'div',
       'hud',
-      this.#vignette,
+      this.#gloom, this.#vignette,
       this.#guards,
       this.#rush,
       this.#boss.root,
@@ -184,6 +186,9 @@ export class Hud {
     this.#next.length = 0;
     this.#vignette.classList.remove('hit');
     world.events.on('playerHurt', () => replay(this.#vignette, 'hit'));
+    this.#gloom.classList.toggle('on', world.rules.dark);
+    // Cada habilidade acende a rua por um instante.
+    for (const light of ['skillUsed', 'playerRewound'] as const) world.events.on(light, () => world.rules.dark && replay(this.#gloom, 'lit'));
     world.events.on('manaDenied', () => replay(this.#mana.root, 'denied'));
   }
 
@@ -290,6 +295,10 @@ export class Hud {
     showGrasp(this.#grasp, world);
     this.root.classList.toggle('handed', player.cold.known);
     this.#skills.forEach((dial, slot) => showSkill(dial, world, slot));
+    if (world.rules.dark) {
+      const { x, y } = this.#projector.worldToScreen(player.pos, 1);
+      this.#gloom.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    }
     this.#boss.update(world);
     if (!world.boss) this.#showGuards(world);
     this.#showRush(world);
@@ -310,20 +319,22 @@ export class Hud {
   }
 
   /** O tempo que falta: para chegar ao fim de uma corrida, ou para uma fenda se fechar. */
-  #showRush({ rushLeft, zone, happenings: { leak, all } }: World): void {
-    const left = rushLeft ?? leak?.left ?? null;
+  #showRush({ rushLeft, parLeft, zone, boss, happenings: { leak, all } }: World): void {
+    // Com o guardião à frente, o relógio cede-lhe o lugar.
+    const left = rushLeft ?? leak?.left ?? (boss?.engaged ? null : parLeft);
     this.#rush.classList.toggle('on', left !== null);
     if (left === null) return;
     const seconds = Math.ceil(left);
     const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     const face = this.#rush.firstElementChild!;
     if (face.textContent !== text) face.textContent = text;
+    this.#rush.classList.toggle('par', rushLeft === null && !leak);
     this.#rush.classList.toggle('late', rushLeft !== null && left <= 10);
     // Numa fenda, a barra mede quem já caiu, até à próxima recompensa.
     const { steps, seconds: whole } = tales.leak;
     const next = leak && all[leak.index] ? (steps.find((step) => leak.felled < step) ?? steps.at(-1)!) : 0;
     this.#rush.dataset.of = leak ? `${leak.felled} of ${next}` : '';
-    this.#rush.style.setProperty('--share', (leak ? Math.min(1, leak.felled / next) : left / (zone.rush ?? whole)).toFixed(4));
+    this.#rush.style.setProperty('--share', (leak ? Math.min(1, leak.felled / next) : left / (zone.rush ?? zone.par ?? whole)).toFixed(4));
   }
 
   #showGuards(world: World): void {

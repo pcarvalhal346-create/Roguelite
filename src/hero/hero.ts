@@ -3,6 +3,7 @@ import { type Arts, newArts, shaped } from './arts.ts';
 import { companyOf, type Guest } from './guests.ts';
 import { workOf } from './works.ts';
 import oaths from '../data/promises.json' with { type: 'json' };
+import hours from '../data/hours.json' with { type: 'json' };
 import {
   type Cost, craftCost, FAMILIES, type Family, type Item, makeItem, type Material, MAX_UPGRADE, modsOf, type Order, perkOf, powerOf, ratingOf, reforgeCost,
   rollRarity, salvageOf, SETS, type SetStep, type Slot, TOP_TIER, upgradeCost,
@@ -37,6 +38,10 @@ export interface Hero {
   stall: { seed: number; sold: number[] };
   /** O que for pior do que o que traz vestido, e de raridade abaixo desta, desfaz-se ao apanhar. */
   sift: number;
+  /** O que lhe emprestaram nos patamares de uma hora por escrever. Fica lá quando ela acaba. */
+  borrowed: string[];
+  /** Segundos de sobra: só se ganham nas horas por escrever, e gastam-se na forja. */
+  spare: number;
 }
 
 export const MAX_LEVEL = data.maxLevel;
@@ -44,7 +49,7 @@ export const MAX_LEVEL = data.maxLevel;
 export const BAG_SIZE = 40;
 
 export function newHero(): Hero {
-  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], arts: newArts(), worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, guests: {}, stall: { seed: 0, sold: [] }, sift: 1 };
+  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], arts: newArts(), worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, guests: {}, stall: { seed: 0, sold: [] }, sift: 1, borrowed: [], spare: 0 };
   hero.worn.weapon = { id: hero.nextId++, slot: 'weapon', kind: data.startingGear as Form, tier: 1, rarity: 0, plus: 0, affixes: [] };
   return hero;
 }
@@ -253,6 +258,7 @@ export function modsFor(hero: Hero): Mods {
     addMods(addMods(mods, own), extra);
   }
   for (const { mods: more } of setSteps(hero)) if (more) addMods(mods, more);
+  for (const { id, mods: more } of hours.borrowed) if (hero.borrowed.includes(id)) addMods(mods, more as Mods);
   return mods;
 }
 

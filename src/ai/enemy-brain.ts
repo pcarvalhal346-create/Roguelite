@@ -8,6 +8,7 @@ import {
 } from '../core/math.ts';
 import { type Enemy, type EnemyState, startAttack } from '../entities/enemy.ts';
 import happenings from '../data/happenings.json' with { type: 'json' };
+import hours from '../data/hours.json' with { type: 'json' };
 import { closestOnSegment } from '../world/collision.ts';
 import type { World } from '../world/world.ts';
 
@@ -269,7 +270,7 @@ function flee(enemy: Enemy, world: World, dt: number): void {
 function losesHim(enemy: Enemy, world: World, dt: number): boolean {
   const { config, pos } = enemy;
   const far = distance(pos, world.player.pos);
-  const lost = !config.boss && far > config.aggroRange + GIVE_UP.beyond && (far > GIVE_UP.far || !world.paths.reaches(pos));
+  const lost = !config.boss && !enemy.spawn.hunts && far > config.aggroRange + GIVE_UP.beyond && (far > GIVE_UP.far || !world.paths.reaches(pos));
   enemy.lost = lost ? enemy.lost + dt : 0;
   if (enemy.lost < GIVE_UP.seconds) return false;
   enemy.lost = 0;
@@ -287,7 +288,7 @@ function goHome(enemy: Enemy, world: World, dt: number): void {
 }
 
 function noticePlayer(enemy: Enemy, world: World): boolean {
-  const ears = enemy.config.aggroRange * (enemy.spawn.drowsy ? happenings.camp.ears : 1);
+  const ears = enemy.config.aggroRange * (enemy.spawn.drowsy ? happenings.camp.ears : 1) * (world.rules.dark && !enemy.config.boss && !enemy.spawn.hunts ? hours.strains.sight : 1) + (enemy.spawn.hunts ? 60 : 0);
   if (!world.player.alive || distance(enemy.pos, world.player.pos) > ears) return false;
   world.alertGroup(enemy.group);
   return true;

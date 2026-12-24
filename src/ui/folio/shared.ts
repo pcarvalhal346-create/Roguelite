@@ -1,4 +1,5 @@
 import type { Place } from '../../campaign/atlas.ts';
+import type { Hour } from '../../campaign/hours.ts';
 import type { Progress } from '../../progress.ts';
 import { amount, familyCount, type Hero } from '../../hero/hero.ts';
 import { type Cost, type Family, flavorOf, type Item, type Material, modsOf, perkOf, powerOf, SETS } from '../../hero/items.ts';
@@ -16,6 +17,9 @@ export interface Desk {
   /** Ninguém o está a atacar. */
   calm: boolean;
   travel(place: Place, floor: number, paradoxes: string[]): void;
+  /** Entra numa noite por acabar, ou escolhe o que ela deixou. */
+  enter(hour: Hour): void;
+  prize(): void;
   /** Subiu-se um degrau na casa de alguém: fecha-se o caderno para o ver. */
   works(who: string): void;
   /** Algo mudou: refaz Lucius, guarda, e volta a desenhar. */
@@ -59,7 +63,10 @@ const total = (item: Item): Mods => {
 /** Tudo o que uma peça faz, já comparado com a que está vestida. Sendo a própria, não se compara. */
 export function itemLines(item: Item, worn: Item | undefined): HTMLElement[] {
   const versus = worn === item ? undefined : worn;
-  const { own, extra } = modsOf(item);
+  const { own: base, extra: more } = modsOf(item);
+  // O que vem repetido soma-se: comparado aos bocados, parecia sempre pior.
+  const own = Object.fromEntries((Object.entries(base) as [Stat, number][]).map(([stat, value]) => [stat, value + (more[stat] ?? 0)])) as Mods;
+  const extra = Object.fromEntries(Object.entries(more).filter(([stat]) => !(stat in base))) as Mods;
   const against = worn === item ? undefined : versus ? total(versus) : {};
   const lines: HTMLElement[] = [];
   if (item.slot === 'weapon') {

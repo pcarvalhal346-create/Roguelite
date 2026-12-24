@@ -20,6 +20,7 @@ import { chestBody, closestOnSegment, Terrain } from './collision.ts';
 import { Errands, type Parting, type Spring } from './errands.ts';
 import { Happenings } from './happenings.ts';
 import { LastSeconds } from './last-seconds.ts';
+import { Strains } from './strains.ts';
 import { BROAD, FlowField, GIRTH, NavGrid } from './navigation.ts';
 
 export interface GameEvents {
@@ -127,6 +128,10 @@ export interface GameEvents {
   keepsakeFound: { keepsake: KeepsakeConfig; left: number };
   /** A corrida acabou sem ele lá chegar. */
   timeRanOut: void;
+  /** Alguém começou a andar atrás de Lucius. */
+  followed: { enemy: Enemy };
+  /** O sino tocou antes de ele chegar: o prémio fica mais pequeno, e mais nada. */
+  parMissed: void;
   /** Um guardião voltou três segundos atrás. */
   enemyRewound: { enemy: Enemy; from: Vec2 };
   /** Ficou mais um segundo ao lado dele, sem lhe tocar. 0: recomeça a conta. */
@@ -210,6 +215,8 @@ export interface RunStats {
   damageTaken: number;
   /** Golpes inimigos que chegaram ao fim sem acertar. */
   evaded: number;
+  /** Quantas vezes voltou atrás. Cada uma deixa uma noite por acabar. */
+  rewinds: number;
 }
 
 /** A que distância Lucius toca numa memória, em metros. */
@@ -253,7 +260,7 @@ export const RETURN = { radius: 3.6, fuse: 0.7, share: 1 };
 /** Quieto ao lado dele: há quanto tempo não ataca, para contar. */
 const STILL = 0.7;
 
-export const plainRules: Rules = { health: 1, damage: 1, shadow: false, again: false, bleak: false, mana: 1, crowd: 0, gifts: 0 };
+export const plainRules: Rules = { health: 1, damage: 1, shadow: false, again: false, bleak: false, mana: 1, crowd: 0, gifts: 0, returns: 0, dark: false, broken: false, follow: false, single: 0 };
 /** O que as regras especiais valem. */
 const PERK = { overflow: 1.3, shatterpoint: 1.35, shelter: 0.6, holdTheLine: 0.75, afterglow: 0.06, undertow: 1.4, splinters: 0.4 };
 
@@ -292,6 +299,8 @@ export class World {
   readonly keepsakes: KeepsakeConfig[];
   /** Segundos que faltam para a corrida acabar. */
   rushLeft: number | null;
+  /** Segundos que faltam para o prémio ficar mais pequeno. `null`: não há relógio, ou já tocou. */
+  parLeft: number | null;
   readonly rules: Rules;
   readonly boss: Enemy | null;
   enemyTotal: number;
@@ -307,7 +316,7 @@ export class World {
   vigil: number | null = null;
   /** Só no fim: os três segundos que recomeçam. */
   readonly last: LastSeconds | null;
-  readonly stats: RunStats = { time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0 };
+  readonly stats: RunStats = { time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0, rewinds: 0 };
   enemies: Enemy[];
   projectiles: Projectile[] = [];
   hazards: Hazard[] = [];
@@ -321,6 +330,8 @@ export class World {
   readonly errands: Errands;
   /** O que as peças lendárias e os conjuntos fazem. */
   readonly relics = new Relics(this);
+  /** O que uma hora por escrever faz a quem lá entra. */
+  readonly strains = new Strains(this);
   /** A ampulheta que está a correr. */
   boon: { kind: BoonKind; left: number } | null = null;
   phase: WorldPhase = 'playing';
@@ -372,6 +383,7 @@ export class World {
     this.birds = (config.zone.birds ?? []).filter(({ id }) => !config.found?.includes(id));
     this.keepsakes = (config.zone.keepsakes ?? []).filter((_, i) => !trail?.keepsakes?.includes(i));
     this.rushLeft = config.zone.rush ?? null;
+    this.parLeft = config.zone.par || null;
     this.chests = (config.zone.chests ?? []).filter((chest, i) => (!last || chest.after > last.after) && !trail?.chests.includes(i));
     this.player = new Player(
       config,
@@ -610,6 +622,7 @@ export class World {
     this.#quiet = this.inCombat ? 0 : this.#quiet + dt;
     this.#visit();
     this.#haunt(dt);
+    this.strains.step(this.enemyTime(dt));
     this.#keepVigil(dt);
     this.last?.step(this, dt);
     this.#spring();
@@ -775,6 +788,10 @@ export class World {
 
   /** A canção acaba, com ou sem ele. */
   #hurry(dt: number): void {
+    if (this.parLeft !== null && this.phase === 'playing' && !(this.boss && !this.boss.alive) && (this.parLeft -= dt) <= 0) {
+      this.parLeft = null;
+      this.events.emit('parMissed', undefined);
+    }
     if (this.rushLeft === null || this.phase !== 'playing' || !this.player.alive) return;
     this.rushLeft = Math.max(0, this.rushLeft - this.enemyTime(dt));
     if (this.rushLeft > 0) return;
@@ -1008,6 +1025,7 @@ export class World {
     const { group, config } = enemy;
     this.#kill(enemy);
     lastWord(enemy, this);
+    this.strains.fell(enemy);
     if (!enemy.spent) {
       this.relics.fell(enemy);
       this.#tug(enemy, config.maxHealth * this.player.abilities.tangle.loss);
@@ -1422,8 +1440,10 @@ function enemyFor({ enemies, zone }: GameConfig, rules: Rules, { type, elite, ch
   if (!elite && !base.boss && threat.health === 1 && threat.damage === 1) return base;
   // Um guardião aguenta uns minutos; quem se vence ficando ao lado dele, não precisa.
   const by = champion ? hero.champion : elite ? hero.elite : { health: base.boss && !base.boss.vigil ? hero.guardian.health : 1, damage: 1, scale: 1 };
+  // Mais fundo, até quem não sabia voltar atrás já aprendeu.
+  const returns = base.boss && !base.boss.rewindsAt && !base.boss.vigil && rules.returns ? { boss: { ...base.boss, rewindsAt: rules.returns > 1 ? [0.68, 0.3] : [0.3] } } : {};
   return {
-    ...base,
+    ...base, ...returns,
     ...(champion ? { champion: true } : {}),
     name: champion ? champion : elite ? `Elder ${base.name.split(' ').at(-1)}` : base.name,
     elite: elite ?? false,

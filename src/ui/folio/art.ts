@@ -2,7 +2,7 @@ import { type Item, type Material, RARITIES, type Slot } from '../../hero/items.
 import type { Form } from '../../hero/stats.ts';
 import { engrave, rosette, ticks } from '../engraving.ts';
 
-export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 
 /** Silhuetas numa grelha de 48, talhadas em dois ou três tons da mesma cor. */
 const GEAR: Record<Exclude<Slot, 'weapon'> | Form | Material | 'dust' | 'satchel', string> = {

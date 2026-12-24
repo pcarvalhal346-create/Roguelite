@@ -1,13 +1,14 @@
-import { birdText, chapters, detours, evenfall, MAX_PARADOXES, paradoxes, type Place, placeOf, roamerOf, story } from '../../campaign/atlas.ts';
+import { birdText, chapters, detours, evenfall, MAX_PARADOXES, paradoxes, type Place, placeOf, roamerOf, story, unwritten } from '../../campaign/atlas.ts';
 import { bestiary } from '../../config/index.ts';
 import { legendsFor } from '../../hero/items.ts';
-import { chaptersDone, isOpen, type Progress } from '../../progress.ts';
+import { chaptersDone, isOpen, isOver, type Progress } from '../../progress.ts';
 import { el } from '../dom.ts';
 import { engrave, rosette, ticks } from '../engraving.ts';
 import { ROMAN } from './art.ts';
+import { HoursPage } from './hours.ts';
 import { deed, type Desk, type Tab } from './shared.ts';
 
-const KINDS: Record<Place['kind'], string> = { story: 'The road', dungeon: 'Dungeon', wild: 'Off the road', lair: 'Off the road', promise: 'A promise', haven: 'Home' };
+const KINDS: Record<Place['kind'], string> = { story: 'The road', dungeon: 'Dungeon', wild: 'Off the road', lair: 'Off the road', promise: 'A promise', haven: 'Home', hour: 'After the end' };
 
 /** Sinais gravados que dizem, sem palavras, o que é cada sítio. */
 const SIGNS: Record<string, string> = {
@@ -22,6 +23,8 @@ const sign = (name: string, className = ''): SVGSVGElement => engrave('0 0 24 24
 const signOf = (place: Place): string => (place.kind === 'haven' ? 'home' : place.kind === 'dungeon' ? 'dungeon' : place.kind !== 'story' ? 'detour' : place.boss ? 'boss' : 'road');
 
 const BIRDS = 'birds';
+/** A hora do mostrador onde ficam as noites por acabar: a seguir à última da história. */
+const NINTH = chapters.length;
 
 /** O mapa: um relógio com os capítulos nas horas, e o que há em cada um. A noite parou às oito. */
 export class Atlas implements Tab {
@@ -32,6 +35,7 @@ export class Atlas implements Tab {
   readonly #twists = new Set<string>();
   #at = '';
   #desk!: Desk;
+  readonly #hours = new HoursPage();
 
   render(desk: Desk): void {
     this.#desk = desk;
@@ -40,13 +44,16 @@ export class Atlas implements Tab {
     const key = `${progress.place} ${progress.story}`;
     if (key !== this.#at) {
       this.#at = key;
-      this.#choose(progress.place === evenfall.id ? (story[progress.story] ?? evenfall) : placeOf(progress.place)!);
+      // Depois do fim, o mapa abre nas noites que faltam.
+      if (isOver(progress) && progress.hours.told && (progress.place === evenfall.id || progress.place === unwritten.id)) [this.#chapter, this.#chosen] = [NINTH, unwritten.id];
+      else this.#choose(progress.place === evenfall.id ? (story[progress.story] ?? evenfall) : placeOf(progress.place)!);
     }
-    this.root.replaceChildren(this.#dial(progress), this.#list(progress), this.#detail(progress));
+    const ninth = this.#chosen === unwritten.id;
+    this.root.replaceChildren(this.#dial(progress), ninth ? this.#hours.list(progress, (change) => this.#set(change)) : this.#list(progress), ninth ? this.#hours.detail(progress, desk) : this.#detail(progress));
   }
 
   #choose(place: Place): void {
-    this.#chapter = place.kind === 'haven' ? Math.max(this.#chapter, 0) : place.chapter;
+    this.#chapter = place.kind === 'haven' ? Math.max(this.#chapter === NINTH ? NINTH - 1 : this.#chapter, 0) : place.chapter;
     this.#chosen = place.id;
     this.#floor = -1;
   }
@@ -85,6 +92,16 @@ export class Atlas implements Tab {
       }));
       return button;
     });
+    // Só depois de Maren lhe falar delas.
+    if (isOver(progress) && progress.hours.told) {
+      const ninth = el('button', `hour ninth ${this.#chosen === unwritten.id ? 'chosen' : ''}`.trim(), ROMAN[NINTH - 1]!);
+      ninth.type = 'button';
+      ninth.dataset.key = 'hour-ninth';
+      ninth.setAttribute('aria-label', unwritten.name);
+      ninth.style.setProperty('--hour', String(NINTH));
+      ninth.addEventListener('click', () => this.#set(() => ([this.#chapter, this.#chosen] = [NINTH, unwritten.id])));
+      hours.push(ninth);
+    }
     const home = el('button', `home ${this.#chosen === evenfall.id ? 'chosen' : ''}`.trim(), sign('home'), el('span', '', 'Evenfall'));
     home.type = 'button';
     home.dataset.key = 'home';
@@ -144,7 +161,7 @@ export class Atlas implements Tab {
     if (kind === 'dungeon') lines.push(...this.#descent(place, times));
     const here = progress.place === place.id && kind !== 'dungeon';
     const settled = this.#desk.settled;
-    const why = here ? 'You’re already here.' : settled ? '' : progress.run ? 'Finish this floor first.' : 'Not in the middle of a fight.';
+    const why = here ? 'You’re already here.' : settled ? '' : progress.hours.now ? 'Finish this night first.' : progress.run ? 'Finish this floor first.' : 'Not in the middle of a fight.';
     const verb = kind === 'haven' ? 'Go Home' : kind === 'dungeon' ? 'Go Down' : times ? 'Go Back' : 'Set Out';
     const go = deed(verb, !here && settled, () => this.#desk.travel(place, Math.max(0, this.#floor), [...this.#twists]), this.#desk.refuse, 'main');
     return el(

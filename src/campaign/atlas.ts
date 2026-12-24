@@ -20,8 +20,8 @@ import { birdText, haven } from './evenfall.ts';
 
 export { birdText };
 
-/** `story` é o caminho; `dungeon` desce-se por andares; `wild` e `lair` são para quem se desvia dele; a `promise` vai-se porque alguém pediu. */
-export type PlaceKind = 'story' | 'dungeon' | 'wild' | 'lair' | 'promise' | 'haven';
+/** `story` é o caminho; `dungeon` desce-se por andares; `wild` e `lair` são para quem se desvia dele; a `promise` vai-se porque alguém pediu; as `hour` são as noites por acabar, depois do fim: ver `hours.ts`. */
+export type PlaceKind = 'story' | 'dungeon' | 'wild' | 'lair' | 'promise' | 'haven' | 'hour';
 export type Twist = 'road' | 'bells' | 'ambush' | 'hunt' | 'siege' | 'storm' | 'chasm' | 'race' | 'quiet';
 
 /** Um sítio do mapa. O mapa todo cabe na memória; as zonas só se fazem quando lá se entra. */
@@ -114,7 +114,7 @@ export const chapters: readonly { name: string; title: string; blurb: string; lo
 export const residents: readonly (string | null)[] = [null, 'tamsin', ...CHAPTERS.slice(1).map(({ resident }) => resident ?? null)];
 
 /** Um número a partir de um nome, para cada sítio ter sempre a mesma semente. */
-function seedOf(name: string): number {
+export function seedOf(name: string): number {
   let hash = 2166136261;
   for (const char of name) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   return (hash >>> 0) % 100000;
@@ -136,7 +136,7 @@ function alsoAt(place: Omit<Place, 'zone' | 'opens'>, stage: number): Twist | nu
 }
 
 /** Quanto pesa uma sala: a campanha começa com poucos e acaba com a praça cheia. */
-const crowdOf = (level: number) => ({ weight: 3.1 + 0.055 * level, waves: 1.75 + 0.022 * level, maxAttackers: level < 4 ? 2 : level < 16 ? 3 : level < 30 ? 4 : 5 });
+export const crowdOf = (level: number) => ({ weight: 3.1 + 0.055 * level, waves: 1.75 + 0.022 * level, maxAttackers: level < 4 ? 2 : level < 16 ? 3 : level < 30 ? 4 : 5 });
 
 function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, number>, more: Partial<Recipe>, level = place.level, also: Twist | null = null): Recipe {
   const twist = place.twist ?? 'road';
@@ -223,7 +223,7 @@ function hollowOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, numb
   return { ...drawn, below: true, hollow: true, scenery: { ...drawn.scenery, ruins: [] } };
 }
 
-const leadOf = (foes: Record<string, number>, random: () => number): string => {
+export const leadOf = (foes: Record<string, number>, random: () => number): string => {
   const heavy = Object.keys(foes).filter((name) => bestiary[name]!.maxHealth >= 80);
   return heavy[Math.floor(random() * heavy.length)] ?? Object.keys(foes)[0]!;
 };
@@ -357,7 +357,28 @@ export const evenfall: Place = {
 };
 
 export const places: readonly Place[] = [...story, ...detours, ...promises, evenfall];
-export const placeOf = (id: string): Place | undefined => places.find((place) => place.id === id);
+
+/** Um ambiente do jogo, com a gente dele: é daqui que se fazem as horas por escrever. */
+export interface Realm {
+  look: string;
+  title: string;
+  foes: Record<string, number>;
+  champions: readonly string[];
+}
+export const realms: readonly Realm[] = CHAPTERS.map(({ look, title, foes, stages, dungeon }) => ({
+  look, title: look === 'woods' ? 'Echo Woods' : title, foes: dungeon ? foes : stages.at(-1)!.foes!, champions: dungeon?.champions ?? [],
+}));
+/** Todos os guardiões que se podem voltar a encontrar, e quem se levanta com eles. O último descansou. */
+export const guardians: readonly { boss: string; summons: string[] }[] = [
+  ...CHAPTERS.map(({ boss, summons }) => ({ boss: boss ?? 'guardian', summons })).filter(({ boss }) => boss !== 'father'),
+  ...detours.map(({ boss }) => ({ boss: boss!, summons: [] })),
+];
+/** Onde ficam as noites por acabar. O mapa de cada uma sai de `hours.ts`: aqui só está o sítio. */
+export const unwritten: Place = {
+  id: 'unwritten', chapter: 0, kind: 'hour', name: 'The Unwritten Hours', objective: '', look: 'evening', level: story.at(-1)!.level, floors: 1, birds: [], opens: story.length,
+  zone: () => { throw new Error('Uma hora faz-se com hourZone'); },
+};
+export const placeOf = (id: string): Place | undefined => (id === unwritten.id ? unwritten : places.find((place) => place.id === id));
 export const ALL_BIRDS: readonly string[] = story.flatMap(({ birds }) => birds);
 
 /** O que uma masmorra pode ter de torto, a pedido de quem lá entra. Quanto pior, melhor o que se traz. */

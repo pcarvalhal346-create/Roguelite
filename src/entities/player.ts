@@ -397,6 +397,7 @@ export class Player {
     this.#past = [];
     this.#shots = [];
     this.echo = null;
+    world.stats.rewinds++;
     world.events.emit('rewindStarted', { from: copy(vec(), this.pos), to: copy(vec(), this.#return.echo.pos) });
     return true;
   }
@@ -484,6 +485,8 @@ export class Player {
     this.mana -= manaCost;
     this.sinceActed = 0;
     this.skillCooldowns[wish.id] = cooldown;
+    // Numa hora em que só se pode fazer uma coisa de cada vez, as outras esperam.
+    if (world.rules.single) for (const id of this.skills) if (id !== wish.id) this.skillCooldowns[id] = Math.max(this.skillCooldowns[id], world.rules.single);
     this.windupLeft = null;
     const from = copy(vec(), this.pos);
     const dir = normalize(sub(wish.at, from), fromAngle(this.facing));

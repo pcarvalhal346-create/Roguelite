@@ -1,6 +1,7 @@
 import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
-import { ALL_BIRDS, birdText, chapters, evenfall, handAt, oathOf, type Place, placeOf, residents, story, twisted, visit } from './campaign/atlas.ts';
+import { ALL_BIRDS, birdText, chapters, evenfall, handAt, oathOf, type Place, placeOf, residents, story, twisted, unwritten, visit } from './campaign/atlas.ts';
+import { type Closing, closeHour, dropHour, floorsOf, type Hour, hourRules, hourZone, lentAt } from './campaign/hours.ts';
 import { baseLucius, configFor, type ErrandConfig, gameConfig, type SkillId, TRIALS, type Whisper } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
@@ -9,17 +10,18 @@ import { forfeit, type Hero, newHaul, outfitOf, pocket, scrap } from './hero/her
 import { ratingOf } from './hero/items.ts';
 import { Journey, type Spoils } from './hero/journey.ts';
 import happenings from './data/happenings.json' with { type: 'json' };
+import hourly from './data/hours.json' with { type: 'json' };
 import view from './data/view.json' with { type: 'json' };
 import type { EffectName } from './audio/mixer.ts';
 import type { Enemy } from './entities/enemy.ts';
 import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
 import { RehearsalView, type Showing } from './rendering/rehearsal-view.ts';
-import { bestTime, chaptersDone, complete, isOpen, loadProgress, newProgress, nextPlace, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
+import { bestTime, chaptersDone, complete, isOpen, isOver, loadProgress, newProgress, nextPlace, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
 import { ColdVoice } from './story/cold-voice.ts';
 import { STORY } from './story/index.ts';
-import { type Script, staged } from './story/script.ts';
+import { recounted, type Script, staged } from './story/script.ts';
 import { writeMemoir } from './memoir.ts';
 import { GIFTS } from './combat/gifts.ts';
 import { conversation, type Direction } from './story/talk.ts';
@@ -147,6 +149,14 @@ export class Game {
       this.#folio.close();
       this.#goTo(place, floor, paradoxes);
     };
+    this.#folio.onEnter = (hour) => {
+      this.#folio.close();
+      this.#enterHour(hour);
+    };
+    this.#folio.onPrize = () => {
+      this.#folio.close();
+      this.#award(null);
+    };
     this.#cinema.onSkip = () => this.#endStory(true);
     this.view.onSound = (name) => this.#sound.cue(name as EffectName);
     this.view.onStep = (model, pos, effort) => this.#sound.step(model, pos, effort);
@@ -216,7 +226,7 @@ export class Game {
   /** Guarda o que se ganhou, e a última sala que ficou em paz. */
   #save(): void {
     this.#progress.trail = this.world.trail;
-    saveProgress({ ...this.#progress, stats: this.#spent });
+    saveProgress(this.#sofar);
   }
 
   /** Lucius mudou de nível, de equipamento ou de grelha a meio da partida. */
@@ -231,7 +241,7 @@ export class Game {
     if (this.#mode !== 'playing' && !this.#folio.open) return;
     if (this.#mode === 'playing') this.#setMode('paused');
     this.#hud.fresh = false;
-    this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon', calm: !this.world.inCombat, ...(stall ? { stall } : {}) }, page, null, who);
+    this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon' && !this.#hour, calm: !this.world.inCombat, ...(stall ? { stall } : {}) }, page, null, who);
   }
 
   /** Mostra uma habilidade a ser usada, por uma janela no caderno. O jogo fica como estava. */
@@ -277,10 +287,11 @@ export class Game {
     // Numa gruta não há memórias: as que se contam são as de cima.
     const recalled = above ? 0 : this.#progress.recalled;
     const place = this.#place;
-    const { zone, legend } = visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null, hero.guests);
+    const hour = this.#hour;
+    const { zone, legend } = hour ? { zone: hourZone(hour, floor), legend: undefined } : visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story, above !== null, hero.guests);
     const trial = TRIALS[this.#settings.data.difficulty];
-    const { rules, luck } = twisted(run?.paradoxes ?? []);
-    this.#spoils = { luck: luck + trial.luck, ...(legend ? { legend } : {}) };
+    const { rules, luck } = hour ? hourRules(hour) : twisted(run?.paradoxes ?? []);
+    this.#spoils = { luck: luck + trial.luck, ...(legend ? { legend } : {}), ...(hour ? { deep: true } : {}) };
     const hand = handAt(this.#progress.story);
     // O que se juntou num sítio leva-se para o seguinte; quem cai começa de mão vazia.
     const charge = this.world.phase === 'lost' ? 0 : this.world.player.cold.charge;
@@ -298,35 +309,38 @@ export class Game {
     this.#screens.close();
     const { story, name, objective, chapter } = this.world.zone;
     // Quem recomeça a meio já viu a chegada.
-    this.#tell(recalled || trail || cleared[place.id] ? undefined : story.start, () => quietly || this.#hud.announce(name, objective, chapter));
+    this.#tell(recalled || trail || cleared[place.id] ? undefined : story.start, () => {
+      if (place === evenfall && isOver(this.#progress) && !this.#progress.hours.told) return this.#wake();
+      if (!quietly) this.#hud.announce(name, objective, chapter);
+    });
   }
 
   /** Volta à última sala que ficou em paz. O tempo perdido também conta. */
   restart(): void {
-    this.play({ ...this.#progress, trail: this.world.trail, stats: this.#spent });
+    this.play({ ...this.#sofar, trail: this.world.trail });
   }
 
   /** Segue para outro sítio do mapa. */
   #goTo(place: Place, floor = 0, paradoxes: string[] = [], haul = newHaul()): void {
     // Quem parte pelo próprio pé leva o que tinha à volta.
     if (this.world.player.alive) this.world.collect();
-    this.play({ ...this.#progress, stats: this.#spent, place: place.id, floor, recalled: 0, trail: null, above: null, run: place.kind === 'dungeon' ? { paradoxes, haul } : null });
+    this.play({ ...this.#sofar, place: place.id, floor, recalled: 0, trail: null, above: null, run: place.kind === 'dungeon' ? { paradoxes, haul } : null });
   }
 
   /** Desce à gruta deste mapa. O que ficou lá em cima espera por ele. */
   #descend(at: Vec2): void {
     this.world.mark(at);
     const above = this.world.trail!;
-    this.play({ ...this.#progress, stats: this.#spent, above, trail: above.below ?? null });
+    this.play({ ...this.#sofar, above, trail: above.below ?? null });
   }
 
   /** Volta à luz: a meio, para tornar a descer depois, ou com a gruta vencida. */
   #climb(done: boolean): void {
-    const { above, ...rest } = this.#progress;
+    const { above, ...rest } = this.#sofar;
     const { below: _, ...trail } = above!;
     if (done) trail.chart!.hollow = true;
     this.world.mark(this.world.zone.playerStart);
-    this.play({ ...rest, stats: this.#spent, above: null, trail: done ? trail : { ...trail, below: this.world.trail! } }, true);
+    this.play({ ...rest, above: null, trail: done ? trail : { ...trail, below: this.world.trail! } }, true);
   }
 
   /** Para onde se vai quando não há mais nada a fazer aqui: casa, se já houver uma. */
@@ -340,16 +354,89 @@ export class Game {
     this.#enterTitle();
   }
 
-  get #spent(): Progress['stats'] {
-    return sumStats(this.#progress.stats, this.world.stats);
+  /** O que se guarda neste instante: o que já estava, mais o que se gastou neste sítio. */
+  get #sofar(): Progress {
+    const { hours, stats } = this.#progress;
+    const { time, rewinds } = this.world.stats;
+    const now = this.#hour && { ...this.#hour, time: this.#hour.time + time, rewinds: this.#hour.rewinds + rewinds };
+    return { ...this.#progress, stats: sumStats(stats, this.world.stats), hours: { ...hours, now } };
+  }
+
+  /** A noite por acabar em que está, se estiver numa. */
+  get #hour(): Hour | null {
+    return this.#place === unwritten ? this.#progress.hours.now : null;
+  }
+
+  #enterHour(hour: Hour): void {
+    this.#progress.hours.now = hour;
+    this.hero.borrowed = [];
+    this.#goTo(unwritten);
+  }
+
+  /** Um andar feito: leva-se uma coisa emprestada e desce-se. No último, a noite acaba. */
+  #dawn(hour: Hour): void {
+    const { floor, hours } = this.#progress;
+    if (floor + 1 < floorsOf(hour)) {
+      this.#setMode('paused');
+      return this.#screens.lent(lentAt(hour, floor, this.hero.borrowed), hour, floor, ({ id }) => {
+        this.hero.borrowed.push(id);
+        this.#goTo(unwritten, floor + 1);
+      });
+    }
+    const closing = closeHour(hours, this.hero);
+    this.#grown += closing.levels;
+    this.#goTo(evenfall);
+    this.#award(closing);
+  }
+
+  /** O que ficou de uma noite: escolhe-se uma coisa só. Quem fechar o jogo a meio encontra tudo na mesma. */
+  #award(closing: Closing | null): void {
+    const { hours, stats } = this.#progress;
+    this.#setMode('paused');
+    this.#screens.award(hours.prize, closing, { hours, rewinds: stats.rewinds, worn: this.hero.worn }, (item) => {
+      hours.prize = [];
+      // Com a mala cheia fica lá na mesma: isto não se desfaz em pó.
+      this.hero.bag.push(item);
+      this.#save();
+      this.#resume();
+      this.#hud.fresh = true;
+      this.#hud.found({ at: this.world.player.pos, tier: item.tier, items: [item], gain: {} });
+      this.#sound.cue('relic');
+      this.view.gain(this.world.player.pos, item.rarity);
+    });
+  }
+
+  /** Caiu numa noite por acabar: do que ele tinha para trazer, perde-se uma parte. */
+  #stumble(): void {
+    if (!this.#hour) return;
+    this.#hour.falls++;
+    this.#save();
+  }
+
+  /** Larga a noite a meio. Essa já não volta. */
+  #abandon(): void {
+    dropHour(this.#progress.hours, this.hero);
+    this.#goTo(evenfall);
+  }
+
+  /** Depois do fim, Maren diz-lhe o que ficou por fazer. Só acontece uma vez, a quem chega a casa. */
+  #wake(): void {
+    const { hours } = this.#progress;
+    this.#converse('maren', hourly.waking, { kind: 'kept', theme: true }, () => {
+      hours.told = true;
+      this.#save();
+      this.#hud.announce(hourly.name, 'Open the Atlas. They’re at the ninth hour.', 'After the end');
+      this.#sound.cue('littleBell');
+    });
   }
 
   /** Um sítio acabou: a história anda, a descida continua, ou volta-se a casa. */
   #advance(): void {
     if (this.world.zone.hollow) return this.#climb(true);
     const place = this.#place;
-    this.#progress.stats = this.#spent;
+    this.#progress = this.#sofar;
     Object.assign(this.world.stats, noStats());
+    if (this.#hour) return this.#dawn(this.#hour);
     // Há um sítio com um segundo andar que não é uma descida.
     if (place.kind === 'story' && this.#progress.floor + 1 < place.floors) return this.#goTo(place, this.#progress.floor + 1);
     const { advanced, chapter, first } = complete(this.#progress, place);
@@ -428,7 +515,7 @@ export class Game {
       return;
     }
     this.#told.add(name);
-    this.#show(STORY[name]!, then);
+    this.#show(recounted(STORY[name]!, this.#sofar.stats.rewinds), then);
   }
 
   #show(script: Script, then: () => void): void {
@@ -593,7 +680,18 @@ export class Game {
     events.on('collapseBurst', freeze(view.hitStop.collapse));
     events.on('debtDue', ({ hits, taken }) => (taken || hits > 3) && freeze(view.hitStop.collapse)());
     events.on('playerRewound', ({ struck }) => struck && freeze(view.hitStop.stun)());
-    events.on('playerDied', () => this.#end(DEFEAT_DELAY));
+    events.on('playerDied', () => {
+      this.#stumble();
+      this.#end(DEFEAT_DELAY);
+    });
+    events.on('parMissed', () => {
+      this.#sound.cue('tock');
+      this.#hud.whisper({ text: 'There goes the bell. Still worth finishing.' });
+    });
+    events.on('followed', () => {
+      this.#sound.cue('tear');
+      this.#hud.whisper({ text: 'Footsteps. Behind me.' });
+    });
     events.on('memoryFound', ({ memory }) => {
       this.#progress = { ...this.#progress, recalled: memories.indexOf(memory) + 1 };
       this.#save();
@@ -610,7 +708,7 @@ export class Game {
     events.on('timeRanOut', () => this.#end(DEFEAT_DELAY));
     events.on('zoneCleared', () => {
       if (this.world.zone.hollow) return this.#hud.announce('Nothing Left Down Here', 'The way up is open.');
-      const run = () => this.#place.whose ? this.#hud.announce('That’s Everything', 'Take it home.') : this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.'));
+      const run = () => this.#hour ? this.#hud.announce(this.#progress.floor + 1 < floorsOf(this.#hour) ? 'Quiet Again' : 'Eight O’Clock', this.#progress.floor + 1 < floorsOf(this.#hour) ? 'The stairs are open.' : 'It finally rang. Go home.') : this.#place.whose ? this.#hud.announce('That’s Everything', 'Take it home.') : this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.'));
       // Primeiro vê-se o guardião cair.
       if (this.world.boss && !this.world.boss.alive) this.#soon = { left: view.slowMotion.scene, run };
       else run();
@@ -835,6 +933,7 @@ export class Game {
     if (this.world.phase === 'lost') {
       const lost = this.#progress.run && this.#drop();
       // Quem perde pode ir a casa forjar e pensar, sem passar pelo título.
+      if (this.#hour) return this.#screens.fell(this.#hour, { restart: () => this.restart(), leave: () => this.#abandon() });
       const home = !this.#progress.run && isOpen(evenfall, this.#progress) ? { home: () => this.#goHome() } : {};
       this.#screens.defeat({ restart: () => this.restart(), ...home, leave: () => (this.#progress.run ? this.#goHome() : this.#leave()) }, lost, this.world.rushLeft === 0);
       return;
@@ -884,7 +983,7 @@ export class Game {
 
   #togglePause(): void {
     if (this.#mode === 'playing') this.#pause();
-    else if (this.#mode === 'paused') this.#resume();
+    else if (this.#mode === 'paused' && !this.#screens.firm) this.#resume();
   }
 
   #pause(): void {
@@ -892,10 +991,11 @@ export class Game {
     const { zone, enemyTotal: total, enemiesLeft, stats, trail } = this.world;
     const { recalled, run } = this.#progress;
     this.#screens.pause(
-      { zone: zone.name, chapter: zone.chapter, fallen: total - enemiesLeft, total, time: this.#progress.stats.time + stats.time, remembered: recalled > 0 || trail !== null, dive: run !== null, haven: zone.haven !== undefined },
+      { zone: zone.name, chapter: zone.chapter, fallen: total - enemiesLeft, total, time: this.#progress.stats.time + stats.time, remembered: recalled > 0 || trail !== null, dive: run !== null, night: this.#hour !== null, haven: zone.haven !== undefined },
       {
         resume: () => this.#resume(),
         restart: () => {
+          if (this.#hour) return this.#abandon();
           if (!run) return this.restart();
           this.#drop();
           this.#goHome();

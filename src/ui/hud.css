@@ -98,6 +98,9 @@
 /* A canção que está a acabar: um número grande e um fio que se gasta. */
 .rush { --share: 1; position: absolute; top: calc(var(--top) + 8px); left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 6px; visibility: hidden; text-shadow: var(--shade); }
 .rush.on { visibility: inherit; }
+/* O sino de uma noite fica por baixo das marcas dos grupos, e mais discreto: chegar tarde não é perder. */
+.rush.par { top: calc(var(--top) + 60px); } .rush.par b { font-size: 30px; } .rush.par i { width: min(180px, 34vw); height: 3px; }
+.rush.par.late b { color: var(--brass-light); } .rush.par.late i { filter: none; }
 .rush b { font: 700 46px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; color: var(--ivory); }
 .rush i { width: min(300px, 46vw); height: 4px; background: linear-gradient(90deg, var(--brass-light) calc(var(--share) * 100%), rgb(11 9 25 / 0.6) 0); box-shadow: 0 0 0 2px rgb(11 9 25 / 0.55); }
 .rush:not([data-of=''])::after { content: attr(data-of); font: 500 20px/1 var(--carved); font-variant-numeric: lining-nums; color: var(--brass-light); }
@@ -148,6 +151,12 @@
 
 .vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 54%, rgb(214 40 40 / 0.62)); }
 .vignette.low { opacity: 0.5; }
+/* Só anda e cresce: o degradê desenha-se uma vez. */
+.gloom { position: absolute; left: 0; top: 0; display: none; }
+.gloom.on { display: block; }
+.gloom::before { content: ''; position: absolute; width: 520vmax; height: 520vmax; translate: -50% -50%; background: radial-gradient(circle, transparent 21vmin, rgb(7 5 20 / 0.62) 36vmin, rgb(7 5 20 / 0.93) 56vmin); will-change: scale; }
+.gloom.lit::before { animation: lit 1.5s cubic-bezier(0.2, 0.7, 0.3, 1); }
+@keyframes lit { 0% { scale: 1; } 14%, 45% { scale: 2.1; } 100% { scale: 1; } }
 .vignette.hit { animation: hit 0.45s ease-out; }
 @keyframes hit { from { opacity: 1; } }
 

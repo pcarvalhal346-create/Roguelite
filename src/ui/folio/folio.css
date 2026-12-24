@@ -317,6 +317,14 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .folio .twist[aria-pressed='true'] { border-color: var(--danger); background: linear-gradient(90deg, rgb(255 90 46 / 0.2), transparent); }
 .twist[aria-pressed='true'] i { color: var(--brass-light); }
 .folio .twist:disabled { opacity: 0.42; }
+/* As noites por acabar, na nona hora. */
+.folio .hour.ninth { color: #b9a4ff; } .folio .hour.ninth.chosen { color: #dccfff; }
+.nights { display: flex; align-items: baseline; gap: 9px; margin: 0 0 2px; color: var(--ash); font-size: 17px; }
+.nights b { font: 700 clamp(30px, 5vh, 44px)/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; color: #dccfff; }
+.unwritten .depth { margin: 6px 0 8px; } .unwritten .depth b { min-width: 4.6em; } .unwritten .depth small { color: var(--ash); font-size: 15.5px; line-height: 1.15; }
+.unwritten + .detail .twist { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 4px 10px; border-left: 3px solid var(--danger); background: linear-gradient(90deg, rgb(255 90 46 / 0.14), transparent); }
+.worth { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin-top: 12px; font-size: 17.5px; line-height: 1.2; }
+.worth dt { color: var(--ash); } .worth dd { font-variant-numeric: lining-nums; }
 .shelf { display: flex; flex-direction: column; gap: 14px; }
 .paper-note { display: flex; gap: 12px; align-items: flex-start; }
 .paper-note p { font-size: 19px; line-height: 1.32; font-style: italic; text-wrap: pretty; color: #f6eedd; }
@@ -358,6 +366,7 @@ button:is(.place, .piece):hover { scale: 1.06; }
   .folio .spot { font-size: 17px; min-height: 40px; } .spot small { font-size: 14px; }
   .atlas .said, .paper-note p { font-size: 16px; line-height: 1.22; }
   .atlas .detail h3 { margin-top: 2px; }
+  .nights { font-size: 14px; } .nights b { font-size: 24px; } .unwritten .flavor { display: none; } .unwritten .depth { margin: 0; } .unwritten .depth small { font-size: 13.5px; } .worth { font-size: 14.5px; gap: 1px 10px; margin-top: 5px; }
   .steps { gap: 3px; margin: 4px 0 7px; } .steps b { font-size: 17px; } .steps p { font-size: 14.5px; line-height: 1.15; }
   .twist b { font-size: 16.5px; } .twist small { font-size: 13.5px; } .depth { margin-top: 4px; }
   .folio { gap: 6px; padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: 6px; }
