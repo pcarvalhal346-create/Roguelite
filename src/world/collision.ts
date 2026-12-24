@@ -9,8 +9,14 @@ export function closestOnSegment(p: Vec2, a: Vec2, b: Vec2): Vec2 {
 }
 
 /** Distância de um ponto à superfície da cápsula. Negativa = dentro. */
-export const distanceToCapsule = (p: Vec2, c: Capsule): number =>
-  distance(p, closestOnSegment(p, c.a, c.b)) - c.radius;
+export function distanceToCapsule(p: Vec2, { a, b, radius }: Capsule): number {
+  // Faz-se milhares de vezes por passo: contas à mão, sem criar vetores.
+  const [abx, abz, apx, apz] = [b.x - a.x, b.z - a.z, p.x - a.x, p.z - a.z];
+  const lenSq = abx * abx + abz * abz;
+  const t = lenSq < 1e-9 ? 0 : Math.max(0, Math.min(1, (apx * abx + apz * abz) / lenSq));
+  const [dx, dz] = [apx - abx * t, apz - abz * t];
+  return Math.sqrt(dx * dx + dz * dz) - radius;
+}
 
 /** Distância à borda da união de cápsulas. Negativa = dentro. */
 export function distanceToUnion(p: Vec2, capsules: readonly Capsule[]): number {
@@ -42,8 +48,7 @@ export class Terrain {
     // Duas voltas chegam para os cantos entre um obstáculo e a borda.
     for (let i = 0; i < 2; i++) {
       for (const o of this.obstacles) {
-        const near = closestOnSegment(pos, o.a, o.b);
-        if (distance(pos, near) < o.radius + radius) placeAtDistance(pos, near, o.radius + radius);
+        if (distanceToCapsule(pos, o) < radius) placeAtDistance(pos, closestOnSegment(pos, o.a, o.b), o.radius + radius);
       }
       this.#keepOnGround(pos, radius);
     }

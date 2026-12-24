@@ -6,7 +6,7 @@ import { merge, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial, windUniforms } from '../assets/materials.ts';
 import '../assets/places.ts';
 import { townHouse } from '../assets/town.ts';
-import { floorDialGeometry, LAMP_LIGHT, lampGeometry, mushroomGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
+import { floorDialGeometry, type Ground, LAMP_LIGHT, lampGeometry, mushroomGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
 import type { ZoneConfig } from '../config/index.ts';
 import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
@@ -235,13 +235,15 @@ export class ZoneView {
 
   #addRuins(): void {
     if (!this.#zone.scenery.ruins.length) return;
+    const { colors, roofs } = this.look;
+    const ground: Ground = { turf: colors.grassDeep, turfTop: colors.grassMid, rock: colors.rockDark, rockTop: colors.rockLight, roof: roofs[0], roofTop: roofs[1] };
     this.#addSolid(
       this.#zone.scenery.ruins.map((r) => {
         const model = RUIN_MODELS[r.model];
         if (!model) throw new Error(`Ruína sem modelo: "${r.model}"`);
         const tilt = MathUtils.degToRad(r.tilt) * 0.6;
         const turn = new Quaternion().setFromEuler(new Euler(tilt, MathUtils.degToRad(r.yaw), tilt * 0.6));
-        return model(this.#random).applyMatrix4(new Matrix4().compose(new Vector3(r.x, r.y, r.z), turn, new Vector3(r.scale, r.scale, r.scale)));
+        return model(this.#random, ground).applyMatrix4(new Matrix4().compose(new Vector3(r.x, r.y, r.z), turn, new Vector3(r.scale, r.scale, r.scale)));
       }),
       true,
     );

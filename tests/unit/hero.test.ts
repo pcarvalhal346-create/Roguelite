@@ -38,7 +38,7 @@ test('a experiência sobe de nível, dá um ponto por nível e para no máximo',
 test('inimigos muito abaixo do nível de Lucius quase não ensinam', () => {
   assert.ok(xpFor(10, 10, 10) > xpFor(10, 10, 15));
   assert.ok(xpFor(10, 10, 30) * 9 <= xpFor(10, 10, 10));
-  assert.ok(xpFor(10, 5, 5, true) > 3 * xpFor(10, 5, 5));
+  assert.ok(xpFor(10, 5, 5, 'elite') > 3 * xpFor(10, 5, 5));
 });
 
 test('a grelha está bem escrita: todos os nós se alcançam e fazem alguma coisa', () => {

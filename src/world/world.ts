@@ -106,6 +106,8 @@ const CHEST_REACH = 2;
 const BIRD_REACH = 1.7;
 /** Quanto silêncio é preciso depois de um combate para Lucius pensar alto. */
 const PAUSE = 1.4;
+/** A partir de que distância, em metros, quem ronda fica à espera de que Lucius se chegue. */
+const ASLEEP = 40;
 /** Quanto demora a levantar-se quem chega numa vaga. */
 const RISE_TIME = 1.1;
 /** Ao fim deste tempo sem combate, o jogo aponta para onde ainda há quem lutar. */
@@ -269,7 +271,7 @@ export class World {
 
   /** Para onde seguir agora: a próxima memória, se o caminho estiver livre, a saída, ou quem falta. */
   get goal(): Vec2 | null {
-    if (this.phase !== 'playing') return null;
+    if (this.phase !== 'playing' || this.last) return null;
     const memory = this.memories[0];
     if (memory && !this.guarded((group) => group <= memory.after)) return memory.at;
     if (this.cleared) return this.zone.exit;
@@ -300,9 +302,14 @@ export class World {
     return this.fields.some((f) => f.kind === 'stasis' && distance(f.at, pos) < f.radius) ? 0 : 1;
   }
 
+  /** Aqui Lucius não levanta a arma. */
+  get peaceful(): boolean {
+    return this.zone.haven !== undefined || this.last !== null;
+  }
+
   step(dt: number, intent: PlayerIntent): void {
     if (this.phase === 'playing') this.stats.time += dt;
-    this.player.step(dt, intent, this);
+    this.player.step(dt, this.peaceful ? { ...intent, attack: false, skill: null } : intent, this);
     stepFields(this, dt);
     const enemyDt = this.enemyTime(dt);
     this.slowLeft = Math.max(0, this.slowLeft - dt);
@@ -648,10 +655,20 @@ export class World {
     }
   }
 
+  /** Quem ronda longe de Lucius não se mexe: ninguém o vê, e uma zona tem mais de cem. */
+  #awake(enemy: Enemy): boolean {
+    return enemy.config.boss !== undefined || (enemy.state !== 'idle' && enemy.state !== 'patrol') || distance(enemy.pos, this.player.pos) < ASLEEP;
+  }
+
   #stepEnemies(dt: number): void {
     this.paths.setGoal(this.player.pos);
-    for (const enemy of this.enemies) {
-      this.attackers = this.enemies.filter((e) => e.attack && e.attack.phase !== 'recover').length;
+    const awake = this.enemies.filter((enemy) => {
+      if (this.#awake(enemy)) return true;
+      copy(enemy.prevPos, enemy.pos);
+      return false;
+    });
+    for (const enemy of awake) {
+      this.attackers = awake.reduce((n, e) => n + (e.attack && e.attack.phase !== 'recover' ? 1 : 0), 0);
       copy(enemy.prevPos, enemy.pos);
       if (enemy.config.boss?.rewindsAt || enemy.config.boss?.vigil) enemy.remember(dt);
       const stopped = enemy.alive && this.paceAt(enemy.pos) === 0;
@@ -664,14 +681,14 @@ export class World {
         copy(enemy.push, vec());
       }
     }
-    this.#separateBodies();
+    this.#separateBodies(awake);
     this.enemies = this.enemies.filter((e) => e.alive || e.stateTime < e.config.dyingTime);
   }
 
   /** Ninguém ocupa o mesmo lugar. Durante a esquiva, Lucius atravessa os inimigos. */
-  #separateBodies(): void {
+  #separateBodies(awake: readonly Enemy[]): void {
     const { player } = this;
-    const living = this.enemies.filter((e) => e.solid);
+    const living = awake.filter((e) => e.solid);
     living.forEach((enemy, i) => {
       for (const other of living.slice(i + 1)) {
         pushApart(enemy.pos, enemy.config.radius, other.pos, other.config.radius, yields(enemy, other));
@@ -820,6 +837,7 @@ const yields = (a: Enemy, b: Enemy): number => (a.config.boss ? 0 : b.config.bos
 
 /** Afasta dois círculos sobrepostos. `share` é a parte que cabe ao primeiro. */
 function pushApart(a: Vec2, ra: number, b: Vec2, rb: number, share: number): void {
+  if (Math.abs(a.x - b.x) >= ra + rb || Math.abs(a.z - b.z) >= ra + rb) return;
   const d = sub(a, b);
   const len = length(d);
   const overlap = ra + rb - len;

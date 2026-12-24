@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "node --test \"tests/unit/*.test.ts\"",
     "balance": "node tests/balance/run.ts",
+    "journey": "node tests/balance/journey.ts",
     "test:e2e": "node tests/e2e/play.ts"
   },
   "dependencies": {

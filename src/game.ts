@@ -344,6 +344,8 @@ export class Game {
   #attach(): void {
     const { events } = this.world;
     this.#hud.attach(this.world);
+    this.#host.classList.toggle('peaceful', this.world.peaceful);
+    this.#host.classList.toggle('last', this.world.last !== null);
     this.#labels.attach(this.world);
     this.#sound.attach(this.world);
     this.#screens.known = this.world.player.skills;

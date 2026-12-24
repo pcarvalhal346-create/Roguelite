@@ -135,3 +135,12 @@ test('há um pensamento em cada etapa, lê-se depressa, e o nome dela só aparec
     }
   }
 });
+
+test('diante dela e em casa, Lucius não levanta a arma', () => {
+  for (const zone of [placeOf('father')!.zone(1), placeOf('evenfall')!.zone(3)]) {
+    const world = new World(configFor(zone, newHero()));
+    const seen = count(world, 'playerCast', 'skillUsed');
+    run(world, 1, intent({ attack: true, skill: { id: 'collapse', at: { x: 0, z: 0 } } }));
+    assert.deepEqual([seen, world.projectiles.length], [{ playerCast: 0, skillUsed: 0 }, 0]);
+  }
+});

@@ -336,6 +336,284 @@ def bell_yard(second=False):
     return p
 
 
+# ── Os outros lugares ───────────────────────────────────────────────────────
+# A Wren tem sete notas só dela. Aparecem antes de Lucius saber de quem são.
+
+WREN = [('C5', .5), ('F5', .5), ('G5', .5), ('A5', 1), ('F5', .5), ('C5', 1)]
+GUITAR, ACCORDION, CALLIOPE, MARIMBA, TUBULAR, FIDDLE, HARMONIUM = 24, 21, 82, 12, 14, 40, 20
+MINOR, MAJOR = (0, 3, 7), (0, 4, 7)
+
+
+def up(tune, by): return [(n and pitch(n) + by, d) for n, d in tune]
+
+
+def triad(root, octave=3):
+    """Acorde pelo nome: `Dm`, `Bb`, `F`."""
+    kind = MINOR if root.endswith('m') else MAJOR
+    return [pitch(root.rstrip('m') + str(octave)) + i for i in kind]
+
+
+def pads(p, part, roots, beats, octave=3, velocity=54, overlap=.1):
+    for i, root in enumerate(roots): p.play(part, i * beats, beats + overlap, triad(root, octave), velocity)
+
+
+def sanctuary():
+    """O santuário: um coro que copia, e as penas a raspar por baixo."""
+    p = Piece(80, 64, 11)
+    p.part('choir', CHOIR, 84, 64, 115); p.part('organ', HARMONIUM, 46, 50, 100); p.part('voice', OOH, 92, 74, 110); p.part('echo', CELESTA, 70, 92, 115)
+    p.part('pens', PIZZ, 72, 38, 50); p.part('bass', BASS, 66, 60, 60); p.part('bells', BELLS, 48, 90, 115)
+    roots = 'Dm Dm Am Am Bb Bb F C Gm Gm Dm Dm Bb C Am Dm'.split()
+    pads(p, 'choir', roots, 4, 3, 56); pads(p, 'organ', roots, 4, 2, 44)
+    lines = [[('A4', 2), ('D5', 1), ('E5', 1), ('F5', 3), ('E5', 1)], [('C5', 2), ('E5', 1), ('D5', 1), ('C5', 4)], [('D5', 2), ('F5', 1), ('G5', 1), ('A5', 2), ('G5', 2)], [('F5', 1.5), ('E5', .5), ('D5', 2), ('E5', 4)],
+             [('G5', 2), ('F5', 1), ('D5', 1), ('Bb4', 4)], [('A4', 1), ('D5', 1), ('F5', 1), ('E5', 1), ('D5', 4)], [('F5', 2), ('D5', 1), ('F5', 1), ('G5', 2), ('E5', 2)], [('E5', 1.5), ('C5', .5), ('A4', 2), ('D5', 4)]]
+    for i, line in enumerate(lines):
+        p.line('voice', i * 8, line, 62 + 6 * (i in (2, 4, 6)), 1.03); p.line('echo', i * 8 + 4, line, 40, 1.5)
+    for i, root in enumerate(roots):
+        t = triad(root, 4)
+        for k in range(16):
+            if (k * 5 + i) % 7 < 4: p.play('pens', i * 4 + k / 4, .2, t[(k + i) % 3] + (12 if k % 5 == 0 else 0), 34 + 14 * (k % 4 == 0), .004)
+        p.play('bass', i * 4, 3.9, triad(root, 2)[0], 58)
+        if i % 4 == 3: p.play('bells', i * 4, 4, triad(root, 4)[0], 50)
+    for at in range(0, 64, 16): p.swell('choir', at, 16, 46, 104, .55)
+    return p
+
+
+def harbor():
+    """O porto: uma barcarola de domingo, com o baloiço do barco."""
+    p = Piece(120, 96, 12)
+    p.part('box', ACCORDION, 66, 54, 80); p.part('fiddle', FIDDLE, 78, 78, 95); p.part('guitar', GUITAR, 92, 40, 70); p.part('strings', SLOW, 62, 64, 95); p.part('bass', BASS, 82, 60, 50); p.part('wren', OCARINA, 56, 96, 115)
+    roots = 'F F C C Dm Dm Bb Bb F F C C Gm C F F Dm Dm Am Am Bb Bb F C Dm Dm Gm Gm Bb C F F'.split()
+    pads(p, 'strings', roots, 3, 3, 50)
+    tune = [('A4', 2), ('C5', 1), ('F5', 2), ('E5', 1), ('G5', 2), ('E5', 1), ('C5', 3), ('D5', 2), ('F5', 1), ('A5', 2), ('G5', 1), ('F5', 2), ('D5', 1), ('Bb4', 3),
+            ('A4', 2), ('C5', 1), ('F5', 2), ('A5', 1), ('G5', 2), ('E5', 1), ('C5', 3), ('D5', 1), ('Bb4', 1), ('G4', 1), ('E5', 2), ('D5', 1), ('F5', 6)]
+    p.line('box', 0, tune, 60, 1.0)
+    p.line('fiddle', 48, [('F5', 2), ('A5', 1), ('D6', 3), ('C6', 2), ('B5', 1), ('A5', 3), ('Bb5', 2), ('A5', 1), ('F5', 2), ('D5', 1), ('A5', 2), ('F5', 1), ('G5', 3), ('F5', 2), ('A5', 1), ('D6', 2), ('A5', 1), ('Bb5', 2), ('G5', 1), ('D5', 3), ('D5', 1), ('F5', 1), ('Bb5', 1), ('G5', 2), ('E5', 1), ('F5', 5.6)], 66, 1.02)
+    p.line('box', 48, up(tune[14:], -12), 38)
+    for at in (21, 45, 93): p.line('wren', at, up([(n, d * .5) for n, d in WREN], 12), 44, 1.2)
+    for i, root in enumerate(roots):
+        low, *t = triad(root, 2)[0], *triad(root, 3)
+        p.play('bass', i * 3, 1.6, low, 66); p.play('guitar', i * 3, 1.4, low + 12, 62)
+        for k, note in ((1, t[1]), (1.5, t[2]), (2, t[0] + 12), (2.5, t[2])): p.play('guitar', i * 3 + k, 1.2, note, 46)
+    for at in range(0, 96, 12): p.swell('strings', at, 12, 40, 92); p.swell('box', at, 12, 80, 118, .4)
+    return p
+
+
+def foundry():
+    """A fundição: o trabalho que não para, e um homem a trautear por cima."""
+    p = Piece(100, 80, 13)
+    p.part('cello', CELLO, 100, 46, 60); p.part('low', STRINGS, 84, 58, 50); p.part('horn', HORN, 84, 74, 90); p.part('hum', BASSOON, 80, 40, 85); p.part('drum', TAIKO, 96, 64, 60); p.part('steel', TUBULAR, 50, 90, 110); p.part('kit', KIT, 70, 70, 80); p.part('bass', BASS, 88, 64, 40)
+    roots = 'Dm Dm Bb Bb Gm Gm Am Am Dm Dm F F Gm Bb Am Am Dm C Bb Dm'.split()
+    for i, root in enumerate(roots):
+        t = triad(root, 2)
+        for k, step in enumerate((0, 0, 2, 0, 1, 0, 2, 0)): p.play('low', i * 4 + k / 2, .36, t[step] + 12, 70 if k % 4 == 0 else 48, .005)
+        p.play('bass', i * 4, 3.6, t[0], 74)
+        p.play('drum', i * 4, 1, 38, 92, .004); p.play('drum', i * 4 + 2.5, .6, 45, 58, .004)
+        # A bigorna cai sempre no mesmo sítio, e o martelo mais leve responde.
+        p.play('kit', i * 4 + 1, .2, 76, 58, .003); p.play('kit', i * 4 + 3, .2, 76, 50, .003); p.play('kit', i * 4 + 3.5, .2, 77, 34, .003)
+        if i % 4 == 2: p.play('steel', i * 4 + 1, 4, t[0] + 24, 58)
+    song = [('D3', 2), ('F3', 1), ('G3', 1), ('A3', 3), ('G3', 1), ('F3', 2), ('D3', 2), ('F3', 4), ('G3', 2), ('Bb3', 1), ('A3', 1), ('G3', 3), ('F3', 1), ('E3', 2), ('G3', 2), ('A3', 4)]
+    p.line('hum', 0, song, 70, 1.0); p.line('cello', 32, song[:8], 78, 1.02)
+    p.line('horn', 32, up([('A3', 4), ('D4', 4), ('C4', 4), ('A3', 4), ('Bb3', 4), ('D4', 4), ('C4', 4), ('E4', 4)], 0), 62, .98)
+    p.line('cello', 64, [('D4', 2), ('F4', 1), ('E4', 1), ('E4', 3), ('C4', 1), ('D4', 2), ('Bb3', 2), ('D4', 3.6)], 84); p.line('hum', 64, up(song[:5], 0), 58)
+    for at in range(0, 80, 16): p.swell('horn', at, 16, 60, 112)
+    return p
+
+
+def winter():
+    """O inverno: quase nada, e um violino que não quer acabar a frase."""
+    p = Piece(75, 60, 14)
+    p.part('glock', GLOCK, 62, 88, 118); p.part('celesta', CELESTA, 82, 44, 110); p.part('violin', FIDDLE, 82, 66, 110); p.part('tremolo', TREMOLO, 44, 78, 110); p.part('strings', SLOW, 66, 56, 105); p.part('harp', HARP, 64, 30, 100); p.part('bass', BASS, 56, 64, 80)
+    roots = 'F Am Dm Bb F C Bb C Dm Am Bb F Gm Dm C'.split()
+    pads(p, 'strings', roots, 4, 3, 46)
+    for i, root in enumerate(roots):
+        t = triad(root, 5)
+        for k, step in enumerate((0, 1, 2, 1)): p.play('celesta', i * 4 + k + .5 * (i % 2 and k == 3), 2.2, t[step] + (12 if k == 2 and i % 3 == 0 else 0), 44 + 8 * (k == 0))
+        p.play('tremolo', i * 4, 4.1, [t[0], t[2]], 34); p.play('bass', i * 4, 3.8, triad(root, 2)[0], 46)
+        if i % 5 == 4:
+            for k in range(6): p.play('harp', i * 4 + 2 + k * .16, 2.5, triad(root, 3 + k // 3)[k % 3], 42)
+    p.line('violin', 8, [('F5', 3), ('E5', 1), ('D5', 4), ('C5', 2), ('F5', 1), ('G5', 1), ('E5', 4), ('D5', 3), ('F5', 1), ('G5', 3.4), (None, .6)], 60, 1.04)
+    p.line('violin', 32, [('A5', 3), ('F5', 1), ('E5', 2), ('C5', 2), ('D5', 3), ('Bb4', 1), ('C5', 4), ('D5', 2), ('G5', 2), ('F5', 3), ('D5', 1), ('E5', 3.2)], 68, 1.04)
+    for at, by in ((4, 12), (28, 12), (52, 24)): p.line('glock', at, up(WREN, by), 40, 1.8)
+    for at in range(0, 60, 12): p.swell('strings', at, 12, 38, 90); p.swell('violin', at, 12, 70, 116, .45)
+    return p
+
+
+def carnival():
+    """A feira: uma valsa de carrossel que já deu voltas a mais."""
+    p = Piece(150, 120, 15)
+    p.part('organ', CALLIOPE, 52, 56, 95); p.part('box', BOX, 92, 84, 100); p.part('tuba', TUBA, 82, 60, 50); p.part('chords', ACCORDION, 48, 44, 70); p.part('flute', FLUTE, 74, 76, 85); p.part('kit', KIT, 56, 64, 60); p.part('low', OOH, 44, 64, 110)
+    roots = 'F F C C C C F F F F Bb Bb Gm C F F Dm Dm Am Am Bb Bb F F Gm Gm Dm Dm Bb C Am Dm Bb Bb F F Gm C F F'.split()
+    for i, root in enumerate(roots):
+        t = triad(root, 3)
+        p.play('tuba', i * 3, .8, triad(root, 2)[0 if i % 2 == 0 else 2] - (0 if i % 2 == 0 else 12) , 74)
+        for k in (1, 2): p.play('chords', i * 3 + k, .42, t, 46)
+        p.play('kit', i * 3, .2, 36, 48); p.play('kit', i * 3 + 1, .2, 54, 30); p.play('kit', i * 3 + 2, .2, 54, 24)
+        if 16 <= i < 32 and i % 2 == 0: p.play('low', i * 3, 6, up([(n, 0) for n in t], 12) and [n + 12 for n in t], 44)
+    a = [('A5', 1), ('C6', 1), ('A5', 1), ('F5', 2), ('C5', 1), ('G5', 1), ('A5', 1), ('G5', 1), ('E5', 3), ('G5', 1), ('Bb5', 1), ('G5', 1), ('E5', 2), ('C5', 1), ('A5', 1), ('G5', 1), ('E5', 1), ('F5', 3)]
+    p.line('box', 0, a, 66, 1.1); p.line('organ', 24, [('A5', 1), ('C6', 1), ('A5', 1), ('F5', 2), ('A5', 1), ('D6', 1), ('C6', 1), ('Bb5', 1), ('F5', 3), ('G5', 1), ('Bb5', 1), ('D6', 1), ('C6', 1), ('Bb5', 1), ('E5', 1), ('F5', 5.5)], 58, .9)
+    p.line('flute', 48, [('D5', 2), ('F5', 1), ('A5', 3), ('G5', 2), ('E5', 1), ('C5', 3), ('D5', 2), ('F5', 1), ('Bb5', 3), ('A5', 2), ('G5', 1), ('F5', 3), ('G5', 2), ('A5', 1), ('Bb5', 3), ('A5', 2), ('F5', 1), ('D5', 3), ('F5', 2), ('D5', 1), ('E5', 3), ('C5', 2), ('E5', 1), ('D5', 3)], 62, 1.0)
+    for at in (51, 75): p.line('box', at, up([(n, d) for n, d in WREN], 12), 48, 1.3)
+    p.line('organ', 96, [('D6', 1), ('F6', 1), ('D6', 1), ('Bb5', 3), ('C6', 1), ('A5', 1), ('F5', 1), ('C5', 3), ('Bb5', 1), ('G5', 1), ('D5', 1), ('E5', 1), ('G5', 1), ('C6', 1), ('F5', 5.5)], 54, .9); p.line('box', 96, up([('D6', 3), ('Bb5', 3), ('C6', 3), ('A5', 3), ('Bb5', 3), ('G5', 3), ('F5', 6)], 0), 56)
+    return p
+
+
+def paradox():
+    """O avesso: o tema de Lucius ao contrário, e o eco dele a chegar primeiro."""
+    p = Piece(80, 64, 16)
+    p.part('glass', CELESTA, 88, 40, 118); p.part('clarinet', CLARINET, 78, 76, 100); p.part('choir', OOH, 72, 64, 118); p.part('strings', SLOW, 74, 52, 100); p.part('marimba', MARIMBA, 60, 92, 90); p.part('bass', BASS, 80, 64, 70); p.part('swell', REVERSE, 40, 64, 90)
+    roots = 'Dm Dm Ebm Ebm Bb Bb Am Am Gm Gm Ebm Ebm Bb F Am Dm'.replace('Ebm', 'Eb').split()
+    pads(p, 'strings', roots, 4, 3, 48); pads(p, 'choir', roots, 4, 4, 40)
+    back = [[('D5', 1), ('E5', .5), ('F5', 1.5), ('D5', 1), ('A4', 4)], [('D5', 1), ('F5', .5), ('G5', 1.5), ('Eb5', 1), ('Bb4', 4)], [('F5', 1), ('A5', .5), ('Bb5', 1.5), ('F5', 1), ('D5', 4)], [('D5', 1), ('E5', .5), ('C5', 1.5), ('E5', 1), ('A4', 4)]]
+    for i in range(8):
+        line = back[i % 4]
+        p.line('glass', i * 8, line, 50 + 6 * (i > 3), 1.6)
+        p.line('clarinet', (i * 8 + 4) % 64, up(line[:4], -12), 54, 1.0)
+    for i, root in enumerate(roots):
+        t = triad(root, 4)
+        for k in range(7): p.play('marimba', i * 4 + k * 4 / 7, .5, t[(k * 2) % 3] + (12 if k % 3 == 0 else 0), 34 + 8 * (k == 0), .004)
+        p.play('bass', i * 4, 3.9, triad(root, 2)[0], 60)
+        if i % 4 == 3: p.play('swell', i * 4 + 1, 3, 60, 52)
+    for at in range(0, 64, 16): p.swell('choir', at, 16, 30, 104, .7); p.swell('strings', at, 16, 46, 96)
+    return p
+
+
+def evening():
+    """Evenfall de volta: o mesmo tema, agora com gente à mesa."""
+    p = Piece(80, 64, 17)
+    p.part('guitar', GUITAR, 104, 44, 70); p.part('clarinet', CLARINET, 82, 72, 85); p.part('violin', FIDDLE, 58, 86, 95); p.part('strings', SLOW, 66, 56, 90); p.part('bass', BASS, 84, 62, 50); p.part('echo', CELESTA, 62, 96, 115); p.part('piano', PIANO, 72, 58, 75)
+    roots = 'F Dm Bb C F Am Bb C Dm Am Bb F Gm Bb C F'.split()
+    pads(p, 'strings', roots, 4, 3, 48)
+    for i, root in enumerate(roots):
+        low, t = triad(root, 2)[0], triad(root, 3)
+        p.play('bass', i * 4, 1.9, low, 62); p.play('bass', i * 4 + 2.5, 1.3, low + 7, 48)
+        for k, note in enumerate((low + 12, t[1], t[2], t[0] + 12, t[2], t[1] + 12, t[2], t[0] + 12)): p.play('guitar', i * 4 + k / 2, 1.4, note, 58 if k == 0 else 42)
+    one = [('C5', 1), ('F5', 1), ('A5', 1.5), ('G5', .5), ('F5', 3), (None, 1)]
+    p.line('clarinet', 0, one, 62); p.line('echo', 4, one[:5], 38, 1.5)
+    p.line('clarinet', 8, [('D5', 1), ('F5', 1), ('Bb5', 1.5), ('A5', .5), ('G5', 3), (None, 1)], 64); p.line('clarinet', 16, [('A5', 1), ('C6', 1), ('A5', 1.5), ('G5', .5), ('E5', 3), (None, 1)], 68); p.line('clarinet', 24, [('F5', 1), ('D5', 1), ('Bb4', 1), ('D5', 1), ('C5', 3), (None, 1)], 60)
+    p.line('violin', 32, [('D5', 2), ('F5', 1), ('A5', 1), ('C6', 3), ('A5', 1), ('Bb5', 2), ('F5', 2), ('A5', 4), ('Bb5', 2), ('G5', 2), ('F5', 2), ('D5', 2), ('E5', 2), ('G5', 2), ('F5', 3.6)], 62, 1.03)
+    for at in (28, 44, 60): p.line('piano', at, up(WREN, 12 if at == 44 else 0), 46, 1.4)
+    for at in range(0, 64, 8): p.swell('strings', at, 8, 46, 90)
+    return p
+
+
+def drums(p, bars, beats, roots, power=1.0, swing=(0, 1.5, 3)):
+    """O chão dos combates: tambores, relógio e baixo."""
+    for i in range(bars):
+        at, low = i * beats, triad(roots[i % len(roots)], 2)[0]
+        for step in swing:
+            p.play('drum', at + step, 1, [38, 50] if step == 0 else 45, (108 if step == 0 else 84) * power, .003)
+            p.play('bass', at + step, .5, low, 98 * power, .004)
+        for beat in range(int(beats)): p.play('kit', at + beat, .2, 76 if beat % 2 == 0 else 77, 58 if beat % 2 == 0 else 44, .002)
+        if i % 4 == 3:
+            for k in range(4): p.play('drum', at + beats - 1 + k / 4, .5, 43 + 2 * k, 70 + 9 * k, .003)
+
+
+def forge_fight():
+    """Combate na fundição: tudo bate, e bate a tempo."""
+    p = Piece(130, 104, 18)
+    p.part('low', STRINGS, 104, 50, 40); p.part('bass', BASS, 106, 64, 30); p.part('brass', TROMBONE, 98, 74, 70); p.part('horn', HORN, 98, 44, 80); p.part('drum', TAIKO, 114, 64, 50); p.part('kit', KIT, 92, 64, 60); p.part('steel', TUBULAR, 66, 88, 90); p.part('tremolo', TREMOLO, 66, 80, 70)
+    roots = 'Dm Dm F C Dm Dm Bb Am Gm Gm Dm Dm Bb C Am Am Dm F C Gm Dm F Bb A Dm Dm'.split()
+    drums(p, 26, 4, roots, 1, (0, 1.5, 2.5))
+    for i, root in enumerate(roots):
+        at, t = i * 4, triad(root, 2)
+        for step in range(8): p.play('low', at + step / 2, .3, [t[0] + 12] + ([t[2]] if step in (0, 3, 6) else []) if step != 5 else [t[1] + 12], 98 if step in (0, 3, 5) else 68, .004)
+        for step in (1, 3): p.play('kit', at + step, .2, 56, 66, .002)
+        if i % 2 == 0: p.play('steel', at, 3, t[0] + 24, 70)
+        if i >= 8: p.play('tremolo', at, 3.9, [n + 24 for n in t], 50 + i)
+        if i >= 16:
+            for step in (0, 1.5, 3): p.play('brass', at + step, .4, [t[0] + 12, t[2] + 12], 90, .004)
+    song = [('D4', 1.5), ('F4', .5), ('G4', 2), ('A4', 3), ('G4', 1), ('F4', 1.5), ('A4', .5), ('C5', 2), ('G4', 4), ('D4', 1.5), ('F4', .5), ('G4', 2), ('A4', 3), ('C5', 1), ('D5', 2), ('Bb4', 2), ('A4', 3.6), (None, .4)]
+    p.line('horn', 0, song, 90, .96); p.line('brass', 32, [('G3', 3), ('Bb3', 1), ('D4', 4), ('F4', 3), ('E4', 1), ('D4', 4), ('F4', 3), ('D4', 1), ('E4', 3), ('G4', 1), ('E4', 4), ('A3', 3.6)], 88, .96)
+    p.line('horn', 64, up(song, 0), 100, .96); p.line('horn', 96, [('D5', 4), ('D5', 1.5), ('C5', .5), ('A4', 1.6)], 100)
+    for at in (0, 32, 64): p.play('kit', at, 4, 49, 90)
+    return p
+
+
+def carnival_fight():
+    """Combate na feira: a valsa perde o travão."""
+    p = Piece(190, 150, 19)
+    p.part('low', STRINGS, 98, 52, 40); p.part('bass', BASS, 102, 64, 30); p.part('organ', CALLIOPE, 60, 82, 70); p.part('brass', TROMBONE, 84, 44, 70); p.part('flute', FLUTE, 72, 92, 60); p.part('box', BOX, 74, 30, 80); p.part('drum', TAIKO, 104, 64, 50); p.part('kit', KIT, 88, 64, 60); p.part('tremolo', TREMOLO, 60, 78, 70)
+    roots = 'Dm Dm Gm Gm Am Am Dm Dm F F C C Bb Bb Am Am Dm Dm Bb Bb Gm Gm A A Dm C Bb Am Gm Gm Am Am F F Gm Gm Bb C Dm Dm Gm Gm Dm Dm Bb Gm A A Dm Dm'.split()
+    drums(p, 50, 3, roots, .92, (0, 2))
+    for i, root in enumerate(roots):
+        at, t = i * 3, triad(root, 3)
+        p.play('low', at, .4, [t[0] - 12, t[0]], 98, .004)
+        for k in (1, 2): p.play('low', at + k, .3, t[1:], 74, .004)
+        if i % 2 == 0: p.play('tremolo', at, 5.9, [t[0] + 12, t[1] + 12], 44 + 8 * (i > 31))
+        if 16 <= i < 32 or i >= 40: p.play('brass', at, .8, [t[0], t[2]], 82, .004)
+    spin = [('D6', .5), ('C#6', .5), ('D6', .5), ('F6', .5), ('E6', .5), ('D6', .5)]
+    a = [('A5', 1), ('D6', 1), ('A5', 1), ('F5', 2), ('D5', 1), ('Bb5', 1), ('D6', 1), ('Bb5', 1), ('G5', 3), ('E5', 1), ('A5', 1), ('C6', 1), ('E6', 2), ('C6', 1), ('D6', 1), ('A5', 1), ('F5', 1), ('D5', 3)]
+    for at in (0, 48, 120): p.line('organ', at, a, 74, .85); p.line('box', at, up(a, 0), 60)
+    for at in (24, 30, 72, 78, 84, 108, 144): p.line('flute', at, spin, 66, .8)
+    p.line('brass', 24, [('F4', 3), ('A4', 3), ('G4', 3), ('E4', 3), ('F4', 3), ('D4', 3), ('E4', 5.5)], 88); p.line('brass', 96, [('F4', 3), ('A4', 3), ('Bb4', 3), ('G4', 3), ('Bb4', 3), ('C5', 3), ('D5', 5.5)], 96)
+    for at in (0, 48, 96): p.play('kit', at, 4, 49, 84)
+    return p
+
+
+def warden():
+    """Um guardião: alguém que se recusa a acabar. O baixo desce sempre os mesmos quatro degraus e volta a subi-los."""
+    p = Piece(140, 112, 20)
+    p.part('low', STRINGS, 106, 50, 40); p.part('bass', BASS, 108, 64, 30); p.part('choir', CHOIR, 96, 64, 100); p.part('horn', HORN, 100, 42, 80); p.part('brass', TROMBONE, 88, 78, 70); p.part('organ', ORGAN, 38, 64, 90); p.part('drum', TAIKO, 116, 64, 50); p.part('timpani', TIMPANI, 98, 58, 60); p.part('kit', KIT, 86, 64, 60); p.part('high', TREMOLO, 72, 84, 70)
+    roots = 'Dm C Bb A Dm C Bb A Gm F Eb D Gm Am Bb A Dm C Bb A F C Gm A Bb C Dm A'.split()
+    drums(p, 28, 4, roots, 1, (0, 1.5, 3))
+    for i, root in enumerate(roots):
+        at, t = i * 4, triad(root, 2)
+        for step, k in enumerate((0, 0, 1, 0, 2, 0, 1, 0)): p.play('low', at + step / 2, .32, [t[k] + 12] + ([t[0]] if step % 3 == 0 else []), 98 if step % 3 == 0 else 70, .004)
+        if i >= 4: p.play('choir', at, 3.95, [n + 24 for n in t] + [t[0] + 12], 78 + (i > 15) * 10); p.play('organ', at, 3.95, [t[0], t[0] + 12], 56)
+        if i % 2 == 0: p.play('high', at, 7.8 if i < 27 else 3.8, [t[0] + 36, t[2] + 24], 54 + i)
+    song = [('A4', 3), ('F4', 1), ('G4', 2), ('E4', 2), ('F4', 3), ('D4', 1), ('E4', 3.6), (None, .4)]
+    p.line('horn', 16, song, 92); p.line('horn', 32, [('Bb4', 3), ('G4', 1), ('A4', 2), ('F4', 2), ('G4', 3), ('Eb4', 1), ('F#4', 4), ('G4', 2), ('Bb4', 2), ('C5', 2), ('A4', 2), ('D5', 3), ('Bb4', 1), ('C#5', 3.6), (None, .4)], 96)
+    p.line('horn', 64, up(song, 0), 102); p.line('brass', 64, up(song, -12), 90); p.line('horn', 80, [('C5', 3), ('A4', 1), ('G4', 2), ('E4', 2), ('Bb4', 3), ('G4', 1), ('A4', 4), ('D5', 3), ('F5', 1), ('E5', 2), ('C5', 2), ('D5', 2), ('A4', 2), ('C#5', 3.4)], 104)
+    for at in (0, 32, 64, 96): p.play('kit', at, 4, 49, 92); p.play('timpani', at, 2, 'D2', 100)
+    for k in range(14): p.play('timpani', 108.5 + k / 4, .4, 'A2', 50 + k * 3.6, .004)
+    return p
+
+
+def father():
+    """O Pai: o tema de Lucius, e três segundos depois outra vez, e outra vez, cada vez mais alto."""
+    p = Piece(80, 64, 21)
+    p.part('piano', PIANO, 110, 58, 80); p.part('horn', HORN, 100, 44, 90); p.part('cello', CELLO, 96, 52, 80); p.part('low', STRINGS, 92, 60, 60); p.part('choir', CHOIR, 92, 70, 110); p.part('bass', BASS, 96, 64, 50); p.part('drum', TAIKO, 112, 64, 70); p.part('violin', FIDDLE, 84, 82, 100); p.part('kit', KIT, 70, 64, 60)
+    roots = 'Dm Bb Gm Eb Bb Gm A A Dm Bb Gm C Bb Gm Eb A'.split()
+    tunes = [[('A4', 1), ('D5', 1), ('F5', 1.5), ('E5', .5)], [('Bb4', 1), ('D5', 1), ('G5', 1.5), ('F5', .5)], [('D5', 1), ('F5', 1), ('Bb5', 1.5), ('A5', .5)], [('A5', 1.5), ('G5', .5), ('E5', 1), ('D5', 1)]]
+    for i in range(8):
+        tune = tunes[i % 4]
+        p.line('piano', i * 8, tune, 74 + 3 * i, 1.1); p.line('piano', i * 8, up(tune, -12), 62 + 3 * i, 1.1)
+        p.line('horn', i * 8 + 4, up(tune, -12), 74 + 3 * i, 1.02)
+        if i >= 4: p.line('violin', i * 8, up(tune, 12), 62 + 4 * i, 1.03); p.line('violin', i * 8 + 4, up(tune, 0), 58 + 4 * i, 1.03)
+    for i, root in enumerate(roots):
+        at, t = i * 4, triad(root, 2)
+        p.play('bass', at, 3.9, t[0], 84); p.play('choir', at, 4.05, [n + 24 for n in t], 48 + 3 * i)
+        for k in range(16): p.play('low', at + k / 4, .2, t[(0, 1, 2, 1)[k % 4]] + 12, (84 if k % 4 == 0 else 54) + i, .004)
+        # Um, dois, três. O quarto tempo fica sempre por bater.
+        for beat in range(3): p.play('drum', at + beat, 1, 38 if beat == 0 else 43, 104 - 12 * beat, .003); p.play('kit', at + beat, .2, 76, 56, .002)
+        p.line('cello', at, [(t[0] + 12, 2), (t[2] + 12, 2)], 70)
+    for at in range(0, 64, 16): p.swell('choir', at, 16, 56, 118, .8)
+    return p
+
+
+def ending():
+    """O fim: o tema dele, e o eco que há vinte horas o repete três segundos depois diz, enfim, o dela."""
+    p = Piece(80, 72, 22)
+    p.part('piano', PIANO, 108, 56, 90); p.part('echo', CELESTA, 98, 90, 115); p.part('box', BOX, 60, 98, 110); p.part('strings', SLOW, 88, 52, 100); p.part('cello', CELLO, 88, 44, 90); p.part('violin', FIDDLE, 74, 76, 110); p.part('horn', HORN, 66, 40, 100); p.part('choir', OOH, 60, 70, 118); p.part('bass', BASS, 80, 64, 60); p.part('harp', HARP, 76, 34, 100)
+    roots = 'F Dm Bb C F Am Bb C Dm Am Bb F Gm C F F F F'.split()
+    pads(p, 'strings', roots, 4, 3, 52)
+    his = [[('C5', 1), ('F5', 1), ('A5', 1.5), ('G5', .5)], [('D5', 1), ('F5', 1), ('Bb5', 1.5), ('A5', .5)], [('A5', 1), ('C6', 1), ('A5', 1.5), ('G5', .5)], [('F5', 1), ('D5', 1), ('Bb5', 1), ('G5', 1)], [('A5', 1.5), ('F5', .5), ('E5', 1), ('C5', 1)], [('D5', 1), ('F5', 1), ('A5', 1), ('C6', 1)], [('Bb5', 1.5), ('G5', .5), ('E5', 1), ('G5', 1)], [('F5', 4)]]
+    for i, tune in enumerate(his):
+        at = i * 8
+        p.line('piano', at, [*tune, (tune[-1][0], 3.4)] if i < 7 else tune, 58 + 3 * min(i, 5), 1.1)
+        p.line('echo', at + 4, up(WREN, 12 if i % 2 else 0), 50 + 2 * i, 1.5); p.line('box', at + 4, up(WREN, 12), 30 + 2 * i)
+        if i >= 4: p.line('violin', at, [(n, d) for n, d in up(tune, 0)] + [(pitch(tune[-1][0]), 3.6)] if i < 7 else [('A5', 6)], 60, 1.03); p.line('cello', at, [(n, d) for n, d in up(tune, -12)], 66)
+    for i, root in enumerate(roots):
+        at, low, t = i * 4, triad(root, 2)[0], triad(root, 3)
+        p.play('bass', at, 3.9, low, 54); p.play('piano', at, 3.4, [low + 12, t[2]], 40)
+        if i >= 8: p.play('choir', at, 4.1, [n + 12 for n in t], 40); p.play('horn', at, 4, [t[0], t[2]], 44)
+        if i >= 4 or i == 0:
+            for k, n in enumerate((low + 12, t[1], t[2], t[0] + 12, t[1] + 12, t[2] + 12)): p.play('harp', at + k * .5, 2.6, n, 38 + 2 * k)
+    p.line('echo', 64, up([(n, d * 1.5) for n, d in WREN], 12), 46, 1.6); p.play('piano', 70, 2, ['F3', 'C4', 'A4', 'F5'], 44)
+    for at in range(0, 72, 8): p.swell('strings', at, 8, 52, 98 + min(at // 4, 14))
+    return p
+
+
 # ── Remates: tocam uma vez ──────────────────────────────────────────────────
 
 def memory():
@@ -376,8 +654,13 @@ def lost():
 
 PIECES = {
     'rua': (street, -23), 'rua-luta': (street_fight, -19), 'bosque': (woods, -24), 'bosque-luta': (woods_fight, -19),
+    'santuario': (sanctuary, -23.5), 'cais': (harbor, -23), 'forja': (foundry, -22.5), 'inverno': (winter, -24.5), 'feira': (carnival, -23.5), 'paradoxo': (paradox, -23.5), 'serao': (evening, -23),
+    'forja-luta': (forge_fight, -19), 'feira-luta': (carnival_fight, -19.5), 'guardiao': (warden, -19.5), 'pai': (father, -19), 'fim': (ending, -20.5),
     'adro': (bell_yard, -20.5), 'adro-2': (lambda: bell_yard(True), -21.5), 'memoria': (memory, -17), 'descanso': (rest, -17), 'derrota': (lost, -18),
 }
+
+# As primeiras ficaram gravadas com mais espaço.
+OLD = {'rua', 'rua-luta', 'bosque', 'bosque-luta', 'adro', 'adro-2', 'memoria', 'descanso', 'derrota'}
 
 if __name__ == '__main__':
     for name in sys.argv[1:] or PIECES:
@@ -388,5 +671,5 @@ if __name__ == '__main__':
         x = band(np.pad(x, ((0, 0), (0, max(0, length - x.shape[1]))))[:, :length], 32, 15000)
         fade = int(1.5 * RATE)
         x[:, -fade:] *= np.linspace(1, 0, fade) ** 2
-        save(name, level(x, volume), '72k')
+        save(name, level(x, volume), '64k' if name not in OLD else '72k')
         print(f'{name}: repete a cada {piece.seconds:.3f} s')

@@ -43,6 +43,8 @@ export interface LookSettings {
   floor: 'street' | 'trail' | 'court';
   slabs: readonly number[];
   slabShade: number;
+  /** Telhados das casas que se soltaram. */
+  roofs: readonly [number, number];
   lamp: 'lamp' | 'mushroom';
   lampLight: number;
   motes: readonly [number, number];
@@ -68,6 +70,7 @@ const street: LookSettings = {
   floor: 'street',
   slabs: PALETTE.stone,
   slabShade: PALETTE.stoneDark,
+  roofs: [PALETTE.roof, PALETTE.roofLight],
   lamp: 'lamp',
   lampLight: PALETTE.gold,
   motes: [PALETTE.gold, PALETTE.time],
@@ -92,6 +95,7 @@ const woods: LookSettings = {
   floor: 'trail',
   slabs: [0xb9c0c4, 0xa3adbb, 0xccccc2],
   slabShade: 0x5f7488,
+  roofs: [PALETTE.roof, PALETTE.roofLight],
   lamp: 'mushroom',
   lampLight: 0x7fe3ff,
   motes: [0xffd27a, 0xa6f0e0],
@@ -117,6 +121,7 @@ const court: LookSettings = {
   floor: 'court',
   slabs: [0xc9c2c8, 0xb3adbd, 0xdbd3d2],
   slabShade: 0x6c6684,
+  roofs: [PALETTE.roof, PALETTE.roofLight],
   lamp: 'lamp',
   lampLight: PALETTE.gold,
   motes: [PALETTE.gold, 0xb9c4ff],
@@ -141,6 +146,7 @@ const sanctuary: LookSettings = {
   floor: 'street',
   slabs: [0xd6cede, 0xbdb4cc, 0xe8e0e2],
   slabShade: 0x716a96,
+  roofs: [0x7a5aa8, 0xb090d8],
   lamp: 'lamp',
   lampLight: PALETTE.gold,
   motes: [0xf6ead0, 0xb9a6ff],
@@ -166,6 +172,7 @@ const harbor: LookSettings = {
   floor: 'street',
   slabs: [0xb4beb8, 0x9aa9aa, 0xc8ccba],
   slabShade: 0x54707c,
+  roofs: [0x2f7a92, 0x74bccc],
   lamp: 'lamp',
   lampLight: 0xffe0a0,
   motes: [0xc8fff2, 0x8fd8ff],
@@ -174,14 +181,14 @@ const harbor: LookSettings = {
 /** O calor de uma fundição que gasta dias em vez de carvão. */
 const foundry: LookSettings = {
   colors: {
-    mistDeep: 0x241428, mistLight: 0x6a3a50, mistWarm: 0xc98a68,
+    mistDeep: 0x38203a, mistLight: 0x8c5060, mistWarm: 0xecb084,
     horizon: 0x4a2440, skyLow: 0xa86460, skyMid: 0x44264e, skyTop: 0x170e24, cloud: 0xc88a78,
-    grassDeep: 0x3c3448, grassMid: 0x5c4c58, grassLight: 0x8c7468, grassTip: 0xc8a888,
-    dirt: 0x66505c, dirtLight: 0x8f7270, pebble: 0xa898a4, faded: 0x5a4676, fadedLight: 0x8c74a0,
-    rockDark: 0x382a4a, rock: 0x5e4a68, rockLight: 0xa08a98,
+    grassDeep: 0x5a4a66, grassMid: 0x866c78, grassLight: 0xb89a88, grassTip: 0xf0d0a4,
+    dirt: 0x86687a, dirtLight: 0xb08c88, pebble: 0xc0b0ba, faded: 0x6e568c, fadedLight: 0xa488b8,
+    rockDark: 0x4a3860, rock: 0x745c80, rockLight: 0xbca4b0,
   },
-  sun: { color: 0xffd4b0, strength: 2.85 },
-  sky: { above: 0xc8a0c0, below: 0x5a3c58, strength: 1.4 },
+  sun: { color: 0xffdcb8, strength: 3.2 },
+  sky: { above: 0xd8b4d4, below: 0x6e4a68, strength: 1.65 },
   trees: [['rust', 0.75], ['dusk', 0.25]],
   nearExit: [['violet', 0.5], ['rust', 0.5]],
   treeSize: [0.7, 1.1],
@@ -190,6 +197,7 @@ const foundry: LookSettings = {
   floor: 'street',
   slabs: [0xa89ca4, 0x8f8494, 0xbcaea8],
   slabShade: 0x5c4c62,
+  roofs: [0x96584c, 0xd08a68],
   lamp: 'lamp',
   lampLight: 0xffd08a,
   motes: [0xe8c8a0, 0xb8a0d8],
@@ -214,6 +222,7 @@ const winter: LookSettings = {
   floor: 'trail',
   slabs: [0xd8e0ea, 0xbcc8da, 0xeaeef4],
   slabShade: 0x8098c0,
+  roofs: [0xc4d6ea, 0xffffff],
   lamp: 'lamp',
   lampLight: 0xffd890,
   motes: [0xffffff, 0xcfe4ff],
@@ -239,6 +248,7 @@ const carnival: LookSettings = {
   floor: 'street',
   slabs: [0xd0bccc, 0xb8a0bc, 0xe4d0cc],
   slabShade: 0x7a5c90,
+  roofs: [0x9a4a92, 0xe08ab8],
   lamp: 'lamp',
   lampLight: 0xffd890,
   motes: [0xffe0a0, 0xff9ad8],
@@ -248,14 +258,14 @@ const carnival: LookSettings = {
 /** O avesso das coisas: tudo existe duas vezes e nenhuma está certa. */
 const paradox: LookSettings = {
   colors: {
-    mistDeep: 0x0b0a28, mistLight: 0x3a2f8c, mistWarm: 0x7a5ce0,
+    mistDeep: 0x16123e, mistLight: 0x5246a8, mistWarm: 0xa088f4,
     horizon: 0x2a1f78, skyLow: 0x6a4ce0, skyMid: 0x241a68, skyTop: 0x06051a, cloud: 0x8a7cf0,
-    grassDeep: 0x2a2468, grassMid: 0x443a94, grassLight: 0x7468c8, grassTip: 0xb0a4f4,
-    dirt: 0x4c4478, dirtLight: 0x6c64a0, pebble: 0xa49ccc, faded: 0x3c3488, fadedLight: 0x7a6cd8,
-    rockDark: 0x2a2464, rock: 0x4a4090, rockLight: 0x8c80d0,
+    grassDeep: 0x4a4488, grassMid: 0x6e66b0, grassLight: 0xa49cd8, grassTip: 0xdcd4ff,
+    dirt: 0x6c6496, dirtLight: 0x9088bc, pebble: 0xbcb4dc, faded: 0x544a9c, fadedLight: 0x968ae0,
+    rockDark: 0x3a3278, rock: 0x6056a4, rockLight: 0xa89ee0,
   },
-  sun: { color: 0xe0d8ff, strength: 2.75 },
-  sky: { above: 0x9a90f4, below: 0x4a3488, strength: 1.35 },
+  sun: { color: 0xf0e8ff, strength: 3 },
+  sky: { above: 0xb8b0f8, below: 0x5a4698, strength: 1.5 },
   trees: [['silver', 0.5], ['violet', 0.5]],
   nearExit: [['silver', 1]],
   treeSize: [0.8, 1.3],
@@ -264,6 +274,7 @@ const paradox: LookSettings = {
   floor: 'court',
   slabs: [0xb0a8d8, 0x968cc4, 0xc8c0e8],
   slabShade: 0x4c4490,
+  roofs: [0x5a4cc0, 0xa098f0],
   lamp: 'lamp',
   lampLight: 0x9fd0ff,
   motes: [0x9fd0ff, 0xc8a0ff],

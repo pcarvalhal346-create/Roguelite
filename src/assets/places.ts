@@ -2,7 +2,7 @@ import { BoxGeometry, type BufferGeometry, ConeGeometry, CylinderGeometry, Icosa
 import type { ObstacleConfig } from '../config/index.ts';
 import { arcOutline, bevelBox, bevelPrism, lathe, merge, part, taperedTube, type Triple } from './geometry.ts';
 import { PALETTE } from './palette.ts';
-import { block, boulder, gear, OBSTACLE_MODELS, RUIN_MODELS, turf, underside } from './props.ts';
+import { block, boulder, gear, OBSTACLE_MODELS, RUIN_MODELS, type Ruin, turf, underside } from './props.ts';
 
 type Random = () => number;
 type Place = (o: ObstacleConfig, random: Random) => BufferGeometry;
@@ -236,12 +236,12 @@ const obstacles: Record<string, Place> = {
   },
 };
 
-const ruins: Record<string, (random: Random) => BufferGeometry> = {
+const ruins: Record<string, Ruin> = {
   /** Uma ala inteira de estantes que se soltou com o chão. */
-  books(random) {
+  books(random, ground) {
     const o = { model: 'shelf', a: { x: -1.6, z: 0 }, b: { x: 1.6, z: 0 }, radius: 0.5, height: 2.7 } as ObstacleConfig;
     return merge([
-      underside(2.3, 2.4, random, [1.1, 1, 0.8]), turf(2.3, random, [1.1, 1, 0.8]),
+      underside(2.3, 2.4, random, ground, [1.1, 1, 0.8]), turf(2.3, random, ground, [1.1, 1, 0.8]),
       obstacles.shelf!(o, random).rotateZ(0.1),
       ...Array.from({ length: 12 }, () => part(new BoxGeometry(0.28, 0.02, 0.36), PAPER, { at: [jitter(random, 5), 1 + random() * 3.4, jitter(random, 3)], rotate: [random() * 3, random() * 3, random() * 3] })),
     ]);
@@ -256,19 +256,19 @@ const ruins: Record<string, (random: Random) => BufferGeometry> = {
     ]);
   },
   /** Roda dentada do tamanho de uma casa. */
-  gear(random) {
+  gear(random, ground) {
     return merge([
-      underside(1.6, 1.8, random), turf(1.6, random, [1, 1, 1]),
+      underside(1.6, 1.8, random, ground), turf(1.6, random, ground, [1, 1, 1]),
       ...gear(2.1, 0.34, 18, BRASS, { ...METAL }).map((g) => g.rotateY(0.4).translate(0, 1.7, 0)),
       ...gear(1, 0.26, 11, GOLD, { ...METAL }).map((g) => g.rotateX(-1.1).translate(1.5, 0.35, 0.7)),
       ...Array.from({ length: 4 }, () => boulder(0.2 + random() * 0.15, random, { at: [jitter(random, 2.4), 0.12, jitter(random, 2.4)] })),
     ]);
   },
   /** Tenda de circo, com a bandeira parada a meio do vento. */
-  tent(random) {
+  tent(random, ground) {
     const stripes = 14;
     return merge([
-      underside(2.5, 2.4, random), turf(2.5, random, [1, 1, 1]),
+      underside(2.5, 2.4, random, ground), turf(2.5, random, ground, [1, 1, 1]),
       ...Array.from({ length: stripes }, (_, i) => part(new CylinderGeometry(1.7, 1.95, 1.5, 1, 1, true, (i / stripes) * TURN, TURN / stripes), i % 2 ? 0xe8dcf2 : 0x8a4a96, { at: [0, 0.75, 0] })),
       ...Array.from({ length: stripes }, (_, i) => part(new ConeGeometry(2.15, 1.9, 1, 1, true, (i / stripes) * TURN, TURN / stripes), i % 2 ? 0x8a4a96 : 0xe8dcf2, { at: [0, 2.42, 0] })),
       part(new CylinderGeometry(0.04, 0.04, 1.1, 5), GOLD, { at: [0, 3.8, 0], metal: 1 }), part(bevelPrism([[0, 0], [0.85, 0.12], [0.6, 0.24], [0.85, 0.4], [0, 0.42]], 0.03, 0.005), PALETTE.time, { at: [0.03, 3.85, 0], glow: 0.3 }),

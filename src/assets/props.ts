@@ -213,25 +213,36 @@ Object.assign(OBSTACLE_MODELS, {
 });
 
 /** O que ficou agarrado por baixo quando o chão se partiu. */
-export function underside(radius: number, depth: number, random: Random, scale: Triple = [1, 1, 1]): BufferGeometry {
+/** De que é feito o chão que se soltou: cada lugar tem o seu. */
+export interface Ground {
+  turf: number;
+  turfTop: number;
+  rock: number;
+  rockTop: number;
+  roof: number;
+  roofTop: number;
+}
+export type Ruin = (random: Random, ground: Ground) => BufferGeometry;
+
+export function underside(radius: number, depth: number, random: Random, ground: Ground, scale: Triple = [1, 1, 1]): BufferGeometry {
   const shift = random() * 9;
   const rough = (a: number, level: number) => 1 + 0.14 * Math.sin(a * 3 + shift + level * 1.7) + 0.1 * Math.sin(a * 7 - shift + level * 3);
   const levels = [[0.12, -1], [0.44, -0.72], [0.62, -0.62], [0.72, -0.34], [0.96, -0.26], [1, -0.04], [0.97, 0]] as const;
   return part(
     turned(levels.map(([r, y], i) => (a: number) => [radius * r * rough(a, i), depth * y] as const), 11),
-    PALETTE.rockDark,
-    { top: PALETTE.rockLight, scale },
+    ground.rock,
+    { top: ground.rockTop, scale },
   );
 }
 
-export const turf = (radius: number, random: Random, scale: Triple): BufferGeometry => {
+export const turf = (radius: number, random: Random, ground: Ground, scale: Triple): BufferGeometry => {
   const shift = random() * 9;
   const edge = (a: number) => radius * (1.02 + 0.07 * Math.sin(a * 5 + shift));
-  return part(turned([(a) => [edge(a) * 1.02, -0.16 - 0.1 * Math.sin(a * 9)], (a) => [edge(a) * 1.04, 0.02], (a) => [edge(a) * 0.94, 0.09]], 18), PALETTE.grassDeep, { top: PALETTE.grassMid, scale });
+  return part(turned([(a) => [edge(a) * 1.02, -0.16 - 0.1 * Math.sin(a * 9)], (a) => [edge(a) * 1.04, 0.02], (a) => [edge(a) * 0.94, 0.09]], 18), ground.turf, { top: ground.turfTop, scale });
 };
 
 /** Água de telhado em telhas, com falhas junto à parte que falta. */
-function tiles(width: number, length: number, at: Triple, slope: number, random: Random, missing: number): BufferGeometry[] {
+function tiles(width: number, length: number, at: Triple, slope: number, random: Random, missing: number, ground: Ground): BufferGeometry[] {
   const pieces: BufferGeometry[] = [];
   const [rows, columns] = [Math.round(length / 0.34), Math.round(width / 0.36)];
   const [cos, sin] = [Math.cos(slope), Math.sin(slope)];
@@ -241,7 +252,7 @@ function tiles(width: number, length: number, at: Triple, slope: number, random:
       const along = (row + 0.5) * (length / rows) - length / 2;
       const z = (c + 0.5) * (width / columns) - width / 2;
       pieces.push(
-        part(new BoxGeometry(length / rows + 0.09, 0.07, width / columns - 0.02), pick([PALETTE.roof, PALETTE.roof, PALETTE.roofLight], random), {
+        part(new BoxGeometry(length / rows + 0.09, 0.07, width / columns - 0.02), pick([ground.roof, ground.roof, ground.roofTop], random), {
           at: [at[0] + along * cos, at[1] + along * sin + jitter(random, 0.02), at[2] + z],
           rotate: [jitter(random, 0.06), 0, slope - 0.12],
         }),
@@ -251,13 +262,13 @@ function tiles(width: number, length: number, at: Triple, slope: number, random:
   return pieces;
 }
 
-export const RUIN_MODELS: Record<string, (random: Random) => BufferGeometry> = {
+export const RUIN_MODELS: Record<string, Ruin> = {
   /** Meia casa de enxaimel, cortada como se o resto nunca tivesse sido construído. */
-  house(random) {
+  house(random, ground) {
     const beam = (size: Triple, at: Triple, rotate: Triple = [0, 0, 0]) => part(bevelBox(...size, 0.03, 0.01, random), PALETTE.timber, { at, rotate });
     const pieces = [
-      underside(2.35, 2.6, random, [1.05, 1, 0.95]),
-      turf(2.35, random, [1.05, 1, 0.95]),
+      underside(2.35, 2.6, random, ground, [1.05, 1, 0.95]),
+      turf(2.35, random, ground, [1.05, 1, 0.95]),
       // Embasamento de pedra e paredes de cal.
       ...[-1.2, -0.4, 0.4, 1.2].map((x) => block([0.78, 0.42, 0.34], random, { at: [x, 0.24, -1.3] })),
       ...[-0.9, -0.1, 0.7].map((z) => block([0.34, 0.42, 0.78], random, { at: [-1.4, 0.24, z] })),
@@ -278,21 +289,21 @@ export const RUIN_MODELS: Record<string, (random: Random) => BufferGeometry> = {
       beam([0.72, 0.07, 0.1], [0, 1.03, -1.15]),
       beam([0.05, 0.8, 0.08], [0, 1.42, -1.15]),
       beam([0.64, 0.05, 0.08], [0, 1.45, -1.15]),
-      ...tiles(2.8, 1.9, [-0.86, 2.72, -0.2], 0.7, random, 0.5),
-      ...tiles(1.5, 1.7, [0.7, 2.76, -0.86], -0.7, random, 0.9),
+      ...tiles(2.8, 1.9, [-0.86, 2.72, -0.2], 0.7, random, 0.5, ground),
+      ...tiles(1.5, 1.7, [0.7, 2.76, -0.86], -0.7, random, 0.9, ground),
     ];
     // Pedaços que se foram embora e nunca chegaram a cair.
     for (let i = 0; i < 9; i++) {
       const at: Triple = [1.3 + random() * 1.6, 1.2 + random() * 2.3, -0.8 + random() * 2.2];
       const rotate: Triple = [random() * 3, random() * 3, random() * 3];
       const s = 0.16 + random() * 0.22;
-      pieces.push(i % 3 ? block([s * 1.6, s, s], random, { at, rotate }) : part(new BoxGeometry(s * 1.8, 0.07, s * 1.5), PALETTE.roof, { at, rotate }));
+      pieces.push(i % 3 ? block([s * 1.6, s, s], random, { at, rotate }) : part(new BoxGeometry(s * 1.8, 0.07, s * 1.5), ground.roof, { at, rotate }));
     }
     return merge(pieces);
   },
 
-  chimney(random) {
-    const pieces = [underside(1.05, 1.5, random), turf(1.05, random, [1, 1, 1])];
+  chimney(random, ground) {
+    const pieces = [underside(1.05, 1.5, random, ground), turf(1.05, random, ground, [1, 1, 1])];
     for (let row = 0; row < 6; row++) {
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * TURN + (row % 2 ? 0 : 0.0001);
@@ -310,8 +321,8 @@ export const RUIN_MODELS: Record<string, (random: Random) => BufferGeometry> = {
     return merge(pieces);
   },
 
-  arch(random) {
-    const pieces = [underside(1.95, 1.9, random, [1.1, 1, 0.62]), turf(1.95, random, [1.1, 1, 0.62])];
+  arch(random, ground) {
+    const pieces = [underside(1.95, 1.9, random, ground, [1.1, 1, 0.62]), turf(1.95, random, ground, [1.1, 1, 0.62])];
     for (const [x, rows] of [[-1.25, 6], [1.25, 4]] as const) {
       pieces.push(block([0.86, 0.24, 0.8], random, { at: [x, 0.14, 0] }, PALETTE.stoneDark));
       for (let row = 0; row < rows; row++) {
@@ -335,8 +346,8 @@ export const RUIN_MODELS: Record<string, (random: Random) => BufferGeometry> = {
     return merge(pieces);
   },
 
-  steps(random) {
-    const pieces = [underside(1.5, 1.7, random, [1, 1, 1.05]), turf(1.5, random, [1, 1, 1.05])];
+  steps(random, ground) {
+    const pieces = [underside(1.5, 1.7, random, ground, [1, 1, 1.05]), turf(1.5, random, ground, [1, 1, 1.05])];
     for (let i = 0; i < 5; i++) {
       for (const side of [-1, 1]) {
         if (i === 4 && side === 1) continue;
@@ -350,13 +361,13 @@ export const RUIN_MODELS: Record<string, (random: Random) => BufferGeometry> = {
 
 Object.assign(RUIN_MODELS, {
   /** Sino de torre, tombado, com o badalo de fora. */
-  bell(random: Random) {
+  bell(random: Random, ground: Ground) {
     const profile = [[1.02, 0], [0.98, 0.16], [0.8, 0.46], [0.66, 0.9], [0.6, 1.3], [0.46, 1.56], [0.16, 1.68]] as const;
     const pose = { at: [0.1, 0.32, 0] as Triple, rotate: [0.16, 0, 0.5] as Triple };
     const inside = [[0.5, 1.4], [0.58, 0.9], [0.74, 0.46], [0.92, 0.14], [0.98, 0]] as const;
     return merge([
-      underside(1.75, 2.1, random),
-      turf(1.75, random, [1, 1, 1]),
+      underside(1.75, 2.1, random, ground),
+      turf(1.75, random, ground, [1, 1, 1]),
       part(turned(profile.map(([d, y]) => () => [d, y] as const), 22), PALETTE.brass, { ...BRASS, ...pose }),
       part(turned(inside.map(([d, y]) => () => [d * 0.93, y] as const), 22), 0x6d4a3a, pose),
       ...[[0.95, 0.08], [0.74, 0.62], [0.63, 1.1]].map(([d, y]) => part(new TorusGeometry(d!, 0.035, 5, 26).rotateX(Math.PI / 2).translate(0, y!, 0), PALETTE.goldBright, { ...BRASS, ...pose })),
@@ -367,10 +378,10 @@ Object.assign(RUIN_MODELS, {
   },
 
   /** Ponteiro gigante espetado numa ilha, com a roda que o movia. */
-  hand(random: Random) {
+  hand(random: Random, ground: Ground) {
     return merge([
-      underside(1.7, 2, random, [1, 1, 0.9]),
-      turf(1.7, random, [1, 1, 0.9]),
+      underside(1.7, 2, random, ground, [1, 1, 0.9]),
+      turf(1.7, random, ground, [1, 1, 0.9]),
       clockHandGeometry(4.2, 0.2).rotateZ(Math.PI - 0.22).translate(0.5, 3.3, 0),
       ...gear(0.95, 0.16, 15, PALETTE.brass, { ...BRASS }).map((g) => g.rotateX(-0.9).rotateY(0.6).translate(-0.7, 0.34, 0.45)),
       ...Array.from({ length: 5 }, () => boulder(0.16 + random() * 0.16, random, { at: [0.5 + jitter(random, 1.1), 0.12, jitter(random, 1.1)] })),

@@ -87,25 +87,29 @@ export class FlowField {
     this.#cost = new Float64Array(grid.columns * grid.rows).fill(Infinity);
   }
 
-  /** Recalcula só quando o destino muda de célula. */
   setGoal(goal: Vec2): void {
     copy(this.#goal, goal);
-    const cell = this.#grid.nearestOpen(goal);
+  }
+
+  /** Faz as contas só quando alguém precisa mesmo de contornar alguma coisa, e o destino mudou de célula. */
+  #spread(): void {
+    const cost = this.#cost;
+    const cell = this.#grid.nearestOpen(this.#goal);
     if (cell === this.#goalCell) return;
     this.#goalCell = cell;
-    this.#cost.fill(Infinity);
+    cost.fill(Infinity);
     if (cell < 0) return;
 
     // Dijkstra com baldes: os custos são inteiros pequenos.
     const buckets: number[][] = [[cell]];
-    this.#cost[cell] = 0;
-    for (let cost = 0; cost < buckets.length; cost++) {
-      for (const index of buckets[cost] ?? []) {
-        if (this.#cost[index] !== cost) continue;
+    cost[cell] = 0;
+    for (let spent = 0; spent < buckets.length; spent++) {
+      for (const index of buckets[spent] ?? []) {
+        if (cost[index] !== spent) continue;
         this.#grid.forEachNeighbour(index, (next, step) => {
-          const total = cost + step;
-          if (total >= this.#cost[next]!) return;
-          this.#cost[next] = total;
+          const total = spent + step;
+          if (total >= cost[next]!) return;
+          cost[next] = total;
           (buckets[total] ??= []).push(next);
         });
       }
@@ -114,6 +118,7 @@ export class FlowField {
 
   /** Há caminho a pé daqui até ao destino? */
   reaches(pos: Vec2): boolean {
+    this.#spread();
     const cell = this.#grid.nearestOpen(pos);
     return cell >= 0 && this.#cost[cell] !== Infinity;
   }
@@ -124,6 +129,7 @@ export class FlowField {
     const straight = normalize(sub(this.#goal, pos));
     if (terrain.isPathFree(pos, this.#goal, radius)) return straight;
 
+    this.#spread();
     let cell = this.#grid.nearestOpen(pos);
     if (cell < 0 || this.#cost[cell] === Infinity) return straight;
     let waypoint = this.#grid.centre(cell);
