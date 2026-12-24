@@ -3,7 +3,7 @@ import type { PlayerIntent } from '../../src/entities/player.ts';
 import type { Vec2 } from '../../src/core/math.ts';
 import { createRandom } from '../../src/core/random.ts';
 import type { Game } from '../../src/game.ts';
-import { createBot, SKILLS } from '../balance/bots.ts';
+import { createBot, patient, SKILLS } from '../balance/bots.ts';
 import { atLevel } from '../balance/heroes.ts';
 
 /** Quem lá chega pelo seu pé já traz roupa, arma e pontos gastos. */
@@ -13,7 +13,7 @@ type Hands = (intent: PlayerIntent) => void;
 
 export function drive(game: Game, name: string, seed: number): Promise<void> {
   const skill = SKILLS[name]!;
-  let bot = createBot(skill, createRandom(seed));
+  let bot = patient(createBot(skill, createRandom(seed)));
   let { world: known } = game;
   const act = skill.touch ? fingers(game) : mouseAndKeys(game);
   let last = 0;
@@ -23,7 +23,7 @@ export function drive(game: Game, name: string, seed: number): Promise<void> {
       if (world !== known) {
         known = world;
         last = 0;
-        bot = createBot(skill, createRandom(seed));
+        bot = patient(createBot(skill, createRandom(seed)));
       }
       if (game.mode !== 'playing') {
         act({ moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, skill: null, aim: world.player.pos });

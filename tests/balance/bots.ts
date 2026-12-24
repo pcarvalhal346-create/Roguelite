@@ -275,3 +275,15 @@ export function createBot(skill: Skill, random: () => number): Bot {
     return intent;
   };
 }
+
+/** Diante do Pai não basta bater: fica-se ao lado dele. */
+export function patient(bot: Bot): Bot {
+  return (world, dt) => {
+    const intent = bot(world, dt);
+    const { boss } = world;
+    if (!boss?.alive || world.vigil === null) return intent;
+    const calm: PlayerIntent = { ...intent, attack: false, skill: null, rewind: false };
+    if (intent.dodge && !world.keeping) return calm;
+    return { ...calm, dodge: false, moveTo: distance(boss.pos, world.player.pos) > 1.8 ? boss.pos : world.player.pos };
+  };
+}

@@ -8,15 +8,13 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { handAt, story, visit } from '../../src/campaign/atlas.ts';
 import { configFor } from '../../src/config/index.ts';
 import { STEP } from '../../src/core/loop.ts';
-import { distance } from '../../src/core/math.ts';
 import { createRandom } from '../../src/core/random.ts';
 import { amount, type Hero } from '../../src/hero/hero.ts';
 import { FAMILIES, MATERIALS } from '../../src/hero/items.ts';
 import { Journey } from '../../src/hero/journey.ts';
 import { type HeroClass } from '../../src/hero/weave.ts';
-import type { PlayerIntent } from '../../src/entities/player.ts';
 import { World } from '../../src/world/world.ts';
-import { type Bot, createBot, SKILLS } from './bots.ts';
+import { createBot, patient, SKILLS } from './bots.ts';
 import { atLevel, manage } from './heroes.ts';
 
 /** Segundos entre cair e voltar a mexer-se. */
@@ -26,18 +24,6 @@ const STUCK = 5;
 const LIMIT = 1500;
 
 interface Stop { id: string; chapter: number; level: number; hero: number; seconds: number; deaths: number; detour: number; stuck: boolean; played: boolean; left: string }
-
-/** Diante do Pai não basta bater: fica-se ao lado dele. */
-function patient(bot: Bot): Bot {
-  return (world, dt) => {
-    const intent = bot(world, dt);
-    const { boss } = world;
-    if (!boss?.alive || world.vigil === null) return intent;
-    const calm: PlayerIntent = { ...intent, attack: false, skill: null, rewind: false };
-    if (intent.dodge && !world.keeping) return calm;
-    return { ...calm, dodge: false, moveTo: distance(boss.pos, world.player.pos) > 1.8 ? boss.pos : world.player.pos };
-  };
-}
 
 function walk(chapters: number[], skill: string, seed: number, sample: number): Stop[] {
   const random = createRandom(seed * 977 + chapters[0]! * 31);
