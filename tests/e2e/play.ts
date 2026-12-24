@@ -313,6 +313,9 @@ async function fullRun(name: string, skill: string, seed: number, width: number,
   for (let i = 0; now.place === name && now.mode !== 'ended' && now.stats.time < 260; i++) {
     result = now;
     await page.waitForTimeout(1500);
+    // Entre andares o jogo pergunta se se desce mais; a história já está servida.
+    const leave = page.getByRole('button', { name: 'Move On' });
+    if (await leave.isVisible()) await leave[touch ? 'tap' : 'click']();
     if (i % 4 === 0) await page.screenshot({ path: `${folder}/jogo-${String(i / 4).padStart(2, '0')}.png` });
     now = await state(page);
     mostNodes = Math.max(mostNodes, now.audioNodes);
