@@ -1,7 +1,7 @@
 import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
-import { ALL_BIRDS, birdText, chapters, evenfall, oathOf, type Place, placeOf, residents, story, twisted, visit } from './campaign/atlas.ts';
-import { baseLucius, configFor, gameConfig, type SkillId } from './config/index.ts';
+import { ALL_BIRDS, birdText, chapters, evenfall, handAt, oathOf, type Place, placeOf, residents, story, twisted, visit } from './campaign/atlas.ts';
+import { baseLucius, configFor, gameConfig, type SkillId, type Whisper } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
@@ -13,6 +13,7 @@ import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
 import { bestTime, chaptersDone, complete, isOpen, loadProgress, newProgress, nextPlace, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
+import { ColdVoice } from './story/cold-voice.ts';
 import { STORY } from './story/index.ts';
 import { type Script, staged } from './story/script.ts';
 import { conversation, type Direction } from './story/talk.ts';
@@ -25,7 +26,7 @@ import { materials } from './ui/engraving.ts';
 import { Folio, type FolioPage } from './ui/folio/folio.ts';
 import { Talk } from './ui/talk.ts';
 import { Hud } from './ui/hud.ts';
-import { Screens, skillHint } from './ui/screens.ts';
+import { handHint, Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
 import { type Projector, WorldLabels } from './ui/world-labels.ts';
 import { World } from './world/world.ts';
@@ -155,6 +156,11 @@ export class Game {
     this.#enterTitle();
   }
 
+  readonly #voice = new ColdVoice();
+  /** Já se explicou como se dá a mão? */
+  #taught = false;
+  #fedAt = 0;
+
   get mode(): Mode {
     return this.#mode;
   }
@@ -209,7 +215,14 @@ export class Game {
     const { zone, legend } = visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story);
     const { rules, luck } = twisted(run?.paradoxes ?? []);
     this.#spoils = { luck, ...(legend ? { legend } : {}) };
-    this.world = new World({ ...configFor(rebuilt(zone, hero.works), hero), rules, found: birds }, recalled, trail);
+    const hand = handAt(this.#progress.story);
+    // O que se juntou num sítio leva-se para o seguinte; quem cai começa de mão vazia.
+    const charge = this.world.phase === 'lost' ? 0 : this.world.player.cold.charge;
+    this.world = new World({ ...configFor(rebuilt(zone, hero.works), hero), rules, found: birds, ...(hand ? { hand } : {}) }, recalled, trail);
+    // A primeira vez já vem cheia: acabou de a aceitar.
+    const fresh = hand === 'cold' && !handAt(this.#progress.story - 1);
+    if (hand) this.world.player.cold.charge = fresh ? 1 : charge;
+    this.view.warm = hand === 'warm';
     this.view.attach(this.world);
     this.#attach();
     this.#freeze = 0;
@@ -451,6 +464,8 @@ export class Game {
     this.#labels.attach(this.world);
     this.#sound.attach(this.world);
     this.#screens.known = this.world.player.skills;
+    this.#screens.handed = this.world.player.cold.known;
+    this.#fedAt = 0;
     this.#hud.showHero(this.hero);
     this.view.dress(this.hero.worn);
     this.#hud.fresh = false;
@@ -489,6 +504,33 @@ export class Game {
     events.on('whispered', (thought) => {
       this.#hud.whisper(thought);
       this.#sound.speak(thought.who);
+    });
+    const tell = (said: Whisper | null) => {
+      if (!said) return;
+      this.#hud.whisper(said);
+      this.#sound.speak(said.who);
+    };
+    const { player } = this.world;
+    const done = chaptersDone(this.#progress.story);
+    const teach = () => {
+      if (this.#taught || player.cold.charge < 1) return;
+      this.#taught = true;
+      this.#hud.announce('Take My Hand', handHint(this.#host.classList.contains('touch')), 'It’s ready');
+    };
+    events.on('handReady', teach);
+    // Da primeira vez já vem cheia: explica-se quando aparecer alguém para combater.
+    events.on('enemyAlerted', teach);
+    events.on('handTaken', () => {
+      this.#taught = true;
+      freeze(view.hitStop.collapse)();
+      tell(this.#voice.taken(done));
+    });
+    events.on('handLet', ({ chosen }) => player.alive && tell(this.#voice.let(done, chosen)));
+    events.on('neverBack', () => tell(this.#voice.back()));
+    events.on('handFed', () => {
+      if (this.world.stats.time < this.#fedAt) return;
+      this.#fedAt = this.world.stats.time + 6;
+      tell(this.#voice.fed());
     });
     events.on('gateReached', () => this.#mode === 'playing' && this.#openFolio('atlas'));
     events.on('zoneCompleted', () => this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.end, () => this.#advance()));
@@ -582,7 +624,7 @@ export class Game {
   }
 
   #noIntent(): PlayerIntent {
-    return { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: this.world.player.pos };
+    return { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, skill: null, aim: this.world.player.pos };
   }
 
   #setMode(mode: Mode): void {

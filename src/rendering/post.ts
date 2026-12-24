@@ -43,7 +43,7 @@ const UP = /* glsl */ `
   }`;
 
 const FINAL = /* glsl */ `
-  uniform sampler2D uSource, uGlow; uniform float uBloom, uSlow, uGrey, uDark, uWhite, uAspect; uniform vec3 uTint, uShade; uniform vec4 uRings[${RIPPLES}]; varying vec2 vUv;
+  uniform sampler2D uSource, uGlow; uniform float uBloom, uSlow, uGrey, uDark, uWhite, uCold, uAspect; uniform vec3 uTint, uShade; uniform vec4 uRings[${RIPPLES}]; varying vec2 vUv;
   float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
   void main() {
     vec2 centre = vUv - 0.5;
@@ -89,6 +89,12 @@ const FINAL = /* glsl */ `
     vec3 cold = mix(vec3(l), vec3(l) * uTint * 1.5, 0.65);
     color = mix(color, cold, uSlow * 0.72 * (1.0 - smoothstep(0.7, 1.6, l)));
     color = mix(color, vec3(l) * vec3(0.86, 0.84, 1.05), uGrey);
+    if (uCold > 0.001) {
+      // A mão fria tira a cor a tudo, menos ao que pode magoar.
+      float danger = smoothstep(0.08, 0.35, (color.r - color.b) / max(max(color.r, color.b), 1e-3)) * smoothstep(0.5, 0.95, color.r);
+      vec3 frozen = vec3(l) * vec3(0.72, 0.92, 1.28) + vec3(0.0, 0.004, 0.018);
+      color = mix(color, frozen, uCold * 0.74 * (1.0 - danger));
+    }
 
     // Ombro suave no canal mais forte, para os tons não mudarem ao clarear.
     float peak = max(color.r, max(color.g, color.b));
@@ -99,6 +105,13 @@ const FINAL = /* glsl */ `
 
     float edge = length(centre * vec2(mix(1.0, uAspect, 0.35), 1.0)) * 1.25;
     color = mix(color, color * uShade, smoothstep(0.42, 1.02, edge) * (0.72 + 0.28 * uSlow));
+    if (uCold > 0.001) {
+      // Geada a crescer das bordas, em agulhas viradas para o centro.
+      float a = atan(centre.y, centre.x);
+      float needles = abs(fract(a * 23.0 + sin(a * 9.0) * 1.3) - 0.5) + 0.7 * abs(fract(a * 57.0 + sin(a * 17.0) * 2.0) - 0.5);
+      float frost = smoothstep(0.86 + 0.2 * needles, 1.24 + 0.1 * needles, edge) * uCold;
+      color = mix(color, vec3(0.62, 0.82, 1.0) * (0.5 + 0.5 * needles), frost * 0.55);
+    }
     color = mix(color, vec3(0.9, 0.86, 1.0), uWhite);
     color = mix(color, vec3(0.0033, 0.0027, 0.0097), uDark);
     gl_FragColor = vec4(max(color, 0.0), 1.0);
@@ -119,6 +132,8 @@ export class PostProcess {
   /** Cortes das cutscenes: 1 = só tinta, ou só luz. */
   dark = 0;
   white = 0;
+  /** 0 = normal, 1 = de mão dada com quem nunca largou. */
+  cold = 0;
   bloom = true;
   readonly #renderer: WebGLRenderer;
   readonly #camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -136,6 +151,7 @@ export class PostProcess {
     uGrey: { value: 0 },
     uDark: { value: 0 },
     uWhite: { value: 0 },
+    uCold: { value: 0 },
     uAspect: { value: 1 },
     uTint: { value: new Color(PALETTE.time) },
     uShade: { value: new Color(0x5a4f9c) },
@@ -172,7 +188,7 @@ export class PostProcess {
     this.#renderer.setRenderTarget(this.#scene);
     this.#renderer.render(scene, camera);
     if (this.bloom) this.#spreadGlow();
-    const { uSource, uGlow, uBloom, uSlow, uGrey, uDark, uWhite } = this.#finalPass.uniforms;
+    const { uSource, uGlow, uBloom, uSlow, uGrey, uDark, uWhite, uCold } = this.#finalPass.uniforms;
     uSource!.value = this.#scene.texture;
     uGlow!.value = this.bloom ? this.#up[0]!.texture : null;
     uBloom!.value = this.bloom ? 0.62 : 0;
@@ -180,6 +196,7 @@ export class PostProcess {
     uGrey!.value = this.grey;
     uDark!.value = this.dark;
     uWhite!.value = this.white;
+    uCold!.value = this.cold;
     this.#draw(this.#finalPass, null);
   }
 

@@ -55,6 +55,8 @@ export class WorldLabels {
       const at = world.boss?.pos ?? world.last?.config.at;
       if (at && seconds > 0) this.#say(['One', 'Two', 'Three', 'Four'][seconds - 1] ?? '', 'count', at, (world.boss?.config.height ?? 2) + 0.7, 1.1);
     });
+    events.on('handDenied', () => this.#say('Not Yet', 'mana', player.pos, 2.1, 0.8));
+    events.on('handFed', ({ enemy, amount }) => this.#say(`+${amount}`, 'hurt', enemy.pos, enemy.config.height + 0.2, 0.9));
     events.on('manaDenied', () => this.#say('No Mana', 'mana', player.pos, 2.1, 0.8));
   }
 

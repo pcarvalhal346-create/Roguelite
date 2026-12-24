@@ -35,6 +35,21 @@ export interface GameEvents {
   /** `at`: onde pousou, ou o centro da área. */
   skillUsed: { id: SkillId; from: Vec2; at: Vec2 };
   collapseBurst: { at: Vec2 };
+  /** Lucius deu a mão ao que nunca largou. */
+  handTaken: { at: Vec2; struck: number };
+  /** `chosen`: foi ele que a largou. */
+  handLet: { at: Vec2; chosen: boolean };
+  /** O que vai à frente bateu primeiro. */
+  handStruck: { from: Vec2; at: Vec2; dir: Vec2; struck: number; finisher: boolean };
+  /** Ainda não está cheia. */
+  handDenied: void;
+  /** Já se pode dar a mão. */
+  handReady: void;
+  /** Pediu o Rewind de mão dada: não há. */
+  neverBack: void;
+  /** O Pai recebeu de volta o que é dele. */
+  handFed: { enemy: Enemy; amount: number };
+  stasisBroke: { at: Vec2; radius: number };
   memoryFound: { memory: MemoryConfig };
   /** `hostile`: a flecha era de um inimigo. */
   projectileEnded: { pos: Vec2; dir: Vec2; reason: 'enemy' | 'player' | 'obstacle' | 'range'; hostile: boolean };
@@ -233,6 +248,7 @@ export class World {
       [...config.zone.skills, ...found.map((m) => m.skill)],
       trail?.at ?? last?.at ?? config.zone.playerStart,
       new FlowField(grid),
+      config.hand !== undefined,
     );
     const foes = config.zone.enemies.filter((spawn) => (!last || spawn.group > last.after) && !past.has(spawn.group));
     this.ambushes = (config.zone.ambushes ?? []).filter(({ group }) => (!last || group > last.after) && !past.has(group));
@@ -330,7 +346,7 @@ export class World {
 
   step(dt: number, intent: PlayerIntent): void {
     if (this.phase === 'playing') this.stats.time += dt;
-    this.player.step(dt, this.peaceful ? { ...intent, attack: false, skill: null } : intent, this);
+    this.player.step(dt, this.peaceful ? { ...intent, attack: false, skill: null, grasp: false } : intent, this);
     stepFields(this, dt);
     const enemyDt = this.enemyTime(dt);
     this.slowLeft = Math.max(0, this.slowLeft - dt);
@@ -413,7 +429,7 @@ export class World {
   get keeping(): boolean {
     const { boss, player } = this;
     const rule = boss?.config.boss?.vigil;
-    return rule !== undefined && this.vigil !== null && player.alive && player.sinceActed > STILL && distance(player.pos, boss!.pos) < rule.radius + boss!.config.radius;
+    return rule !== undefined && this.vigil !== null && player.alive && !player.cold.held && player.sinceActed > STILL && distance(player.pos, boss!.pos) < rule.radius + boss!.config.radius;
   }
 
   /** Emboscadas e sinos: quem estava à espera levanta-se. */
@@ -443,6 +459,10 @@ export class World {
     this.enemies.push(...risen);
     this.events.emit('waveRose', { risen });
     return true;
+  }
+
+  #fillHand(units: number): void {
+    if (this.player.cold.fill(units, this.player.config.cold)) this.events.emit('handReady', undefined);
   }
 
   /** Acabou um combate, e a rua ficou calada: Lucius pensa alto. */
@@ -493,6 +513,7 @@ export class World {
     this.player.gainMana(manaRefund);
     if (this.player.has('afterglow')) this.player.heal(this.player.config.maxHealth * PERK.afterglow);
     if (this.player.has('flicker')) this.player.skillCooldowns.shift = 0;
+    this.#fillHand(this.player.config.cold.onPerfect);
     this.events.emit('perfectDodge', { from: copy(vec(), this.player.pos) });
   }
 
@@ -558,6 +579,7 @@ export class World {
       return false;
     }
     this.stats.damageTaken += amount;
+    this.#fillHand(player.config.cold.onHurt);
     this.events.emit('playerHurt', { amount });
     if (!player.alive) {
       this.phase = 'lost';
@@ -573,6 +595,13 @@ export class World {
     const { traits } = this.player;
     const critical = traits.crit > 0 && this.random() < traits.crit;
     amount = Math.round(amount * (critical ? traits.critPower : 1) * (this.player.has('shatterpoint') && this.paceAt(enemy.pos) === 0 ? PERK.shatterpoint : 1));
+    if (boss?.vigil && this.player.cold.held) {
+      // A mão é a dele. Bater-lhe com ela é dar-lhe mais uma razão para não parar.
+      enemy.health = Math.min(maxHealth, enemy.health + amount);
+      this.events.emit('handFed', { enemy, amount });
+      return false;
+    }
+    this.#fillHand(amount / this.player.bolt.projectile.damage);
     enemy.health -= amount;
     const turns = boss !== undefined && enemy.phase === 1 && enemy.health <= maxHealth * boss.turnsAt;
     // Por muito forte que seja o golpe, a segunda fase nunca se salta.

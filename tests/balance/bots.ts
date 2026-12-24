@@ -140,7 +140,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
       waypoint = route.reduce((best, p, i) => (distance(p, me) < distance(route[best]!, me) ? i : best), 0);
     }
     const intent: PlayerIntent = {
-      moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: add(me, vec(0, -1)),
+      moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, skill: null, aim: add(me, vec(0, -1)),
     };
     /** Com o manípulo não há destinos, só direções. */
     const walk = (to: Vec2) => {
@@ -233,6 +233,16 @@ export function createBot(skill: Skill, random: () => number): Bot {
       // De um círculo, até um principiante sai a andar.
       if (skill.sidesteps || (skill.dodgeAt && threat.blow && 'fuse' in threat.blow)) {
         walk(add(me, scale(escape, 3)));
+        return intent;
+      }
+    }
+
+    // Dá a mão quando há com que a gastar; contra o Pai, nunca. Larga-a mesmo antes do fim, se der por isso.
+    const { cold } = player;
+    const crowd = world.enemies.filter((e) => e.engaged && e.solid).length;
+    if (skill.casts && !world.boss?.config.boss?.vigil) {
+      if (cold.held ? cold.left < 0.7 && random() < 0.05 : cold.known && cold.charge >= 1 && (crowd >= 3 || world.boss?.engaged)) {
+        intent.grasp = true;
         return intent;
       }
     }

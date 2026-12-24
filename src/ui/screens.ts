@@ -32,9 +32,13 @@ const SKILL_TIPS: Record<SkillId, string> = {
   collapse: 'Time Collapse drags enemies to one spot. Pin them with Stasis first.',
 };
 
+const HAND_TIP = 'Let go of the cold hand before it lets go of you, and Rewind comes back at once.';
+
 interface Command {
   name: string;
   skill?: SkillId;
+  /** Só depois de a aceitar. */
+  hand?: boolean;
   text: string;
   /** Teclas ou ícones, no computador e no telemóvel. */
   keys: (string | IconName)[];
@@ -51,6 +55,7 @@ const COMMANDS: Command[] = [
   { name: 'Time Shift', text: 'Cross space, and chasms, to the cursor.', keys: ['Q'], touch: 'shift', skill: 'shift' },
   { name: 'Stasis', text: 'Stop time where you point.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
   { name: 'Time Collapse', text: 'Drag everything to one point, then burst.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
+  { name: 'The Cold Hand', text: 'Fill it by fighting, then take it. Again to let go.', keys: ['T'], touch: 'grasp', hand: true },
   { name: 'Folio', text: 'Gear, the Weave, your workshop, and the map.', keys: ['I'], touch: 'satchel' },
   { name: 'Pause', text: 'Time stops. Literally.', keys: ['Esc'] },
   { name: 'Sound', text: 'Turn it on or off at any time.', keys: ['M'] },
@@ -64,10 +69,13 @@ const TOUCH_TEXT: Record<string, string> = {
   'Time Collapse': 'Drags in the tightest group, then bursts.',
 };
 
+/** Como se dá a mão, quando ela está pronta. */
+export const handHint = (touch: boolean): string => `${touch ? 'Tap the hand.' : 'Press T.'} Stronger, faster, and no way back until you let go.`;
+
 /** Como se usa uma habilidade acabada de recordar. */
 export function skillHint(id: SkillId, touch: boolean): string {
   const { name, text, keys } = COMMANDS.find((command) => command.skill === id)!;
-  return touch ? `You have a new button. ${TOUCH_TEXT[name]}` : `Tecla ${keys[0]}. ${text}`;
+  return touch ? `You have a new button. ${TOUCH_TEXT[name]}` : `Press ${keys[0]}. ${text}`;
 }
 
 interface Page {
@@ -121,6 +129,8 @@ export class Screens {
   onSound: (name: 'select' | 'click') => void = () => {};
   /** Habilidades que Lucius já recordou: só essas aparecem nos comandos e nas dicas. */
   known: ReadonlySet<SkillId> = new Set();
+  /** Já aceitou a mão fria? */
+  handed = false;
   readonly #settings: Settings;
   readonly #wheel: Wheel;
   readonly #page = el('div', 'page');
@@ -299,7 +309,7 @@ export class Screens {
 
   #commands(back: () => void): void {
     const touch = this.#touch;
-    const rows = COMMANDS.filter((command) => (!touch || command.touch) && (!command.skill || this.known.has(command.skill))).map(({ name, text, keys, touch: glyph }) => {
+    const rows = COMMANDS.filter((command) => (!touch || command.touch) && (!command.skill || this.known.has(command.skill)) && (!command.hand || this.handed)).map(({ name, text, keys, touch: glyph }) => {
       const marks = touch ? [icon(glyph!)] : keys.map((key) => (ICON_KEYS.has(key) ? icon(key as IconName) : el('kbd', '', key)));
       return { node: el('div', 'command', el('span', 'keys', ...marks), el('span', 'name', name), el('span', 'text', (touch && TOUCH_TEXT[name]) || text)) };
     });
@@ -341,7 +351,7 @@ export class Screens {
 
   #nextTip(): string {
     // As das habilidades mais recentes primeiro: são as que ainda ninguém sabe usar.
-    const tips = [...[...this.known].reverse().map((id) => SKILL_TIPS[id]), ...TIPS];
+    const tips = [...(this.handed ? [HAND_TIP] : []), ...[...this.known].reverse().map((id) => SKILL_TIPS[id]), ...TIPS];
     return tips[this.#tip++ % tips.length]!;
   }
 

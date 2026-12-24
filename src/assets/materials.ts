@@ -242,10 +242,10 @@ export interface HologramUniforms {
 }
 
 /** Corpo do holograma do Rewind: vidro azul aceso no contorno, com o tempo a escorrer por ele para trás. */
-export function hologramMaterial(): { material: MeshBasicMaterial; uniforms: HologramUniforms } {
+export function hologramMaterial({ glass, edge, sand }: { glass: number; edge: number; sand: number } = { glass: 0x2f6fd8, edge: PALETTE.timeBright, sand: PALETTE.gold }): { material: MeshBasicMaterial; uniforms: HologramUniforms } {
   const material = new MeshBasicMaterial({ transparent: true });
   const uniforms: HologramUniforms = { uTime: { value: 0 }, uShown: { value: 0 }, uAble: { value: 1 } };
-  const colors = { uGlass: { value: new Color(0x2f6fd8) }, uEdge: { value: new Color(PALETTE.timeBright) }, uSand: { value: new Color(PALETTE.gold) }, uDull: { value: new Color(PALETTE.violet) } };
+  const colors = { uGlass: { value: new Color(glass) }, uEdge: { value: new Color(edge) }, uSand: { value: new Color(sand) }, uDull: { value: new Color(PALETTE.violet) } };
   patchShader(material, 'hologram', (shader) => {
     Object.assign(shader.uniforms, uniforms, colors);
     shader.vertexShader = shader.vertexShader

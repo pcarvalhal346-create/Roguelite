@@ -9,6 +9,7 @@ import { CharacterBlueprint } from './character-model.ts';
 import { BLUE, eye, feature, GOLD, HEAD, lock } from './face.ts';
 import { ellipse, faceDecal, lathe, part, taperedTube, type Triple } from './geometry.ts';
 import { gear } from './props.ts';
+import { type Guise, GUISES, sewUnbound } from './unbound.ts';
 
 /** O que Lucius tem vestido e na mão, só com o que se vê. */
 export type Wardrobe = Partial<Record<Slot, Look>>;
@@ -55,7 +56,7 @@ function clothOf({ coat, boots, amulet }: Wardrobe): Cloth {
 }
 
 /** As cores da capa que combinam com o casaco. */
-export const capeOf = (worn: Wardrobe): CapeOptions['colors'] => clothOf(worn).cape;
+export const capeOf = (worn: Wardrobe, guise?: Guise): CapeOptions['colors'] => (guise ? GUISES[guise].cape : clothOf(worn).cape);
 
 /**
  * Lucius: mago do tempo, loiro e sereno, manto real com gola de pelo e um mostrador partido
@@ -163,9 +164,10 @@ const WARDROBE: readonly Slot[] = ['weapon', 'coat', 'hood', 'boots', 'amulet', 
 export const keyOf = (worn: Wardrobe): string =>
   WARDROBE.map((slot) => { const look = worn[slot]; return look ? `${look.kind}${look.tier}${look.rarity}` : '-'; }).join('|');
 
-/** Lucius à medida: o mesmo corpo com o que tem vestido. As últimas roupas ficam feitas. */
-export function tailor(worn: Wardrobe): CharacterBlueprint {
-  const key = keyOf(worn);
+/** Lucius à medida: o mesmo corpo com o que tem vestido, ou o outro. As últimas roupas ficam feitas. */
+export function tailor(worn: Wardrobe, guise?: Guise): CharacterBlueprint {
+  // Do outro só muda a arma: o resto da roupa fica por baixo.
+  const key = guise ? `${guise} ${keyOf({ ...(worn.weapon ? { weapon: worn.weapon } : {}) })}` : keyOf(worn);
   let blueprint = cut.get(key);
   if (blueprint) return blueprint;
   if (cut.size >= 6) {
@@ -173,7 +175,7 @@ export function tailor(worn: Wardrobe): CharacterBlueprint {
     cut.get(oldest!)!.dispose();
     cut.delete(oldest!);
   }
-  cut.set(key, (blueprint = sew(worn)));
+  cut.set(key, (blueprint = guise ? sewUnbound(skeletonOf(), guise, worn.weapon) : sew(worn)));
   return blueprint;
 }
 

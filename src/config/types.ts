@@ -38,6 +38,28 @@ export interface PlayerConfig {
     knockback: number;
     stun: number;
   };
+  cold: ColdConfig;
+}
+
+/** A mão fria: a transformação de Lucius. */
+export interface ColdConfig {
+  /** Quanto dura. */
+  seconds: number;
+  /** Quantos golpes simples a enchem. Acertar em cheio conta mais; levar também. */
+  fill: number;
+  /** Quanto enche levar um golpe, e esquivar no último instante. */
+  onHurt: number;
+  onPerfect: number;
+  /** A que distância segue à frente, e até onde salta para bater. */
+  lead: number;
+  reach: number;
+  radius: number;
+  /** Que parte do dano de Lucius fazem os golpes dele. */
+  share: number;
+  /** Que parte da mana custa cada habilidade. */
+  cost: number;
+  /** Ao dar a mão: até onde se sente, e por quanto tempo ficam atordoados. */
+  burst: { radius: number; damage: number; knockback: number; stun: number };
 }
 
 export interface ProjectileConfig {
@@ -115,6 +137,8 @@ export interface ShiftSkill extends SkillBase {
 /** Área onde o tempo dos inimigos não passa. */
 export interface StasisSkill extends SkillBase {
   duration: number;
+  /** De mão dada, o vidro parte-se no fim com este dano. */
+  breaks?: number;
 }
 
 /** Puxa quem apanha para o centro e rebenta. */
@@ -482,4 +506,6 @@ export interface GameConfig {
   rules?: Partial<Rules>;
   /** Pássaros já encontrados noutro dia: não voltam a aparecer. */
   found?: readonly string[];
+  /** A mão que o segura, se já a aceitou: fria, ou quente depois de o Pai descansar. */
+  hand?: 'cold' | 'warm' | undefined;
 }

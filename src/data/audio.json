@@ -11,6 +11,11 @@
     "stone": {"bus": "world", "volume": 1.43, "vary": 160, "gap": 0.03, "priority": 1, "clip": "pedra", "gain": 0.8, "synth": 0.4},
     "fizzle": {"bus": "world", "volume": 0.841, "vary": 100, "gap": 0.05, "priority": 0},
     "dodge": {"bus": "player", "volume": 1.51, "vary": 90, "gap": 0.05, "priority": 5, "clip": "esquiva", "gain": 0.9, "synth": 0.4},
+    "handReady": {"bus": "player", "volume": 0.5, "vary": 0, "gap": 0.5, "priority": 6, "clip": "sininho", "gain": 0.5, "synth": 0.8},
+    "handTaken": {"bus": "player", "volume": 0.62, "vary": 0, "gap": 0.2, "priority": 10, "clip": "colapso-rebenta", "gain": 0.8, "synth": 0.9},
+    "handLet": {"bus": "player", "volume": 0.6, "vary": 0, "gap": 0.2, "priority": 9, "clip": "vidro-parte", "gain": 0.9, "synth": 0.7},
+    "handStruck": {"bus": "player", "volume": 0.62, "vary": 0.05, "gap": 0.05, "priority": 5, "clip": "espada", "gain": 0.55, "synth": 0.5},
+    "stasisBroke": {"bus": "player", "volume": 0.7, "vary": 0, "gap": 0.1, "priority": 7, "clip": "vidro-parte", "gain": 1, "synth": 0.5},
     "perfect": {"bus": "player", "volume": 0.636, "vary": 0, "gap": 0.2, "priority": 8, "clip": "perfeita", "gain": 0.9, "synth": 0.5},
     "rewind": {"bus": "player", "volume": 0.75, "vary": 0, "gap": 0.2, "priority": 8, "clip": "rewind", "gain": 0.9, "synth": 0.6},
     "denied": {"bus": "player", "volume": 1.07, "vary": 20, "gap": 0.15, "priority": 5},
@@ -145,7 +150,7 @@
     "Finch": ["voz-do-barqueiro", 0],
     "Pell": ["voz-da-forja", 5],
     "June": ["voz-do-jardineiro", 3],
-    "Tick": ["voz-pequena", -2],
+    "Tick": ["voz-pequena", -2], "A Cold Voice": ["voz-do-pai", -4],
     "Miss Oriole": ["voz-da-irma", 1]
   }
 }

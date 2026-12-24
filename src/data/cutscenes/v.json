@@ -134,6 +134,7 @@
   "v-nome": {
     "length": 30.08,
     "frame": "exit",
+    "next": "v-mao",
     "lucius": [
       {"at": 0, "x": 0, "z": -3.4, "facing": 180, "act": "offer"},
       {"at": 15.34, "x": 0, "z": -3.4, "facing": 180},
@@ -177,6 +178,66 @@
       {"at": 16.04, "until": 18.34, "text": "Race you, Papa!", "who": "Wren"},
       {"at": 21.12, "until": 23.42, "text": "I have a daughter."},
       {"at": 25.0, "until": 27.3, "text": "I had a daughter."}
+    ]
+  },
+  "v-mao": {
+    "length": 47.5,
+    "frame": "exit",
+    "lucius": [
+      {"at": 0, "x": 0, "z": -3.4, "facing": 180, "act": "kneel"},
+      {"at": 30.4, "x": 0, "z": -3.4, "facing": 180, "act": "reach"},
+      {"at": 38.6, "x": 0, "z": -3.4, "facing": 180},
+      {"at": 47.5, "x": 0, "z": -3.4, "facing": 180}
+    ],
+    "cast": [
+      {"model": "cold-hand", "ghost": true, "from": 17.6, "until": 26.3, "keys": [{"at": 0, "x": 0.1, "z": -5.7, "facing": 0}, {"at": 19.2, "x": 0.1, "z": -5.7, "facing": 0, "act": "reach"}, {"at": 47.5, "x": 0.1, "z": -5.7, "facing": 0}]},
+      {"model": "cold-hand", "from": 25.6, "until": 33.4, "keys": [{"at": 0, "x": 0.1, "z": -5.7, "facing": 0, "act": "reach"}, {"at": 47.5, "x": 0.1, "z": -5.7, "facing": 0}]}
+    ],
+    "tracks": {
+      "dark": [[0, 1], [1.6, 0], [45.4, 0], [47.3, 1]],
+      "open": [[0, 1]],
+      "mood": [[0, 1]],
+      "snow": [[0, 1]],
+      "wind": [[0, 1], [17.2, 1], [17.6, 0], [33.4, 0], [34, -2.4], [37, -1]]
+    },
+    "cues": [
+      {"at": 0, "do": "hush", "amount": 1},
+      {"at": 6.2, "do": "sound", "name": "handReady"},
+      {"at": 17.4, "do": "sound", "name": "tock"},
+      {"at": 33.0, "do": "sound", "name": "handTaken"},
+      {"at": 33.4, "do": "unbound", "amount": 1},
+      {"at": 33.4, "do": "shake", "amount": 0.7}
+    ],
+    "camera": [
+      {"at": 0, "x": 0.0, "y": 1.2, "z": -3.8, "yaw": 132, "pitch": 17, "size": 5.4, "lens": 34},
+      {"at": 5.4, "x": 0.0, "y": 1.0, "z": -3.6, "yaw": 122, "pitch": 10, "size": 3.4, "lens": 34},
+      {"at": 5.4, "cut": true, "x": 0.0, "y": 1.18, "z": -3.55, "yaw": 196, "pitch": 0, "size": 0.8, "lens": 30},
+      {"at": 12.0, "x": 0.0, "y": 1.18, "z": -3.55, "yaw": 190, "pitch": -1, "size": 0.66, "lens": 30},
+      {"at": 12.0, "cut": true, "x": -0.3, "y": 0.78, "z": -3.9, "yaw": 214, "pitch": 16, "size": 0.55, "lens": 30},
+      {"at": 17.2, "x": -0.32, "y": 0.8, "z": -3.9, "yaw": 206, "pitch": 12, "size": 0.46, "lens": 30},
+      {"at": 17.2, "cut": true, "x": 0.05, "y": 1.15, "z": -4.6, "yaw": 96, "pitch": 4, "size": 1.9, "lens": 32},
+      {"at": 21.4, "x": 0.05, "y": 1.2, "z": -4.6, "yaw": 90, "pitch": 3, "size": 1.75, "lens": 32},
+      {"at": 21.4, "cut": true, "x": 0.34, "y": 1.5, "z": -4.72, "yaw": 64, "pitch": 4, "size": 0.72, "lens": 28},
+      {"at": 25.6, "x": 0.34, "y": 1.5, "z": -4.66, "yaw": 56, "pitch": 2, "size": 0.56, "lens": 28},
+      {"at": 25.6, "cut": true, "x": 0.1, "y": 1.84, "z": -5.55, "yaw": 24, "pitch": 0, "size": 0.66, "lens": 30},
+      {"at": 30.4, "x": 0.1, "y": 1.9, "z": -5.55, "yaw": 14, "pitch": -1, "size": 0.48, "lens": 30},
+      {"at": 30.4, "cut": true, "x": 0.05, "y": 1.35, "z": -4.6, "yaw": 96, "pitch": 2, "size": 1.5, "lens": 32},
+      {"at": 33.4, "x": 0.05, "y": 1.4, "z": -4.4, "yaw": 100, "pitch": 1, "size": 1.2, "lens": 32},
+      {"at": 33.4, "cut": true, "x": 0.0, "y": 1.5, "z": -3.6, "yaw": 204, "pitch": -4, "size": 1.7, "lens": 32},
+      {"at": 37.2, "x": 0.0, "y": 1.6, "z": -3.6, "yaw": 190, "pitch": -6, "size": 1.45, "lens": 32},
+      {"at": 37.2, "cut": true, "x": 0.0, "y": 1.88, "z": -3.45, "yaw": 170, "pitch": 0, "size": 0.6, "lens": 30},
+      {"at": 42.6, "x": 0.0, "y": 1.9, "z": -3.45, "yaw": 176, "pitch": -1, "size": 0.46, "lens": 30},
+      {"at": 42.6, "cut": true, "x": 0.0, "y": 1.5, "z": -3.6, "yaw": 118, "pitch": 7, "size": 2.3, "lens": 34},
+      {"at": 47.5, "x": 0.0, "y": 2.0, "z": -3.8, "yaw": 128, "pitch": 15, "size": 5.2, "lens": 34}
+    ],
+    "lines": [
+      {"at": 7.4, "until": 9.4, "who": "A Cold Voice", "text": "I've still got her."},
+      {"at": 10.2, "until": 11.8, "who": "Lucius", "text": "Who's there?"},
+      {"at": 12.8, "until": 14.4, "who": "A Cold Voice", "text": "You let go."},
+      {"at": 15.3, "until": 16.9, "who": "Lucius", "text": "I didn't."},
+      {"at": 22.0, "until": 25.2, "who": "A Cold Voice", "text": "Take my hand. We can still make it."},
+      {"at": 26.2, "until": 30.2, "text": "He had my face. He hadn't slept in a very long time."},
+      {"at": 38.6, "until": 42.4, "text": "It was the first time all winter that my hand didn't hurt."}
     ]
   }
 }

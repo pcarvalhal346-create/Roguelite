@@ -288,6 +288,49 @@ export const effects: Partial<Record<EffectName, Recipe>> = {
     pebbles(v, 9, 0.12, 0.8, 0.2);
   },
 
+  /** A mão está pronta: duas notas a meio-tom uma da outra, muito baixo. */
+  handReady(v) {
+    v.tone({ from: D5, attack: 0.5, hold: 0.3, decay: 1.1, gain: 0.22, tremble: [5, 6] })
+      .tone({ from: D5 * 1.059, attack: 0.7, hold: 0.2, decay: 0.9, gain: 0.12, tremble: [4, 6] })
+      .strike({ at: 0.55, freq: D6, body: CRYSTAL, attack: 0.002, decay: 1.2, gain: 0.14 });
+    tick(v, 0.55, 0.4, true);
+  },
+
+  /** Ele aceita: o ar é sugado para a palma, o relógio parte-se, e por baixo fica um ré que não acaba. */
+  handTaken(v) {
+    v.noise({ from: 300, to: 7200, glide: 0.34, q: 1.1, attack: 0.33, decay: 0.02, gain: 0.5, swell: true })
+      .tone({ at: 0.34, from: 240, to: 24, glide: 0.7, attack: 0.001, decay: 1.9, gain: 1 })
+      .noise({ at: 0.34, filter: 'lowpass', from: 9000, to: 160, glide: 0.8, attack: 0.001, decay: 1.2, gain: 0.8 })
+      .noise({ at: 0.34, filter: 'highpass', from: 4200, attack: 0.0008, decay: 0.24, gain: 0.5 })
+      .strike({ at: 0.34, freq: D3 * 0.944, body: BELL, attack: 0.001, decay: 3.4, gain: 0.4 })
+      .strike({ at: 0.35, freq: D4 * 1.006, body: BELL, attack: 0.001, decay: 2.6, gain: 0.24 });
+    for (const [note, gain] of [[D2, 0.42], [D2 * 1.012, 0.34], [A2, 0.16], [F4 * 0.997, 0.05]] as const) v.tone({ at: 0.4, wave: 'sawtooth', from: note, attack: 0.5, hold: 0.7, decay: 2, gain, lowpass: [900, 160], tremble: [5.5, 8] });
+    pebbles(v, 14, 0.36, 1.5, 0.22);
+    for (const at of [0.5, 0.92, 1.24]) tick(v, at, 0.5, true);
+  },
+
+  /** Larga-a: tudo se parte de uma vez, e fica só um sino inteiro. */
+  handLet(v) {
+    v.noise({ filter: 'highpass', from: 3000, attack: 0.0008, decay: 0.3, gain: 0.5 })
+      .tone({ from: 90, to: 210, glide: 0.5, attack: 0.02, decay: 0.5, gain: 0.45 })
+      .strike({ at: 0.1, freq: D4, body: BELL, attack: 0.002, decay: 2.6, gain: 0.34 })
+      .strike({ at: 0.12, freq: A4, body: BELL, attack: 0.002, decay: 2, gain: 0.2 });
+    pebbles(v, 12, 0.02, 0.9, 0.24);
+  },
+
+  handStruck(v) {
+    v.noise({ from: 7000, to: 1300, glide: 0.1, q: 1.2, attack: 0.003, decay: 0.13, gain: 0.5 })
+      .strike({ at: 0.02, freq: D6 * 0.944, body: CRYSTAL, attack: 0.001, decay: 0.3, gain: 0.22 })
+      .tone({ from: 260, to: 70, glide: 0.08, decay: 0.12, gain: 0.35 });
+  },
+
+  stasisBroke(v) {
+    v.tone({ from: 170, to: 38, glide: 0.3, attack: 0.001, decay: 0.7, gain: 0.8 })
+      .noise({ filter: 'highpass', from: 2600, attack: 0.0008, decay: 0.2, gain: 0.6 })
+      .strike({ freq: E6, body: CRYSTAL, attack: 0.001, decay: 0.8, gain: 0.24 });
+    pebbles(v, 12, 0.02, 0.6, 0.26);
+  },
+
   /** Uma memória: três notas que ele já conhecia. */
   memory(v) {
     v.noise({ from: 700, to: 5200, glide: 0.9, q: 1.4, attack: 0.9, decay: 0.05, gain: 0.25, swell: true });

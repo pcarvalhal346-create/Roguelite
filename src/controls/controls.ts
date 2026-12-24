@@ -32,6 +32,7 @@ export class Controls {
   #attackBuffer = 0;
   #dodge = false;
   #rewind = false;
+  #grasp = false;
   #skill: SkillId | null = null;
 
   constructor(surface: HTMLElement, pad: EventTarget = new EventTarget()) {
@@ -69,6 +70,7 @@ export class Controls {
       // Ctrl+R e Ctrl+W continuam a ser do browser.
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyE' && !e.repeat) this.#rewind = true;
+      if (e.code === 'KeyT' && !e.repeat) this.#grasp = true;
       if (!e.repeat) this.#skill = SKILL_KEYS[e.code] ?? this.#skill;
       if (e.code !== 'Space') return;
       e.preventDefault();
@@ -98,7 +100,7 @@ export class Controls {
 
   release(): void {
     this.touch.release();
-    this.#moveHeld = this.#attackHeld = this.#dodge = this.#rewind = false;
+    this.#moveHeld = this.#attackHeld = this.#dodge = this.#rewind = this.#grasp = false;
     this.#moveClick = null;
     this.#skill = null;
     this.#attackBuffer = 0;
@@ -133,12 +135,13 @@ export class Controls {
       dodge: this.#dodge || touch?.dodge === true,
       dodgeDir: touch?.dodgeDir ?? null,
       rewind: this.#rewind || touch?.rewind === true,
+      grasp: this.#grasp || touch?.grasp === true,
       skill: touch?.skill ?? (this.#skill && { id: this.#skill, at: picker.screenToGround(this.#cursor.x, this.#cursor.z) }),
       aim: this.aim(picker, world),
     };
     this.#attackBuffer = Math.max(0, this.#attackBuffer - dt);
     this.#moveClick = null;
-    this.#dodge = this.#rewind = false;
+    this.#dodge = this.#rewind = this.#grasp = false;
     this.#skill = null;
     return intent;
   }

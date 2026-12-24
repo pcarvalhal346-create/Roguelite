@@ -13,6 +13,8 @@ export interface CapeOptions {
   /** Quanto alarga até à bainha. */
   flare: number;
   colors: { outer: number; lining: number; hem: number };
+  /** Rasgada em baixo. */
+  torn?: boolean;
 }
 
 const COLUMNS = 13;
@@ -44,9 +46,10 @@ export class Cape {
       this.#previous.push(new Vector3());
     }
     const { outer, lining, hem } = options.colors;
+    const { torn = false } = options;
     this.#materials = [
-      withHem(toonMaterial({ side: FrontSide }), outer, hem),
-      withHem(toonMaterial({ side: BackSide, rimStrength: 0.2 }), lining, hem),
+      withHem(toonMaterial({ side: FrontSide }), outer, hem, torn),
+      withHem(toonMaterial({ side: BackSide, rimStrength: 0.2 }), lining, hem, torn),
     ];
     const cloth = new Float32Array(count * 2);
     for (let i = 0; i < count; i++) cloth.set([(i % COLUMNS) / (COLUMNS - 1), Math.floor(i / COLUMNS) / (ROWS - 1)], i * 2);
@@ -203,8 +206,8 @@ export class Cape {
 }
 
 /** Bainha e emblema desenhados por píxel: nítidos por mais que o pano dobre. */
-function withHem(material: ToonMaterial, cloth: number, hem: number): ToonMaterial {
-  return patchShader(material, 'cape', (shader) => {
+function withHem(material: ToonMaterial, cloth: number, hem: number, torn: boolean): ToonMaterial {
+  return patchShader(material, torn ? 'cape-torn' : 'cape', (shader) => {
     shader.uniforms.uCloth = { value: new Color(cloth) };
     shader.uniforms.uHem = { value: new Color(hem) };
     shader.vertexShader = shader.vertexShader
@@ -226,6 +229,13 @@ function withHem(material: ToonMaterial, cloth: number, hem: number): ToonMateri
         float hands = step(abs(p.x), 0.007) * step(p.y, 0.0) * step(-0.12, p.y) + step(abs(p.y), 0.007) * step(0.0, p.x) * step(p.x, 0.08);
         float gap = step(0.12, a) * step(a, 1.35);
         trim = max(trim, min(1.0, (ring + hours) * (1.0 - gap) + hands));
+        ${torn ? `// Rasgões fundos, e a luz a comer a borda de cada um.
+        float x = vCloth.x * 9.0;
+        float notch = abs(fract(x) - 0.5) * 2.0;
+        float depth = 0.16 + 0.34 * fract(sin(floor(x) * 12.9898) * 43758.5453);
+        float rag = 1.0 - depth * pow(notch, 1.6) - 0.03 * sin(vCloth.x * 71.0);
+        if (vCloth.y > rag) discard;
+        trim = max(trim * step(vCloth.y, 0.6), smoothstep(rag - 0.03, rag - 0.008, vCloth.y));` : ''}
         diffuseColor.rgb = mix(uCloth * (1.08 - 0.3 * vCloth.y), uHem, trim);`,
       );
   });

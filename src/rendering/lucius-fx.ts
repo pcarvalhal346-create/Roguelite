@@ -1,10 +1,18 @@
 import type { SkinnedMesh } from 'three';
 import { capturePose, type PoseSnapshot } from '../assets/character-model.ts';
 import { PALETTE } from '../assets/palette.ts';
+import type { Guise } from '../assets/unbound.ts';
 import { add, distance, normalize, scale, sub, type Vec2 } from '../core/math.ts';
 import type { Effects } from './effects.ts';
 
-const { time: BLUE, timeBright: WHITE, violet: VIOLET, gold: GOLD, goldBright: PALE_GOLD } = PALETTE;
+type Tones = readonly [blue: number, white: number, violet: number, gold: number, paleGold: number];
+const OWN: Tones = [PALETTE.time, PALETTE.timeBright, PALETTE.violet, PALETTE.gold, PALETTE.goldBright];
+/** De mão dada a magia perde o ouro e o violeta; quando a mão aquece, só fica ouro. */
+const TONES: Record<Guise, Tones> = {
+  cold: [0x8fd8ff, 0xf2fbff, 0x4a6fc0, 0xd4e8ff, 0xf4faff],
+  warm: [0xffe2a0, 0xfffaf0, 0xc79bff, 0xffc94f, 0xfff0c0],
+};
+let [BLUE, WHITE, VIOLET, GOLD, PALE_GOLD] = OWN;
 /** Altura do peito, de onde sai a magia. */
 export const CHEST = 1.05;
 
@@ -40,6 +48,91 @@ export class LuciusFx {
     });
   }
 
+  /** De quem é a magia agora. */
+  set guise(guise: Guise | undefined) {
+    [BLUE, WHITE, VIOLET, GOLD, PALE_GOLD] = guise ? TONES[guise] : OWN;
+    this.#guise = guise;
+  }
+
+  #guise: Guise | undefined;
+  #frost = 0;
+
+  /**
+   * Dá a mão: tudo à volta corre para a palma esquerda, estala, e o que sai dali já não é ele. As
+   * cores novas têm de estar postas antes.
+   */
+  take(at: Vec2, radius: number): void {
+    const { particles } = this.#fx;
+    this.#fx.flash(at, CHEST, WHITE, 4, 0.26);
+    this.#fx.pillar(at, 0.9, 13, WHITE, BLUE, 1.1, 1.2);
+    this.#fx.light(at, 2.4, BLUE, 10, 15, 1.1);
+    this.#fx.ripple(at, 0.9, radius * 3, 0.05, 0.9);
+    this.#fx.wave(at, radius * 1.5, WHITE, BLUE, 0.6);
+    this.#fx.wave(at, radius * 2.6, BLUE, VIOLET, 1, { force: 0.5 });
+    this.#fx.sigil(at, { radius: radius * 1.15, life: 1.6, rim: WHITE, core: BLUE, draw: 0.05, fade: 0.7, from: 0.35, spin: -9, pool: 0.5 });
+    this.#fx.sigil(at, { radius: 2.2, life: 1.1, height: 1.5, rim: WHITE, core: VIOLET, draw: 0.1, fade: 0.8, from: 1.5, to: 0.2, spin: 14, pool: 0, force: 0.8 });
+    // A roupa dele parte-se como vidro, e fica um instante suspensa.
+    particles.emit({ at: at3(at, 1.1), shape: 'shard', count: 60, color: WHITE, fade: BLUE, force: 1.6, size: [0.1, 0.34], grow: 0.5, life: [0.7, 1.5], radius: 0.4, speed: [7, 22], drag: 7, flat: 0.75, swirl: -1.4 });
+    particles.emit({ at: at3(at, 1.1), shape: 'spark', count: 44, color: WHITE, fade: BLUE, force: 2, size: [0.12, 0.26], life: [0.3, 0.7], speed: [10, 26], flat: 0.5, drag: 4.5 });
+    particles.emit({ at: at3(at, 0.3), shape: 'smoke', count: 16, color: VIOLET, fade: BLUE, force: 0.4, size: [1.2, 2.1], grow: 2.2, life: [0.7, 1.3], speed: [4, 9], flat: 0.1, drag: 3.2 });
+    // Doze ponteiros cravados no chão.
+    for (let hour = 0; hour < 12; hour++) {
+      const dir = { x: Math.cos((hour / 12) * Math.PI * 2), z: Math.sin((hour / 12) * Math.PI * 2) };
+      this.#fx.streak(add(at, scale(dir, 0.4)), add(at, scale(dir, radius * (hour % 3 ? 1.05 : 1.6))), 0.3, { core: WHITE, edge: BLUE, thread: WHITE, width: hour % 3 ? 0.4 : 0.75, force: 0.9 }, 0.5);
+    }
+  }
+
+  /** Larga a mão: o outro desfaz-se em neve e fica Lucius. */
+  release(at: Vec2, chosen: boolean): void {
+    const { particles } = this.#fx;
+    this.#fx.flash(at, CHEST, WHITE, 2.4, 0.2);
+    this.#fx.wave(at, 5, WHITE, BLUE, 0.7, { inward: !chosen, force: 0.8 });
+    this.#fx.ripple(at, 0.8, 5, 0.022, 0.6);
+    this.#fx.light(at, 1.6, chosen ? GOLD : BLUE, 7, 8, 0.8);
+    this.#fx.sigil(at, { radius: 2.4, life: 1.2, rim: chosen ? PALETTE.gold : WHITE, core: BLUE, draw: 0.1, fade: 0.7, spin: chosen ? 3 : -5, pool: 0.6 });
+    particles.emit({ at: at3(at, 1.2), shape: 'shard', count: 46, color: WHITE, fade: PALETTE.time, force: 1.4, size: [0.08, 0.26], grow: 0.3, life: [0.8, 1.7], radius: 0.45, speed: [2, 8], drag: 3, gravity: 5, flat: 0.8 });
+    particles.emit({ at: at3(at, 1.4), shape: 'glow', count: 26, color: WHITE, fade: PALETTE.time, force: 1.1, size: [0.05, 0.13], grow: 0.5, life: [1.2, 2.4], radius: 0.8, speed: [0.2, 0.9], gravity: 0.7, swirl: 0.8 });
+  }
+
+  /** Enquanto dura: o frio sobe-lhe da mão, e cada passada deixa geada. */
+  unbound(dt: number, moving: boolean): void {
+    if ((this.#frost -= dt) > 0) return;
+    this.#frost = 0.07;
+    const { particles } = this.#fx;
+    const at = this.#where();
+    particles.emit({ at: at3(at, 0.9), shape: 'shard', count: 1, color: WHITE, fade: BLUE, force: 1.5, size: [0.05, 0.15], grow: 0.4, life: [0.6, 1.1], radius: 0.6, speed: [0.3, 1], gravity: -2.4, swirl: -2.2 });
+    particles.emit({ at: at3(at, 0.6), shape: 'smoke', count: 1, color: VIOLET, fade: BLUE, force: 0.3, size: [0.5, 0.95], grow: 1.8, life: [0.5, 0.9], radius: 0.35, speed: [0.2, 0.6], gravity: -1.4 });
+    if (moving) this.#fx.ghost(this.#body(), this.#guise === 'warm' ? GOLD : VIOLET, { life: 0.28, opacity: 0.5 });
+  }
+
+  /** Quem vai à frente bate: rasga o ar até ao inimigo e corta de uma ponta à outra. */
+  vanguard(from: Vec2, at: Vec2, dir: Vec2, struck: number, finisher: boolean, pose: PoseSnapshot | undefined): void {
+    const { particles } = this.#fx;
+    const side = (this.#side = -this.#side);
+    const reach = finisher ? 2.9 : 2.3;
+    if (distance(from, at) > 0.8) {
+      this.#fx.streak(from, at, 0.95, { core: WHITE, edge: BLUE, thread: WHITE, width: 0.85, force: 0.8 }, 0.3);
+      if (pose) this.#fx.ghost(this.#body(), BLUE, { pose, life: 0.24, opacity: 0.6 });
+    }
+    this.#fx.crescent(at, dir, reach, { edge: WHITE, body: BLUE, height: CHEST, life: 0.26, from: -1.9 * side, to: 1.9 * side, tilt: 0.22 * side, thick: 0.34 });
+    if (!struck) return;
+    const point = at3(add(at, scale(dir, 0.9)), CHEST);
+    particles.emit({ at: point, shape: 'spark', count: 14, color: WHITE, fade: BLUE, force: 1.9, size: [0.1, 0.22], life: [0.16, 0.36], speed: [7, 17], dir: flatDir(dir, 0.2), spread: 0.9, drag: 5 });
+    particles.emit({ at: point, shape: 'shard', count: 7, color: WHITE, fade: VIOLET, force: 1.4, size: [0.07, 0.17], grow: 0.4, life: [0.35, 0.7], speed: [3, 8], spread: 1, drag: 3, gravity: 7 });
+    if (finisher) this.#fx.wave(at, 3.4, WHITE, BLUE, 0.34, { force: 0.7 });
+  }
+
+  #side = 1;
+
+  /** O instante parado estala com quem lá está dentro. */
+  shatter(at: Vec2, radius: number): void {
+    this.#fx.flash(at, 1, WHITE, 3, 0.2);
+    this.#fx.ripple(at, 0.7, radius * 2.2, 0.04, 0.6);
+    this.#fx.light(at, 2.2, BLUE, 9, radius * 3, 0.5);
+    this.#fx.wave(at, radius * 1.6, WHITE, BLUE, 0.5);
+    this.#fx.particles.emit({ at: at3(at, 1), shape: 'shard', count: 60, color: WHITE, fade: BLUE, force: 1.7, size: [0.12, 0.36], grow: 0.4, life: [0.5, 1.2], radius: radius * 0.6, speed: [6, 17], flat: 0.7, drag: 3, gravity: 8 });
+  }
+
   /** A cor da luz da arma que traz na mão. */
   glow: number = BLUE;
 
@@ -63,9 +156,9 @@ export class LuciusFx {
     if (!finisher) return;
     // O último da sequência leva o dobro da lâmina, e o chão sente-o.
     const wide = Math.min(Math.PI, half + 0.35);
-    this.#fx.crescent(at, dir, reach + 0.7, { edge: PALETTE.goldBright, body: GOLD, height: CHEST - 0.25, life: 0.42, from: -wide * side, to: wide * side, tilt: -0.1 * side, thick: 0.4 });
+    this.#fx.crescent(at, dir, reach + 0.7, { edge: PALE_GOLD, body: GOLD, height: CHEST - 0.25, life: 0.42, from: -wide * side, to: wide * side, tilt: -0.1 * side, thick: 0.4 });
     this.#fx.sigil(from, { radius: Math.min(2.6, reach * 0.8), life: 0.55, rim: GOLD, core: this.glow, draw: 0.08, fade: 0.7, spin: 7 * side, pool: 0.5 });
-    this.#fx.wave(at, reach + 1, PALETTE.goldBright, this.glow, 0.34, { force: 0.8 });
+    this.#fx.wave(at, reach + 1, PALE_GOLD, this.glow, 0.34, { force: 0.8 });
     this.#fx.ripple(from, 0.6, reach * 1.6, 0.022, 0.32);
     this.#fx.light(from, 1.2, GOLD, 5, 7, 0.28);
     particles.emit({ at: at3(from, 0.4), shape: 'shard', count: 18, color: GOLD, fade: this.glow, force: 1.6, size: [0.09, 0.2], grow: 0.3, life: [0.3, 0.7], speed: [4, 12], dir: flatDir(dir, 0.4), spread: 1, drag: 3, gravity: 9 });

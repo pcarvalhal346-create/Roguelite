@@ -10,6 +10,8 @@ export interface Field {
   radius: number;
   time: number;
   duration: number;
+  /** O vidro parte-se no fim, com este dano: só de mão dada. */
+  breaks?: number;
 }
 
 /** Quanto além do ponto pedido se procura chão, para atravessar um vão sem ter de acertar na borda. */
@@ -29,7 +31,8 @@ export function useSkill(world: World, id: SkillId, wish: Vec2): Vec2 {
   if (id === 'shift') return shift(world, at);
   const { radius } = player.abilities[id];
   const duration = id === 'stasis' ? player.abilities.stasis.duration : player.abilities.collapse.windup;
-  world.fields.push({ kind: id, at, radius, time: 0, duration });
+  const { breaks } = player.abilities.stasis;
+  world.fields.push({ kind: id, at, radius, time: 0, duration, ...(id === 'stasis' && breaks ? { breaks } : {}) });
   return at;
 }
 
@@ -74,12 +77,36 @@ export function releaseRewind(world: World): number {
   return caught.length;
 }
 
+/** Ao dar a mão, o frio sai de Lucius para todos os lados. Devolve quantos apanhou. */
+export function releaseGrasp(world: World): number {
+  const { player } = world;
+  const { radius, damage, knockback, stun } = player.config.cold.burst;
+  const caught = world.enemies.filter((e) => e.solid && distance(e.pos, player.pos) < radius + e.config.radius);
+  world.shatterArrows((p) => distance(p.pos, player.pos) < radius);
+  // Vale tantos golpes simples como os que o dano diz, para crescer com a arma.
+  const share = damage / 12;
+  for (const enemy of caught) {
+    world.hurtEnemy(enemy, player.bolt.projectile.damage * share, normalize(sub(enemy.pos, player.pos)), knockback);
+    if (enemy.alive && !enemy.config.boss) world.stunEnemy(enemy, stun);
+  }
+  return caught.length;
+}
+
 export function stepFields(world: World, dt: number): void {
   for (const field of world.fields) {
     field.time += dt;
     if (field.kind === 'collapse') collapse(world, field, dt);
+    else if (field.breaks && field.time >= field.duration) shatter(world, field, field.breaks);
   }
   world.fields = world.fields.filter((f) => f.time < f.duration);
+}
+
+/** O instante parado estala, com quem lá está dentro. */
+function shatter(world: World, { at, radius }: Field, damage: number): void {
+  for (const enemy of world.enemies.filter((e) => e.solid && distance(e.pos, at) < radius + e.config.radius)) {
+    world.hurtEnemy(enemy, damage, normalize(sub(enemy.pos, at)), 0.8);
+  }
+  world.events.emit('stasisBroke', { at, radius });
 }
 
 function collapse(world: World, { at, radius, time, duration }: Field, dt: number): void {

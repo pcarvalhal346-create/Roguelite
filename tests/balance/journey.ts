@@ -5,7 +5,7 @@
  * Cada fio joga dois capítulos e começa-os com um Lucius a par; se acabar o capítulo a par, as contas batem certo.
  */
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { story, visit } from '../../src/campaign/atlas.ts';
+import { handAt, story, visit } from '../../src/campaign/atlas.ts';
 import { configFor } from '../../src/config/index.ts';
 import { STEP } from '../../src/core/loop.ts';
 import { distance } from '../../src/core/math.ts';
@@ -82,7 +82,7 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
       const place = story[at]!;
       const { zone, legend } = visit(place, floor, times, hero.level, at);
       let [seconds, deaths, recalled] = [0, 0, 0];
-      let world = new World(configFor(zone, hero));
+      let world = new World({ ...configFor(zone, hero), hand: handAt(at) });
       for (;;) {
         const bot = patient(createBot({ ...SKILLS[skill]!, explores: !process.argv.includes('--a-direito') }, random));
         world.events.on('memoryFound', () => recalled++);
@@ -100,7 +100,7 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
         seconds += RETRY;
         manage(hero, cls, random);
         if (deaths >= STUCK || t >= LIMIT) return { seconds, deaths, won: false };
-        world = new World(configFor(zone, hero), recalled, world.trail);
+        world = new World({ ...configFor(zone, hero), hand: handAt(at) }, recalled, world.trail);
       }
       manage(hero, cls, random);
       return { seconds, deaths, won: true };

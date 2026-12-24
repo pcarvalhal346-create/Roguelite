@@ -14,7 +14,7 @@ export class Dial {
   #shown = '';
   #ready = true;
 
-  constructor(name: 'attack' | 'dodge' | 'rewind' | SkillId, ...extra: Node[]) {
+  constructor(name: 'attack' | 'dodge' | 'rewind' | 'grasp' | SkillId, ...extra: Node[]) {
     this.root = el('div', `dial ${name}`, medallion(), icon(name as IconName), this.#count, ...extra);
   }
 
@@ -43,8 +43,21 @@ export function showDodge(dial: Dial, { player }: World): void {
 
 export function showRewind(dial: Dial, { player }: World): void {
   const { cooldown, manaCost } = player.config.rewind;
+  // De mão dada não há para onde voltar.
+  dial.root.classList.toggle('locked', player.cold.held);
+  if (player.cold.held) return dial.set(0, false);
   // Sem eco ainda não há passado para onde voltar.
   dial.set(1 - player.rewindCooldown / cooldown, player.mana >= manaCost && (player.echo !== null || player.rewindCooldown > 0), player.rewindCooldown);
+}
+
+/** A mão fria: enche-se a combater, e enquanto dura esvazia-se. */
+export function showGrasp(dial: Dial, { player: { cold } }: World): void {
+  if (cold.known && dial.root.hidden) replay(dial.root, 'learnt');
+  dial.root.hidden = !cold.known;
+  if (!cold.known) return;
+  dial.root.classList.toggle('taken', cold.held);
+  dial.root.classList.toggle('fading', cold.held && cold.left < 3);
+  dial.set(cold.held ? Math.min(0.999, cold.charge) : cold.charge, true, cold.held ? cold.left : 0);
 }
 
 /** Uma habilidade só aparece depois de Lucius a recordar. */

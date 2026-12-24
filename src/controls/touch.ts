@@ -6,7 +6,7 @@ import { groundDirection, type GroundPicker, type Point, stickHeading, trailBase
 import { assistTarget, chooseTarget, escapeDirection, leadShot, skillPoint } from './targeting.ts';
 
 /** O que cada parte do ecrã faz. A interface marca os elementos com `data-touch`. */
-export type TouchRole = 'stick' | 'attack' | 'dodge' | 'rewind' | 'pause' | SkillId;
+export type TouchRole = 'stick' | 'attack' | 'dodge' | 'rewind' | 'grasp' | 'pause' | SkillId;
 
 const SKILL_ROLES: readonly TouchRole[] = ['shift', 'stasis', 'collapse'];
 
@@ -34,6 +34,7 @@ export class TouchControls {
   readonly #fingers = new Map<number, Finger>();
   #dodge = false;
   #rewind = false;
+  #grasp = false;
   #skill: SkillId | null = null;
 
   constructor(pad: EventTarget) {
@@ -54,7 +55,7 @@ export class TouchControls {
 
   release(): void {
     this.#fingers.clear();
-    this.#dodge = this.#rewind = this.aiming = false;
+    this.#dodge = this.#rewind = this.#grasp = this.aiming = false;
     this.target = this.aimPoint = this.#skill = null;
   }
 
@@ -67,9 +68,9 @@ export class TouchControls {
   read(picker: GroundPicker, world: World) {
     const heading = this.heading(picker);
     const forward = heading && normalize(heading);
-    const taps = { dodge: this.#dodge, rewind: this.#rewind };
+    const taps = { dodge: this.#dodge, rewind: this.#rewind, grasp: this.#grasp };
     const skill = this.#skill && { id: this.#skill, at: skillPoint(world, this.#skill, forward) };
-    this.#dodge = this.#rewind = false;
+    this.#dodge = this.#rewind = this.#grasp = false;
     this.#skill = null;
 
     const byHand = this.#aimDirection(picker);
@@ -97,6 +98,7 @@ export class TouchControls {
     this.#fingers.set(e.pointerId, { role, base: { x: e.clientX, y: e.clientY }, at: { x: e.clientX, y: e.clientY } });
     if (role === 'dodge') this.#dodge = true;
     if (role === 'rewind') this.#rewind = true;
+    if (role === 'grasp') this.#grasp = true;
     if (SKILL_ROLES.includes(role)) this.#skill = role as SkillId;
     if (role === 'attack') this.onAttack();
     if (role === 'pause') this.onPause();

@@ -10,7 +10,7 @@ import type { CameraRig } from './camera-rig.ts';
 import type { CharacterView } from './character-view.ts';
 import { City } from './city.ts';
 import type { Effects } from './effects.ts';
-import { Extra, Flock, Prop } from './extras.ts';
+import { Extra, Flock, Prop, Snow } from './extras.ts';
 import { NIGHT } from './memory.ts';
 import type { PostProcess } from './post.ts';
 import { Visitor } from './visitor.ts';
@@ -32,6 +32,8 @@ export interface Crew {
   onSound(name: string): void;
   onHush(on: boolean): void;
   onScore(name: string): void;
+  /** Lucius troca de corpo, ou volta ao seu. */
+  onUnbound(on: boolean): void;
 }
 
 /** Passo com que as pernas de Lucius acompanham o caminho. */
@@ -61,6 +63,7 @@ export class Cutscene {
   readonly #cast: Extra[];
   readonly #props: Prop[];
   readonly #flock: Flock | null;
+  readonly #snow: Snow | null;
   /** Pétalas por nascer: menos de uma de cada vez. */
   #owed = 0;
   #act: Act = 'stand';
@@ -85,6 +88,7 @@ export class Cutscene {
     this.#cast = [...(script.cast ?? []), ...(bonus?.cast ?? [])].map((extra) => new Extra(crew.scene, extra));
     this.#props = (script.props ?? []).map((prop) => new Prop(crew.scene, prop));
     this.#flock = script.flock ? new Flock(crew.scene, script.flock) : null;
+    this.#snow = script.tracks?.snow ? new Snow(crew.scene) : null;
     this.#keys = anchored(script.camera, { lucius: { ...player.pos }, boss: { ...(boss ?? player).pos } });
     if (script.visitor) crew.scene.add((this.#visitor = new Visitor(script.visitor)).root);
     const last = script.lucius?.at(-1);
@@ -125,7 +129,7 @@ export class Cutscene {
 
   /** Acaba agora, até a meio: fica tudo como o guião deixa no fim, e o jogo recebe o palco de volta. */
   finish(): void {
-    const { camera, effects, sun, sky, zone, post, lucius, onHush } = this.#crew;
+    const { camera, effects, sun, sky, zone, post, onHush } = this.#crew;
     this.time = this.script.length;
     this.#stage(0);
     this.#city?.dispose();
@@ -134,13 +138,15 @@ export class Cutscene {
     this.#visitor = null;
     for (const thing of [...this.#cast, ...this.#props]) thing.dispose();
     this.#flock?.dispose();
+    this.#snow?.dispose();
+    this.#crew.onUnbound(false);
     zone.present.visible = true;
     sun.color.copy(this.#daylight.sun);
     sun.intensity = this.#daylight.sunStrength;
     sky.intensity = this.#daylight.sky;
     post.dark = post.white = 0;
     camera.shoot(null);
-    lucius.visible = this.#act !== 'hidden';
+    this.#crew.lucius.visible = this.#act !== 'hidden';
     if (this.script.lucius) effects.clear();
     onHush(false);
   }
@@ -191,6 +197,7 @@ export class Cutscene {
     for (const prop of this.#props) prop.update(this.time);
     this.#flock?.update(this.time);
     this.#drift(dt);
+    this.#snow?.update(dt, this.#shot, this.#track('snow'), this.#track('wind', 1));
     for (const [at, act] of this.script.acts ?? []) if (this.time >= at) this.#act = act;
     if (this.script.lucius) this.#direct(actorAt(this.script.lucius, this.time));
   }
@@ -236,6 +243,18 @@ export class Cutscene {
       fx.dome(at, 3.4 * amount, 3.2);
       fx.wave(at, 5, PALETTE.timeBright, PALETTE.time, 0.8);
       fx.sigil(at, { radius: 3.4 * amount, life: 3.4, rim: PALETTE.gold, core: PALETTE.time, draw: 0.1, fade: 0.2, spin: 0, pool: 0.6 });
+    }
+    if (action === 'unbound') {
+      this.#crew.onUnbound(amount > 0);
+      if (amount > 0) {
+        const palm = { x: at.x, y: 1.3, z: at.z };
+        fx.flash(at, 1.3, PALETTE.timeBright, 5, 0.5);
+        fx.light(at, 2, 0x8fd8ff, 9, 13, 2.2);
+        fx.wave(at, 7, 0xf2fbff, 0x8fd8ff, 1.3, { force: 0.8 });
+        fx.ripple(at, 1.1, 9, 0.045, 1.1);
+        fx.pillar(at, 0.9, 13, 0xf2fbff, 0x8fd8ff, 1.6, 0.9);
+        fx.particles.emit({ at: palm, shape: 'shard', count: 70, color: 0xf2fbff, fade: 0x8fd8ff, force: 1.5, size: [0.05, 0.17], grow: 0.5, life: [1.2, 2.6], radius: 0.4, speed: [2, 8], drag: 3.4, gravity: -1.1, swirl: -1.4, flat: 0.5 });
+      }
     }
     if (action === 'leap') this.#leap(vec(x, z));
     if (action === 'toll') {

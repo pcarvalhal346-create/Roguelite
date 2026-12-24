@@ -10,7 +10,7 @@
   const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, stencil: true });
   renderer.shadowMap.enabled = true;
   renderer.setSize(innerWidth, innerHeight, false);
-  window.lineup = (names, how = 'move::0') => {
+  window.lineup = (names, how = 'move::0', turn = 0.5) => {
     const [action, attackId, progress] = how.split(':');
     const scene = new Scene();
     scene.background = new Color(0x3a3478);
@@ -21,12 +21,12 @@
     const floor = new Mesh(new PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new MeshToonMaterial({ color: 0x5a8a78 }));
     floor.receiveShadow = true;
     scene.add(new HemisphereLight(0x9fb0ff, 0x5a4478, 1.5), sun, floor);
-    const rigs = names.map((name) => createCharacter(name));
+    const rigs = names.map((name) => { const [who, guise, kind] = name.split('+'); return createCharacter(who, kind ? { weapon: { kind, tier: 5, rarity: 2 } } : undefined, guise || undefined); });
     let x = 0;
     rigs.forEach((rig, i) => {
       const width = 1.5 * rig.root.scale.x + 0.5;
       x += width / 2; rig.root.position.x = x; x += width / 2;
-      rig.root.rotation.y = 0.5;
+      rig.root.rotation.y = turn;
       scene.add(rig.root); if (rig.loose) scene.add(rig.loose);
     });
     for (let i = 0; i < 40; i++) for (const rig of rigs) rig.update({ action, attackId, progress: +progress, speed: action === 'move' ? +progress : 0, forward: 1, phase: 1 }, 1 / 30);

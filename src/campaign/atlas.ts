@@ -1,5 +1,5 @@
 import { bestiary, campaign as crafted } from '../config/index.ts';
-import type { Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
+import type { GameConfig, Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/campaign.json' with { type: 'json' };
@@ -151,6 +151,14 @@ function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, nu
 }
 
 /** O que ele pensa em cada sítio. */
+/** A partir daqui já se conhece a mão fria, e a partir dali ela já não é fria. */
+const after = (id: string): number => story.findIndex((place) => place.id === id) + 1;
+
+/** Que mão o segura, com `done` etapas da história feitas. */
+export function handAt(done: number): GameConfig['hand'] {
+  return done >= after('father') ? 'warm' : done >= after('gardener') ? 'cold' : undefined;
+}
+
 const thoughtsAt = (id: string): Whisper[] => ((whispers as Record<string, (string | Whisper)[]>)[id] ?? []).map((said) => (typeof said === 'string' ? { text: said } : said));
 
 const lazily = (make: (floor: number) => ZoneConfig): ((floor: number) => ZoneConfig) => {

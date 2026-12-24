@@ -1,0 +1,17 @@
+{
+  "taken": {
+    "5": ["There. Doesn’t that feel better?", "Don’t look at the lights. Look for her hand.", "She’s right up ahead. Faster.", "It only hurts when you let go."],
+    "6": ["I would have held on. I’m still holding on.", "One more time. This time we’ll get there.", "You and me. We never got tired."],
+    "7": ["I’m close now. Can you feel how cold it is?", "Don’t listen to her. Don’t count."],
+    "8": [{ "text": "I know where I’m going this time." }, { "text": "It’s been warm ever since the square." }, { "text": "Come on, old man. One more. Then we rest." }]
+  },
+  "let": {
+    "5": [{ "text": "That’s enough. That’s enough." }, { "who": "Woman's Voice", "text": "Lucius. That isn’t your hand." }],
+    "6": [{ "text": "He’s so tired. I can feel it when he lets go." }, { "text": "I put it down. It didn’t want to be put down." }],
+    "7": [{ "text": "Not much longer. I’m coming to get you." }],
+    "8": []
+  },
+  "gone": ["Don’t. Not yet.", "Where’d she go? She was right here.", "Again."],
+  "back": ["Don’t look back. She isn’t back there."],
+  "fed": [{ "who": "The Father", "text": "Yes. Like that. Don’t ever stop." }, { "who": "Maren", "text": "That’s his hand, Lucius. Let go of it." }]
+}

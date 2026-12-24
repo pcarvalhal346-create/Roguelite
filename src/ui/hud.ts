@@ -3,7 +3,8 @@ import type { Whisper } from '../config/index.ts';
 import { type Hero, MAX_LEVEL, pointsLeft, xpToNext } from '../hero/hero.ts';
 import { type Material, nameOf, RARITIES } from '../hero/items.ts';
 import type { Find } from '../hero/journey.ts';
-import { Dial, showDodge, showRewind, showSkill } from './dial.ts';
+import { COLD_VOICE } from '../story/cold-voice.ts';
+import { Dial, showDodge, showGrasp, showRewind, showSkill } from './dial.ts';
 import { el, replay } from './dom.ts';
 import { engrave, gauge, rule } from './engraving.ts';
 import { art, artOf, plate } from './folio/art.ts';
@@ -99,6 +100,7 @@ export class Hud {
   readonly #mana = new Gauge('mana', 'Mana');
   readonly #dodge = new Dial('dodge', el('kbd', '', 'Space'));
   readonly #rewind = new Dial('rewind', el('kbd', '', 'E'));
+  readonly #grasp = new Dial('grasp', el('kbd', '', 'T'));
   readonly #skills = { shift: new Dial('shift', el('kbd', '', 'Q')), stasis: new Dial('stasis', el('kbd', '', 'W')), collapse: new Dial('collapse', el('kbd', '', 'R')) };
   readonly #guards = el('div', 'guards');
   readonly #boss = new BossBar();
@@ -133,7 +135,7 @@ export class Hud {
       this.#boss.root,
       this.#banner,
       this.#compass,
-      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills.shift.root, this.#skills.stasis.root, this.#rewind.root, this.#skills.collapse.root, this.#dodge.root), this.#mana.root),
+      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills.shift.root, this.#skills.stasis.root, this.#rewind.root, this.#skills.collapse.root, this.#dodge.root, this.#grasp.root), this.#mana.root),
       this.#lifeLine,
       this.#finds,
       this.#paper,
@@ -201,6 +203,7 @@ export class Hud {
   whisper({ text, who }: Whisper): void {
     this.#whisper.replaceChildren(...(who ? [el('b', '', who)] : []), el('p', '', text));
     this.#whisper.style.setProperty('--long', `${(2.2 + text.length / 15).toFixed(1)}s`);
+    this.#whisper.classList.toggle('cold', who === COLD_VOICE);
     replay(this.#whisper, 'on');
   }
 
@@ -226,6 +229,8 @@ export class Hud {
 
     showDodge(this.#dodge, world);
     showRewind(this.#rewind, world);
+    showGrasp(this.#grasp, world);
+    this.root.classList.toggle('handed', player.cold.known);
     for (const id of SKILLS) showSkill(this.#skills[id], world, id);
     this.#boss.update();
     if (!world.boss) this.#showGuards(world);

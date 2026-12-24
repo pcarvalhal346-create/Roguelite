@@ -1,4 +1,5 @@
-import { releaseRewind, useSkill } from '../combat/skills.ts';
+import { ColdHand, unbridled } from '../combat/cold-hand.ts';
+import { releaseGrasp, releaseRewind, useSkill } from '../combat/skills.ts';
 import type { AbilitiesConfig, GameConfig, PlayerConfig, ProjectileAbility, SkillId, Traits } from '../config/index.ts';
 import {
   add, angleOf, clamp, copy, damp, distance, fromAngle, length, lerp, lerpVec, normalize, scale, sub, type Vec2, vec,
@@ -19,6 +20,8 @@ export interface PlayerIntent {
   /** Para onde esquivar; sem isto, esquiva para a mira. */
   dodgeDir: Vec2 | null;
   rewind: boolean;
+  /** Dar a mão fria, ou largá-la. */
+  grasp: boolean;
   /** Habilidade pedida neste passo, e onde. */
   skill: { id: SkillId; at: Vec2 } | null;
   aim: Vec2;
@@ -51,11 +54,16 @@ const STUCK_TIME = 0.25;
 /** Duração do abrigo depois de um Rewind, e a força dos disparos do holograma. */
 const SHELTER_TIME = 3;
 const ECHO_SHARE = 0.5;
+/** Ao dar a mão, nada lhe toca durante este tempo. */
+const GRASP_SHELTER = 0.7;
 
 export class Player {
   config: PlayerConfig;
+  /** O que as habilidades valem agora: de mão dada, valem mais. */
   abilities: AbilitiesConfig;
+  #own: AbilitiesConfig;
   traits: Traits;
+  readonly cold: ColdHand;
   readonly pos: Vec2;
   readonly prevPos: Vec2;
   readonly velocity = vec();
@@ -108,11 +116,12 @@ export class Player {
   #shots: { at: number; dir: Vec2 }[] = [];
   readonly #path: FlowField;
 
-  constructor({ player: config, abilities, traits }: Pick<GameConfig, 'player' | 'abilities' | 'traits'>, skills: Iterable<SkillId>, start: Vec2, path: FlowField) {
+  constructor({ player: config, abilities, traits }: Pick<GameConfig, 'player' | 'abilities' | 'traits'>, skills: Iterable<SkillId>, start: Vec2, path: FlowField, grasped = false) {
     this.#path = path;
     this.config = config;
-    this.abilities = abilities;
+    this.abilities = this.#own = abilities;
     this.traits = traits;
+    this.cold = new ColdHand(grasped);
     this.skills = new Set(skills);
     this.pos = copy(vec(), start);
     this.prevPos = copy(vec(), start);
@@ -125,8 +134,13 @@ export class Player {
     this.health *= player.maxHealth / this.config.maxHealth;
     this.mana *= player.maxMana / this.config.maxMana;
     this.config = player;
-    this.abilities = abilities;
+    this.#own = abilities;
     this.traits = traits;
+    this.#gird();
+  }
+
+  #gird(): void {
+    this.abilities = this.cold.held ? unbridled(this.#own, this.config.cold) : this.#own;
   }
 
   has(perk: string): boolean {
@@ -176,8 +190,14 @@ export class Player {
       this.#travelBack(dt, this.#return, world);
       return;
     }
-    this.#remember();
-    if (intent.rewind && this.#rewind(world)) return;
+    if (intent.grasp) this.#grasp(world);
+    if (this.cold.step(world, dt)) this.#letGo(world, false);
+    if (this.cold.held) {
+      if (intent.rewind) world.events.emit('neverBack', undefined);
+    } else {
+      this.#remember();
+      if (intent.rewind && this.#rewind(world)) return;
+    }
     this.#updateDodge(dt, intent, world);
     if (!this.dodging) {
       if (this.#updateSkill(dt, intent, world)) return;
@@ -190,7 +210,7 @@ export class Player {
   hurt(amount: number, world: World): boolean {
     if (!this.alive || this.rewinding || this.invulnerableLeft > 0) return false;
     // A última oportunidade: o golpe que o matava manda-o para trás.
-    if (amount >= this.health && this.has('lastSecond') && this.#rewind(world, true)) return true;
+    if (amount >= this.health && !this.cold.held && this.has('lastSecond') && this.#rewind(world, true)) return true;
     this.health = Math.max(0, this.health - amount);
     this.invulnerableLeft = this.config.hitInvulnerability;
     this.sinceHurt = 0;
@@ -219,7 +239,7 @@ export class Player {
     this.gainMana(this.config.manaRegen * world.rules.mana * dt);
 
     const { delay, healthPerSecond } = this.config.recovery;
-    if (!world.inCombat && !world.rules.bleak && this.sinceHurt > delay) {
+    if (!world.inCombat && !world.rules.bleak && !this.cold.held && this.sinceHurt > delay) {
       this.health = Math.min(this.config.maxHealth, this.health + healthPerSecond * dt);
     }
   }
@@ -237,6 +257,41 @@ export class Player {
     while (this.#clock - this.#past[0]!.at > this.config.rewind.seconds + 1e-6) this.#past.shift();
     const oldest = this.#past[0]!;
     this.echo = this.#clock - oldest.at >= MIN_PAST ? oldest : null;
+  }
+
+  /** Dá a mão ao que nunca largou, ou larga-a antes do fim. */
+  #grasp(world: World): void {
+    const { cold, config } = this;
+    if (cold.held) {
+      if (cold.ripe(config.cold)) this.#letGo(world, true);
+      return;
+    }
+    if (!cold.known) return;
+    if (cold.charge < 1) {
+      world.events.emit('handDenied', undefined);
+      return;
+    }
+    cold.take(this.pos, this.facing, config.cold);
+    this.#gird();
+    // De mão dada não há para onde voltar: o que ficou para trás perde-se.
+    this.#past = [];
+    this.#shots = [];
+    this.echo = null;
+    this.windupLeft = null;
+    this.attackCooldown = 0;
+    this.sinceActed = 0;
+    for (const id of this.skills) this.skillCooldowns[id] = 0;
+    this.invulnerableLeft = Math.max(this.invulnerableLeft, GRASP_SHELTER);
+    world.events.emit('handTaken', { at: copy(vec(), this.pos), struck: releaseGrasp(world) });
+  }
+
+  /** `chosen`: largou por vontade própria. Quem larga pode voltar atrás; quem se agarra até ao fim espera. */
+  #letGo(world: World, chosen: boolean): void {
+    this.cold.letGo();
+    this.#gird();
+    this.rewindCooldown = chosen ? 0 : this.config.rewind.cooldown;
+    for (const id of this.skills) this.skillCooldowns[id] = Math.min(this.skillCooldowns[id], this.#own[id].cooldown);
+    world.events.emit('handLet', { at: copy(vec(), this.pos), chosen });
   }
 
   /** Sai do tempo e começa a voltar ao eco. Devolve se partiu mesmo. */
@@ -371,7 +426,9 @@ export class Player {
       this.#finishing = ++this.combo >= hits;
       this.#comboLeft = this.bolt.cooldown + window;
       if (this.#finishing) this.combo = 0;
-      world.events.emit('playerCast', { dir: normalize(sub(intent.aim, this.pos), fromAngle(this.facing)), finisher: this.#finishing });
+      const dir = normalize(sub(intent.aim, this.pos), fromAngle(this.facing));
+      world.events.emit('playerCast', { dir, finisher: this.#finishing });
+      if (this.cold.held) this.cold.strike(world, dir, this.#finishing);
     }
     if (this.windupLeft === null) return;
 
@@ -383,7 +440,7 @@ export class Player {
       this.windupLeft = null;
       world.cut(dir, this.#finishing);
       world.spawnBolt(add(this.pos, scale(dir, 0.5)), dir, 1, this.#finishing);
-      if (this.has('echoShots')) this.#shots.push({ at: this.#clock, dir });
+      if (this.has('echoShots') && !this.cold.held) this.#shots.push({ at: this.#clock, dir });
     }
   }
 

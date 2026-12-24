@@ -89,6 +89,8 @@ export class CharacterBlueprint {
 export interface ModelOptions {
   outline: number;
   silhouette: number;
+  /** Cor do contorno. */
+  line?: number;
 }
 
 /** Um exemplar vivo: ossos próprios, material próprio, geometria partilhada. */
@@ -99,7 +101,7 @@ export class CharacterModel {
   readonly #bones: Map<string, Bone>;
   readonly #extras: SkinnedMesh[] = [];
 
-  constructor(blueprint: CharacterBlueprint, { outline, silhouette }: ModelOptions) {
+  constructor(blueprint: CharacterBlueprint, { outline, silhouette, line: ink }: ModelOptions) {
     this.#bones = blueprint.createBones();
     const bones = [...this.#bones.values()];
     const skeleton = new Skeleton(bones, blueprint.boneNames.map((n) => new Matrix4().setPosition(blueprint.restPosition(n)).invert()));
@@ -116,7 +118,7 @@ export class CharacterModel {
     this.mesh = layer(this.material);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
 
-    const line = outlineMaterial(outline);
+    const line = outlineMaterial(outline, ink);
     markInStencil(line);
     this.#extras.push(layer(line));
     const hidden = silhouetteMaterial(silhouette);

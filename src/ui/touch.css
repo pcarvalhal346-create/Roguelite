@@ -28,6 +28,8 @@
 .pad .shift { --size: 64px; right: calc(var(--right) + 98px); bottom: calc(var(--bottom) + 84px); }
 .pad .stasis { --size: 64px; right: calc(var(--right) + 94px); bottom: calc(var(--bottom) + 160px); }
 .pad .collapse { --size: 64px; right: calc(var(--right) + 176px); bottom: calc(var(--bottom) + 84px); }
+/* Longe de todos os outros: é uma decisão, não um reflexo. */
+.pad .grasp { --size: 64px; right: calc(var(--right) + 14px); bottom: calc(var(--bottom) + 206px); }
 
 .pause-button { top: calc(var(--top) - 6px); right: calc(var(--right) - 6px); width: 56px; height: 56px; color: var(--brass-light); }
 .pause-button::before {
@@ -58,8 +60,8 @@
 }
 .touch .dials { display: none; }
 /* Entre o polegar que anda e o que ataca. */
-.touch .whisper { bottom: calc(var(--bottom) + 18px); width: min(420px, 38vw); }
-@media (orientation: portrait) { .touch .whisper { bottom: calc(var(--bottom) + 250px); width: 86vw; } }
+.touch .whisper, .touch .handed .whisper { bottom: calc(var(--bottom) + 18px); width: min(420px, 38vw); }
+@media (orientation: portrait) { .touch .whisper, .touch .handed .whisper { bottom: calc(var(--bottom) + 290px); width: 86vw; } }
 .touch .vital { width: min(246px, 34vw); }
 .touch .vital.mana { width: min(212px, 29vw); }
 .touch .vital.life .gauge { scale: none; }
@@ -82,6 +84,7 @@
   .touch .pad .rewind { --size: 84px; right: calc(var(--right) + 26px); bottom: calc(var(--bottom) + 9vh + 140px); }
   .touch .pad .shift { --size: 76px; right: calc(var(--right) + 128px); bottom: calc(var(--bottom) + 9vh + 100px); }
   .touch .pad .stasis { --size: 76px; right: calc(var(--right) + 122px); bottom: calc(var(--bottom) + 9vh + 190px); }
+  .touch .pad .grasp { --size: 76px; right: calc(var(--right) + 30px); bottom: calc(var(--bottom) + 9vh + 240px); }
   .touch .pad .collapse { --size: 76px; right: calc(var(--right) + 220px); bottom: calc(var(--bottom) + 9vh + 100px); }
   .touch .stick { translate: calc(var(--left) + 110px) calc(100dvh - var(--bottom) - 9vh - 60px); }
 }

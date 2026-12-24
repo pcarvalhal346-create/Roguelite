@@ -1,4 +1,4 @@
-import { CapsuleGeometry, CylinderGeometry, Group, type Object3D, SphereGeometry, TorusGeometry } from 'three';
+import { CapsuleGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, type Object3D, OctahedronGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { capturePose, PoseGhost } from '../assets/character-model.ts';
 import { bevelBox, bevelPrism, lathe, part } from '../assets/geometry.ts';
 import { createCharacter } from '../assets/index.ts';
@@ -6,7 +6,7 @@ import { hologramMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
 import type { CharacterRig } from '../assets/rig.ts';
 import { damp, lerpAngle } from '../core/math.ts';
-import { actorAt, type ExtraConfig, type PropConfig, type PropKind, type Script } from '../story/script.ts';
+import { actorAt, type CameraView, type ExtraConfig, type PropConfig, type PropKind, type Script } from '../story/script.ts';
 import { glowSprite } from './glow.ts';
 import { birdPieces } from '../assets/paper-bird.ts';
 import { solid } from './tokens.ts';
@@ -170,6 +170,48 @@ export class Flock {
     for (const thing of this.#waste) thing.dispose();
   }
 }
+
+/** Neve só para uma cena: cai, para no ar, e volta para cima. O vento diz quanto e para que lado. */
+export class Snow {
+  readonly #flakes: InstancedMesh;
+  readonly #offset = new Vector3();
+  #time = 0;
+
+  constructor(parent: Object3D, count = 420) {
+    this.#flakes = new InstancedMesh(new OctahedronGeometry(0.014), new MeshBasicMaterial({ color: 0xf2f8ff, transparent: true, depthWrite: false }), count);
+    this.#flakes.frustumCulled = false;
+    parent.add(this.#flakes);
+  }
+
+  update(dt: number, { x, y, z, size }: CameraView, amount: number, wind: number): void {
+    this.#time += dt * Math.abs(wind);
+    this.#offset.y -= dt * wind * 0.62;
+    this.#offset.x -= dt * wind * 0.16;
+    (this.#flakes.material as MeshBasicMaterial).opacity = amount;
+    this.#flakes.visible = amount > 0.01;
+    // A caixa segue o plano: num rosto há flocos perto, num plano geral há neve até ao fundo.
+    const box = Math.max(3.2, size * 3.4);
+    const wrap = (value: number, span: number) => value - Math.floor(value / span) * span - span / 2;
+    for (let i = 0; i < this.#flakes.count; i++) {
+      const [a, b, c] = [(i * 0.7548776662) % 1, (i * 0.5698402909) % 1, (i * 0.3617) % 1];
+      const sway = Math.sin(this.#time * (0.7 + a) + i) * 0.12;
+      MATRIX.makeScale(1, 1, 1).setPosition(x + wrap(a * box + this.#offset.x + sway - x, box), y + wrap(b * box + this.#offset.y * (0.7 + c * 0.6) - y, box), z + wrap(c * box + sway * 0.6 - z, box));
+      const scale = (0.55 + a * 0.9) * Math.min(1.7, 0.6 + size * 0.22);
+      MATRIX.scale(new Vector3(scale, scale, scale));
+      this.#flakes.setMatrixAt(i, MATRIX);
+    }
+    this.#flakes.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.#flakes.removeFromParent();
+    this.#flakes.geometry.dispose();
+    (this.#flakes.material as MeshBasicMaterial).dispose();
+    this.#flakes.dispose();
+  }
+}
+
+const MATRIX = new Matrix4();
 
 /** Um objeto em grande plano, a pairar como se estivesse na mão de alguém. */
 export class Prop {

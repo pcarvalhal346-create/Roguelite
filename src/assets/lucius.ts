@@ -4,9 +4,12 @@ import { Cape } from './cape.ts';
 import { CharacterModel } from './character-model.ts';
 import type { Triple } from './geometry.ts';
 import { capeOf, tailor, type Wardrobe } from './lucius-body.ts';
+import { type Guise, GUISES } from './unbound.ts';
 import { type CharacterPose, type CharacterRig, HitFlash, plantFeet, reach } from './rig.ts';
 
 const SCALE = 1.12;
+/** Quanto cresce de mão dada. */
+const TALLER = 1.1;
 const LEGS = { drop: 0.02, thigh: 0.42, shin: 0.42, sole: 0.07 };
 const BLINK_EVERY = 3.7;
 
@@ -56,23 +59,28 @@ export class LuciusRig implements CharacterRig {
   #dialSpin = 0;
   #mood = 0;
 
-  constructor(worn: Wardrobe = {}) {
-    const blueprint = tailor(worn);
-    this.model = new CharacterModel(blueprint, { outline: 0.011, silhouette: 0x8fb8ff });
+  /** De mão dada, é outro corpo com os mesmos gestos. */
+  readonly #guise: Guise | undefined;
+
+  constructor(worn: Wardrobe = {}, guise?: Guise) {
+    const blueprint = tailor(worn, guise);
+    this.#guise = guise;
+    this.model = new CharacterModel(blueprint, { outline: 0.011, silhouette: 0x8fb8ff, ...(guise ? { line: GUISES[guise].line } : {}) });
     this.#flash = new HitFlash(this.model.material);
     this.#form = worn.weapon?.kind ?? null;
     this.root = this.model.root;
     this.body = this.model.mesh;
-    this.root.scale.setScalar(SCALE);
+    this.root.scale.setScalar(SCALE * (guise ? TALLER : 1));
     this.#b = Object.fromEntries(blueprint.boneNames.map((n) => [n, this.model.bone(n)]));
     this.#cape = new Cape({
       anchor: this.#b.chest!,
       offset: new Vector3(0, 0.2, -0.015),
       radius: { x: 0.2, z: 0.15 },
       arc: 3.9,
-      length: 1.16,
-      flare: 1.05,
-      colors: capeOf(worn),
+      length: guise ? 1.3 : 1.16,
+      flare: guise ? 1.35 : 1.05,
+      colors: capeOf(worn, guise),
+      torn: guise === 'cold',
     });
   }
 
@@ -138,6 +146,7 @@ export class LuciusRig implements CharacterRig {
     else if (pose.action === 'land') this.#animateLanding(dt);
     else if (pose.action === 'kneel') this.#animateKneel(dt);
     else if (pose.action === 'offer') this.#animateOffer(dt);
+    else if (pose.action === 'reach') this.#animateReach(dt);
     else this.#animateMove(pose, dt);
     const moving = pose.action === 'move' ? pose.speed : 0;
     const height = plantFeet((name) => this.#b[name]!, LEGS, 1 - 0.45 * this.#run) + this.#float(moving);
@@ -145,7 +154,7 @@ export class LuciusRig implements CharacterRig {
 
     const breathe = Math.sin(this.#time * 1.9);
     if (pose.action === 'move') {
-      reach(spine, 0.02 * breathe + 0.06 * this.#run - 0.05 * (1 - this.#run), spine.rotation.y, -hips.rotation.z * 0.9, 14, dt);
+      reach(spine, 0.02 * breathe + 0.06 * this.#run - 0.05 * (1 - this.#run) + (this.#guise === 'cold' ? 0.2 : 0), spine.rotation.y, -hips.rotation.z * 0.9, 14, dt);
       // Queixo erguido: a câmara vê-o de cima e a cara tem de aparecer. A cabeça não acompanha a ginga.
       const lean = hips.rotation.x + spine.rotation.x + chest.rotation.x;
       head.rotation.x = 0.03 * breathe - 0.18 - 0.75 * Math.max(0, lean);
@@ -307,6 +316,9 @@ export class LuciusRig implements CharacterRig {
       // Com a lâmina ao ombro, é o antebraço que a segura; com duas, os braços vão soltos.
       const calm: [Triple, number] = shouldered && i === 1
         ? [[-0.5 + swing * 0.12, 0.25, -0.34 - sway], -2.05 - swing * 0.05]
+        : i === 0 && this.#guise
+          // A garra pesa: vai aberta, à frente do corpo, sempre a caminho de agarrar.
+          ? [[-0.34 + swing * 0.16 + 0.05 * breathe, 0, 0.42 + sway], -0.5 - 0.06 * breathe]
         : i === 0 && !twin
           ? [[0.62, -0.5, 0.2 + sway], -1.15]
           : [[swing * 0.42 - 0.03, 0, side * (0.13 + sway + (this.#form ? 0.12 : 0))], -0.24 - 0.12 * Math.abs(swing)];
@@ -413,6 +425,17 @@ export class LuciusRig implements CharacterRig {
     reach(chest, 0.02, -0.12, 0, 7, dt);
     reach(head, 0.24, 0.16, 0, 7, dt);
     this.#limbs(7, dt, [[[-0.72, -0.1, 0.02], -0.92], [[0.02, 0, -0.2], -0.25]], [[[-0.08, 0.14, 0.05], 0.1], [[0.04, -0.14, -0.05], 0.06]]);
+  }
+
+  /** A mão esquerda toda estendida para a frente, e o corpo a ir atrás dela. */
+  #animateReach(dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    const strain = Math.sin(this.#time * 13) * 0.008;
+    reach(hips, 0.08, 0, 0, 4, dt);
+    reach(spine, 0.12, 0, 0, 4, dt);
+    reach(chest, 0.04, -0.34, 0, 4, dt);
+    reach(head, 0.02, 0.3, 0, 4, dt);
+    this.#limbs(4, dt, [[[-1.42 + strain, 0, 0.12], -0.12], [[0.14, 0, -0.24], -0.3]], [[[-0.26, 0.12, 0.05], 0.22], [[0.24, -0.14, -0.05], 0.12]]);
   }
 
   #animateDeath(dt: number): void {

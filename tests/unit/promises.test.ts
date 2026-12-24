@@ -134,7 +134,7 @@ test('a correr chega-se a tempo; parado, o tempo acaba e perde-se', () => {
   const world = new World(configFor(visit(promises.find(({ id }) => id === 'tick-1')!, 0, 0, 30).zone, newHero()));
   let out = 0;
   world.events.on('timeRanOut', () => out++);
-  const idle = { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, skill: null, aim: { x: 0, z: 0 } } as const;
+  const idle = { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, skill: null, aim: { x: 0, z: 0 } } as const;
   for (let t = 0; t < world.zone.rush! + 1; t += 1 / 60) world.step(1 / 60, idle);
   assert.deepEqual([world.phase, out], ['lost', 1]);
 });

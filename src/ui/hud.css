@@ -43,6 +43,17 @@
 .dial.shift { --tint: #7fd6ff; }
 .dial.stasis { --tint: #bfe4ff; }
 .dial.collapse { --tint: #ffcf6b; }
+.dial.grasp { --tint: #dcf3ff; }
+.dial.locked { filter: saturate(0.2) brightness(0.55); }
+/* A mão fica por cima das outras, no centro: não é uma habilidade dele. */
+.dials .dial.grasp { --size: 58px; position: absolute; left: 50%; bottom: calc(100% + 2px); translate: -50%; }
+.dials .dial.grasp kbd { inset: auto auto auto calc(100% - 6px); bottom: 14px; translate: none; }
+.dial.grasp.ready { animation: beckon 1.9s ease-in-out infinite; }
+@keyframes beckon { 50% { filter: brightness(1.5) drop-shadow(0 0 9px var(--tint)); } }
+.dial.grasp.taken > .icon { opacity: 0.2; }
+.dial.grasp.taken .glow { opacity: 0.3; }
+.dial.grasp.taken { filter: drop-shadow(0 0 10px var(--tint)); }
+.dial.grasp.fading { animation: beckon 0.45s ease-in-out infinite; }
 .dial[hidden] { display: none; }
 .dial.learnt { animation: learnt 1.1s var(--glide); }
 @keyframes learnt { 0% { opacity: 0; transform: scale(2.2) rotate(-50deg); } 55% { opacity: 1; transform: none; filter: brightness(2.6); } 100% { filter: none; } }
@@ -192,16 +203,19 @@
 }
 
 /* Em casa ninguém ataca, e no fim só ficam o Rewind e a esquiva. */
-.peaceful :is(.dial.attack, .dial.shift, .dial.stasis, .dial.collapse), .last :is(.vital, .life-line, .folio-button) { display: none; }
+.peaceful :is(.dial.attack, .dial.shift, .dial.stasis, .dial.collapse, .dial.grasp), .last :is(.vital, .life-line, .folio-button) { display: none; }
 
 /* O que Lucius pensa pelo caminho ----------------------------------------- */
 .whisper { position: absolute; left: 50%; bottom: calc(var(--bottom) + 118px); translate: -50% 0; width: min(620px, 80vw); text-align: center; opacity: 0; text-shadow: 0 1px 2px #0b0919, 0 0 10px rgb(11 9 25 / 0.9), 0 0 22px rgb(11 9 25 / 0.8); }
 .whisper p { font-size: 21px; line-height: 1.3; font-style: italic; color: #f4eeff; text-wrap: balance; }
 .whisper b { display: block; font: 600 16px/1.3 var(--carved); color: var(--brass-light); }
 .whisper b + p { font-style: normal; }
+.whisper.cold b { color: #9fdcff; }
+.whisper.cold p { color: #eaf8ff; font-style: italic; }
+.handed .whisper { bottom: calc(var(--bottom) + 152px); }
 .whisper.on { animation: whisper var(--long) linear; }
 @keyframes whisper { 0% { opacity: 0; } 9%, 84% { opacity: 1; } 100% { opacity: 0; } }
-@media (max-height: 479px) { .whisper { bottom: calc(var(--bottom) + 84px); } .whisper p { font-size: 17px; line-height: 1.22; } }
+@media (max-height: 479px) { .whisper, .handed .whisper { bottom: calc(var(--bottom) + 84px); } .whisper p { font-size: 17px; line-height: 1.22; } }
 
 /* Quem voltou a Evenfall, e o que ela escreveu ----------------------------- */
 .talk { position: absolute; inset: 0; z-index: 1; pointer-events: none; }

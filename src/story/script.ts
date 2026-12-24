@@ -106,8 +106,8 @@ export interface Line {
   who?: string;
 }
 
-export type TrackName = 'city' | 'dark' | 'white' | 'grey' | 'clock' | 'tear' | 'erase' | 'fall' | 'open' | 'stranger' | 'mood' | 'visitor' | 'raise' | 'drift';
-export type CueName = 'sound' | 'hush' | 'shake' | 'shield' | 'depart' | 'arrive' | 'flash' | 'leap' | 'still' | 'toll' | 'score' | 'build';
+export type TrackName = 'city' | 'dark' | 'white' | 'grey' | 'clock' | 'tear' | 'erase' | 'fall' | 'open' | 'stranger' | 'mood' | 'visitor' | 'raise' | 'drift' | 'snow' | 'wind';
+export type CueName = 'sound' | 'hush' | 'shake' | 'shield' | 'depart' | 'arrive' | 'flash' | 'leap' | 'still' | 'toll' | 'score' | 'build' | 'unbound';
 
 export interface Cue {
   at: number;
@@ -120,7 +120,7 @@ export interface Cue {
 }
 
 /** `hold` é dar a mão: a esquerda de um adulto, a direita de uma criança. */
-export type Act = 'stand' | 'brace' | 'raise' | 'land' | 'hidden' | 'hold' | 'kneel' | 'offer';
+export type Act = 'stand' | 'brace' | 'raise' | 'land' | 'hidden' | 'hold' | 'kneel' | 'offer' | 'reach';
 
 export interface ActorKey {
   at: number;

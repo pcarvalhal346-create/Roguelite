@@ -63,6 +63,8 @@ export class Sound {
     document.addEventListener('visibilitychange', () => this.#settle());
   }
 
+  #beat = 0;
+
   /** Volumes de 0 a 1. */
   configure(muted: boolean, music: number, effects: number): void {
     const opened = this.#muted && !muted;
@@ -127,6 +129,13 @@ export class Sound {
       events.on('skillUsed', () => this.#play('effort')),
       events.on('collapseBurst', ({ at }) => this.#play('collapseBurst', { ...this.#at(at), volume: 1 })),
       events.on('hazardStruck', ({ hazard }) => this.#play(hazard.leap ? 'blinkIn' : 'chime', this.#at(hazard.at))),
+      events.on('handReady', () => this.#play('handReady')),
+      events.on('handTaken', () => this.#play('handTaken')),
+      events.on('handLet', () => this.#play('handLet')),
+      events.on('handStruck', ({ at, struck }) => struck > 0 && this.#play('handStruck', this.#at(at))),
+      events.on('handDenied', () => this.#play('denied')),
+      events.on('neverBack', () => this.#play('denied')),
+      events.on('stasisBroke', ({ at }) => this.#play('stasisBroke', { ...this.#at(at), volume: 1 })),
       events.on('memoryFound', () => this.#play('memory')),
       events.on('bossTurned', () => this.#play('turnBack')),
       events.on('manaDenied', () => this.#play('denied')),
@@ -165,6 +174,11 @@ export class Sound {
   /** Uma vez por fotograma: marca a música que aí vem e solta o que já acabou de tocar. */
   update(): void {
     if (this.#ctx?.state !== 'running') return;
+    // De mão dada ouve-se o relógio dele, e no fim corre.
+    const left = this.#world?.player.cold.left ?? 0;
+    const beat = Math.ceil(left < 3 ? left * 2 : left);
+    if (beat !== this.#beat && beat > 0) this.#play('tock', { volume: 0.7 });
+    this.#beat = beat;
     this.#safely(() => {
       this.#mixer!.sweep();
       this.#music!.update(this.#mood);

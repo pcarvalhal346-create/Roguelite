@@ -27,5 +27,17 @@
     "damage": 45,
     "knockback": 1.4,
     "stun": 0.7
+  },
+  "cold": {
+    "seconds": 12,
+    "fill": 170,
+    "onHurt": 5,
+    "onPerfect": 6,
+    "lead": 2.4,
+    "reach": 7.5,
+    "radius": 1.7,
+    "share": 0.55,
+    "cost": 0.5,
+    "burst": { "radius": 3.8, "damage": 30, "knockback": 1.2, "stun": 0.9 }
   }
 }

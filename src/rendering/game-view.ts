@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { glowOf } from '../assets/arms.ts';
 import { createCharacter } from '../assets/index.ts';
-import { keyOf, type Wardrobe } from '../assets/lucius-body.ts';
+import { keyOf, tailor, type Wardrobe } from '../assets/lucius-body.ts';
 import { add, angleOf, damp, distance, fromAngle, normalize, scale, sub, type Vec2 } from '../core/math.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
@@ -15,8 +15,10 @@ import { CameraRig } from './camera-rig.ts';
 import { Cutscene } from './cutscene.ts';
 import { CharacterView, enemyPose, playerPose } from './character-view.ts';
 import { EchoTrail } from './echo.ts';
+import { Vanguard } from './vanguard.ts';
 import { Effects } from './effects.ts';
 import { PALETTE } from '../assets/palette.ts';
+import type { Guise } from '../assets/unbound.ts';
 import { CHEST, LuciusFx } from './lucius-fx.ts';
 import { Memory } from './memory.ts';
 import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
@@ -83,6 +85,12 @@ export class GameView {
   #company: { view: CharacterView; at: Vec2; facing: number } | null = null;
   #player!: CharacterView;
   #echo!: EchoTrail;
+  /** Quem vai à frente, enquanto Lucius está de mão dada. */
+  #vanguard: Vanguard | null = null;
+  /** Que corpo tem Lucius agora, e que corpo teria de mão dada. */
+  #guise: Guise | undefined;
+  /** A mão já aqueceu. */
+  warm = false;
   #world!: World;
   #time = 0;
   #size = { width: 1, height: 1, pixelRatio: 1 };
@@ -114,12 +122,17 @@ export class GameView {
   /** Passa a filmar um guião em vez de seguir o jogador. */
   play(script: Script): void {
     this.cut();
+    const drawn = () => this.#player;
     this.#cutscene = new Cutscene(script, {
       world: this.#world, scene: this.#scene, zone: this.#zone, camera: this.camera, effects: this.#effects, post: this.#post,
-      sun: this.#sun, sky: this.#sky, lucius: this.#player, whole: this.whole,
+      sun: this.#sun, sky: this.#sky, whole: this.whole,
+      get lucius() {
+        return drawn();
+      },
       onSound: (name) => this.onSound(name),
       onHush: (on) => this.onHush(on),
       onScore: (name) => this.onScore(name),
+      onUnbound: (on) => this.become(on),
     });
   }
 
@@ -152,6 +165,9 @@ export class GameView {
   attach(world: World): void {
     this.cut();
     this.#world = world;
+    this.#guise = undefined;
+    // O outro corpo fica já cosido: a meio de um combate não há tempo para isso.
+    if (world.player.cold.known) void tailor(this.#worn, this.#other).geometry;
     this.#stage(world.zone);
     this.#effects.clear();
     this.#telegraphs.clear();
@@ -189,7 +205,7 @@ export class GameView {
     for (const thing of this.#tokens) this.#scene.add(thing.root);
     this.#meet();
     this.#zone.reset();
-    this.#post.slow = this.#post.grey = 0;
+    this.#post.slow = this.#post.grey = this.#post.cold = 0;
     this.camera.snapTo(world.player.pos);
     this.#listen(world);
   }
@@ -205,7 +221,26 @@ export class GameView {
     this.#echo?.dispose();
     this.#player = this.#spawn('lucius', player.facing);
     this.#echo = new EchoTrail(this.#actors, this.#player.rig.body, player.config.rewind);
+    this.#vanguard?.dispose();
+    this.#vanguard = this.#guise ? new Vanguard(this.#actors, this.#player.rig.body, this.#guise) : null;
+    this.#magic.guise = this.#guise;
     this.#magic.glow = this.#worn.weapon ? glowOf(this.#worn.weapon) : PALETTE.time;
+  }
+
+  get #other(): Guise {
+    return this.warm ? 'warm' : 'cold';
+  }
+
+  /** Troca o corpo de Lucius pelo do outro, ou devolve-lhe o seu. */
+  become(other: boolean): void {
+    const guise = other ? this.#other : undefined;
+    if (guise === this.#guise) return;
+    this.#guise = guise;
+    const { visible } = this.#player;
+    this.#embody();
+    const { player } = this.#world;
+    this.#player.place(player.pos, player.pos, 1, player.facing, 1000, 1);
+    this.#player.visible = visible;
   }
 
   /** Lucius mudou de roupa ou de arma. Devolve se se nota. */
@@ -305,6 +340,11 @@ export class GameView {
       armed: ready !== null && this.#world.enemies.some((e) => e.solid && distance(e.pos, ready) < rewind.radius + e.config.radius),
     });
 
+    if (this.#vanguard && player.cold.held) {
+      this.#vanguard.update(player.cold, alpha, this.#player.position, this.#player.rig.root.rotation.y, dt);
+      this.#magic.unbound(dt, pose.action === 'move' && pose.speed > 0.6);
+    }
+
     const worldDt = dt * this.#world.timeScale;
     const present = new Set(this.#world.enemies);
     for (const [enemy, character] of this.#enemies) {
@@ -394,6 +434,8 @@ export class GameView {
     const post = this.#post;
     const slowed = this.#world.timeScale < 1;
     post.slow += ((slowed ? 1 : 0) - post.slow) * damp(slowed ? MOOD_SPEED.slow : MOOD_SPEED.back, dt);
+    const cold = this.#guise === 'cold' && !this.camera.portrait ? 1 : 0;
+    post.cold += (cold - post.cold) * damp(cold ? 9 : 3, dt);
     // O tempo parado não tem cor.
     const grey = this.camera.portrait ? 0 : stopped ? 0.8 : this.#world.player.alive ? 0 : 0.85;
     post.grey += (grey - post.grey) * damp(stopped || this.#world.player.alive ? MOOD_SPEED.stop : MOOD_SPEED.grey, dt);
@@ -427,7 +469,7 @@ export class GameView {
   }
 
   #spawn(model: string, facing: number, size = 1): CharacterView {
-    const character = new CharacterView(createCharacter(model, this.#worn), facing);
+    const character = new CharacterView(createCharacter(model, this.#worn, model === 'lucius' ? this.#guise : undefined), facing);
     character.rig.root.scale.multiplyScalar(size);
     this.#actors.add(character.rig.root);
     if (character.rig.loose) this.#actors.add(character.rig.loose);
@@ -487,6 +529,26 @@ export class GameView {
         this.camera.shake(shake.skill);
       } else if (id === 'stasis') magic.stasis(at, radius, player.abilities.stasis.duration);
       else magic.collapse(at, radius, player.abilities.collapse.windup);
+    });
+    events.on('handTaken', ({ at }) => {
+      this.become(true);
+      this.#player.rig.cast?.(true);
+      magic.take(at, player.config.cold.burst.radius);
+      this.camera.shake(shake.collapse);
+    });
+    events.on('handLet', ({ at, chosen }) => {
+      magic.release(at, chosen);
+      this.become(false);
+      this.camera.shake(shake.stun);
+    });
+    events.on('handStruck', ({ from, at, dir, struck, finisher }) => {
+      magic.vanguard(from, at, dir, struck, finisher, this.#vanguard?.pose);
+      if (struck > 0) this.camera.shake(shake.kill * (finisher ? 1 : 0.4));
+    });
+    events.on('handFed', ({ enemy }) => magic.reap(enemy.pos, 0xdff3ff));
+    events.on('stasisBroke', ({ at, radius }) => {
+      magic.shatter(at, radius);
+      this.camera.shake(shake.stun);
     });
     events.on('collapseBurst', ({ at }) => {
       magic.collapseBurst(at, player.abilities.collapse.radius);
