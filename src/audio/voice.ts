@@ -199,8 +199,10 @@ export class Voice {
   }
 
   #slide(param: AudioParam, from: number, to: number, at: number, time: number): void {
-    param.setValueAtTime(from * this.#pitch, at);
-    if (to !== from) param.exponentialRampToValueAtTime(to * this.#pitch, at + time);
+    // Um som agudo tocado mais acima pode passar do que o browser aceita; lá em cima já ninguém ouve.
+    const heard = (frequency: number) => Math.min(frequency * this.#pitch, param.maxValue);
+    param.setValueAtTime(heard(from), at);
+    if (to !== from) param.exponentialRampToValueAtTime(heard(to), at + time);
   }
 
   #run(source: AudioScheduledSourceNode, t0: number, t1: number, offset?: number): void {
