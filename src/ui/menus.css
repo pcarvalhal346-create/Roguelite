@@ -176,7 +176,7 @@
   .gradation { width: 178px; }
   .command { gap: 10px; }
   .command .keys { width: 40px; }
-  .command .name { font-size: 20px; width: 5.7em; }
+  .command .name { font-size: 20px; width: 5em; line-height: 1; white-space: normal; }
   .command .text { font-size: 17px; }
   .help { left: var(--column); right: var(--right); bottom: calc(var(--bottom) + 10px); text-align: left; max-width: none; }
   .hints { display: none; }

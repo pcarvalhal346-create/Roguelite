@@ -86,3 +86,16 @@ test('os paradoxos juntam regras e sorte', () => {
   assert.equal(luck, 60);
   assert.equal(paradoxes.length, 6);
 });
+
+test('debaixo de terra há sempre rocha à volta, e cada descida conta uma coisa à entrada e outra ao fim', () => {
+  const dungeons = places.filter(({ kind }) => kind === 'dungeon');
+  assert.equal(dungeons.length, 7);
+  for (const place of dungeons) {
+    const floors = Array.from({ length: place.floors + 1 }, (_, floor) => place.zone(floor));
+    for (const zone of floors) assert.ok(zone.below && zone.scenery.ruins.length === 0, zone.id);
+    assert.ok(floors[0]!.story.start, `${place.id} tem uma cena à entrada`);
+    assert.ok(floors.slice(1).every(({ story }) => !story.start), 'que só se conta uma vez');
+    assert.ok(floors.slice(0, place.floors - 1).every(({ story }) => !story.end), 'e a do fim espera pelo último andar');
+  }
+  assert.ok(places.filter(({ kind }) => kind !== 'dungeon').every((place) => !place.zone(0).below));
+});

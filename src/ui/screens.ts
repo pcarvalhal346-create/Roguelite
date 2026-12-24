@@ -56,7 +56,7 @@ const COMMANDS: Command[] = [
   { name: 'Stasis', text: 'Stop time where you point.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
   { name: 'Time Collapse', text: 'Drag everything to one point, then burst.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
   { name: 'The Cold Hand', text: 'Fill it by fighting, then take it. Again to let go.', keys: ['T'], touch: 'grasp', hand: true },
-  { name: 'Folio', text: 'Gear, the Weave, the workshop, the map, and the town.', keys: ['I'], touch: 'satchel' },
+  { name: 'Folio', text: 'Gear, skills, workshop, map, and town.', keys: ['I'], touch: 'satchel' },
   { name: 'Pause', text: 'Time stops. Literally.', keys: ['Esc'] },
   { name: 'Sound', text: 'Turn it on or off at any time.', keys: ['M'] },
 ];
@@ -64,6 +64,7 @@ const TOUCH_TEXT: Record<string, string> = {
   Move: 'Rest your thumb on the left and drag.',
   Attack: 'Hold, or drag to aim.',
   Dodge: 'At the last instant, it slows the world.',
+  Rewind: 'Back to your hologram, with a burst.',
   'Time Shift': 'Blink where the stick points, even across chasms.',
   Stasis: 'Stops time where the most enemies are.',
   'Time Collapse': 'Drags in the tightest group, then bursts.',

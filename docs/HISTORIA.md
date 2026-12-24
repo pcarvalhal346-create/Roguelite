@@ -98,6 +98,7 @@ O sino toca a décima segunda. A cidade volta: as janelas, as lojas, Maren à po
 O que se conta fora das cenas principais, e que as cenas não podem contradizer.
 
 - **Pensamentos.** Depois de alguns combates Lucius pensa alto, em 92 sítios. O nome dela só aparece depois de ele o descobrir.
+- **Descidas.** À entrada de cada masmorra ele diz duas frases, e cada vez sabe um pouco mais do que julga: *"It smells like July down here. I don't know why I know that."*
 - **Pássaros de papel.** São 21, dobrados por Wren. Antes do capítulo V a letra quase não se lê.
 - **Promessas.** Cada residente pede quatro coisas, e em cada uma conta mais um bocado de si:
   - **Tamsin** perdeu o irmão, Bram, no inverno da febre. Estava a fazer os patins de Wren.

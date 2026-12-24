@@ -12,9 +12,12 @@ RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, 
 
 ![A mão fria: o outro Lucius estende a mão, na neve](docs/mao-fria.jpg)
 
+![A Dry Dock, uma das sete masmorras](docs/masmorra.jpg)
+
 ## O que tem
 
-- **Campanha** em oito capítulos e um prólogo, com 100 paragens de história, sete masmorras por andares e oito guardiões.
+- **Campanha** em oito capítulos e um prólogo, com 100 paragens de história, sete masmorras e oito guardiões.
+- **Masmorras** debaixo de terra, em andares: paredes de rocha, escuridão, lanternas e cristais, eco e pingos de água. Cada uma tem as suas cores e o que lá nasce, e continua a descer depois do que a história pede.
 - **Desvios:** nove sítios fora da história, cada um com um guardião e uma peça lendária.
 - **Lucius:** ataque em cadência, esquiva perfeita, Time Shift, Stasis, Time Collapse, e um Rewind com um holograma que o segue três segundos atrás.
 - **A mão fria:** a partir do fim do capítulo V, uma transformação que muda o corpo, as habilidades e as cores do mundo, e que tem um preço.

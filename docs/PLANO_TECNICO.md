@@ -109,7 +109,10 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | A mão fria é uma classe sem ecrã (`src/combat/cold-hand.ts`) | Enche, dura, bate e acaba dentro da simulação, e testa-se em Node |
 | O outro corpo tem os mesmos ossos que Lucius (`src/assets/unbound.ts`) | Faz todos os gestos, ataques e cenas sem uma animação nova |
 | A cor sai no pós-processamento, menos onde é perigo | A transformação muda o mundo inteiro sem esconder um único aviso |
-| A cada frase da voz fria só se ouve uma vez por sessão | Repetida, deixava de meter medo |
+| Cada frase da voz fria só se ouve uma vez por sessão | Repetida, deixava de meter medo |
+| As masmorras usam o mesmo gerador, com `below: true` | Só muda o que se vê e se ouve: as regras e o equilíbrio já estavam medidos |
+| Paredes altas ao fundo e cortadas rente do lado da câmara | Vê-se que é uma caverna, e nunca se perde um inimigo atrás de uma pedra |
+| As lanternas ficam pintadas no mapa do chão; só a de Lucius é uma luz a sério | Podem ser quantas forem precisas sem pesar num telemóvel |
 
 ## Como se testa
 

@@ -99,7 +99,11 @@ A transformação de Lucius. Aceita-a no fim do capítulo V, logo depois de se l
 
 ### Inimigos
 
-25 tipos, que entram por capítulos, e 17 guardiões com fases próprias. Cada tipo faz uma coisa que os outros não fazem, para que juntá-los seja um problema novo. As masmorras acrescentam paradoxos: regras escolhidas que dificultam e pagam mais.
+25 tipos, que entram por capítulos, e 17 guardiões com fases próprias. Cada tipo faz uma coisa que os outros não fazem, para que juntá-los seja um problema novo. 
+
+### Masmorras
+
+Uma por capítulo, do I ao VII, por baixo do sítio onde a história vai. São cavernas: rocha a toda a volta, escuro para lá dela, e a luz que Lucius leva ao peito. A história pede cinco andares; depois disso desce-se até onde se aguentar. Quem cai perde metade do que lá apanhou. Antes de descer podem juntar-se paradoxos: regras tortas que dificultam e pagam mais.
 
 ## 6. Progressão
 
