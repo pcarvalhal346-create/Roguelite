@@ -276,14 +276,19 @@ export function createBot(skill: Skill, random: () => number): Bot {
   };
 }
 
-/** Diante do Pai não basta bater: fica-se ao lado dele. */
+/** No fim não basta bater: ao Pai faz-se companhia, e a Wren dá-se a mão e fica-se. */
 export function patient(bot: Bot): Bot {
   return (world, dt) => {
     const intent = bot(world, dt);
-    const { boss } = world;
-    if (!boss?.alive || world.vigil === null) return intent;
+    const { boss, last, player } = world;
     const calm: PlayerIntent = { ...intent, attack: false, skill: null, rewind: false };
+    if (last) {
+      const { at, radius } = last.config;
+      const there = distance(at, player.pos) < radius * 0.8;
+      return { ...calm, dodge: false, moveTo: there ? null : at, heading: there ? null : normalize(sub(at, player.pos)) };
+    }
+    if (!boss?.alive || world.vigil === null) return intent;
     if (intent.dodge && !world.keeping) return calm;
-    return { ...calm, dodge: false, moveTo: distance(boss.pos, world.player.pos) > 1.8 ? boss.pos : world.player.pos };
+    return { ...calm, dodge: false, moveTo: distance(boss.pos, player.pos) > 1.8 ? boss.pos : player.pos };
   };
 }
