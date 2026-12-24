@@ -74,6 +74,10 @@
   .touch .vital.mana { width: min(232px, 50vw); }
   .touch .guards { inset: calc(var(--top) + 60px) auto auto var(--left); }
   .touch .indices { width: 170px; }
+  .touch .boss { top: calc(var(--top) + 84px); width: 84vw; }
+  .touch .boss h3 { font-size: 21px; }
+  .touch .boss.on ~ .banner { top: max(24%, calc(var(--top) + 184px)); }
+  .touch .boss.on ~ .finds { top: calc(var(--top) + 176px); }
   .touch .pad .dial, .touch .stick { margin-bottom: 14px; }
   .touch .stick { margin-top: -14px; }
 }
