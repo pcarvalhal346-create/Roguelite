@@ -196,8 +196,9 @@ export class Sound {
       events.on('answered', ({ at }) => this.#play('impact', { ...this.#at(at), pitch: 1.3 })),
       events.on('enemySkipped', ({ to }) => this.#play('blinkIn', { ...this.#at(to), pitch: 1.35 })),
       events.on('enemyDied', ({ enemy }) => this.#gesture(enemy, 'death', { clip: CAST[enemy.config.model]?.death })),
-      events.on('zoneCleared', () => this.#play('fracture')),
-      events.on('zoneCompleted', () => this.#play('crossed')),
+      // Uma Fratura rasga-se; um portão destranca-se.
+      events.on('zoneCleared', () => (world.zone.way ? (this.#play('chest', this.#at(world.zone.way.at)), this.#play('littleBell')) : this.#play('fracture'))),
+      events.on('zoneCompleted', () => world.zone.way?.kind !== 'road' && this.#play('crossed')),
     ];
   }
 

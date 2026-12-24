@@ -6,6 +6,7 @@ import { earn, gainXp, type Hero, luckOf, xpToNext } from '../hero/hero.ts';
 import { crackChance, type Item, makeItem, RARITIES, type Slot } from '../hero/items.ts';
 import type { Mods } from '../hero/stats.ts';
 import { generate } from '../worldgen/generate.ts';
+import { joined } from '../worldgen/passage.ts';
 import { HOURS as AIRS, type Recipe } from '../worldgen/recipe.ts';
 import type { Sprawl } from '../worldgen/sprawl.ts';
 import { crowdOf, guardians, leadOf, paradoxes, type Realm, realms, seedOf } from './atlas.ts';
@@ -216,7 +217,8 @@ export function hourZone(hour: Hour, floor = 0): ZoneConfig {
     ...(mode === 'wander' ? { keepsakes: [0, 1, 2].map(() => draw(notes, random)).sort((a, b) => number(a[0]) - number(b[0])) } : {}),
   });
   const par = parOf(hour);
-  return { ...drawn, ...(par !== null ? { par: Math.max(0, par - hour.time) } : {}), ...(below ? { below: true, scenery: { ...drawn.scenery, ruins: [] } } : {}) };
+  // De um andar para o outro desce-se; da noite sai-se por onde se entrou, que é por uma Fratura.
+  return { night: true, ...(last ? drawn : joined(drawn, { next: { kind: 'stairs', name: 'the next floor' } })), ...(par !== null ? { par: Math.max(0, par - hour.time) } : {}), ...(below ? { below: true, scenery: { ...drawn.scenery, ruins: [] } } : {}) };
 }
 const number = (name: string): number => Number(name.replace(/\D/g, ''));
 

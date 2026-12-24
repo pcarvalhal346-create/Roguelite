@@ -9,23 +9,39 @@ const ASH = 0x8b84a4;
 
 /** O elenco de Evenfall. Laranja só em quem magoa; quem voltou à cidade tem outra luz. */
 export const CAST = {
+  // I · O bosque
+  crier: { size: 0.78, girth: 1.12, lower: 'legs', upper: 'smock', head: 'bell', right: 'baton', cloth: [0x4a2f5c, 0x8c4f86, 0xe8b070], skin: 0x8a6a58, trim: PALETTE.gold, glow: EMBER, gait: 'quick' },
   // II · O santuário partido
   scribe: { size: 1.05, lower: 'robe', upper: 'robe', head: 'scroll', right: 'quill', left: 'book', cloth: [0x2c2a52, 0x4b4a86, 0x7d80b8], skin: PALE, trim: BRASS, glow: EMBER },
   page: { size: 0.68, lower: 'legs', upper: 'ribs', head: 'scroll', back: 'pages', cloth: [0x6d6480, 0xb3a68f, 0xe6d9bf], skin: 0xd9ccb2, trim: 0xf0e6d0, glow: EMBER, gait: 'quick' },
+  sentry: { size: 1.14, girth: 1.18, lower: 'robe', upper: 'plates', head: 'helm', right: 'pike', left: 'shield', cloth: [0x2e2a5e, 0x5a54a0, 0xb8b2e8], skin: 0x4a4478, trim: 0xd8d2f4, glow: EMBER, gait: 'heavy' },
+  chorister: { size: 0.94, lower: 'robe', upper: 'robe', head: 'candle', left: 'book', cloth: [0x4a3d7c, 0x9c90d8, 0xefe8ff], skin: PALE, trim: PALETTE.gold, glow: 0xffa04a },
   // III · O porto parado
   drowned: { size: 1.2, girth: 1.22, lower: 'legs', upper: 'coat', head: 'hood', back: 'net', right: 'anchor', cloth: [0x173848, 0x2b6370, 0x62a39b], skin: 0x7fa8a4, trim: 0xb8a070, glow: EMBER, gait: 'heavy' },
   lantern: { size: 0.86, girth: 0.9, lower: 'legs', upper: 'coat', head: 'lamp', cloth: [0x20304e, 0x3d5478, 0x7a93a8], skin: 0x4a4668, trim: 0xa9875a, glow: 0xffa04a, gait: 'quick' },
+  tidewalker: { size: 1.02, girth: 0.94, lower: 'robe', upper: 'ribs', head: 'shell', cloth: [0x155066, 0x2f93aa, 0xb6f0ea], skin: 0x7fc4c8, trim: 0xf2e2c4, glow: EMBER, gait: 'quick' },
+  harpooner: { size: 1.1, girth: 1.16, lower: 'legs', upper: 'coat', head: 'diver', right: 'hook', cloth: [0x3a3248, 0x9a6a3c, 0xe0b060], skin: 0x6a5a50, trim: BRASS, glow: 0xffa04a },
   // IV · A fundição
   smith: { size: 1.34, girth: 1.42, lower: 'legs', upper: 'apron', head: 'welder', right: 'hammer', cloth: [0x33262f, 0x5a3b3f, 0x8c5f4a], skin: 0x8a6a68, trim: 0xa3745a, glow: HOT, gait: 'heavy' },
   cinder: { size: 0.72, girth: 1.05, lower: 'legs', upper: 'ribs', head: 'welder', back: 'boiler', cloth: [0x2c2430, 0x4b3438, 0x7a5148], skin: 0x3a3040, trim: 0x8f6a50, glow: HOT, gait: 'quick' },
+  stoker: { size: 1.04, girth: 1.14, lower: 'legs', upper: 'apron', head: 'chimney', back: 'boiler', right: 'ladle', cloth: [0x3a2c34, 0x7a4a3c, 0xc98a5a], skin: 0x7a5a5a, trim: 0xb8805a, glow: HOT },
+  ironclad: { size: 1.2, girth: 1.5, lower: 'legs', upper: 'plates', head: 'helm', cloth: [0x2a2230, 0x54404a, 0x8a6a64], skin: 0x3a3038, trim: 0xc07850, glow: HOT, gait: 'heavy' },
   // V · O longo inverno
   reaper: { size: 1.16, lower: 'robe', upper: 'robe', head: 'wreath', right: 'scythe', cloth: [0x35456a, 0x6b83a8, 0xc3d4e2], skin: 0x8d7a86, trim: 0xb9c9d6, glow: EMBER },
   thorn: { size: 0.98, girth: 1.1, lower: 'legs', upper: 'ribs', head: 'wreath', back: 'branches', cloth: [0x2f3a56, 0x55658a, 0xa9bccf], skin: 0x6f6074, trim: 0x9fb6c0, glow: EMBER },
+  skater: { size: 0.92, girth: 0.94, lower: 'legs', upper: 'smock', head: 'frost', cloth: [0x3a5a94, 0x7fb0e0, 0xf2faff], skin: 0xb8d8f0, trim: 0xe8f4ff, glow: EMBER, gait: 'quick' },
+  shoveler: { size: 1.16, girth: 1.3, lower: 'legs', upper: 'coat', head: 'hood', right: 'shovel', cloth: [0x2f4468, 0x55749c, 0xd8e8f4], skin: 0x5a6a88, trim: 0xb8c8d8, glow: EMBER, gait: 'heavy' },
   // VI · O carnaval de papel
   juggler: { size: 0.98, girth: 0.92, lower: 'legs', upper: 'coat', head: 'jester', right: 'clubs', cloth: [0x4a1f5c, 0x8b3f86, 0xe0b45e], skin: PALE, trim: 0xf0c56a, glow: HOT, gait: 'quick' },
   stilt: { size: 1.06, lower: 'stilts', upper: 'coat', head: 'tophat', right: 'cane', cloth: [0x31204f, 0x6a4a9c, 0xc48a5a], skin: PALE, trim: 0xf0c56a, glow: HOT },
+  usher: { size: 1.04, girth: 0.98, lower: 'legs', upper: 'coat', head: 'ticket', right: 'shears', cloth: [0x6a1f4a, 0xb8406a, 0xf6cfa0], skin: PALE, trim: PALETTE.gold, glow: HOT, gait: 'quick' },
+  balloonist: { size: 1, girth: 1.24, lower: 'legs', upper: 'smock', head: 'jester', back: 'balloons', cloth: [0x2f3f86, 0x5a7fd0, 0xf6d070], skin: PALE, trim: 0xf27aa0, glow: HOT },
   // VII · O avesso
   hollow: { size: 1.08, lower: 'legs', upper: 'coat', head: 'faceless', back: 'cloak', right: 'hand', cloth: [0x15122c, 0x2f2858, 0x5a4f94], skin: 0x2a2452, trim: ASH, glow: EMBER, gait: 'quick' },
+  halfway: { size: 1.1, girth: 1.05, lower: 'legs', upper: 'ribs', head: 'helm', back: 'cloak', right: 'pike', cloth: [0x241f4a, 0x4a3f8c, 0x9a8ae0], skin: 0x4a3f7c, trim: 0xb8a8ff, glow: EMBER },
+  unsaid: { size: 0.98, girth: 0.9, lower: 'robe', upper: 'robe', head: 'faceless', back: 'pages', cloth: [0x2a2458, 0x6a5cc0, 0xd8d0ff], skin: 0x2a2452, trim: 0xd8d0ff, glow: EMBER },
+  // VIII · Tudo o que Lucius levou para trás
+  taken: { size: 1.04, girth: 0.96, lower: 'legs', upper: 'coat', head: 'dial', back: 'cloak', right: 'hand', cloth: [0x14204e, 0x2c46a0, 0xd8b45a], skin: PALE, trim: PALETTE.gold, glow: EMBER, gait: 'quick' },
 
   // Nos mapas: quem rouba minutos, e quem os vende
   thief: { size: 0.8, girth: 1.02, lower: 'legs', upper: 'coat', head: 'hood', back: 'sack', cloth: [0x2a2350, 0x5a4a9c, 0xa79be0], skin: 0x8a80b8, trim: PALETTE.gold, glow: PALETTE.goldBright, gait: 'quick' },

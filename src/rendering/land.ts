@@ -266,7 +266,7 @@ export class Land {
       uLand: { value: this.#bake(contacts, lights) },
       uLandRect: { value: this.#rect },
       /** Posição da Fratura e quanto está aberta. */
-      uFracture: { value: { x: zone.exit.x, y: zone.exit.z, z: 0 } },
+      uFracture: { value: zone.way ? { x: 1e5, y: 1e5, z: 0 } : { x: zone.exit.x, y: zone.exit.z, z: 0 } },
       uLantern: { value: new Color(1, 1, 1) },
       ...lookUniforms,
     };

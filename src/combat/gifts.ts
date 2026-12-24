@@ -10,6 +10,8 @@ import { placeHazard } from './hazards.ts';
 export type Gift = keyof typeof data.list;
 export const GIFTS = data.list;
 export const ALL_GIFTS = Object.keys(data.list) as Gift[];
+/** Os que calham a quem se destaca. O resto nasce com quem o tem. */
+const DRAWN = ALL_GIFTS.filter((gift) => gift !== 'returning');
 
 /** Quantos dons tem quem se destaca: mais à medida que a história avança. `extra` vem da dificuldade e das regras da descida. */
 export function giftCount(level: number, champion: boolean, extra: number): number {
@@ -19,14 +21,14 @@ export function giftCount(level: number, champion: boolean, extra: number): numb
 }
 
 /** Sorteia-os. A mesma semente dá sempre os mesmos, para quem recomeça encontrar quem já conhece. */
-export function giftsFor({ elite, champion, gifts, curse }: SpawnConfig, { boss, keepAway, attacks }: EnemyConfig, level: number, extra: number, seed: number): Gift[] {
-  if (gifts) return [...gifts];
-  if (!elite || boss) return curse ? [curse] : [];
+export function giftsFor({ elite, champion, gifts, curse }: SpawnConfig, { boss, innate = [], keepAway, attacks }: EnemyConfig, level: number, extra: number, seed: number): Gift[] {
+  if (gifts) return [...new Set([...gifts, ...innate])];
+  if (!elite || boss) return [...new Set([...(curse ? [curse] : []), ...innate])];
   const random = createRandom(seed);
   // Quem luta de longe não quer vir para o pé de Lucius, e quem já aparece do nada não precisa.
-  const apt = ALL_GIFTS.filter((gift) => gift !== 'skipping' || (keepAway === undefined && !attacks.some(({ kind }) => kind === 'blink')));
+  const apt = DRAWN.filter((gift) => !innate.includes(gift) && (gift !== 'skipping' || (keepAway === undefined && !attacks.some(({ kind }) => kind === 'blink'))));
   const drawn = Array.from({ length: giftCount(level, champion !== undefined, extra) }, () => apt.splice(Math.floor(random() * apt.length), 1)[0]!);
-  return [...new Set(curse ? [curse, ...drawn] : drawn)].slice(0, data.most);
+  return [...new Set([...innate, ...(curse ? [curse] : []), ...drawn])].slice(0, data.most);
 }
 
 /** Um passo do que cada dom faz sozinho. Corre no tempo do inimigo: em Stasis, nada disto anda. */

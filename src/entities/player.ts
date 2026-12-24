@@ -6,7 +6,7 @@ import { RECALLED } from '../hero/arts.ts';
 import {
   add, angleOf, clamp, copy, damp, distance, dot, fromAngle, length, lerp, lerpVec, normalize, scale, sub, type Vec2, vec,
 } from '../core/math.ts';
-import type { FlowField } from '../world/navigation.ts';
+import { Course, type FlowField } from '../world/navigation.ts';
 import type { World } from '../world/world.ts';
 
 /** O que o jogador quer fazer neste passo. A simulação só conhece isto, nunca o rato. */
@@ -114,6 +114,8 @@ export class Player {
   /** Feridas a fechar devagar: quanto por segundo, e durante quanto tempo. */
   stitches: { rate: number; left: number } | null = null;
 
+  /** Há quanto tempo corre sem ninguém atrás dele. */
+  #roaming = 0;
   #return: Return | null = null;
   /** O golpe que está a sair fecha a sequência? */
   #finishing = false;
@@ -137,6 +139,7 @@ export class Player {
   /** Disparos à espera de que o holograma os repita. */
   #shots: { at: number; dir: Vec2 }[] = [];
   readonly #path: FlowField;
+  readonly #course = new Course();
 
   /** `recalled`: quais das três que a história devolve já lhe foram devolvidas. */
   constructor({ player: config, abilities, traits, loadout = RECALLED }: Pick<GameConfig, 'player' | 'abilities' | 'traits' | 'loadout'>, recalled: Iterable<SkillId>, start: Vec2, path: FlowField, grasped = false) {
@@ -291,6 +294,12 @@ export class Player {
     return true;
   }
 
+  /** De 0 a 1, quanto a passada já se alargou por não haver ninguém por perto. */
+  get stride(): number {
+    const { after, ramp } = this.config.stride;
+    return clamp((this.#roaming - after) / ramp, 0, 1);
+  }
+
   gainMana(amount: number): void {
     this.mana = clamp(this.mana + amount, 0, this.config.maxMana);
   }
@@ -320,8 +329,13 @@ export class Player {
     if (this.#comboLeft <= 0) this.combo = 0;
     this.gainMana(this.config.manaRegen * world.rules.mana * dt);
 
+    // Numa corrida contra o relógio o passo é o de sempre: o tempo foi contado para ele.
+    const calm = !world.inCombat;
+    if (!calm || world.rushLeft !== null || this.sinceHurt < 1) this.#roaming = 0;
+    else this.#roaming = length(this.velocity) > 1 ? this.#roaming + dt : Math.max(0, Math.min(this.#roaming, this.config.stride.after + this.config.stride.ramp) - dt * 6);
+
     const { delay, healthPerSecond } = this.config.recovery;
-    if (!world.inCombat && !world.rules.bleak && !this.cold.held && this.sinceHurt > delay) {
+    if (calm && !world.rules.bleak && !this.cold.held && this.sinceHurt > delay) {
       this.health = Math.min(this.config.maxHealth, this.health + healthPerSecond * dt);
     }
   }
@@ -552,6 +566,8 @@ export class Player {
     const stick = intent.heading;
     if (stick) this.moveTarget = null;
     else if (intent.moveTo) {
+      // Um clique noutro sítio é uma ordem nova: obedece-se no mesmo instante.
+      if (!this.moveTarget || distance(this.moveTarget, intent.moveTo) > 0.8) this.#course.forget();
       this.moveTarget = copy(vec(), intent.moveTo);
       // Um clique no vazio ou num pilar vale como o ponto livre mais próximo.
       world.terrain.resolve(this.moveTarget, this.config.radius);
@@ -565,7 +581,10 @@ export class Player {
     const pace = lerp(length(this.velocity), topSpeed * effort, damp(this.config.acceleration, dt));
     if (this.moveTarget) {
       const gap = distance(this.pos, this.moveTarget);
-      const heading = this.#path.directionFrom(this.pos, this.config.radius);
+      const { radius } = this.config;
+      const { terrain, stats } = world;
+      const heading = terrain.isPathFree(this.pos, this.moveTarget, radius) ? normalize(sub(this.moveTarget, this.pos))
+        : this.#course.keep(this.#path.directionFrom(this.pos, radius), stats.time, (dir) => terrain.isPathFree(this.pos, add(this.pos, scale(dir, 0.4)), radius));
       copy(this.velocity, scale(heading, Math.min(pace, gap / dt)));
       if (gap < ARRIVE) this.moveTarget = null;
     } else {

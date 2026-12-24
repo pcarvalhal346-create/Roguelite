@@ -6,7 +6,7 @@
   "threat": {"health": 1.072, "damage": 1.058},
   "elite": {"health": 2.6, "damage": 1.25, "xp": 4, "scale": 1.18},
   "champion": {"health": 7, "damage": 1.35, "xp": 9, "scale": 1.42},
-  "guardian": {"health": 2.3},
+  "guardian": {"health": 2.3, "from": 10, "perLevel": 0.16},
   "startingGear": "hand",
   "loot": {"kill": {"item": 0.05, "dust": 0.6, "material": 0.3}, "gift": 0.12, "elite": {"item": 0.55, "rarity": 1}, "champion": {"item": 1, "rarity": 2}, "boss": {"items": 2, "rarity": 2}, "errand": {"items": 1, "rarity": 2, "dust": 8, "materials": 6}, "gather": [2, 4], "chest": [{"items": 1, "rarity": 0, "materials": 5}, {"items": 2, "rarity": 1, "materials": 9}, {"items": 3, "rarity": 2, "materials": 14}]}
 }

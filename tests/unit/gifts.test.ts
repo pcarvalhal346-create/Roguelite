@@ -123,3 +123,27 @@ test('os golpes de quem tem sede levam mana e fecham-lhe as feridas', () => {
 test('cada dom tem nome e diz o que faz', () => {
   for (const gift of ALL_GIFTS) assert.ok(GIFTS[gift].name && GIFTS[gift].text.length < 80, gift);
 });
+
+test('quem nasceu de um segundo devolvido volta uma vez para onde estava, e à segunda fica', () => {
+  const start = vec(-17, 0);
+  const world = arena({ start, zone: { enemies: [{ type: 'taken', group: 1, at: vec(13, 0), patrol: [] }] } });
+  const taken = world.enemies[0]!;
+  run(world, 1);
+  const was = vec(taken.pos.x, taken.pos.z);
+  taken.pos.x += 3;
+  hit(world, taken, 1e6);
+  assert.ok(taken.alive && distance(taken.pos, was) < 0.2, 'recuou');
+  assert.equal(taken.health, Math.round(taken.config.maxHealth * GIFTS.returning.health));
+  assert.ok(!world.cleared);
+  hit(world, taken, 1e6);
+  assert.ok(!taken.alive);
+});
+
+test('Borrowed Time fecha a conta: quem cai com ela já não volta', () => {
+  const world = arena({ start: vec(-17, 0), zone: { enemies: [{ type: 'taken', group: 1, at: vec(13, 0), patrol: [] }] } });
+  const taken = world.enemies[0]!;
+  world.lend(taken);
+  hit(world, taken, taken.config.maxHealth * 0.96);
+  run(world, world.player.abilities.debt.term + 0.2);
+  assert.ok(!taken.alive);
+});

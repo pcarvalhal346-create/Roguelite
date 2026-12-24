@@ -1,4 +1,4 @@
-import { BackSide, Group, type Material, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry } from 'three';
+import { BackSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, type Material, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry } from 'three';
 import { NOISE_GLSL, patchShader, windUniforms } from '../assets/materials.ts';
 import { noiseTexture } from '../assets/noise.ts';
 import { lookGlsl, lookUniforms } from './looks.ts';
@@ -116,6 +116,61 @@ export function createMist(open = true): { root: Group; sky: Mesh; update(x: num
     sky,
     update(x, z) {
       root.position.set(x, 0, z);
+    },
+  };
+}
+
+const BANKS = 15;
+/**
+ * Um banco de névoa ao fundo de uma estrada: não se vê onde ela vai dar. Os farrapos viram-se para a câmara e são
+ * cada vez mais espessos com a distância.
+ */
+export function createBank(reach: number, random: () => number): { mesh: Mesh; update(open: number): void } {
+  const material = new ShaderMaterial({
+    uniforms: { ...uniforms, uThick: { value: 1 } },
+    vertexShader: /* glsl */ `
+      attribute vec4 aPlace;
+      varying vec2 vUv, vWorld; varying float vFar, vSeed;
+      void main() {
+        vUv = uv * 2.0 - 1.0;
+        vFar = aPlace.w; vSeed = aPlace.x * 3.7 + aPlace.z;
+        vec4 world = modelMatrix * vec4(aPlace.xyz, 1.0);
+        vWorld = world.xz + position.xy * 0.6;
+        vec4 view = viewMatrix * world;
+        float size = mix(2.6, 5.2, vFar);
+        view.xy += position.xy * vec2(size * 1.5, size);
+        gl_Position = projectionMatrix * view;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uThick;
+      varying vec2 vUv, vWorld; varying float vFar, vSeed;
+      ${MIST_GLSL}
+      void main() {
+        float puff = texture2D(uNoise, vUv * 0.16 + vSeed * 0.13 + vec2(uWindTime * 0.006, 0.0)).r;
+        float shape = smoothstep(1.0, 0.12, length(vUv * vec2(1.0, 1.15)) + (puff - 0.5) * 0.75);
+        vec3 color = mix(uMistLight, uMistWarm, smoothstep(0.45, 0.75, puff) * 0.5);
+        gl_FragColor = vec4(color, shape * mix(0.16, 0.62, vFar) * uThick);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false,
+  });
+  const geometry = new InstancedBufferGeometry();
+  const flat = new PlaneGeometry(2, 2);
+  geometry.index = flat.index;
+  for (const name of ['position', 'uv']) geometry.setAttribute(name, flat.getAttribute(name));
+  const places = Array.from({ length: BANKS }, (_, i) => {
+    const far = i / (BANKS - 1);
+    return [(random() - 0.5) * (3 + 7 * far), 0.2 + random() * 1.1, reach * (0.38 + 0.72 * far), far];
+  });
+  geometry.setAttribute('aPlace', new InstancedBufferAttribute(new Float32Array(places.flat()), 4));
+  geometry.instanceCount = BANKS;
+  const mesh = new Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  return {
+    mesh,
+    update(open) {
+      material.uniforms.uThick!.value = 1.35 - 0.45 * open;
     },
   };
 }

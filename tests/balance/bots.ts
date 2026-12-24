@@ -262,6 +262,12 @@ export function createBot(skill: Skill, random: () => number): Bot {
     wish = null;
 
     if (!nearest || !skill.attacks) {
+      // Uma luta à beira de um vão pode tê-lo deixado do lado de cá com o caminho já contado do lado de lá: volta ao último ponto a que chega.
+      if (waypoint < route.length && distance(me, route[waypoint]!) > player.config.dodge.leap && !world.paths.reaches(route[waypoint]!)) {
+        const back = route.findLastIndex((at, i) => i < waypoint && world.paths.reaches(at));
+        if (back >= 0) waypoint = Math.min(waypoint, back + 1);
+        else if (world.zone.wide) [route, waypoint] = [[copy(vec(), me), ...search(world)], 1];
+      }
       // No fim do caminho, se ainda faltar alguém, segue para onde o jogo aponta.
       const goal = route[waypoint] ?? world.goal ?? world.ambushes[0]?.at ?? world.zone.exit;
       // Ficou alguém para trás, do outro lado de um vão: volta pela mesma rua.

@@ -1,6 +1,6 @@
 import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
-import { ALL_BIRDS, birdText, chapters, evenfall, handAt, oathOf, type Place, placeOf, residents, story, twisted, unwritten } from './campaign/atlas.ts';
+import { ALL_BIRDS, birdText, chapters, evenfall, handAt, linkOf, oathOf, type Place, placeOf, priorOf, residents, story, twisted, unwritten } from './campaign/atlas.ts';
 import { sign, type Stamp } from './campaign/calendar.ts';
 import { asideOf, saidOf, TELLING, tellingRules } from './campaign/telling.ts';
 import { calledBy, dyeOf, earned, type Honor } from './honors.ts';
@@ -21,7 +21,7 @@ import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
 import { RehearsalView, type Showing } from './rendering/rehearsal-view.ts';
 import { keeps } from './core/storage.ts';
-import { bestTime, chaptersDone, complete, copyOfSaves, isOpen, isOver, loadAll, loadCopy, loadOther, newProgress, newTelling, nextPlace, noStats, type Progress, saveProgress, setBestTime, siteOf, spentHere, sumStats } from './progress.ts';
+import { bestTime, chaptersDone, complete, copyOfSaves, isOpen, isOver, keepMap, keptAt, loadAll, loadCopy, loadOther, newProgress, newTelling, nextPlace, noStats, type Progress, saveProgress, setBestTime, siteOf, spentHere, sumStats } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
 import { ColdVoice } from './story/cold-voice.ts';
 import { STORY } from './story/index.ts';
@@ -48,7 +48,9 @@ import { lessonsEarned, recollect } from './hero/arts.ts';
 import { handHint, Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
 import { type Projector, WorldLabels } from './ui/world-labels.ts';
-import { World } from './world/world.ts';
+import { insideOf } from './worldgen/passage.ts';
+import { onwards } from './world/tasks.ts';
+import { type Trail, World } from './world/world.ts';
 
 type Mode = 'title' | 'story' | 'playing' | 'paused' | 'ended';
 
@@ -317,7 +319,7 @@ export class Game {
   }
 
   /** Entra na campanha onde `from` disser; sem nada, começa do princípio. */
-  play(from: Partial<Progress> = {}, quietly = false): void {
+  play(from: Partial<Progress> = {}, quietly = false, by: 'way' | 'back' | null = null): void {
     this.#progress = { ...newProgress(), ...from };
     saveProgress(this.#progress);
     const { floor, trail, above, cleared, birds, run, hero } = this.#progress;
@@ -339,12 +341,16 @@ export class Game {
     // A primeira vez já vem cheia: acabou de a aceitar.
     const fresh = hand === 'cold' && handAt(this.#progress.story - 1, telling) !== 'cold';
     if (hand) this.world.player.cold.charge = fresh ? 1 : charge;
+    // O mapa de onde veio ainda está como o deixou?
+    this.world.open = !above && keptAt(this.#progress, priorOf(place)) !== null;
+    if (by) this.world.enter(by);
     this.view.warm = hand === 'warm';
     this.view.attach(this.world);
     this.#attach();
     this.#freeze = this.#felled = this.#slow.left = 0;
     this.#soon = null;
-    this.#veil();
+    if (by) this.#haze(false);
+    else this.#veil();
     this.#screens.close();
     // No primeiro sítio de cada capítulo, Tick diz o que muda desta vez.
     const reached = this.#progress.story;
@@ -354,7 +360,7 @@ export class Game {
     this.#tell(recalled || trail || cleared[place.id] ? undefined : scenes.start, () => {
       if (place === evenfall && isOver(this.#progress) && !this.#progress.hours.told) return this.#wake();
       if (place === evenfall && isOver(this.#progress) && telling > this.#progress.told) return this.#retell();
-      if (!quietly) this.#hud.announce(name, objective, chapter);
+      if (!quietly) this.#hud.announce(name, trail?.passed ? 'Nothing’s changed here.' : objective, chapter);
       if (aside) this.#hud.whisper({ text: `Tick: ${saidOf(aside)}` });
     });
   }
@@ -368,7 +374,43 @@ export class Game {
   #goTo(place: Place, floor = 0, paradoxes: string[] = [], haul = newHaul()): void {
     // Quem parte pelo próprio pé leva o que tinha à volta.
     if (this.world.player.alive) this.world.collect();
-    this.play({ ...this.#sofar, place: place.id, floor, recalled: 0, trail: null, above: null, run: place.kind === 'dungeon' ? { paradoxes, haul } : null });
+    if (this.world.phase !== 'won') this.#keep(this.world.trail?.passed ?? false);
+    // Um mapa que ficou a meio espera por ele; um que já se atravessou é outro da próxima vez.
+    const kept = this.#kept(place);
+    this.play({ ...this.#sofar, place: place.id, floor, recalled: 0, trail: kept?.passed ? null : kept, above: null, run: place.kind === 'dungeon' ? { paradoxes, haul } : null });
+  }
+
+  #kept(place: Place | null): Trail | null {
+    return place?.kind === 'story' ? keptAt(this.#progress, place) : null;
+  }
+
+  /** Guarda o mapa onde está, tal como fica: quem lá voltar encontra tudo na mesma. */
+  #keep(passed: boolean): void {
+    const place = this.#place;
+    const { above, trail, cleared } = this.#progress;
+    const now = above ? { ...above, below: this.world.trail! } : this.world.trail;
+    // O bosque do princípio tem memórias pelo caminho, e não se volta a atravessar.
+    if (place.kind !== 'story' || !now?.chart || story[1] === place || place === story[0]) return;
+    keepMap(this.#progress, place, { ...now, times: (above ?? trail)?.times ?? cleared[place.id] ?? 0, ...(passed ? { passed } : {}) });
+  }
+
+  /** Vai a pé para o mapa ao lado. `by`: por que portão saiu deste. */
+  #goOn(next: Place, by: 'way' | 'back', kept = this.#kept(next)): void {
+    const stairs = next.kind === 'dungeon';
+    this.play(
+      { ...this.#sofar, place: next.id, floor: 0, recalled: 0, trail: kept, above: null, run: stairs ? { paradoxes: [], haul: newHaul() } : null }, false, stairs || !this.world.zone.way?.reach ? null : by === 'way' ? 'back' : 'way',
+    );
+  }
+
+  /** Atravessa um mapa que já tinha acabado, ou volta atrás. */
+  #cross(by: 'way' | 'back'): void {
+    const { zone } = this.world;
+    const next = by === 'way' ? linkOf(this.#place)?.next : priorOf(this.#place);
+    this.world.collect();
+    this.world.mark(zone[by] ? insideOf(zone[by]) : undefined);
+    this.#keep(this.world.trail?.passed ?? false);
+    if (next) this.#goOn(next, by);
+    else this.#goHome();
   }
 
   /** Desce à gruta deste mapa. O que ficou lá em cima espera por ele. */
@@ -518,6 +560,12 @@ export class Game {
   #advance(): void {
     if (this.world.zone.hollow) return this.#climb(true);
     const place = this.#place;
+    const link = linkOf(place);
+    if (link) {
+      this.world.collect();
+      this.world.mark(insideOf(this.world.zone.way!));
+      this.#keep(true);
+    }
     this.#progress = this.#sofar;
     Object.assign(this.world.stats, noStats());
     if (this.#hour) return this.#dawn(this.#hour);
@@ -525,6 +573,13 @@ export class Game {
     if (place.kind === 'story' && this.#progress.floor + 1 < place.floors) return this.#goTo(place, this.#progress.floor + 1);
     const { advanced, chapter, first } = complete(this.#progress, place);
     if (first && place.boss) [this.#lesson, this.#taughtIn] = [true, 6];
+    // Um capítulo novo é outra estrada.
+    if (chapter) this.#progress.road = {};
+    // Dentro de um capítulo segue-se a pé. O que já se tinha atravessado antes volta a encher-se de gente.
+    if (link) {
+      const kept = this.#kept(link.next);
+      return this.#goOn(link.next, 'way', kept?.passed ? null : kept);
+    }
     if (place.whose) return this.#bringBack(place, place.whose);
     if (place.kind === 'dungeon') return this.#landing(place, advanced);
     if (advanced && this.#progress.story === story.length) {
@@ -737,6 +792,15 @@ export class Game {
     });
   }
 
+  /** De um mapa para o outro passa-se por dentro da névoa: fecha-se à saída, e abre-se já do outro lado. */
+  #haze(closing: boolean): void {
+    for (const old of this.#host.querySelectorAll('.haze')) old.remove();
+    const haze = el('div', `haze ${closing ? 'closing' : 'opening'}`);
+    haze.style.setProperty('--haze', this.view.haze);
+    if (!closing) haze.addEventListener('animationend', () => haze.remove());
+    this.#host.append(haze);
+  }
+
   /** O corte entre cenas passa por um instante de tinta. */
   #veil(): void {
     const veil = el('div', 'veil');
@@ -808,7 +872,7 @@ export class Game {
     events.on('timeRanOut', () => this.#end(DEFEAT_DELAY));
     events.on('zoneCleared', () => {
       if (this.world.zone.hollow) return this.#hud.announce('Nothing Left Down Here', 'The way up is open.');
-      const run = () => this.#hour ? this.#hud.announce(this.#progress.floor + 1 < floorsOf(this.#hour) ? 'Quiet Again' : 'Eight O’Clock', this.#progress.floor + 1 < floorsOf(this.#hour) ? 'The stairs are open.' : 'It finally rang. Go home.') : this.#place.whose ? this.#hud.announce('That’s Everything', 'Take it home.') : this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.'));
+      const run = () => this.#hour ? this.#hud.announce(this.#progress.floor + 1 < floorsOf(this.#hour) ? 'Quiet Again' : 'Eight O’Clock', this.#progress.floor + 1 < floorsOf(this.#hour) ? 'The stairs are open.' : 'It finally rang. Go home.') : this.#place.whose ? this.#hud.announce(...onwards(this.world.zone).opened) : this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce(...onwards(this.world.zone).opened));
       // Primeiro vê-se o guardião cair.
       if (this.world.boss && !this.world.boss.alive) this.#soon = { left: view.slowMotion.scene, run };
       else run();
@@ -890,12 +954,14 @@ export class Game {
   /** O que se encontra num mapa aberto: grutas, relógios de sol, ampulhetas e quem precisa de alguma coisa. */
   #wander(): void {
     const { events, zone } = this.world;
+    events.on('leaving', () => this.#haze(true));
+    events.on('crossed', ({ by }) => this.#cross(by));
     events.on('caveEntered', ({ cave }) => this.#descend(cave.at));
     events.on('climbedOut', () => this.#climb(false));
     events.on('exitFound', ({ dial }) => {
       if (zone.hollow || this.world.cleared || !zone.wide) return;
       this.#sound.cue('littleBell');
-      this.#hud.announce(this.#place.whose ? 'The Way Home' : 'The Fracture', dial ? 'The shadow points the way.' : 'There it is.', dial ? 'The sundial still remembers' : '');
+      this.#hud.announce(onwards(zone).found, dial ? 'The shadow points the way.' : 'There it is.', dial ? 'The sundial still remembers' : '');
     });
     events.on('boonTaken', () => this.#sound.cue('perfect'));
     events.on('boonEnded', () => this.#sound.cue('tock'));

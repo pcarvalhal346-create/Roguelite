@@ -54,9 +54,13 @@ export class CaveMouth extends Landmark {
   readonly #lamp: Sprite;
   readonly #breath: Sprite;
   #lit = 1;
+  /** Quanto mais forte é a luz que sai lá de dentro. */
+  readonly #day: number;
 
-  constructor({ a, facing = 0, radius: r }: ObstacleConfig, tones: { rock: number; rockTop: number }) {
+  /** `up`: em vez de escuro, vê-se a luz de lá de fora. */
+  constructor({ a, facing = 0, radius: r }: ObstacleConfig, tones: { rock: number; rockTop: number }, up = false) {
     super(a, (facing * Math.PI) / 180);
+    this.#day = up ? 3.4 : 1;
     const random = createRandom(Math.round(a.x * 97 + a.z * 31) >>> 0);
     const stone = { top: tones.rockTop };
     // O monte de onde ela sai: baixo à frente, alto atrás, para se ver o vão do alto.
@@ -72,7 +76,7 @@ export class CaveMouth extends Landmark {
     });
     const jambs = [-1, 1].flatMap((side) => [0, 1, 2].map((row) =>
       part(bevelBox(0.46, 0.44, 0.54, 0.05), PALETTE.stone[(row + (side > 0 ? 1 : 0)) % 3]!, { at: [side * 1.24, 0.22 + row * 0.45, 0.34], rotate: [0, side * 0.05 * row, 0], top: PALETTE.stone[2] })));
-    const steps = [0, 1, 2].map((i) => part(bevelBox(1.9 - i * 0.12, 0.1, 0.34, 0.03), [PALETTE.stoneDark, 0x5d5480, 0x3a3462][i]!, { at: [0, 0.1 - i * 0.02, 0.95 - i * 0.36] }));
+    const steps = [0, 1, 2].map((i) => part(bevelBox(1.9 - i * 0.12, 0.1, 0.34, 0.03), [PALETTE.stoneDark, 0x5d5480, 0x3a3462][i]!, { at: [0, 0.1 + i * (up ? 0.17 : -0.02), 0.95 - i * 0.36] }));
     // A pedra de fecho traz um mostrador sem ponteiros.
     const seal = [
       part(bevelPrism(arcOutline(0.16, 0.21, 0, TURN * 0.999, 20), 0.03, 0.005), PALETTE.time, { at: [0, 2.68, 0.7], glow: 1 }),
@@ -86,14 +90,14 @@ export class CaveMouth extends Landmark {
       part(new CylinderGeometry(0.03, 0.15, 0.1, 6), PALETTE.iron, { at: [-1.36, 1.88, 1.2], metal: 0.6 }),
     ];
     // Escuro a sério: não apanha luz, e tapa o monte.
-    const dark = new Mesh(new PlaneGeometry(2.1, 2.5), new MeshBasicMaterial({ color: 0x070411 }));
+    const dark = new Mesh(new PlaneGeometry(2.1, 2.5), new MeshBasicMaterial({ color: up ? 0x9cc4f2 : 0x070411 }));
     dark.position.set(0, 1.1, 0.12);
     dark.rotation.x = -0.12;
     const floor = new Mesh(new PlaneGeometry(1.95, 0.8).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x070411, transparent: true, opacity: 0.55, depthWrite: false }));
     floor.position.set(0, 0.17, 0.42);
     this.#lamp = this.glow(PALETTE.time, 2.6, 0.55, 1.7, 1.2);
     this.#lamp.position.x = -1.36;
-    this.#breath = this.glow(PALETTE.violet, 2.4, 0.2, 0.8, 0.4);
+    this.#breath = up ? this.glow(PALETTE.timeBright, 5.2, 0.2, 1.1, 0.7) : this.glow(PALETTE.violet, 2.4, 0.2, 0.8, 0.4);
     this.waste.push(dark.geometry, dark.material, floor.geometry, floor.material);
     this.root.add(this.build([...mound, ...arch, ...jambs, ...steps, ...seal, ...crystals, ...post], 0.03), dark, floor, this.#breath, this.#lamp);
   }
@@ -102,7 +106,7 @@ export class CaveMouth extends Landmark {
   update(time: number, dt: number, done: boolean): void {
     this.#lit += ((done ? 0 : 1) - this.#lit) * damp(2, dt);
     this.#lamp.material.opacity = this.#lit * (0.5 + 0.07 * Math.sin(time * 6.1) + 0.05 * Math.sin(time * 9.7));
-    this.#breath.material.opacity = this.#lit * (0.17 + 0.1 * Math.sin(time * 1.1));
+    this.#breath.material.opacity = this.#lit * this.#day * (0.17 + (this.#day > 1 ? 0.03 : 0.1) * Math.sin(time * 1.1));
   }
 }
 

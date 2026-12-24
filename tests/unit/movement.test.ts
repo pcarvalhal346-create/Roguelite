@@ -101,3 +101,22 @@ test('a esquiva segue `dodgeDir` quando existe, mesmo que o toque fique à esper
   run(world, 0.6, intent({ dodge: true, aim: vec(world.player.pos.x, -100) }));
   assert.ok(world.player.pos.z < 2, 'sem `dodgeDir` continua a ir para a mira');
 });
+
+test('sem ninguém por perto a passada alarga-se, e encolhe assim que alguém dá por ele', () => {
+  const world = arena({ start: vec(-17, 0), zone: { enemies: [{ type: 'warrior', group: 1, at: vec(60, 0), patrol: [] }] } });
+  const { player } = world;
+  const { moveSpeed, stride } = player.config;
+  const east = intent({ heading: vec(1, 0) });
+  const lap = (seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      // Anda às voltas: a arena é pequena.
+      if (player.pos.x > 8) for (const at of [player.pos, player.prevPos]) at.x -= 20;
+      world.step(1 / 60, east);
+    }
+    return length(player.velocity);
+  };
+  assert.ok(Math.abs(lap(1) - moveSpeed) < 0.2);
+  assert.ok(Math.abs(lap(stride.after + stride.ramp + 0.5) - moveSpeed * (1 + stride.bonus)) < 0.2);
+  world.alertGroup(1);
+  assert.ok(Math.abs(lap(0.6) - moveSpeed) < 0.3);
+});

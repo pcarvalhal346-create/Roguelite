@@ -84,7 +84,7 @@ export function playerPose(player: Player): CharacterPose {
   const move = movement(player.velocity, player.facing, player.config.moveSpeed);
   if (!player.alive) return { ...move, action: 'dead', progress: 1 };
   if (player.dodging) return { ...move, action: 'dodge', progress: 1 - player.dodgeLeft / player.config.dodge.duration };
-  return { ...move, action: 'move', progress: 0 };
+  return { ...move, haste: player.stride * move.speed, action: 'move', progress: 0 };
 }
 
 export function enemyPose(enemy: Enemy): CharacterPose {

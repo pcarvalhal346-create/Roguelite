@@ -185,6 +185,12 @@ export class GameView {
     });
   }
 
+  /** A cor da névoa deste mapa, para a página: é dela que se faz a passagem para o mapa ao lado. */
+  get haze(): string {
+    const { mistLight, mistWarm } = this.#zone.look.colors;
+    return `#${new Color(mistLight).lerp(new Color(mistWarm), 0.25).getHexString()}`;
+  }
+
   /** Acaba a cutscene, se houver uma, e devolve a câmara ao jogo. */
   cut(): void {
     this.#cutscene?.finish();
@@ -477,6 +483,7 @@ export class GameView {
     if (this.#player.stepped() && pose.action === 'move' && pose.speed > 0.12) this.onStep('lucius', this.#player.position, pose.speed);
     if (!this.#player.visible && !scene && !player.rewinding && player.dodgeLeft < player.config.dodge.duration * (1 - UNSEEN)) this.#player.visible = true;
     if (player.alive && this.#player.visible) this.#magic.idle(dt, player.mana / player.config.maxMana);
+    if (!scene) this.#magic.stride(dt, pose.haste ?? 0);
     const { rewind } = player.config;
     if (player.rewinding) this.#magic.rewinding();
     this.#echo.hidden = this.camera.portrait !== null;
@@ -532,10 +539,11 @@ export class GameView {
     this.#explore(dt, alpha, scene !== null);
     this.#effects.update(dt);
 
-    this.camera.update(this.#player.position, aim, dt);
+    // De passada larga vê-se mais do que vem à frente.
+    this.camera.update(this.#player.position, aim, dt, scene ? 0 : player.stride);
     const focus = scene?.focus ?? this.#player.position;
     this.#zone.sky = this.camera.low;
-    this.#zone.update(this.#time, dt, focus, scene?.opened ?? this.#world.cleared);
+    this.#zone.update(this.#time, dt, focus, scene?.opened ?? this.#world.cleared, this.#world.open);
     this.#followWithSun(focus);
     this.#setMood(frameDt, stopped);
     this.#bend();
@@ -551,7 +559,7 @@ export class GameView {
     if (!held) {
       const spot = add(this.#player.position, scale(fromAngle(player.facing + 2.3), 1.35));
       const gap = distance(spot, from);
-      const pace = Math.min(player.config.moveSpeed * 1.08, Math.max(0, gap - 0.25) * 3.2);
+      const pace = Math.min(player.config.moveSpeed * 1.08 * this.#world.swiftness, Math.max(0, gap - 0.25) * 3.2);
       if (gap > 0.3) mate.at = add(from, scale(normalize(sub(spot, from)), Math.min(gap, pace * dt)));
       mate.facing = distance(mate.at, from) > 0.01 ? angleOf(sub(mate.at, from)) : angleOf(sub(this.#player.position, from));
     }
@@ -887,6 +895,6 @@ export class GameView {
       if (kind === 'wind') for (const { at, left } of this.#world.errands.springs) if (left > 0) fx.sigil(at, { radius: 3, life: 1.6, rim: PALETTE.gold, core: PALETTE.time, draw: 0.35, spin: 1.6 });
     });
     events.on('taleEnded', ({ tale: { kind, at }, worth }) => kind === 'leak' && magic.shut(at, worth));
-    events.on('zoneCleared', () => fx.sigil(this.#world.zone.exit, { radius: 4, life: 1.8, rim: PALETTE.gold, core: PALETTE.violet, draw: 0.4, spin: 2 }));
+    events.on('zoneCleared', () => fx.sigil(this.#world.zone.exit, { radius: this.#world.zone.way ? 2.6 : 4, life: 1.8, rim: PALETTE.gold, core: this.#world.zone.way ? PALETTE.time : PALETTE.violet, draw: 0.4, spin: 2 }));
   }
 }

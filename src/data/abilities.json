@@ -28,6 +28,7 @@
     "share": 0.4,
     "execute": 0.15,
     "executeBoss": 0.04,
+    "mostOfBoss": 0.18,
     "spill": 0,
     "spillRadius": 2.8
   },

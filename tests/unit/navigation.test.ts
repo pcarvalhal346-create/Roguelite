@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Capsule } from '../../src/config/index.ts';
 import { vec } from '../../src/core/math.ts';
 import { Terrain } from '../../src/world/collision.ts';
-import { FlowField, NavGrid } from '../../src/world/navigation.ts';
+import { Course, FlowField, NavGrid } from '../../src/world/navigation.ts';
 
 const post = (x: number, z: number, radius: number): Capsule => ({ a: vec(x, z), b: vec(x, z), radius });
 const wall = (ax: number, az: number, bx: number, bz: number): Capsule => ({ a: vec(ax, az), b: vec(bx, bz), radius: 0.1 });
@@ -27,4 +27,25 @@ test('um bocado de chão grande, do outro lado de um vão, continua sem caminho 
   const field = new FlowField(new NavGrid(new Terrain(far, [])));
   field.setGoal(vec(35, 0));
   assert.equal(field.reaches(vec(0, 0)), false);
+});
+
+test('entre dois lados iguais escolhe-se um e vai-se até ao fim', () => {
+  // A pilha está mesmo a meio, e quem persegue quase encostado a ela.
+  const body = post(0, 0, 0.9);
+  const terrain = new Terrain(ground, [body]);
+  const field = new FlowField(new NavGrid(terrain));
+  for (const x of [-0.12, -0.05, 0, 0.05, 0.12]) {
+    const [pos, goal, course] = [vec(-1.5, x), vec(4, 0), new Course()];
+    field.setGoal(goal);
+    let turns = 0;
+    let before = vec();
+    let now = 0;
+    for (; now < 6 && Math.hypot(pos.x - goal.x, pos.z - goal.z) > 1; now += 1 / 60) {
+      const dir = course.keep(field.directionFrom(pos, 0.5), now, (d) => terrain.isPathFree(pos, vec(pos.x + d.x * 0.6, pos.z + d.z * 0.6), 0.5));
+      if (dir.x * before.x + dir.z * before.z < -0.25) turns++;
+      before = dir;
+      terrain.move(pos, vec(dir.x / 15, dir.z / 15), 0.5);
+    }
+    assert.ok(now < 3 && turns < 2, `chega em ${now.toFixed(1)} s, com ${turns} meias voltas`);
+  }
 });

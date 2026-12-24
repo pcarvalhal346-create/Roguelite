@@ -62,6 +62,7 @@ export class LuciusFx {
 
   #guise: Guise | undefined;
   #frost = 0;
+  #air = 0;
 
   /**
    * Dá a mão: tudo à volta corre para a palma esquerda, estala, e o que sai dali já não é ele. As
@@ -109,6 +110,14 @@ export class LuciusFx {
     particles.emit({ at: at3(at, 0.9), shape: 'shard', count: 1, color: WHITE, fade: BLUE, force: 1.5, size: [0.05, 0.15], grow: 0.4, life: [0.6, 1.1], radius: 0.6, speed: [0.3, 1], gravity: -2.4, swirl: -2.2 });
     particles.emit({ at: at3(at, 0.6), shape: 'smoke', count: 1, color: VIOLET, fade: BLUE, force: 0.3, size: [0.5, 0.95], grow: 1.8, life: [0.5, 0.9], radius: 0.35, speed: [0.2, 0.6], gravity: -1.4 });
     if (moving) this.#fx.ghost(this.#body(), this.#guise === 'warm' ? GOLD : VIOLET, { life: 0.28, opacity: 0.5 });
+  }
+
+  /** De passada larga: fios de ar que ficam para trás, cada vez mais compridos. */
+  stride(dt: number, amount: number): void {
+    if (amount < 0.25 || (this.#air -= dt) > 0) return;
+    this.#air = 0.13 - 0.06 * amount;
+    const at = this.#where();
+    this.#fx.particles.emit({ at: at3(at, 0.25 + Math.random() * 1.2), shape: 'spark', count: 1, color: Math.random() < 0.4 ? PALETTE.goldBright : WHITE, fade: BLUE, force: 0.55 * amount, size: [0.04, 0.08], grow: 0.4, life: [0.28, 0.5], radius: 0.5, speed: [0.2, 0.7], drag: 2 });
   }
 
   /** Quem vai à frente bate: rasga o ar até ao inimigo e corta de uma ponta à outra. */

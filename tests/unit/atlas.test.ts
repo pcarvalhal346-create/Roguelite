@@ -61,3 +61,17 @@ test('debaixo de terra há sempre rocha à volta, e cada descida conta uma coisa
   }
   assert.ok(places.filter(({ kind }) => kind !== 'dungeon').every((place) => !place.zone(0).below));
 });
+
+test('os inimigos de cada capítulo vão chegando aos poucos, e cada capítulo traz gente que ainda não se viu', () => {
+  const seen = new Set<string>();
+  for (let chapter = 0; chapter <= 8; chapter++) {
+    const stages = story.filter((place) => place.chapter === chapter && !place.boss);
+    const debuts = stages.map((place) => {
+      const { enemies } = place.zone(0);
+      for (const group of new Set(enemies.map(({ group }) => group))) assert.ok(enemies.filter((e) => e.group === group && !e.wave && e.type === 'crier').length < 2, `${place.id}: dois a protegerem-se um ao outro`);
+      return [...new Set(enemies.map(({ type }) => type))].filter((type) => type !== 'thief' && !seen.has(type) && seen.add(type)).length;
+    });
+    assert.ok(debuts.some(Boolean), `o capítulo ${chapter} não traz ninguém`);
+    if (chapter > 1 && chapter < 8) assert.ok(debuts.slice(2).filter(Boolean).length >= 2, `o capítulo ${chapter} mostra tudo à entrada: ${debuts}`);
+  }
+});

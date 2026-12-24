@@ -266,13 +266,13 @@ export class LuciusRig implements CharacterRig {
    * Dois andares próprios. A passear vai direito e sereno, com uma mão atrás das costas. A correr
    * solta-se: tronco para a frente, ombros a gingar e braços baixos, a ficarem para trás.
    */
-  #animateMove({ speed, forward, hand = 0 }: CharacterPose, dt: number): void {
+  #animateMove({ speed, forward, hand = 0, haste = 0 }: CharacterPose, dt: number): void {
     const { hips, chest } = this.#b as Record<'hips' | 'chest', Bone>;
     this.#feelMotion(speed, dt);
     const run = this.#run;
     // O passo avança como um ponteiro: demora-se no ar e assenta de repente.
     const tick = 1 + 0.32 * run * Math.sin(this.#stride * 2 + 0.6);
-    this.#stride += dt * 11.6 * speed ** 0.6 * tick * (forward < -0.2 ? -1 : 1);
+    this.#stride += dt * (11.6 + 1.9 * haste) * speed ** 0.6 * tick * (forward < -0.2 ? -1 : 1);
     const breathe = Math.sin(this.#time * 1.9);
     const idle = Math.max(0, 1 - speed * 4);
     const walk = 1 - run;
@@ -285,7 +285,7 @@ export class LuciusRig implements CharacterRig {
 
     reach(
       hips,
-      (0.3 * run * speed - 0.03 * walk) * forward - 0.42 * this.#brake,
+      (0.3 * run * speed + 0.1 * haste - 0.03 * walk) * forward - 0.42 * this.#brake,
       wave[0] * (0.1 + 0.12 * run) * speed,
       (0.035 * walk + 0.085 * run) * lift[0] * speed + 0.03 * idle - this.#bank,
       18, dt,

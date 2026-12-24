@@ -15,11 +15,13 @@ import type { ZoneConfig } from '../config/index.ts';
 import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import { distanceToUnion } from '../world/collision.ts';
+import { beyond } from '../worldgen/passage.ts';
 import { Cavern } from './cavern.ts';
 import { glowSprite, glowTexture } from './glow.ts';
 import { type Contact, Land } from './land.ts';
 import { applyLook, lookOf, type LookSettings } from './looks.ts';
 import { createMist, inTheAir } from './mist.ts';
+import { type Exit, Gateway, Stairway } from './gateway.ts';
 import { createLeaves, createMotes, createRain, Monument } from './monument.ts';
 import { contactsOf, plantGroves, Vegetation } from './vegetation.ts';
 
@@ -39,6 +41,20 @@ const APART = new Set(['home', 'mouth', 'sundial', 'hourglass', 'cursed', 'fire'
 /** Até onde chegam os anéis de laje de um adro, para lá do mostrador. */
 const COURT_EDGE = 5.6;
 
+/** O mapa com as estradas que saem dele: só se veem, não se pisam. */
+function withRoads(zone: ZoneConfig): ZoneConfig {
+  const { way, back } = zone;
+  const strips = beyond(zone);
+  if (!strips.length) return zone;
+  const [, ...on] = zone.road;
+  const out = way?.reach ? strips[0] : undefined;
+  const from = back ? strips.at(-1) : undefined;
+  return {
+    ...zone, ground: [...zone.ground, ...strips],
+    road: [...(from ? [from.b, back!.at, ...on] : zone.road), ...(out ? [way!.at, out.b] : [])],
+  };
+}
+
 /** Todo o cenário de uma zona, construído a partir dos dados. Peças paradas juntam-se em poucas malhas. */
 export class ZoneView {
   readonly root = new Group();
@@ -53,7 +69,9 @@ export class ZoneView {
   readonly #rain: ReturnType<typeof createRain> | null;
   readonly #land: Land;
   readonly #vegetation: Vegetation;
-  readonly #monument: Monument;
+  readonly #monument: Exit;
+  /** O portão por onde se chegou. */
+  readonly #back: Gateway | null;
   /** Só debaixo de terra. */
   readonly #cavern: Cavern | null;
   /** Pedra e madeira pousadas no chão, e a dos destroços que flutuam. */
@@ -63,8 +81,8 @@ export class ZoneView {
   readonly #grounded = inTheAir(toonMaterial(), { painted: true, grounded: true });
   readonly #floating = inTheAir(toonMaterial(), { painted: true });
 
-  constructor(zone: ZoneConfig) {
-    this.#zone = zone;
+  constructor(config: ZoneConfig) {
+    const zone = (this.#zone = withRoads(config));
     const look = (this.look = lookOf(zone.look, zone.below, zone.air));
     applyLook(look);
     this.#mist = createMist(!look.cave);
@@ -82,7 +100,12 @@ export class ZoneView {
     this.#land = new Land(zone, groves.map((g) => ({ a: vec(g.x, g.z), b: vec(g.x, g.z), radius: g.radius })), contacts, look.cave, lamps);
     this.#land.uniforms.uLantern.value.set(look.lampLight);
     this.#vegetation = new Vegetation(zone, look, this.#land, growths, this.#random);
-    this.#monument = new Monument(zone, this.#floating, this.#random);
+    const { rock, rockLight } = look.colors;
+    this.#monument = !zone.way ? new Monument(zone, this.#floating, this.#random)
+      : zone.way.kind === 'road' ? new Gateway(zone.way, zone.look, this.#random)
+      : new Stairway(zone.way, { rock: look.cave?.tones.rock ?? rock, rockTop: look.cave?.tones.rockTop ?? rockLight });
+    this.#back = zone.back ? new Gateway(zone.back, zone.look, this.#random, 1) : null;
+    if (this.#back) this.present.add(this.#back.root);
     this.present.add(this.#land.mesh, this.#vegetation.root, this.#monument.root);
     this.root.add(this.#mist.root, this.present, this.#motes.mesh);
     if (this.#leaves) this.present.add(this.#leaves.mesh);
@@ -107,7 +130,8 @@ export class ZoneView {
     this.#vegetation.density = value;
   }
 
-  update(time: number, dt: number, focus: Vec2, exitOpen: boolean): void {
+  /** `backOpen`: o mapa de onde se veio ainda está como ficou. */
+  update(time: number, dt: number, focus: Vec2, exitOpen: boolean, backOpen = true): void {
     windUniforms.uWindTime.value = time;
     this.#mist.update(focus.x, focus.z);
     this.#motes.update(time, focus.x, focus.z);
@@ -115,6 +139,7 @@ export class ZoneView {
     this.#leaves?.update(dt, focus.x, focus.z, this.#monument.open);
     this.#rain?.update(dt, focus.x, focus.z, this.#monument.open);
     this.#monument.update(time, dt, exitOpen);
+    this.#back?.update(time, dt, backOpen);
     this.#grow(dt);
     this.#land.uniforms.uFracture.value.z = this.#monument.open;
   }
@@ -126,6 +151,7 @@ export class ZoneView {
   /** Quem muda de zona deita esta fora: na placa gráfica nada se apaga sozinho. */
   dispose(): void {
     this.root.removeFromParent();
+    this.#monument.dispose?.();
     this.#land.dispose();
     this.root.traverse((node) => {
       if (node instanceof InstancedMesh) node.dispose();
@@ -208,7 +234,7 @@ export class ZoneView {
       }
     }
     // Para lá da saída continuam, a pairar, em direção ao relógio.
-    for (let k = 0; k < (this.look.cave ? 0 : 16); k++) {
+    for (let k = 0; k < (this.look.cave || this.#zone.way ? 0 : 16); k++) {
       const t = 0.3 + (k / 16) * 0.9;
       const p = lerpVec(exit, scenery.clock, t);
       const side = (random() - 0.5) * 2.6;

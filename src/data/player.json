@@ -4,6 +4,7 @@
   "maxMana": 100,
   "moveSpeed": 6.2,
   "acceleration": 22,
+  "stride": { "after": 1.8, "ramp": 1.4, "bonus": 0.32 },
   "manaRegen": 5,
   "recovery": { "delay": 3.5, "healthPerSecond": 14 },
   "hitInvulnerability": 0.4,

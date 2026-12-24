@@ -63,6 +63,72 @@ const branch = (path: Triple[], radius: number, color: number, top: number): Buf
   part(taperedTube(path, (t) => radius * (1 - t * 0.82), { segments: 9, sides: 6 }), color, { top });
 
 const HEADS = {
+  /** Elmo fechado, com crista e uma fenda. */
+  helm: ({ cloth, trim, glow }) => [
+    part(lathe([[0.15, -0.08], [0.178, 0], [0.19, 0.14], [0.168, 0.27], [0.09, 0.355], [0, 0.375]], 18), trim, { metal: 0.85, top: 0xffffff }),
+    part(bevelPrism([[-0.02, -0.12], [0.02, -0.12], [0.03, 0.25], [-0.03, 0.25]], 0.06, 0.012), trim, { at: [0, 0.03, 0.165], metal: 0.9 }),
+    ...[-1, 1].map((side) => part(new BoxGeometry(0.1, 0.034, 0.03), glow, { at: [side * 0.082, 0.155, 0.168], rotate: [0, side * 0.42, side * 0.12], glow: 1 })),
+    ...[0.06, 0].map((y) => part(new BoxGeometry(0.13, 0.013, 0.02), INK, { at: [0.075, y, 0.17], rotate: [0, 0.42, 0] })),
+    ...Array.from({ length: 7 }, (_, i) => {
+      const a = 0.5 + i * 0.34;
+      return part(new ConeGeometry(0.052, 0.24, 5), i % 2 ? cloth[2] : cloth[1], { at: [0, 0.17 + Math.sin(a) * 0.29, Math.cos(a) * 0.27], rotate: [Math.PI / 2 - a, 0, 0], scale: [0.6, 1, 1] });
+    }),
+  ],
+  /** Uma vela a derreter, com a chama no lugar das ideias. */
+  candle: ({ glow }) => [
+    part(lathe([[0.13, -0.08], [0.14, 0], [0.125, 0.16], [0.135, 0.3], [0.1, 0.36], [0, 0.35]], 16), PAPER, { top: 0xffffff }),
+    ...[0.3, 1.6, 2.9, 4.3, 5.3].map((a, i) => part(new SphereGeometry(0.036, 8, 6), 0xfff6e4, { at: [Math.cos(a) * 0.125, 0.28 - (i % 3) * 0.075, Math.sin(a) * 0.125], scale: [0.9, 2.3, 0.9] })),
+    part(new CylinderGeometry(0.01, 0.01, 0.07, 5), INK, { at: [0, 0.39, 0] }),
+    part(lathe([[0, 0], [0.05, 0.05], [0.055, 0.1], [0.024, 0.2], [0, 0.27]], 10), glow, { at: [0, 0.4, 0], glow: 1 }),
+    ...[-1, 1].map((side) => part(taperedTube([[side * 0.085, 0.11, 0.115], [side * 0.05, 0.09, 0.135], [side * 0.02, 0.11, 0.138]], () => 0.009, { sides: 5 }), INK)),
+    part(new SphereGeometry(0.026, 8, 6), INK, { at: [0, 0.02, 0.135], scale: [1, 1.3, 0.5] }),
+  ],
+  /** Um búzio enrolado, com a boca virada para a frente. */
+  shell: ({ trim, cloth, glow }) => [
+    ...Array.from({ length: 6 }, (_, i) => {
+      const r = 0.185 * 0.76 ** i;
+      return part(new SphereGeometry(r, 14, 10), i % 2 ? cloth[2] : trim, { at: [0, 0.1 + i * 0.115 * 0.92 ** i, -0.02 - i * 0.035], scale: [1, 0.74, 1], rotate: [-0.3, 0, 0], top: 0xffffff });
+    }),
+    part(new SphereGeometry(0.125, 12, 9), 0x0a1822, { at: [0, 0.09, 0.1], scale: [0.95, 0.85, 0.7] }),
+    part(new TorusGeometry(0.115, 0.026, 7, 20), trim, { at: [0, 0.09, 0.15], scale: [1.05, 0.9, 1], top: 0xffffff }),
+    ...eyes(glow, 0.1, 0.185, 0.045, 0.022),
+  ],
+  /** Capacete de mergulhador, com a luz acesa lá dentro. */
+  diver: ({ trim, glow }) => [
+    part(new SphereGeometry(0.225, 18, 14), trim, { at: [0, 0.13, 0], metal: 1, top: PALETTE.goldBright }),
+    part(lathe([[0.25, -0.1], [0.26, -0.04], [0.2, 0.02]], 18), trim, { metal: 1 }),
+    part(new CylinderGeometry(0.115, 0.115, 0.05, 18), glow, { at: [0, 0.14, 0.195], rotate: [Math.PI / 2, 0, 0], glow: 0.8 }),
+    part(new TorusGeometry(0.122, 0.026, 7, 22), IRON, { at: [0, 0.14, 0.215], metal: 0.9 }),
+    ...[-1, 0, 1].map((i) => part(new CylinderGeometry(0.008, 0.008, 0.24, 5), IRON, { at: [i * 0.055, 0.14, 0.228] })),
+    ...[-1, 1].flatMap((side) => [part(new CylinderGeometry(0.06, 0.06, 0.05, 12), INK, { at: [side * 0.21, 0.15, 0.03], rotate: [0, 0, Math.PI / 2] }), part(new TorusGeometry(0.064, 0.016, 6, 16), IRON, { at: [side * 0.228, 0.15, 0.03], rotate: [0, Math.PI / 2, 0], metal: 0.9 })]),
+    part(new CylinderGeometry(0.03, 0.045, 0.08, 8), IRON, { at: [0, 0.37, -0.02], metal: 0.9 }),
+  ],
+  /** Uma chaminé torta, com brasa lá em cima e duas frestas por olhos. */
+  chimney: ({ trim, glow }) => [
+    part(taperedTube([[0, -0.06, 0], [0, 0.16, 0], [0.03, 0.36, -0.03], [-0.02, 0.6, -0.03]], (t) => 0.165 - 0.05 * t, { segments: 12, sides: 14 }), IRON, { metal: 0.8, top: trim }),
+    ...[0.02, 0.3].map((y) => part(new TorusGeometry(0.165 - y * 0.06, 0.022, 6, 20), trim, { at: [y * 0.08, y, -y * 0.06], rotate: [Math.PI / 2, 0, 0], metal: 1 })),
+    part(new CylinderGeometry(0.155, 0.125, 0.07, 14), trim, { at: [-0.02, 0.6, -0.03], metal: 1 }), part(new SphereGeometry(0.11, 10, 8), glow, { at: [-0.02, 0.625, -0.03], scale: [1, 0.5, 1], glow: 1 }),
+    ...[-1, 1].map((side) => part(new BoxGeometry(0.08, 0.04, 0.03), glow, { at: [side * 0.065, 0.17, 0.15], rotate: [0, side * 0.4, side * -0.3], glow: 1 })),
+  ],
+  /** Gelo em bruto, com uma cara que ainda se percebe. */
+  frost: ({ skin, trim, glow }) => [
+    part(new IcosahedronGeometry(0.17, 0), skin, { at: [0, 0.12, 0], scale: [0.95, 1.1, 0.95], flat: true, top: trim }),
+    ...eyes(glow, 0.12, 0.15, 0.056, 0.026),
+    ...Array.from({ length: 8 }, (_, i) => {
+      const a = (i / 8) * Math.PI * 2;
+      return part(new ConeGeometry(0.05, 0.24 + (i % 3) * 0.1, 4), i % 2 ? trim : skin, { at: [Math.cos(a) * 0.11, 0.29 + (i % 3) * 0.03, Math.sin(a) * 0.11 - 0.03], rotate: [Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55], flat: true, top: 0xffffff });
+    }),
+    part(new TorusGeometry(0.13, 0.05, 8, 20), 0xc2506a, { at: [0, -0.03, 0], rotate: [Math.PI / 2, 0, 0], top: 0xf08a9c }),
+  ],
+  /** Um bilhete do tamanho de uma cabeça, já picado. */
+  ticket: ({ cloth, trim, glow }) => [
+    part(bevelPrism([[-0.27, -0.08], [-0.2, -0.05], [-0.13, -0.09], [0.13, -0.09], [0.2, -0.05], [0.27, -0.08], [0.27, 0.1], [0.22, 0.15], [0.27, 0.2], [0.27, 0.38], [0.2, 0.35], [0.13, 0.39], [-0.13, 0.39], [-0.2, 0.35], [-0.27, 0.38], [-0.27, 0.2], [-0.22, 0.15], [-0.27, 0.1]], 0.05, 0.012), cloth[2], { at: [0, 0, 0], top: 0xfff6e0 }),
+    part(bevelPrism(arcOutline(0.075, 0.095, 0, Math.PI * 1.999, 20), 0.02, 0.004), trim, { at: [0, 0.16, 0.05], metal: 1 }),
+    ...eyes(glow, 0.19, 0.075, 0.1, 0.034),
+    ...[-0.02, 0.31].map((y) => part(new BoxGeometry(0.36, 0.014, 0.012), cloth[0], { at: [0, y, 0.062] })),
+    part(taperedTube([[-0.08, 0.075, 0.066], [0, 0.045, 0.072], [0.08, 0.075, 0.066]], () => 0.012, { sides: 5 }), INK),
+    part(new CylinderGeometry(0.13, 0.13, 0.07, 14), cloth[1], { at: [0.06, 0.43, 0], rotate: [0, 0, -0.18], top: cloth[0] }),
+  ],
   /** Capuz fundo, sem cara lá dentro. */
   hood: ({ cloth, glow }) => [
     part(new SphereGeometry(0.2, 16, 12), cloth[1], { at: [0, 0.14, -0.02], scale: [1, 1.18, 1.08], top: cloth[2] }),
@@ -434,6 +500,23 @@ const TOOLS = {
     ...Array.from({ length: 8 }, (_, i) => [-1, 1].map((side) => part(new BoxGeometry(0.2 - i * 0.012, 0.012, 0.15), i % 2 ? PAPER : PAPER_DARK, { at: [side * 0.1, 0, -0.28 + i * 0.12], rotate: [0, side * 0.55, 0] }))).flat(),
   ],
   hook: ({ trim }) => [shaft(1.9, 0.032, WOOD, -0.6), part(taperedTube([[0, 0, 1.25], [0, 0.03, 1.5], [0, -0.16, 1.6], [0, -0.28, 1.46]], (t) => 0.05 * (1 - t * 0.7), { sides: 7 }), trim, { metal: 1 })],
+  pike: ({ trim, glow }) => [
+    shaft(2.2, 0.034, WOOD, -0.85), part(bevelPrism([[0, 0], [0.12, 0.2], [0.045, 0.34], [0, 0.72], [-0.045, 0.34], [-0.12, 0.2]], 0.04, 0.012), trim, { at: [0.02, 0, 1.3], rotate: [Math.PI / 2, Math.PI / 2, 0], metal: 1 }),
+    part(new TorusGeometry(0.055, 0.02, 6, 14), PALETTE.brass, { at: [0, 0, 1.3], metal: 1 }), part(new BoxGeometry(0.05, 0.02, 0.4), glow, { at: [0, 0, 1.58], glow: 1 }),
+  ],
+  /** Escudo alto, com um mostrador sem ponteiros a meio. */
+  shield: ({ cloth, trim, glow }) => [
+    part(bevelPrism([[-0.3, 0.36], [0, 0.46], [0.3, 0.36], [0.31, -0.12], [0.2, -0.4], [0, -0.58], [-0.2, -0.4], [-0.31, -0.12]], 0.06, 0.02), trim, { at: [0, 0, 0.12], metal: 0.8, top: 0xffffff }),
+    part(bevelPrism([[-0.24, 0.3], [0, 0.38], [0.24, 0.3], [0.25, -0.1], [0.16, -0.33], [0, -0.48], [-0.16, -0.33], [-0.25, -0.1]], 0.03, 0.01), cloth[1], { at: [0, 0, 0.17], top: cloth[2] }),
+    part(bevelPrism(arcOutline(0.1, 0.135, 0, Math.PI * 1.999, 22), 0.03, 0.008), PALETTE.brass, { at: [0, 0.02, 0.205], metal: 1 }), part(new SphereGeometry(0.035, 8, 6), glow, { at: [0, 0.02, 0.23], glow: 1 }),
+  ],
+  ladle: ({ trim, glow }) => [
+    shaft(1.35, 0.032, IRON, -0.4), part(lathe([[0.05, -0.16], [0.17, -0.12], [0.22, 0], [0.225, 0.06], [0.2, 0.06]], 14), trim, { at: [0, 0, 1.12], metal: 0.9 }), part(new SphereGeometry(0.19, 12, 8), glow, { at: [0, 0.03, 1.12], scale: [1, 0.35, 1], glow: 1 }),
+  ],
+  shovel: ({ trim, glow }) => [
+    shaft(1.6, 0.036, WOOD, -0.6), part(bevelPrism([[-0.17, 0], [0.17, 0], [0.2, 0.36], [0.11, 0.52], [0, 0.56], [-0.11, 0.52], [-0.2, 0.36]], 0.035, 0.01), trim, { at: [0, 0, 0.98], rotate: [Math.PI / 2, 0, 0], metal: 0.9 }),
+    part(new BoxGeometry(0.26, 0.05, 0.035), glow, { at: [0, 0.01, 1.42], glow: 0.9 }), part(new CylinderGeometry(0.028, 0.028, 0.24, 8), trim, { at: [0, 0, -0.62], rotate: [0, 0, Math.PI / 2] }),
+  ],
   oar: ({ trim, glow }) => [
     shaft(2.3, 0.045, WOOD, -0.8), part(bevelBox(0.09, 0.42, 0.85, 0.03), WOOD, { at: [0, 0, 1.8], top: trim }),
     ...[1.42, 1.5].map((z) => part(new TorusGeometry(0.07, 0.02, 5, 12), trim, { at: [0, 0, z], metal: 1 })), part(new BoxGeometry(0.1, 0.03, 0.6), glow, { at: [0, 0.12, 1.82], glow: 0.9 }),

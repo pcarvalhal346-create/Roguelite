@@ -1,4 +1,4 @@
-import { copy, distance, normalize, sub, type Vec2, vec } from '../core/math.ts';
+import { copy, distance, dot, normalize, sub, type Vec2, vec } from '../core/math.ts';
 import type { Capsule } from '../config/index.ts';
 import { distanceToCapsule, type Terrain } from './collision.ts';
 
@@ -24,6 +24,29 @@ const NEIGHBOURS = [
   [1, 0, STRAIGHT], [-1, 0, STRAIGHT], [0, 1, STRAIGHT], [0, -1, STRAIGHT],
   [1, 1, DIAGONAL], [1, -1, DIAGONAL], [-1, 1, DIAGONAL], [-1, -1, DIAGONAL],
 ] as const;
+
+/** Quem escolheu um lado para dar a volta não muda de ideias durante estes segundos. */
+const RESOLVE = 0.7;
+
+/**
+ * Entre dois caminhos do mesmo tamanho, cada passo para um lado fazia o outro parecer melhor, e não se saía do sítio.
+ * Quem anda guarda aqui para que lado ia: só dá meia volta se passar algum tempo, ou se já não puder seguir.
+ */
+export class Course {
+  #dir: Vec2 | null = null;
+  #until = 0;
+
+  keep(dir: Vec2, now: number, open: (dir: Vec2) => boolean): Vec2 {
+    if (this.#dir && now < this.#until && dot(dir, this.#dir) < -0.25 && open(this.#dir)) return this.#dir;
+    this.#dir = dir;
+    this.#until = now + RESOLVE;
+    return dir;
+  }
+
+  forget(): void {
+    this.#dir = null;
+  }
+}
 
 /** Células do chão onde se pode andar. É fixa para a zona toda. */
 export class NavGrid {

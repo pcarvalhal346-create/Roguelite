@@ -3,7 +3,7 @@ import type { Gift } from '../combat/gifts.ts';
 import type { Hazard } from '../combat/hazards.ts';
 import type { AttackConfig, EnemyConfig, SpawnConfig } from '../config/index.ts';
 import { copy, type Vec2, vec } from '../core/math.ts';
-import { GIRTH } from '../world/navigation.ts';
+import { Course, GIRTH } from '../world/navigation.ts';
 
 /** Até este raio ainda se passa por onde toda a gente passa. */
 const SLIGHT = 0.62;
@@ -115,6 +115,8 @@ export class Enemy {
   /** Há quanto tempo persegue quem não alcança, e se saiu do posto e ainda não voltou. */
   lost = 0;
   strayed = false;
+  /** Por que lado anda a dar a volta ao que o separa de Lucius. */
+  readonly course = new Course();
   #clock = 0;
 
   constructor(id: number, config: EnemyConfig, spawn: SpawnConfig, gifts: readonly Gift[] = []) {

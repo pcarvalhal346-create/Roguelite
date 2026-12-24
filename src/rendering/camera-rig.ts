@@ -1,5 +1,5 @@
 import { type Camera, MathUtils, OrthographicCamera, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
-import { clamp, damp, length, scale, smoothstep, sub, type Vec2, vec } from '../core/math.ts';
+import { add, clamp, copy, damp, length, scale, smoothstep, sub, type Vec2, vec } from '../core/math.ts';
 import view from '../data/view.json' with { type: 'json' };
 import type { CameraView } from '../story/script.ts';
 
@@ -23,6 +23,9 @@ export interface Booth extends Portrait {
   metres: number;
 }
 
+/** Quantos metros à frente de Lucius se põe a câmara quando ele vai de passada larga. */
+const AHEAD = 2.1;
+
 /** Altura de Lucius no ecrã, em metros de câmara, e onde lhe fica o meio. */
 const FIGURE = { tall: 2.35, middle: 0.98 };
 
@@ -36,6 +39,7 @@ export class CameraRig {
   readonly #raycaster = new Raycaster();
   readonly #plane = new Plane(UP.clone(), 0);
   #lookAhead = vec();
+  readonly #last = vec();
   #shake = 0;
   /** Quanto se chegou agora, e em quanto tempo se afasta outra vez. */
   #close = { by: 0, left: 0, span: 1 };
@@ -168,7 +172,8 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  update(target: Vec2, aim: Vec2 | null, dt: number): void {
+  /** `stride`: de 0 a 1, a que ponto Lucius vai de passada larga. A câmara põe-se à frente dele. */
+  update(target: Vec2, aim: Vec2 | null, dt: number, stride = 0): void {
     if (this.#posing) {
       this.#frameTitle(dt);
       return;
@@ -194,7 +199,13 @@ export class CameraRig {
       const len = length(toAim);
       wanted = len > maxLookAhead ? scale(toAim, maxLookAhead / len) : toAim;
     }
-    const slow = damp(4, dt);
+    if (dt > 0) {
+      const going = scale(sub(target, this.#last), 1 / dt);
+      const pace = length(going);
+      if (stride > 0 && pace > 2 && pace < 30) wanted = add(wanted, scale(going, (stride * AHEAD) / pace));
+      copy(this.#last, target);
+    }
+    const slow = damp(stride > 0 ? 2.2 : 4, dt);
     this.#lookAhead.x += (wanted.x - this.#lookAhead.x) * slow;
     this.#lookAhead.z += (wanted.z - this.#lookAhead.z) * slow;
 

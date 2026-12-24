@@ -470,7 +470,9 @@ function nudge(at: Vec2, ground: readonly Capsule[], obstacles: readonly Obstacl
 }
 
 /** Quanto pesa cada inimigo numa sala. Quem não está aqui pesa 1. */
-const BURDEN: Record<string, number> = { smith: 1.8, stilt: 1.6, drowned: 1.3, reaper: 1.4, page: 0.5, cinder: 0.5, lantern: 0.6, hollow: 1.3 };
+const BURDEN: Record<string, number> = { smith: 1.8, stilt: 1.6, drowned: 1.3, reaper: 1.4, page: 0.5, cinder: 0.5, lantern: 0.6, hollow: 1.3, sentry: 1.3, ironclad: 1.6, frostguard: 1.4, halfway: 1.2, taken: 1.7 };
+/** Destes basta um por sala: dois a proteger-se um ao outro nunca mais acabavam. */
+const ALONE = new Set(['crier']);
 
 /** Junta gente até encher a sala, sem deixar uma sala só com quem luta de longe. */
 function createParty({ foes }: Recipe, random: Random): (load: number) => string[] {
@@ -484,6 +486,11 @@ function createParty({ foes }: Recipe, random: Random): (load: number) => string
     const party: string[] = [];
     for (let left = load; left > 0.35 && party.length < 9;) {
       const type = draw();
+      if (ALONE.has(type) && party.includes(type)) {
+        // Sem isto uma sala só com um tipo não acabava de se encher.
+        if (names.every((name) => ALONE.has(name))) break;
+        continue;
+      }
       // Os pequenos andam aos três.
       const count = (BURDEN[type] ?? 1) <= 0.5 ? 3 : 1;
       for (let i = 0; i < count; i++) party.push(type);

@@ -4,6 +4,7 @@ import { NOISE_GLSL, outlineMaterial, toonMaterial } from '../assets/materials.t
 import { PALETTE } from '../assets/palette.ts';
 import { clockFaceGeometry, clockHandGeometry, gear } from '../assets/props.ts';
 import type { ZoneConfig } from '../config/index.ts';
+import type { Exit } from './gateway.ts';
 import { glowSprite } from './glow.ts';
 import { Rift } from './rift.ts';
 
@@ -11,7 +12,7 @@ import { Rift } from './rift.ts';
 const STOPPED = { hour: 0.62, minute: -0.95 };
 
 /** O relógio partido e a Fratura: parados até a zona ficar segura, vivos a partir daí. */
-export class Monument {
+export class Monument implements Exit {
   readonly root = new Group();
   readonly #hour: Mesh;
   readonly #minute: Mesh;

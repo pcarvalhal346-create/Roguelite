@@ -150,7 +150,7 @@ test('o pai não se vence: só pára quando alguém fica quieto ao lado dele at�
   const boss = world.boss!;
   const counted: number[] = [];
   world.events.on('counted', ({ seconds }) => counted.push(seconds));
-  world.hurtEnemy(boss, 100, vec(0, 1), 0);
+  world.hurtEnemy(boss, boss.config.maxHealth * 0.1, vec(0, 1), 0);
   run(world, 5);
   assert.ok(boss.alive, 'antes de o vencer, ficar parado não chega');
   for (let i = 0; i < 3; i++) world.hurtEnemy(boss, 1e6, vec(0, 1), 0);

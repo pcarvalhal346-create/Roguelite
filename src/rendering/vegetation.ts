@@ -33,7 +33,8 @@ const TREES = { sway: 0.028, swayFrom: 0.9 };
 export function plantGroves(zone: ZoneConfig, look: LookSettings, random: Random): Growth[] {
   const growths: Growth[] = [];
   zone.scenery.groves.forEach((grove, index) => {
-    const near = distance(grove, zone.exit) < 12.5;
+    // Só uma Fratura tira a cor ao que tem à volta.
+    const near = !zone.way && distance(grove, zone.exit) < 12.5;
     for (let i = 0; i < 40; i++) {
       const angle = random() * Math.PI * 2;
       const d = Math.sqrt(random()) * (grove.radius - 0.2);

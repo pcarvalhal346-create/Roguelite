@@ -10,6 +10,8 @@ export interface CharacterPose {
   progress: number;
   /** Velocidade em relação à corrida normal, 0 a 1. */
   speed: number;
+  /** De 0 a 1, quanto a passada se alargou para lá da corrida normal. */
+  haste?: number;
   /** Direção do movimento em relação à frente: 1 = em frente, -1 = às arrecuas. */
   forward: number;
   /** Fase do combate, nos guardiões. */

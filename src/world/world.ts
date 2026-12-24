@@ -1,11 +1,11 @@
 import { Relics } from '../combat/relics.ts';
 import { thinkEnemy } from '../ai/enemy-brain.ts';
-import { drink, giftsFor, lastWord, shelterOf, stepGifts, throughWard } from '../combat/gifts.ts';
+import { drink, GIFTS, giftsFor, lastWord, shelterOf, stepGifts, throughWard } from '../combat/gifts.ts';
 import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, harvest, stepFields } from '../combat/skills.ts';
 import { TRIALS } from '../config/index.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, Capsule, CaveConfig, ChestConfig, ErrandConfig, GameConfig, GatherConfig, HappeningConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ProjectileConfig, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, Capsule, CaveConfig, ChestConfig, ErrandConfig, GameConfig, GatherConfig, HappeningConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, PassageConfig, ProjectileAbility, ProjectileConfig, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import notes from '../data/notes.json' with { type: 'json' };
 import type { Item } from '../hero/items.ts';
@@ -156,6 +156,9 @@ export interface GameEvents {
   /** Vai descer, ou voltou à luz antes de chegar ao fundo. */
   caveEntered: { cave: CaveConfig };
   climbedOut: void;
+  /** Está a sair a pé, para um mapa ao lado ou para casa; e já passou. */
+  leaving: { by: 'way' | 'back' };
+  crossed: { by: 'way' | 'back' };
   /** Alguém preso no tempo pediu-lhe uma coisa; já está feita; e agradeceu. */
   errandAsked: { errand: ErrandConfig };
   errandDone: { errand: ErrandConfig };
@@ -258,6 +261,11 @@ const SHADOW = { reach: 0.85, damage: 0.12 };
 /** O rebentamento à chegada de um guardião que voltou atrás. */
 /** A que distância se fala com quem voltou. */
 const TALK = 2.5;
+/** Atravessar um portão: segundos a andar para fora e para dentro, e a quantos metros dele se aparece. */
+const STRIDE = { out: 0.5, in: 0.55, sill: 0.6 };
+/** A que distância se passa um portão de volta, e quanto é preciso afastar-se antes de o poder passar outra vez. */
+const THRESHOLD = 1.8;
+const AWAY = 0.8;
 /** A que distância de um guardião começa a conversa. */
 const MEETING = 11.5;
 export const RETURN = { radius: 3.6, fuse: 0.7, share: 1 };
@@ -280,6 +288,9 @@ export interface Trail {
   drops?: Drop[];
   /** Por onde se ia na gruta, para quem subiu a meio. */
   below?: Trail;
+  /** Um mapa a que se voltou a pé: que visita foi, e se já se tinha chegado ao fim. */
+  times?: number;
+  passed?: boolean;
 }
 
 /** Estado completo de uma tentativa. Não sabe o que é um ecrã. */
@@ -313,6 +324,12 @@ export class World {
   /** Em Evenfall: quem está ao pé de Lucius. */
   near: ResidentConfig | null = null;
   #atGate = false;
+  /** A andar sozinho, para dentro ou para fora do mapa. */
+  #stride: { heading: Vec2; left: number; by: 'way' | 'back' | null } | null = null;
+  /** Os portões por onde se pode passar: quem acabou de chegar por um tem de se afastar primeiro. */
+  readonly #ready = { way: true, back: false };
+  /** O mapa de onde se veio ainda lá está, tal como ficou. */
+  open = false;
   /** Emboscadas por pisar, e sinos cujo grupo ainda está de pé. */
   ambushes: AmbushConfig[];
   ringing: AmbushConfig[] = [];
@@ -448,6 +465,7 @@ export class World {
       chests: (zone.chests ?? []).flatMap((chest, i) => (chests.includes(chest) ? [] : [i])),
       ...(zone.keepsakes ? { keepsakes: zone.keepsakes.flatMap((thing, i) => (keepsakes.includes(thing) ? [] : [i])) } : {}),
       chart: this.chart.state, drops: this.drops, ...(this.trail?.below ? { below: this.trail.below } : {}),
+      ...(this.trail?.passed ? { times: this.trail.times ?? 0, passed: true } : this.trail?.times !== undefined ? { times: this.trail.times } : {}),
     };
   }
 
@@ -466,6 +484,8 @@ export class World {
 
   /** A saída está aberta? */
   get cleared(): boolean {
+    // Quem já a atravessou não a volta a encontrar fechada.
+    if (this.trail?.passed) return true;
     return this.enemiesLeft === 0 && this.memories.length === 0 && this.keepsakes.length === 0;
   }
 
@@ -613,8 +633,9 @@ export class World {
     return this.zone.haven !== undefined || this.zone.company !== undefined || this.last !== null;
   }
 
-  step(dt: number, intent: PlayerIntent): void {
+  step(dt: number, asked: PlayerIntent): void {
     if (this.phase === 'playing') this.stats.time += dt;
+    const intent = this.#stride ? this.#walk(dt, asked) : asked;
     this.relics.step(dt);
     this.player.step(dt, this.peaceful ? { ...intent, attack: false, skill: null, grasp: false } : intent, this);
     stepFields(this, dt);
@@ -799,7 +820,7 @@ export class World {
       this.parLeft = null;
       this.events.emit('parMissed', undefined);
     }
-    if (this.rushLeft === null || this.phase !== 'playing' || !this.player.alive) return;
+    if (this.rushLeft === null || this.phase !== 'playing' || !this.player.alive || this.#stride) return;
     this.rushLeft = Math.max(0, this.rushLeft - this.enemyTime(dt));
     if (this.rushLeft > 0) return;
     this.phase = 'lost';
@@ -919,7 +940,10 @@ export class World {
     const through = throughWard(enemy, this, amount);
     if (through > 0) this.#wound(enemy, through, dir, critical);
     if (enemy.debt && enemy.alive) {
+      const { boss, maxHealth } = enemy.config;
       enemy.debt.owed += amount * this.player.abilities.debt.share;
+      // A um guardião não se leva a luta toda numa conta só.
+      if (boss) enemy.debt.owed = Math.min(enemy.debt.owed, maxHealth * this.player.abilities.debt.mostOfBoss);
       enemy.debt.hits++;
       this.events.emit('debtGrew', { enemy });
     }
@@ -973,6 +997,8 @@ export class World {
     if (amount === 0) return;
     const at = copy(vec(), enemy.pos);
     this.events.emit('debtDue', { enemy, amount, hits: debt.hits, taken });
+    // Uma conta fechada fica fechada: daqui ninguém volta atrás.
+    if (taken) enemy.rewinds++;
     this.#wound(enemy, amount, normalize(sub(at, this.player.pos)), false);
     const { spill, spillRadius } = this.player.abilities.debt;
     if (taken) this.relics.collected(enemy, amount);
@@ -992,7 +1018,7 @@ export class World {
     if (seeping) this.events.emit('enemySeeped', { enemy, amount });
     else this.events.emit('enemyHurt', { enemy, amount, dir, critical });
     if (turns) this.#turn(enemy);
-    else if (boss && this.#comesBack(enemy)) return;
+    else if ((boss && this.#comesBack(enemy)) || (enemy.health <= 0 && this.#returns(enemy))) return;
     if (enemy.health <= 0) this.#fall(enemy);
   }
 
@@ -1019,6 +1045,20 @@ export class World {
     enemy.enter('chase');
     this.events.emit('enemyRewound', { enemy, from });
     placeHazard(this, enemy, { ...RETURN, damage: attacks[0]!.damage }, enemy.pos);
+    return true;
+  }
+
+  /** Quem nasceu de um segundo devolvido também o sabe devolver, uma vez. */
+  #returns(enemy: Enemy): boolean {
+    if (!enemy.gifts.has('returning') || enemy.rewinds > 0 || enemy.spent) return false;
+    const from = copy(vec(), enemy.pos);
+    enemy.rewinds++;
+    enemy.health = Math.round(enemy.config.maxHealth * GIFTS.returning.health);
+    [enemy.debt, enemy.rust] = [null, null];
+    for (const at of [enemy.pos, enemy.prevPos]) copy(at, enemy.past[0]?.pos ?? from);
+    enemy.past = [];
+    enemy.enter('chase');
+    this.events.emit('enemyRewound', { enemy, from });
     return true;
   }
 
@@ -1130,6 +1170,12 @@ export class World {
   /** Para que lado anda quem persegue Lucius. Os mais largos vão por onde cabem. */
   towardPlayer(enemy: Enemy): Vec2 {
     const { pos, girth } = enemy;
+    // Com Lucius à vista vai a direito, e aí vira-se quando for preciso.
+    if (this.terrain.isPathFree(pos, this.player.pos, girth)) return normalize(sub(this.player.pos, pos));
+    return enemy.course.keep(this.#wayRound(enemy), this.stats.time, (dir) => this.terrain.isPathFree(pos, add(pos, scale(dir, 0.6)), girth));
+  }
+
+  #wayRound({ pos, girth }: Enemy): Vec2 {
     if (girth > GIRTH.slim) {
       this.#broad ??= new FlowField(new NavGrid(this.terrain, BROAD, this.#grid));
       this.#broad.setGoal(this.player.pos);
@@ -1181,7 +1227,7 @@ export class World {
     for (const enemy of awake) {
       this.attackers = awake.reduce((n, e) => n + (e.attack && e.attack.phase !== 'recover' ? 1 : 0), 0);
       copy(enemy.prevPos, enemy.pos);
-      if (enemy.config.boss?.rewindsAt || enemy.config.boss?.vigil) enemy.remember(dt);
+      if (enemy.config.boss?.rewindsAt || enemy.config.boss?.vigil || enemy.gifts.has('returning')) enemy.remember(dt);
       // Um guardião a virar o relógio dele não para por ninguém.
       enemy.pace = enemy.alive && enemy.state !== 'turning' ? this.paceAt(enemy.pos, enemy.config.boss !== undefined) : 1;
       // Parado no tempo: os empurrões acumulam-se e só se sentem quando ele volta a andar.
@@ -1329,9 +1375,10 @@ export class World {
     return this.chests.find((chest) => distance(chest.at, this.player.pos) < CHEST_REACH) ?? null;
   }
 
-  /** Quanto mais depressa anda Lucius com a ampulheta certa a correr. */
+  /** Quanto mais depressa anda Lucius: na estrada sem ninguém, ou com a ampulheta certa a correr. */
   get swiftness(): number {
-    return (this.boon?.kind === 'swift' ? BOON.swift.move : 1) * (this.player.quickLeft > 0 ? this.player.abilities.quicken.move : 1);
+    const { stride, config } = this.player;
+    return (1 + stride * config.stride.bonus) * (this.boon?.kind === 'swift' ? BOON.swift.move : 1) * (this.player.quickLeft > 0 ? this.player.abilities.quicken.move : 1);
   }
 
   /** Tudo o que se pode fazer aqui com a mão livre, a começar pelo que está mais perto. */
@@ -1436,8 +1483,54 @@ export class World {
   }
 
   #checkExit(): void {
-    if (this.phase !== 'playing' || this.zone.haven || this.last || !this.cleared || this.player.rewinding) return;
-    if (distance(this.player.pos, this.zone.exit) <= this.zone.exit.radius) this.complete();
+    if (this.phase !== 'playing' || this.zone.haven || this.last || !this.player.alive || this.player.rewinding || this.#stride) return;
+    const { zone: { exit, way, back }, player: { pos } } = this;
+    const [on, off] = [distance(pos, exit), back ? distance(pos, back.at) : Infinity];
+    if (on > exit.radius + AWAY) this.#ready.way = true;
+    if (off > THRESHOLD + AWAY) this.#ready.back = true;
+    if (on <= exit.radius && this.#ready.way && this.cleared) {
+      if (way?.kind === 'road') this.#leave(way, 'way');
+      else this.#pass('way');
+    }
+    // De ao pé de um guardião não se sai a andar.
+    else if (back && this.open && this.#ready.back && off <= THRESHOLD && !(this.boss?.alive && this.boss.engaged)) this.#leave(back, 'back');
+  }
+
+  /** Começa a andar para fora do mapa. Já ninguém lhe toca. */
+  #leave({ facing }: PassageConfig, by: 'way' | 'back'): void {
+    this.#stride = { heading: fromAngle(facing), left: STRIDE.out, by };
+    this.events.emit('leaving', { by });
+  }
+
+  /** Já saiu. A primeira vez acaba o sítio; quem lá voltou só o atravessa. */
+  #pass(by: 'way' | 'back'): void {
+    if (by === 'way' && !this.trail?.passed) return this.complete();
+    this.phase = 'won';
+    this.events.emit('crossed', { by });
+  }
+
+  /** Chega a pé, por um dos portões: entra a andar, e só depois é de quem joga. */
+  enter(by: 'way' | 'back'): void {
+    const gate = this.zone[by];
+    if (!gate) return;
+    const { player } = this;
+    copy(player.pos, add(gate.at, scale(fromAngle(gate.facing), -STRIDE.sill)));
+    copy(player.prevPos, player.pos);
+    player.facing = gate.facing + Math.PI;
+    this.#ready[by] = false;
+    this.#stride = { heading: fromAngle(gate.facing + Math.PI), left: STRIDE.in, by: null };
+  }
+
+  /** Enquanto atravessa, anda sozinho. */
+  #walk(dt: number, asked: PlayerIntent): PlayerIntent {
+    const { heading, by } = this.#stride!;
+    this.player.invulnerableLeft = Math.max(this.player.invulnerableLeft, 0.3);
+    if ((this.#stride!.left -= dt) <= 0) {
+      this.#stride = null;
+      this.player.halt();
+      if (by && this.player.alive) this.#pass(by);
+    }
+    return { ...asked, moveTo: null, steering: false, heading, attack: false, dodge: false, rewind: false, grasp: false, open: false, skill: null };
   }
 
   complete(): void {
@@ -1447,14 +1540,17 @@ export class World {
 }
 
 const loose = notes.stray;
+/** Um guardião aguenta mais de um minuto do princípio ao fim da história: a vida dele cresce mais do que a dos outros, como cresce a mão de Lucius. */
+const guardianHealth = ({ level = 1, night }: ZoneConfig): number =>
+  // Nas noites por acabar é a fundura que os endurece, e ainda há o resto da noite para fazer.
+  hero.guardian.health * (night ? 1 : 1 + Math.max(0, level - hero.guardian.from) * hero.guardian.perLevel);
 /** O inimigo desta zona: o nível multiplica-lhe a vida e o dano, e os de elite são maiores. */
 function enemyFor({ enemies, zone }: GameConfig, rules: Rules, { type, elite, champion, stray }: Pick<SpawnConfig, 'type' | 'elite' | 'champion' | 'stray'>): EnemyConfig {
   const base = enemies[type]!;
   const level = threatAt(zone.level ?? 1);
   const threat = { health: level.health * rules.health, damage: level.damage * rules.damage };
   if (!elite && !base.boss && threat.health === 1 && threat.damage === 1) return base;
-  // Um guardião aguenta uns minutos; quem se vence ficando ao lado dele, não precisa.
-  const by = stray ? { ...loose, health: hero.guardian.health * loose.health } : champion ? hero.champion : elite ? hero.elite : { health: base.boss && !base.boss.vigil ? hero.guardian.health : 1, damage: 1, scale: 1 };
+  const by = stray ? { ...loose, health: guardianHealth(zone) * loose.health } : champion ? hero.champion : elite ? hero.elite : { health: base.boss ? guardianHealth(zone) : 1, damage: 1, scale: 1 };
   // Mais fundo, até quem não sabia voltar atrás já aprendeu.
   const returns = stray && base.boss && !base.boss.vigil ? { boss: { ...base.boss, rewindsAt: loose.returns } } : base.boss && !base.boss.rewindsAt && !base.boss.vigil && rules.returns ? { boss: { ...base.boss, rewindsAt: rules.returns > 1 ? [0.68, 0.3] : [0.3] } } : {};
   return {

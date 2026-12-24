@@ -10,6 +10,8 @@ export interface PlayerConfig {
   moveSpeed: number;
   /** Rapidez com que a velocidade chega à desejada. Alto = resposta imediata. */
   acceleration: number;
+  /** Sem ninguém à vista, passado `after` a andar, a passada alarga-se até `bonus` a mais. */
+  stride: { after: number; ramp: number; bonus: number };
   manaRegen: number;
   /** Fora de combate, a vida volta sozinha passado `delay`. */
   recovery: { delay: number; healthPerSecond: number };
@@ -162,6 +164,8 @@ export interface DebtSkill extends SkillBase {
   /** Quem ficar com menos do que esta fração da vida depois de pagar, cai. Um guardião aguenta quase até ao fim. */
   execute: number;
   executeBoss: number;
+  /** A parte da vida de um guardião que uma conta só pode levar. */
+  mostOfBoss: number;
   /** Que parte da dívida de cada um pagam os que estão ao pé, e até onde. */
   spill: number;
   spillRadius: number;
@@ -407,6 +411,8 @@ export interface EnemyConfig {
   maxHealth: number;
   radius: number;
   height: number;
+  /** O que todos os deste tipo sabem fazer. */
+  innate?: readonly Gift[];
   patrolSpeed: number;
   chaseSpeed: number;
   turnSpeed: number;
@@ -616,6 +622,10 @@ export interface ZoneConfig {
   maxAttackers: number;
   playerStart: Vec2;
   exit: Vec2 & { radius: number };
+  /** Por onde se segue a pé. Sem isto, a saída é uma Fratura. */
+  way?: PassageConfig;
+  /** Por onde se chegou a pé, e se pode voltar atrás. */
+  back?: PassageConfig;
   /** Linha da rua: só visual. */
   road: Vec2[];
   /** O chão é a união destas cápsulas; fora delas há vazio. */
@@ -649,6 +659,8 @@ export interface ZoneConfig {
   /** O que alguém deixou a meio, e as placas que não se devem pisar; ver `data/roadside.json`. */
   sights?: SightConfig[];
   traps?: Vec2[];
+  /** Uma noite por acabar. */
+  night?: boolean;
   /** Uma gruta: sai-se por onde se entrou, ou pelo fundo. */
   hollow?: boolean;
   /** Relógios de sol: a sombra deles aponta para a Fratura. */
@@ -661,6 +673,19 @@ export interface ZoneConfig {
   /** O fim: três segundos sem inimigos, e uma mão para dar. */
   hand?: HandConfig;
   scenery: SceneryConfig;
+}
+
+/** Uma estrada para o mapa ao lado, ou uma escada para o andar de baixo ou para a luz. */
+export type PassageKind = 'road' | 'stairs' | 'up';
+export interface PassageConfig {
+  kind: PassageKind;
+  /** O nome do sítio para onde vai. */
+  to: string;
+  /** À beira do chão, e para onde se sai, em radianos. */
+  at: Vec2;
+  facing: number;
+  /** Quantos metros de estrada se veem para lá do portão. */
+  reach: number;
 }
 
 /** O que distingue este Lucius e não cabe nos números das habilidades. */

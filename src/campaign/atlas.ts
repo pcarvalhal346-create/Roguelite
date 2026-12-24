@@ -1,5 +1,5 @@
 import { bestiary, campaign as crafted } from '../config/index.ts';
-import type { GameConfig, HappeningKind, Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
+import type { GameConfig, HappeningKind, PassageKind, Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/campaign.json' with { type: 'json' };
@@ -13,6 +13,7 @@ import type { Guest } from '../hero/guests.ts';
 import type { Form, Mods } from '../hero/stats.ts';
 import { type Family, type Slot, SLOTS } from '../hero/items.ts';
 import { generate } from '../worldgen/generate.ts';
+import { joined } from '../worldgen/passage.ts';
 import { type ErrandRecipe, HOURS, type Recipe } from '../worldgen/recipe.ts';
 import type { Sprawl } from '../worldgen/sprawl.ts';
 import townsfolk from '../data/evenfall.json' with { type: 'json' };
@@ -69,6 +70,8 @@ interface Chapter {
   look: string;
   blurb: string;
   foes: Record<string, number>;
+  /** Em que etapa aparece pela primeira vez quem não está lá desde o princípio. */
+  debuts?: Record<string, number>;
   boss?: string;
   summons: string[];
   bossPlace?: string[];
@@ -158,6 +161,20 @@ function recipeFor(place: Omit<Place, 'zone' | 'opens'>, foes: Record<string, nu
   };
 }
 
+/** Quem manda num mapa pesa isto a mais. */
+const LEAD = 2.2;
+/**
+ * Quem anda por uma etapa. Os novos vão chegando ao longo do capítulo, e o mapa em que chegam é deles; nos outros
+ * manda um de cada vez, e outro fica em casa: dois mapas seguidos não se jogam da mesma maneira.
+ */
+export function castOf({ foes, debuts = {} }: Pick<Chapter, 'foes' | 'debuts'>, stage: number): Record<string, number> {
+  const here = Object.keys(foes).filter((name) => (debuts[name] ?? 1) <= stage);
+  const fresh = here.find((name) => debuts[name] === stage);
+  const lead = fresh ?? here[stage % here.length]!;
+  const away = here.length > 3 ? here[(here.indexOf(lead) + 1 + (stage % 2)) % here.length] : null;
+  return Object.fromEntries(here.filter((name) => name !== away).map((name) => [name, foes[name]! * (name === lead ? LEAD : 1)]));
+}
+
 /** O que ele pensa em cada sítio. */
 /** A partir daqui já se conhece a mão fria, e a partir dali ela já não é fria. */
 const after = (id: string): number => story.findIndex((place) => place.id === id) + 1;
@@ -228,7 +245,7 @@ function hollowOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, numb
     ...recipeFor({ ...base, id, name, objective: 'Reach the bottom.', twist: 'road' }, foes, { rooms: 3, sides: 1, elites: 1, ambush: 0.4, waves: HOLLOW_WAVES, champion: [lead, champion], keepsakes: [find], prize: 2, story: {}, below: true }, base.level + 1),
     ...drawnAs(id, 3, times), chapter: base.name,
   });
-  return { ...drawn, below: true, hollow: true, scenery: { ...drawn.scenery, ruins: [] } };
+  return joined({ ...drawn, below: true, hollow: true, scenery: { ...drawn.scenery, ruins: [] } }, { next: { kind: 'up', name: base.name } });
 }
 
 export const leadOf = (foes: Record<string, number>, random: () => number): string => {
@@ -241,9 +258,43 @@ export const story: Place[] = [];
 /** O que fica fora do caminho. */
 export const detours: Place[] = [];
 
+/** A meio de um capítulo, só daqui se sai por uma Fratura: é a porta que ele fechou. */
+const TORN = new Set(['vii-11']);
+/** O último capítulo passa por todos os outros, e entre eles não há estrada nenhuma. */
+const SCATTERED = 'evening';
+
+/**
+ * Como se vai a pé de um sítio da história para o seguinte. `null`: por uma Fratura. São as que contam: a do
+ * prólogo, a que se abre quando um guardião descansa, e as da última noite.
+ */
+export function linkOf(place: Place): { kind: PassageKind; next: Place } | null {
+  const next = story[story.indexOf(place) + 1];
+  if (!story.includes(place) || !next || place.kind === 'dungeon' || next.chapter !== place.chapter || chapters[place.chapter]!.look === SCATTERED || TORN.has(place.id)) return null;
+  return { kind: next.kind === 'dungeon' ? 'stairs' : 'road', next };
+}
+/** De onde se veio a pé, se houver estrada até lá. Uma masmorra não se torna a subir, e o bosque do princípio fecha-se atrás dele. */
+export function priorOf(place: Place): Place | null {
+  const prior = story[story.indexOf(place) - 1];
+  return prior && story.includes(place) && prior.id !== woods.id && linkOf(prior)?.kind === 'road' ? prior : null;
+}
+
+/** As portas de um sítio: a que segue e a que volta. */
+function gatesOf(id: string): Parameters<typeof joined>[1] {
+  const place = placeOf(id)!;
+  if (place.kind === 'dungeon') return { next: { kind: 'stairs', name: place.name } };
+  if (place.kind === 'wild' || place.kind === 'lair') return { next: { kind: 'road', name: data.haven.name } };
+  const link = linkOf(place);
+  return { next: link && { kind: link.kind, name: link.next.name }, prior: priorOf(place)?.name ?? null };
+}
+
 function make(place: Omit<Place, 'zone' | 'opens'>, zone: Draw): Place {
   const thoughts = thoughtsAt(place.id);
-  return { ...place, opens: story.length, zone: lazily((...now) => (thoughts.length ? { ...zone(...now), whispers: thoughts } : zone(...now))) };
+  return {
+    ...place, opens: story.length, zone: lazily((...now) => {
+      const drawn = joined(zone(...now), gatesOf(place.id));
+      return thoughts.length ? { ...drawn, whispers: thoughts } : drawn;
+    }),
+  };
 }
 
 const byHand = (zone: ZoneConfig, chapter: number, level: number, more: Partial<Place> = {}): Place =>
@@ -257,17 +308,18 @@ for (const [index, chapter] of CHAPTERS.entries()) {
   const first = index * SPAN + (number === 1 ? 2 : 1);
   const final = (index + 1) * SPAN;
   const { stages, foes, dungeon } = chapter;
+  const known = Object.fromEntries(Object.entries(foes).filter(([name]) => (chapter.debuts?.[name] ?? 1) <= DUNGEON_AFTER));
   const levelAt = (i: number) => Math.min(final, Math.round(first + ((final - first) * i) / (stages.length + 1)));
 
   for (const [i, stage] of stages.entries()) {
     if (i === DUNGEON_AFTER && dungeon) {
       const base = { id: `${chapter.look}-below`, chapter: number, kind: 'dungeon' as const, name: dungeon.name, objective: dungeon.objective, look: chapter.look, level: levelAt(i), floors: dungeon.champions.length, blurb: dungeon.blurb, birds: [] };
-      story.push(make(base, (floor, times) => floorOf(base, foes, dungeon.champions, floor, times)));
+      story.push(make(base, (floor, times) => floorOf(base, known, dungeon.champions, floor, times)));
     }
     const look = stage.look ?? chapter.look;
     const base = { id: `${chapter.numeral.toLowerCase()}-${i + 1}`, chapter: number, kind: 'story' as const, name: stage.name, objective: stage.objective, look, level: levelAt(i + 0.4), floors: 1, twist: stage.kind as Twist, birds: stage.bird ? [stage.bird] : [] };
     const { champion } = stage;
-    const guests = stage.foes ?? foes;
+    const guests = stage.foes ?? castOf(chapter, i + 1);
     const turn = story.length;
     const hollow = (times: number) => shared(HOLLOWS[chapter.numeral]!, i, stages.length, times);
     const made = make(base, (_, times, met, after) => {
@@ -316,7 +368,7 @@ export const promises: Place[] = Object.keys(OATHS).flatMap((who) => {
     // A canção corre a direito, e um passeio também; o resto procura-se.
     const short = twist === 'race' || twist === 'quiet' ? {} : { rooms: data.rooms.promise, sides: 1, ...drawnAs(base.id, i, 0), ...happeningsAt(i + from, 0, base.level), ...(look === 'evening' ? {} : hourAt(i + from, 0)) };
     const recipe = { ...recipeFor(base, foes, { ...short, keepsakes: finds, ...(champion ? { champion } : {}), ...(twist === 'quiet' ? { company: who } : {}) }), chapter: `A promise to ${called}` };
-    return { ...base, opens: opens < 0 ? story.length : opens, zone: lazily(() => generate(recipe)) };
+    return { ...base, opens: opens < 0 ? story.length : opens, zone: lazily(() => joined(generate(recipe), { next: { kind: 'road', name: data.haven.name } })) };
   });
 });
 

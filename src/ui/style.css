@@ -64,6 +64,12 @@ kbd {
   background: linear-gradient(#2c2750, #171331); border: 1px solid #8a6a3c; border-bottom-width: 3px; border-radius: 4px;
 }
 
+/* A pé, de um mapa para o outro: passa-se por dentro da névoa. */
+.haze { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, var(--haze) 30%, color-mix(in srgb, var(--haze) 72%, var(--ink)) 100%); }
+.haze.closing { animation: haze 0.46s ease-in both; }
+.haze.opening { animation: haze 0.95s 0.08s ease-out reverse both; }
+@keyframes haze { from { opacity: 0; } to { opacity: 1; } }
+
 /* Corte entre cenas. */
 .veil { position: absolute; inset: 0; background: var(--ink); pointer-events: none; animation: unveil 0.9s ease-out forwards; }
 @keyframes unveil { 20% { opacity: 1; } to { opacity: 0; } }

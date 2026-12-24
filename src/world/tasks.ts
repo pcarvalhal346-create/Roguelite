@@ -1,4 +1,5 @@
 import happenings from '../data/happenings.json' with { type: 'json' };
+import type { ZoneConfig } from '../config/types.ts';
 import type { World } from './world.ts';
 
 /** Uma coisa por fazer, tal como fica escrita por baixo do mapa. */
@@ -31,9 +32,10 @@ export function tasksOf(world: World): Task[] {
   if (zone.hollow) main(wanted ? `Defeat ${lowered(wanted.champion!)}` : guards ? 'Clear the way out' : 'Climb back up');
   else {
     if (wanted) main(`Defeat ${lowered(wanted.champion!)}`);
-    if (!state.exit) main(zone.keepsakes ? 'Find the way home' : 'Find the Fracture');
-    else if (world.cleared) main(zone.keepsakes ? 'Take it all home' : 'Step through the Fracture');
-    else if (guards && !wanted) main('Clear the guards at the Fracture');
+    const { find, take, at } = onwards(zone);
+    if (!state.exit) main(find);
+    else if (world.cleared) main(take);
+    else if (guards && !wanted) main(`Clear the guards at ${at}`);
   }
 
   const { errand } = zone;
@@ -55,6 +57,18 @@ export function tasksOf(world: World): Task[] {
     if (kind === 'thief' ? state.begun.includes(i) : world.chart.sees(at)) side(happenings[kind].track, state.ended.includes(i));
   });
   return tasks;
+}
+
+/** Como se diz que é preciso achar a saída, passar por ela, e quem a guarda; e o que se anuncia quando ela aparece e quando abre. */
+interface Onwards { find: string; take: string; at: string; found: string; opened: readonly [title: string, line: string] }
+const HOME: Onwards = { find: 'Find the way home', take: 'Take it all home', at: 'the gate', found: 'The Way Home', opened: ['That’s Everything', 'Take it home.'] };
+const TORN: Onwards = { find: 'Find the Fracture', take: 'Step through the Fracture', at: 'the Fracture', found: 'The Fracture', opened: ['The Fracture Is Open', 'Step through.'] };
+export function onwards({ way, keepsakes, hollow }: ZoneConfig): Onwards {
+  if (keepsakes && !hollow) return HOME;
+  if (!way) return TORN;
+  const to = lowered(way.to);
+  if (way.kind === 'road') return { find: `Find the road to ${to}`, take: `Take the road to ${to}`, at: 'the gate', found: `The Road to ${to}`, opened: ['The Gate Is Open', `The road goes to ${to}.`] };
+  return { find: 'Find the way down', take: `Go down to ${to}`, at: 'the stairs', found: 'The Way Down', opened: ['The Stairs Are Open', `They go down to ${to}.`] };
 }
 
 /** A meio de uma frase, "The Miller's Boy" passa a "the Miller's Boy". */

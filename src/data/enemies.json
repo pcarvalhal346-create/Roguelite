@@ -106,17 +106,100 @@
     "name": "Minute Thief", "model": "thief", "maxHealth": 150, "radius": 0.45, "height": 1.7, "patrolSpeed": 0, "chaseSpeed": 7.1, "turnSpeed": 12,
     "aggroRange": 8.5, "reactionTime": 0.45, "holdDistance": 0, "dyingTime": 0.8, "worth": 30, "flees": 21, "attacks": []
   },
-  "sentry": {"like": "warrior", "name": "Sanctuary Guard", "tint": "#c2bcff"},
-  "vigil": {"like": "archer", "name": "Choir Bowman", "tint": "#cfc6ff"},
-  "tidal": {"like": "errant", "name": "Tide Echo", "tint": "#8ed6e6"},
-  "deckhand": {"like": "archer", "name": "Harbor Watch", "tint": "#9fe4d2"},
-  "stoker": {"like": "archer", "name": "Slag Thrower", "tint": "#ffc4a6"},
-  "ironclad": {"like": "warrior", "name": "Cooling Guard", "tint": "#e0b0a0"},
-  "rime": {"like": "errant", "name": "Frost Echo", "tint": "#cfe4ff"},
-  "frostguard": {"like": "warrior", "name": "Winter Guard", "tint": "#c8e6ff"},
-  "usher": {"like": "warrior", "name": "Ticket Taker", "tint": "#ffb4e2"},
-  "halfway": {"like": "warrior", "name": "Half-Remembered Guard", "tint": "#a99cff"},
-  "unsaid": {"like": "archer", "name": "Unsaid Word", "tint": "#b4a6ff"},
+  "sentry": {
+    "name": "Sanctuary Guard", "model": "sentry", "maxHealth": 98, "radius": 0.62, "height": 2.4, "patrolSpeed": 1.6, "chaseSpeed": 4.3, "turnSpeed": 7, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.4, "dyingTime": 1.1, "worth": 13, "innate": ["warded"],
+    "attacks": [
+      {"id": "rush-shield", "kind": "charge", "minRange": 2.6, "maxRange": 6, "reach": 7.5, "width": 2, "speed": 15, "windup": 0.8, "trackFraction": 0.65, "recover": 0.9, "cooldown": 5, "damage": 18, "wallStun": 1.7},
+      {"id": "swing-pike", "kind": "cone", "minRange": 0, "maxRange": 2.7, "reach": 3.5, "angle": 85, "windup": 0.66, "trackFraction": 0.45, "recover": 0.75, "cooldown": 0.4, "damage": 16}
+    ]
+  },
+  "vigil": {
+    "name": "Last Chorister", "model": "chorister", "maxHealth": 58, "radius": 0.48, "height": 2.1, "patrolSpeed": 1.6, "chaseSpeed": 4.3, "turnSpeed": 7, "aggroRange": 10, "reactionTime": 0.45, "holdDistance": 7.5, "dyingTime": 1.1, "worth": 10, "keepAway": 4.5,
+    "attacks": [
+      {"id": "cast-hymn", "kind": "shot", "minRange": 0, "maxRange": 10.5, "reach": 13, "width": 0.7, "speed": 9.5, "windup": 0.85, "trackFraction": 0.72, "recover": 0.8, "cooldown": 2.2, "damage": 9, "count": 2, "spread": 16, "volleys": 3, "every": 0.3, "twist": 0}
+    ]
+  },
+  "tidal": {
+    "name": "Tide Echo", "model": "tidewalker", "maxHealth": 64, "radius": 0.5, "height": 2.2, "patrolSpeed": 1.6, "chaseSpeed": 5.6, "turnSpeed": 10, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 5, "dyingTime": 1.1, "worth": 10, "keepAway": 3,
+    "attacks": [
+      {"id": "cast-wave", "kind": "chimes", "pattern": "line", "minRange": 3.6, "maxRange": 9.5, "reach": 9.5, "count": 6, "every": 0.09, "fuse": 0.62, "radius": 1.25, "windup": 0.6, "trackFraction": 0.5, "recover": 0.9, "cooldown": 5.5, "damage": 15},
+      {"id": "leap-tide", "kind": "blink", "minRange": 0, "maxRange": 9, "reach": 9, "radius": 1.8, "fuse": 0.62, "windup": 0.45, "trackFraction": 1, "recover": 1.1, "cooldown": 3, "damage": 17}
+    ]
+  },
+  "deckhand": {
+    "name": "Harbor Watch", "model": "harpooner", "maxHealth": 82, "radius": 0.58, "height": 2.4, "patrolSpeed": 1.6, "chaseSpeed": 4.2, "turnSpeed": 6.5, "aggroRange": 10, "reactionTime": 0.45, "holdDistance": 7.5, "dyingTime": 1.1, "worth": 12, "keepAway": 4,
+    "attacks": [
+      {"id": "throw-harpoon", "kind": "shot", "minRange": 2.6, "maxRange": 12, "reach": 15.5, "width": 0.85, "speed": 25, "windup": 1.15, "trackFraction": 0.72, "recover": 0.9, "cooldown": 3, "damage": 21},
+      {"id": "swing-gaff", "kind": "cone", "minRange": 0, "maxRange": 2.2, "reach": 2.9, "angle": 120, "windup": 0.6, "trackFraction": 0.45, "recover": 0.8, "cooldown": 0.8, "damage": 14}
+    ]
+  },
+  "stoker": {
+    "name": "Slag Thrower", "model": "stoker", "maxHealth": 74, "radius": 0.55, "height": 2.5, "patrolSpeed": 1.6, "chaseSpeed": 4.1, "turnSpeed": 7, "aggroRange": 10, "reactionTime": 0.45, "holdDistance": 7, "dyingTime": 1.1, "worth": 11, "keepAway": 4.5,
+    "attacks": [
+      {"id": "throw-slag", "kind": "chimes", "pattern": "rain", "minRange": 0, "maxRange": 10.5, "reach": 10.5, "count": 4, "every": 0.17, "fuse": 1.05, "radius": 1.6, "windup": 0.8, "trackFraction": 0.5, "recover": 0.8, "cooldown": 3.2, "damage": 14, "ring": 3.1}
+    ]
+  },
+  "ironclad": {
+    "name": "Cooling Guard", "model": "ironclad", "maxHealth": 170, "radius": 0.76, "height": 2.6, "patrolSpeed": 1.6, "chaseSpeed": 3.5, "turnSpeed": 5.5, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.2, "dyingTime": 1.1, "worth": 15,
+    "attacks": [
+      {"id": "smash-ring", "kind": "chimes", "pattern": "ring", "minRange": 0, "maxRange": 3.4, "reach": 3.4, "count": 8, "every": 0.02, "fuse": 0.72, "radius": 1.35, "windup": 0.8, "trackFraction": 0.5, "recover": 1.1, "cooldown": 5.5, "damage": 19, "ring": 2.9},
+      {"id": "swing-fist", "kind": "cone", "minRange": 0, "maxRange": 2.4, "reach": 3, "angle": 190, "windup": 0.72, "trackFraction": 0.45, "recover": 0.9, "cooldown": 0.4, "damage": 18}
+    ]
+  },
+  "rime": {
+    "name": "Frozen Skater", "model": "skater", "maxHealth": 60, "radius": 0.46, "height": 2, "patrolSpeed": 1.6, "chaseSpeed": 6.2, "turnSpeed": 11, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 5.5, "dyingTime": 1.1, "worth": 10,
+    "attacks": [
+      {"id": "rush-skate", "kind": "charge", "minRange": 1.8, "maxRange": 9, "reach": 11, "width": 1.05, "speed": 22, "windup": 0.5, "trackFraction": 0.65, "recover": 0.75, "cooldown": 1.7, "damage": 14, "wallStun": 1.9}
+    ]
+  },
+  "frostguard": {
+    "name": "Winter Guard", "model": "shoveler", "maxHealth": 135, "radius": 0.66, "height": 2.5, "patrolSpeed": 1.6, "chaseSpeed": 3.9, "turnSpeed": 6, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.6, "dyingTime": 1.1, "worth": 14,
+    "attacks": [
+      {"id": "smash-drift", "kind": "chimes", "pattern": "line", "minRange": 2.6, "maxRange": 7.5, "reach": 7.5, "count": 4, "every": 0.11, "fuse": 0.62, "radius": 1.35, "windup": 0.75, "trackFraction": 0.5, "recover": 0.95, "cooldown": 5, "damage": 16, "lanes": 3, "spread": 64},
+      {"id": "swing-shovel", "kind": "cone", "minRange": 0, "maxRange": 2.6, "reach": 3.4, "angle": 130, "windup": 0.76, "trackFraction": 0.45, "recover": 0.85, "cooldown": 0.4, "damage": 19}
+    ]
+  },
+  "usher": {
+    "name": "Ticket Taker", "model": "usher", "maxHealth": 96, "radius": 0.52, "height": 2.4, "patrolSpeed": 1.6, "chaseSpeed": 5.3, "turnSpeed": 10, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3, "dyingTime": 1.1, "worth": 12, "innate": ["thirsty"],
+    "attacks": [
+      {"id": "leap-queue", "kind": "blink", "minRange": 4.6, "maxRange": 9, "reach": 9, "radius": 1.6, "fuse": 0.62, "windup": 0.4, "trackFraction": 1, "recover": 0.8, "cooldown": 6.5, "damage": 14},
+      {"id": "swing-punch", "kind": "cone", "minRange": 0, "maxRange": 2.1, "reach": 2.8, "angle": 80, "windup": 0.46, "trackFraction": 0.45, "recover": 0.5, "cooldown": 0.25, "damage": 12}
+    ]
+  },
+  "halfway": {
+    "name": "Half-Remembered Guard", "model": "halfway", "maxHealth": 108, "radius": 0.56, "height": 2.4, "patrolSpeed": 1.6, "chaseSpeed": 4.8, "turnSpeed": 9, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.4, "dyingTime": 1.1, "worth": 13, "innate": ["skipping"],
+    "attacks": [
+      {"id": "rush-lost", "kind": "charge", "minRange": 3, "maxRange": 7, "reach": 9.5, "width": 1.3, "speed": 22, "windup": 0.68, "trackFraction": 0.65, "recover": 0.8, "cooldown": 4.2, "damage": 19, "wallStun": 1.7},
+      {"id": "swing-lost", "kind": "cone", "minRange": 0, "maxRange": 2.7, "reach": 3.5, "angle": 100, "windup": 0.58, "trackFraction": 0.45, "recover": 0.7, "cooldown": 0.3, "damage": 17}
+    ]
+  },
+  "unsaid": {
+    "name": "Unsaid Word", "model": "unsaid", "maxHealth": 66, "radius": 0.48, "height": 2.2, "patrolSpeed": 1.6, "chaseSpeed": 4.6, "turnSpeed": 8, "aggroRange": 10, "reactionTime": 0.4, "holdDistance": 7.5, "dyingTime": 1.1, "worth": 11, "keepAway": 4.5,
+    "attacks": [
+      {"id": "cast-circle", "kind": "chimes", "pattern": "spiral", "minRange": 0, "maxRange": 9, "reach": 9, "count": 8, "every": 0.1, "fuse": 0.85, "radius": 1.25, "windup": 0.8, "trackFraction": 0.5, "recover": 0.9, "cooldown": 7.5, "damage": 14, "ring": 5, "lanes": 2},
+      {"id": "throw-words", "kind": "shot", "minRange": 0, "maxRange": 11, "reach": 14, "width": 0.6, "speed": 14, "windup": 0.7, "trackFraction": 0.72, "recover": 0.7, "cooldown": 2, "damage": 9, "count": 1, "volleys": 4, "every": 0.16, "twist": 0}
+    ]
+  },
+  "crier": {
+    "name": "Lost Bellboy", "model": "crier", "maxHealth": 56, "radius": 0.42, "height": 1.7, "patrolSpeed": 1.6, "chaseSpeed": 5.4, "turnSpeed": 10, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 8, "dyingTime": 1.1, "worth": 9, "keepAway": 5.5, "innate": ["sheltering"],
+    "attacks": [
+      {"id": "cast-ring", "kind": "chimes", "pattern": "chase", "minRange": 0, "maxRange": 11, "reach": 11, "count": 1, "every": 0, "fuse": 1, "radius": 1.9, "windup": 0.75, "trackFraction": 0.5, "recover": 0.8, "cooldown": 3.6, "damage": 13}
+    ]
+  },
+  "balloonist": {
+    "name": "Balloon Seller", "model": "balloonist", "maxHealth": 72, "radius": 0.58, "height": 2.3, "patrolSpeed": 1.6, "chaseSpeed": 3.9, "turnSpeed": 7, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 7, "dyingTime": 1.1, "worth": 11, "keepAway": 4.5, "innate": ["lastword"],
+    "attacks": [
+      {"id": "throw-balloons", "kind": "shot", "minRange": 0, "maxRange": 10.5, "reach": 13, "width": 1, "speed": 6.2, "windup": 0.85, "trackFraction": 0.72, "recover": 0.9, "cooldown": 2.8, "damage": 12, "count": 5, "spread": 84}
+    ]
+  },
+  "taken": {
+    "name": "Minute Taken Back", "model": "taken", "maxHealth": 112, "radius": 0.52, "height": 2.4, "patrolSpeed": 1.6, "chaseSpeed": 5.6, "turnSpeed": 11, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.6, "dyingTime": 1.1, "worth": 16, "innate": ["returning"],
+    "attacks": [
+      {"id": "leap-back", "kind": "blink", "minRange": 4, "maxRange": 9.5, "reach": 9.5, "radius": 1.8, "fuse": 0.6, "windup": 0.4, "trackFraction": 1, "recover": 0.8, "cooldown": 5, "damage": 17},
+      {"id": "throw-hand", "kind": "shot", "minRange": 3.4, "maxRange": 10, "reach": 13, "width": 0.8, "speed": 19, "windup": 0.7, "trackFraction": 0.72, "recover": 0.7, "cooldown": 3.4, "damage": 15},
+      {"id": "swing-hand", "kind": "cone", "minRange": 0, "maxRange": 2.5, "reach": 3.3, "angle": 130, "windup": 0.52, "trackFraction": 0.45, "recover": 0.6, "cooldown": 0.3, "damage": 17}
+    ]
+  },
   "oriel": {
     "name": "Sister Oriel", "model": "oriel", "maxHealth": 820, "radius": 0.95, "height": 4.6, "patrolSpeed": 1.5, "chaseSpeed": 3.6, "turnSpeed": 5, "aggroRange": 40, "reactionTime": 0.5, "holdDistance": 4, "dyingTime": 2.4, "worth": 160, "boss": {"title": "The archivist who would not lose a page", "turnsAt": 0.5, "turnTime": 3.4}, "keepAway": 5,
     "attacks": [
