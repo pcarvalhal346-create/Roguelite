@@ -207,7 +207,7 @@ export function copyOfSaves(): { name: string; text: string } | null {
   const [latest] = loadAll();
   if (!latest) return null;
   const saves = Object.fromEntries([KEY, TOLD, LAST, RECORD].map((key) => [key, recall(key)]).filter(([, value]) => value !== null));
-  return { name: `lucius-level-${latest.hero.level}.json`, text: JSON.stringify({ game: 'lucius', saves }) };
+  return { name: `count-to-four-level-${latest.hero.level}.json`, text: JSON.stringify({ game: 'lucius', saves }) };
 }
 
 /** Põe um desses ficheiros no lugar do que cá está. Devolve `false`, sem mexer em nada, se não for um deles. */

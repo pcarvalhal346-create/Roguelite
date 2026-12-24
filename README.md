@@ -1,4 +1,4 @@
-# LUCIUS — Echoes of Time
+# Count to Four
 
 RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, TypeScript e Vite.
 

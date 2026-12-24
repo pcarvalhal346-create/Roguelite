@@ -172,23 +172,24 @@ export function rule(): SVGSVGElement {
   return engrave('0 0 240 8', 'rule', '<path d="M0 4 104 3.4v1.2ZM240 4 136 3.4v1.2ZM120 0l5 4-5 4-5-4Z" fill="url(#brass)"/><path d="M109 4l2-1.6L113 4l-2 1.6ZM127 4l2-1.6L131 4l-2 1.6Z" fill="url(#brass)"/>');
 }
 
+/** Três riscos feitos à mão: nenhum é igual ao outro. */
+const TALLY = ['M492 104 506 98 499 236 489 243Z', 'M531 92 546 88 535 239 525 244Z', 'M572 97 586 90 573 232 562 240Z'];
+
 /**
- * O nome do jogo: a palavra parte-se pela Fratura, e atrás dela ficam os contornos
- * de onde esteve há instantes.
+ * O nome do jogo, e a contagem ao lado: três riscos dados, e o quarto, que é a Fratura.
+ * Atrás das letras ficam os contornos de onde estiveram há instantes.
  */
 export function logo(): SVGSVGElement {
-  const word = (extra: string) => `<text x="40" y="172" ${extra}>Lucius</text>`;
-  const crack = 'M322 -20 296 52 316 84 282 122 299 156 268 230';
-  const echoes = [36, 24, 12].map((shift, i) => `<g transform="translate(${-shift} ${shift * 0.16})" opacity="${0.22 + i * 0.2}">${word(`class="echo" stroke="${i === 1 ? '#6fc3ff' : '#9a78ff'}"`)}</g>`).join('');
+  const words = (extra: string) => `<g ${extra}><text class="small" x="22" y="92">Count to</text><text x="54" y="238">Four</text></g>`;
+  const strokes = (extra: string) => `<g ${extra}>${TALLY.map((d) => `<path d="${d}"/>`).join('')}</g>`;
+  const echoes = [36, 24, 12].map((shift, i) => `<g transform="translate(${-shift} ${shift * 0.16})" opacity="${0.22 + i * 0.2}">${words(`class="echo" stroke="${i === 1 ? '#6fc3ff' : '#9a78ff'}"`)}</g>`).join('');
   return engrave(
-    '0 10 560 200',
+    '0 8 680 250',
     'logo',
-    `<linearGradient id="logo-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0.1" stop-color="#fffaf0"/><stop offset="0.62" stop-color="#f3e4c1"/><stop offset="0.95" stop-color="#d8a45a"/></linearGradient>
-    <clipPath id="logo-left"><path d="${crack}H-60V-20Z"/></clipPath>
-    <clipPath id="logo-right"><path d="${crack}H700V-20Z"/></clipPath>
+    `<linearGradient id="logo-fill" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="240"><stop offset="0.05" stop-color="#fffaf0"/><stop offset="0.62" stop-color="#f3e4c1"/><stop offset="0.98" stop-color="#d8a45a"/></linearGradient>
     ${echoes}
-    <g clip-path="url(#logo-left)">${word('class="cast"')}${word('fill="url(#logo-fill)"')}</g>
-    <g transform="translate(9 -9) rotate(1.4 300 110)"><g clip-path="url(#logo-right)">${word('class="cast"')}${word('fill="url(#logo-fill)"')}</g></g>
-    <path d="M318 8 303.5 50 322.5 82 289 121.5 306 154 280 198 299 153 282 121 315 83 296 51Z" class="crack"/>`,
+    ${words('class="cast"')}${strokes('class="cast"')}
+    ${words('fill="url(#logo-fill)"')}${strokes('class="tally"')}
+    <path d="M658 48 626 122 651 152 617 196 637 218 598 272 617 221 600 198 637 154 610 123Z" class="crack"/>`,
   );
 }

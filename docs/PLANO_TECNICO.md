@@ -92,6 +92,7 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 |---|---|
 | Esquivar no último instante abranda o mundo meio segundo e devolve mana | Premeia arriscar em vez de fugir cedo |
 | O Rewind entrou antes das outras habilidades, com um eco visível | É a habilidade que melhor conta quem Lucius é, e o eco torna-a previsível |
+| O jogo chama-se *Count to Four*; por dentro, as chaves da gravação continuam a dizer `lucius` | É a frase da Maren, e é o fim da história. Mudar as chaves apagava o que já está guardado |
 | O Rewind não devolve mana | Senão pagava-se a si próprio |
 | Um fio liga Lucius ao holograma pelo caminho que ele fez (`src/rendering/vfx/thread.ts`) | Vê-se por onde se volta, e os traços de segundo em segundo ensinam os três segundos sem uma palavra |
 | O terreno sabe que peças há à volta de cada ponto (`Nearby`, em `src/world/collision.ts`) | Um mapa tem centenas de peças e cada inimigo pergunta por elas dezenas de vezes por passo. Com respostas iguais às de antes, a simulação custa metade |

@@ -203,7 +203,7 @@ export class Screens {
     const epigraph = saved ? `${saved.called === 'Lucius' ? '' : `${saved.called} · `}${saved.telling ? `${tellingName(saved.telling)} · ` : ''}${saved.chapter} · ${saved.place}` : record ? `Best time: ${clock(record)}` : 'Yesterday there was a city here. Today I’m the only one who remembers it.';
     this.#show({
       kind: 'title',
-      label: 'Lucius — Echoes of Time',
+      label: 'Count to Four',
       stops: [
         ...play,
         option('Controls', () => this.#commands(again(play.length))),
@@ -212,7 +212,7 @@ export class Screens {
       // Com duas histórias guardadas há mais uma opção: apertam-se, para não subirem para cima do nome do jogo.
       wheel: { pitch: second.length ? Math.min(62, innerHeight * 0.128) : 62, at: second.length ? 0.7 : 0.66, selected },
       around: [
-        el('header', 'brand', logo(), el('p', 'subtitle', 'Echoes of Time')),
+        el('header', 'brand', logo()),
         el('p', 'epigraph', epigraph),
         ...(info.copies.kept ? [] : [el('p', 'unkept', 'This browser won’t keep your progress. Before you close it, make a copy in Settings, under Save File.')]),
       ],
@@ -448,7 +448,7 @@ export class Screens {
           copies.make!();
           again('Done. Look in your downloads.');
         })] : []),
-        option('Load a Copy', () => void copies.load().then((loaded) => loaded || again('That file isn’t a Lucius save. Nothing changed.'))),
+        option('Load a Copy', () => void copies.load().then((loaded) => loaded || again('That file isn’t a Count to Four save. Nothing changed.'))),
         option('Back', back),
       ],
       wheel: { pitch: 62, at: 0.55 },

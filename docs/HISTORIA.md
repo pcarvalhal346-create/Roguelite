@@ -1,4 +1,4 @@
-# A história de LUCIUS
+# A história de Count to Four
 
 **Contém o fim.** Este documento é para quem faz o jogo. O jogo fala inglês americano; as falas estão aqui como lá aparecem.
 

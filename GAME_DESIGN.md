@@ -1,4 +1,4 @@
-# LUCIUS — Echoes of Time · Documento de design
+# Count to Four · Documento de design
 
 > *Simple systems. Deep combat. Meaningful loot. An unforgettable story.*
 
@@ -30,7 +30,8 @@ A história inteira, com o fim, está em [`docs/HISTORIA.md`](docs/HISTORIA.md).
 | O holograma três segundos atrás, com a mão aberta | Alguém que ele se esqueceu de levar |
 | O fio que o liga ao holograma | O que ainda o prende àquela noite |
 | O Rewind | O que ele fez vezes demais naquela noite |
-| *Count to four* | O segundo que ele nunca deixou passar |
+| *Count to four*, que é o nome do jogo | O segundo que ele nunca deixou passar |
+| Os quatro riscos do logótipo: três dados, e o quarto é a Fratura | O que ele conta, e onde pára |
 | A mão fria | A parte dele que nunca largou |
 
 ### Cutscenes

@@ -50,13 +50,15 @@
 .touch .hints { display: none; }
 
 /* Título ------------------------------------------------------------------ */
-.brand { position: absolute; left: max(calc(var(--left) + 1vw), 4.4vw); top: calc(var(--top) + 5vh); width: clamp(230px, 41vw, 640px); }
+.brand { position: absolute; left: max(calc(var(--left) + 1vw), 4.4vw); top: calc(var(--top) + 5vh); width: clamp(250px, 44vw, 690px); }
 .logo { display: block; width: 100%; overflow: visible; }
-.logo text { font: 600 224px 'Grenze Gotisch', Georgia, serif; }
+.logo text { font: 600 212px 'Grenze Gotisch', Georgia, serif; }
+.logo .small { font-size: 104px; }
+.logo .tally { fill: #e3ae62; }
 .logo .echo { fill: none; stroke-width: 1.6; }
 .logo .cast { fill: var(--ink); stroke: var(--ink); stroke-width: 9; stroke-linejoin: round; opacity: 0.85; }
 .logo .crack { fill: #eaf6ff; filter: drop-shadow(0 0 5px var(--time)) drop-shadow(0 0 12px var(--violet)); }
-.subtitle { margin: -1.2% 0 0 8%; font: 500 clamp(19px, 3.1vw, 44px)/1 var(--carved); color: var(--brass-light); text-shadow: var(--shade); }
+
 .epigraph { position: absolute; left: var(--column); bottom: calc(var(--bottom) + 8px); max-width: 24em; color: #cfc7e0; text-shadow: var(--shade); text-wrap: balance; }
 
 /* Pausa ------------------------------------------------------------------- */
@@ -178,7 +180,7 @@
   .heading { left: auto; right: calc(var(--right) + 8px); font-size: 30px; top: calc(var(--top) + 4px); }
   .options .heading, .hints { display: none; }
   .credits { left: calc(var(--column) + 170px); top: calc(var(--top) + 8px); bottom: calc(var(--bottom) + 8px); } .credits dd b { font-size: 19px; } .credits dd span, .credits > p { font-size: 16px; }
-  .brand { top: calc(var(--top) + 2px); width: 34vw; }
+  .brand { top: calc(var(--top) + 2px); width: 37vw; }
   .epigraph { display: none; }
   .unkept { right: calc(var(--right) + 8px); bottom: calc(var(--bottom) + 6px); max-width: 16em; font-size: 15px; }
   .journal { gap: 7px; width: 30vw; right: calc(var(--right) + 8px); top: 56%; }
@@ -200,7 +202,7 @@
 /* Telemóvel em pé: a imagem fica em cima e o menu em baixo. */
 @media (max-width: 599px) {
   .screens.title .shade { background: linear-gradient(transparent 34%, rgb(11 9 25 / 0.86) 62%, rgb(11 9 25 / 0.96)), linear-gradient(rgb(11 9 25 / 0.6), transparent 26%); }
-  .brand { left: 0; right: 0; margin-inline: auto; translate: -8px; width: min(82vw, 380px); top: calc(var(--top) + 3vh); }
+  .brand { left: 0; right: 0; margin-inline: auto; translate: -8px; width: min(86vw, 400px); top: calc(var(--top) + 3vh); }
   .epigraph { left: 50px; right: var(--right); font-size: 17px; }
   .unkept { left: 50px; right: calc(var(--right) + 8px); bottom: calc(var(--bottom) + 66px); max-width: none; font-size: 15px; }
   .journal { inset: auto var(--right) calc(var(--bottom) + 8px) var(--column); translate: none; width: auto; }

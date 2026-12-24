@@ -30,7 +30,7 @@ test('a gravação leva-se num ficheiro e volta igual, e um ficheiro qualquer n�
   saveProgress({ ...life, telling: 1, told: 0, hero: { ...life.hero, level: 40 } });
   saveProgress(life);
   const copy = copyOfSaves()!;
-  assert.equal(copy.name, 'lucius-level-7.json');
+  assert.equal(copy.name, 'count-to-four-level-7.json');
   saveProgress({ ...life, place: 'i-1', story: at('i-1'), hero: { ...life.hero, level: 3 } });
   for (const wrong of ['', '{', 'null', '[]', '{"game":"lucius"}', '{"game":"lucius","saves":{"campanha":5}}', JSON.stringify({ game: 'outro', saves: JSON.parse(copy.text).saves })]) assert.equal(loadCopy(wrong), false, wrong);
   assert.equal(loadAll()[0]!.hero.level, 3, 'o que não serve não mexe em nada');
