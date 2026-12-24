@@ -20,7 +20,8 @@ import type { Enemy } from './entities/enemy.ts';
 import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
 import { RehearsalView, type Showing } from './rendering/rehearsal-view.ts';
-import { bestTime, chaptersDone, complete, isOpen, isOver, loadAll, loadOther, newProgress, newTelling, nextPlace, noStats, type Progress, saveProgress, setBestTime, siteOf, spentHere, sumStats } from './progress.ts';
+import { keeps } from './core/storage.ts';
+import { bestTime, chaptersDone, complete, copyOfSaves, isOpen, isOver, loadAll, loadCopy, loadOther, newProgress, newTelling, nextPlace, noStats, type Progress, saveProgress, setBestTime, siteOf, spentHere, sumStats } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
 import { ColdVoice } from './story/cold-voice.ts';
 import { STORY } from './story/index.ts';
@@ -34,6 +35,7 @@ import { buy, type Ware, waresOf } from './hero/stall.ts';
 import { stageOf, STAGES, whole, workOf } from './hero/works.ts';
 import { peopled, rebuilt } from './campaign/evenfall.ts';
 import { nellIsHome } from './hero/guests.ts';
+import { ask, hand } from './ui/files.ts';
 import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
@@ -720,6 +722,18 @@ export class Game {
         this.play(saved);
       } })),
       record: bestTime(),
+      copies: {
+        kept: keeps(),
+        make: saves.length ? () => {
+          const copy = copyOfSaves();
+          if (copy) hand(copy.name, copy.text);
+        } : undefined,
+        load: async () => {
+          const loaded = loadCopy(await ask('.json,application/json'));
+          if (loaded) this.#enterTitle();
+          return loaded;
+        },
+      },
     });
   }
 

@@ -150,7 +150,8 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Contar outra vez usa outra gravação, com as mesmas pessoas e o mesmo Lucius | Ninguém perde a cidade que levou a história inteira a levantar |
 | O diário só lê (`src/memoir.ts`, `src/honors.ts`) | Os feitos medem-se do que já está na gravação; nada precisa de se lembrar de os contar |
 | As gravações têm versão e passos de migração (`STEPS` em `src/progress.ts`) | Uma gravação antiga abre sempre; antes de a mudar guarda-se uma cópia |
-| Se o browser não deixar guardar, a gravação vale só para essa visita (`src/core/storage.ts`) | Dentro de outra página, ou numa janela privada, também se pode jogar |
+| Se o browser não deixar guardar, a gravação vale só para essa visita, e o título diz isso (`src/core/storage.ts`) | Dentro de outra página, ou numa janela privada, também se pode jogar |
+| A gravação leva-se num ficheiro (`copyOfSaves` e `loadCopy`, em `src/progress.ts`) e volta pelo mesmo caminho que uma gravação antiga | São vinte horas, e um browser pode apagar o que guarda sem perguntar. Um ficheiro estragado não mexe em nada |
 
 ### O que foi pedido e onde está
 
@@ -186,7 +187,7 @@ Problemas que estes testes apanharam e que agora têm teste próprio: guardas pr
 - **O desempenho só foi medido com desenho por software**, sem placa gráfica, e nunca num telemóvel a sério. A qualidade baixa sozinha quando os fotogramas demoram.
 - **O som foi verificado por medição** (níveis, cortes, vozes ao mesmo tempo) e não de ouvido.
 - Nas noites mais fundas (20) um jogador simulado competente cai cerca de metade das vezes, e *Hold the Square* continua a ser o género mais fácil. O ponto certo só se acerta com gente a jogar.
-- A gravação vive no browser. Limpar os dados do site apaga-a, e não há cópia noutro lado.
+- A gravação vive no browser. Limpar os dados do site apaga-a; só há cópia se quem joga a fizer, em *Settings → Save File*.
 
 ## Fases originais
 

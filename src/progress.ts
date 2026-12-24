@@ -199,6 +199,34 @@ export function saveProgress(progress: Progress): void {
   remember(LAST, key);
 }
 
+/**
+ * As duas histórias num ficheiro que se leva para outro lado. Um browser pode apagar o que guarda sem perguntar,
+ * e são vinte horas de jogo.
+ */
+export function copyOfSaves(): { name: string; text: string } | null {
+  const [latest] = loadAll();
+  if (!latest) return null;
+  const saves = Object.fromEntries([KEY, TOLD, LAST, RECORD].map((key) => [key, recall(key)]).filter(([, value]) => value !== null));
+  return { name: `lucius-level-${latest.hero.level}.json`, text: JSON.stringify({ game: 'lucius', saves }) };
+}
+
+/** Põe um desses ficheiros no lugar do que cá está. Devolve `false`, sem mexer em nada, se não for um deles. */
+export function loadCopy(text: string): boolean {
+  try {
+    const { game, saves } = JSON.parse(text) as { game?: unknown; saves?: Record<string, Saved> };
+    if (game !== 'lucius' || !saves) return false;
+    const stories = [KEY, TOLD].map((key) => [key, saves[key] ? restored(saves[key]) : null] as const);
+    if (stories.every(([, story]) => !story)) return false;
+    for (const [key, story] of stories) remember(key, story);
+    remember(LAST, (saves[LAST] as unknown) === TOLD && stories[1]![1] ? TOLD : KEY);
+    const record = Number(saves[RECORD]);
+    if (record > 0 && record < (bestTime() ?? Infinity)) remember(RECORD, record);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const bestTime = (): number | null => recall<number>(RECORD);
 
 /** Guarda o tempo se for o melhor, e diz se foi. */

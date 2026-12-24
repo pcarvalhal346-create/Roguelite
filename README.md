@@ -28,6 +28,7 @@ RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, 
 - **Evenfall:** uma cidade que volta casa a casa, com 32 promessas aos residentes, 24 obras para a reconstruir, e gente encontrada pelo caminho que se pode mandar para lá.
 - **Depois do fim:** as *Unwritten Hours* (seis géneros de noite, vinte profundidades, regras que se juntam), os *Years* (mestria depois do nível 40), o quadro de pedidos da praça, guardiões à solta, o calendário com a página do dia e a da semana, e *Tell It Again*, a história outra vez, mais difícil, numa gravação à parte.
 - **Diário** com inimigos, guardiões, lendárias, coisas encontradas e 33 feitos, que dão nomes e cores para a capa. Nenhum torna Lucius mais forte.
+- **Gravação** no browser, a cada sala, e num ficheiro que se leva para outro aparelho (*Settings → Save File*).
 - **O jogo fala inglês americano.** O código e a documentação estão em português.
 
 ## Jogar

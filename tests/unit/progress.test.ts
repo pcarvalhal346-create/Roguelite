@@ -5,7 +5,7 @@ import { configFor } from '../../src/config/index.ts';
 import { forfeit, newHaul, newHero, pocket, stow } from '../../src/hero/hero.ts';
 import { Journey } from '../../src/hero/journey.ts';
 import { makeItem } from '../../src/hero/items.ts';
-import { chaptersDone, complete, isOpen, newProgress, nextPlace, restored } from '../../src/progress.ts';
+import { chaptersDone, complete, copyOfSaves, isOpen, loadAll, loadCopy, newProgress, nextPlace, restored, saveProgress } from '../../src/progress.ts';
 import { World } from '../../src/world/world.ts';
 import { STEP } from '../../src/core/loop.ts';
 import { intent as idle } from './helpers.ts';
@@ -22,6 +22,20 @@ test('uma gravação antiga retoma na zona certa, e uma estragada não rebenta',
   assert.equal(odd.place, 'father');
   assert.deepEqual([odd.trail, odd.birds, odd.stats.time], [null, ['mill'], 0]);
   assert.ok(odd.hero.worn.weapon);
+});
+
+test('a gravação leva-se num ficheiro e volta igual, e um ficheiro qualquer não estraga nada', () => {
+  assert.equal(copyOfSaves(), null, 'sem jogo não há nada para levar');
+  const life = { ...newProgress(), place: 'i-3', story: at('i-3'), hero: { ...newHero(), level: 7 } };
+  saveProgress({ ...life, telling: 1, told: 0, hero: { ...life.hero, level: 40 } });
+  saveProgress(life);
+  const copy = copyOfSaves()!;
+  assert.equal(copy.name, 'lucius-level-7.json');
+  saveProgress({ ...life, place: 'i-1', story: at('i-1'), hero: { ...life.hero, level: 3 } });
+  for (const wrong of ['', '{', 'null', '[]', '{"game":"lucius"}', '{"game":"lucius","saves":{"campanha":5}}', JSON.stringify({ game: 'outro', saves: JSON.parse(copy.text).saves })]) assert.equal(loadCopy(wrong), false, wrong);
+  assert.equal(loadAll()[0]!.hero.level, 3, 'o que não serve não mexe em nada');
+  assert.ok(loadCopy(copy.text));
+  assert.deepEqual(loadAll().map(({ place, telling, hero }) => [place, telling, hero.level]), [['i-3', 0, 7], ['i-3', 1, 40]]);
 });
 
 test('a história anda um passo de cada vez, e as masmorras pedem os andares todos', () => {

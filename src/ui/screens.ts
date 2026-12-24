@@ -124,7 +124,18 @@ export interface LandingInfo {
   dust: number;
 }
 
+/** Levar a gravação num ficheiro, e trazê-la de outro sítio. */
+export interface Copies {
+  /** O browser guarda mesmo o que se joga? */
+  kept: boolean;
+  /** Só há se houver alguma coisa para copiar. */
+  make?: (() => void) | undefined;
+  /** Devolve `false` se o ficheiro não servir. */
+  load(): Promise<boolean>;
+}
+
 export interface TitleInfo {
+  copies: Copies;
   start(): void;
   /** As histórias guardadas, com a que se jogou por último à frente. `telling`: 0 é a vida dele, o resto é contado. */
   saves: readonly { place: string; chapter: string; called: string; telling: number; resume(): void }[];
@@ -196,13 +207,14 @@ export class Screens {
       stops: [
         ...play,
         option('Controls', () => this.#commands(again(play.length))),
-        option('Settings', () => this.#options(again(play.length + 1))),
+        option('Settings', () => this.#options(again(play.length + 1), info.copies)),
       ],
       // Com duas histórias guardadas há mais uma opção: apertam-se, para não subirem para cima do nome do jogo.
       wheel: { pitch: second.length ? Math.min(62, innerHeight * 0.128) : 62, at: second.length ? 0.7 : 0.66, selected },
       around: [
         el('header', 'brand', logo(), el('p', 'subtitle', 'Echoes of Time')),
         el('p', 'epigraph', epigraph),
+        ...(info.copies.kept ? [] : [el('p', 'unkept', 'This browser won’t keep your progress. Before you close it, make a copy in Settings, under Save File.')]),
       ],
       hints: [[['↑', '↓'], 'Select'], [['Enter'], 'Confirm']],
     });
@@ -400,14 +412,18 @@ export class Screens {
     });
   }
 
-  #options(back: () => void): void {
+  #options(back: () => void, copies?: Copies): void {
     const rows = settingRows(this.#settings, this.#touch);
     const help = el('p', 'help');
     const explain = (index: number) => (help.textContent = rows[index]?.help ?? '');
     this.#show({
       kind: 'options',
       label: 'Settings',
-      stops: [...rows, option('Credits', () => this.#credits(() => this.#options(back))), option('Back', back)],
+      stops: [
+        ...rows,
+        ...(copies ? [option('Save File', () => this.#copies(() => this.#options(back, copies), copies))] : []),
+        option('Credits', () => this.#credits(() => this.#options(back, copies))), option('Back', back),
+      ],
       wheel: { pitch: Math.min(58, innerHeight * 0.135), at: 0.55 },
       around: [heading('Settings'), help],
       hints: [[['↑', '↓'], 'Select'], [['←', '→'], 'Change'], [['Esc'], 'Back']],
@@ -419,6 +435,27 @@ export class Screens {
       },
     });
     explain(0);
+  }
+
+  /** Levar a história para outro sítio, ou trazê-la de lá. */
+  #copies(back: () => void, copies: Copies, said = copies.kept ? 'Your progress lives in this browser. A copy keeps it safe, and lets you move it to another device.' : 'This browser forgets everything when you close it. A copy won’t.'): void {
+    const again = (text: string) => this.#copies(back, copies, text);
+    this.#show({
+      kind: 'options',
+      label: 'Save File',
+      stops: [
+        ...(copies.make ? [option('Make a Copy', () => {
+          copies.make!();
+          again('Done. Look in your downloads.');
+        })] : []),
+        option('Load a Copy', () => void copies.load().then((loaded) => loaded || again('That file isn’t a Lucius save. Nothing changed.'))),
+        option('Back', back),
+      ],
+      wheel: { pitch: 62, at: 0.55 },
+      around: [heading('Save File'), el('p', 'help', `${said}${copies.make ? ' Loading one replaces the story that’s here now.' : ''}`)],
+      hints: [[['↑', '↓'], 'Select'], [['Enter'], 'Confirm'], [['Esc'], 'Back']],
+      back,
+    });
   }
 
   #credits(back: () => void, full = false): void {
