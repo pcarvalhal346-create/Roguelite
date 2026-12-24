@@ -273,6 +273,7 @@ const paradox: LookSettings = {
 /** Evenfall de volta: um fim de dia que desta vez vai mesmo acabar. */
 const evening: LookSettings = {
   ...street,
+  floor: 'court',
   colors: {
     ...street.colors,
     mistDeep: 0x3a2a6a, mistLight: 0x9a6aa8, mistWarm: 0xffc890,

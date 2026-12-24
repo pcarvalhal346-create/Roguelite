@@ -1,7 +1,8 @@
 /** Corre dentro da página: toca cada som para um ficheiro em memória e mede-o. */
 import { Bank } from '../../src/audio/bank.ts';
 import { type EffectName, Mixer } from '../../src/audio/mixer.ts';
-import { Music, TRACKS } from '../../src/audio/music.ts';
+import { Music, TRACKS, soundOf, tracksOf } from '../../src/audio/music.ts';
+import { bestiary } from '../../src/config/index.ts';
 import data from '../../src/data/audio.json' with { type: 'json' };
 
 const RATE = 44100;
@@ -71,14 +72,23 @@ export async function listen(): Promise<Record<string, Level>> {
   /** O pior momento possível: tudo a acontecer ao mesmo tempo. */
   const chaos = names.filter((name) => data.effects[name].bus !== 'ui' && !['rest', 'defeat', 'memory', 'levelUp', 'relic'].includes(name));
   levels.tudo = await measure(3, (mixer) => chaos.forEach((name, i) => mixer.play(name, { pan: i % 2 ? 0.5 : -0.5 })));
-  for (const [zone, { calm, fight, second }] of Object.entries(data.music.zones) as unknown as [string, Record<string, string>][]) {
-    await bank.keep([calm, fight, second].filter(Boolean) as string[]);
+  // Um ambiente por cada música, e cada guardião com a dele por cima do adro.
+  const places = [
+    ...Object.keys(data.music.looks).map((look) => [look, soundOf({ look, enemies: [] })] as const),
+    ...Object.keys(bestiary).filter((id) => bestiary[id]!.boss).map((id) => [id, soundOf({ look: 'court', enemies: [{ type: id, group: 1, at: { x: 0, z: 0 }, patrol: [] }] })] as const),
+  ];
+  const heard = new Set<string>();
+  for (const [zone, sound] of places) {
+    const { second } = sound;
+    if (heard.has(tracksOf(sound).join())) continue;
+    heard.add(tracksOf(sound).join());
+    await bank.keep(tracksOf(sound));
     // Fora do tempo real, a música marca-se toda de uma vez.
     for (const mood of ['calm', 'fight', 'second'] as const) {
       if (mood === 'second' && !second) continue;
       levels[`música ${zone} ${mood}`] = await measure(20, (mixer) => {
         const music = new Music(mixer, bank);
-        music.enter(zone);
+        music.enter(sound);
         music.update(mood, 20);
       });
     }

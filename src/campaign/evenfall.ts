@@ -51,10 +51,10 @@ export function haven(done: number): ZoneConfig {
   ground.push({ a: tidy(scale(gate, 0.6)), b: tidy(gate), radius: 3 });
   const lamps = [-0.32, 0.32, 0.95 + Math.PI / 2, -0.95 - Math.PI / 2, Math.PI - 0.35, Math.PI + 0.35].map((turn) => tidy(scale(fromAngle(UPWARDS + turn), SQUARE - 0.4)));
   return {
-    id: `evenfall-${done}`, chapter: 'Evenfall', name: 'Evenfall', look: 'evening',
+    id: `evenfall-${done}`, chapter: '', name: 'Evenfall', look: 'evening',
     objective: done >= WHOLE ? 'You’re home.' : 'What you bring back comes back here.',
     skills: ['shift', 'stasis', 'collapse'], memories: [], story: {}, seed: 759, level: 1, maxAttackers: 0,
-    playerStart: tidy(scale(fromAngle(UPWARDS + Math.PI), 5.5)), exit: { ...tidy(gate), radius: 1.8 },
+    playerStart: tidy(scale(fromAngle(UPWARDS), 1.5)), exit: { ...tidy(gate), radius: 1.8 },
     road: [tidy(scale(fromAngle(UPWARDS + Math.PI), 9)), vec(), tidy(gate)],
     ground, obstacles, enemies: [], haven: { homes, residents },
     scenery: {

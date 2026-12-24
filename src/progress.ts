@@ -1,12 +1,27 @@
-import { campaign } from './config/index.ts';
+import { ALL_BIRDS, evenfall, type Place, placeOf, story } from './campaign/atlas.ts';
 import { recall, remember } from './core/storage.ts';
-import { type Hero, newHero } from './hero/hero.ts';
-import type { RunStats } from './world/world.ts';
+import { type Haul, type Hero, newHaul, newHero } from './hero/hero.ts';
+import type { RunStats, Trail } from './world/world.ts';
 
-/** Até onde chegou a história: recomeça-se na última memória encontrada. */
+/** Uma descida a uma masmorra: o que se escolheu à entrada e o que ainda se pode perder. */
+export interface Run {
+  paradoxes: string[];
+  haul: Haul;
+}
+
+/** Até onde chegou a história, e onde está Lucius agora. */
 export interface Progress {
-  zone: number;
+  place: string;
+  floor: number;
+  /** Memórias encontradas na zona, e a última sala que ficou em paz. */
   recalled: number;
+  trail: Trail | null;
+  /** Quantas paragens da história já ficaram para trás. */
+  story: number;
+  /** Andares vencidos em cada masmorra; nos outros sítios, quantas vezes se chegou ao fim. */
+  cleared: Record<string, number>;
+  birds: string[];
+  run: Run | null;
   /** Tudo o que se gastou até aqui, tentativas falhadas incluídas. */
   stats: RunStats;
   hero: Hero;
@@ -14,8 +29,14 @@ export interface Progress {
 
 const KEY = 'campanha';
 const RECORD = 'recorde.1';
+/** As gravações antigas só sabiam o número da zona. */
+const FIRST_ZONES = ['fratura', 'bosque', 'adro'];
 
 export const noStats = (): RunStats => ({ time: 0, shots: 0, hits: 0, damageTaken: 0, evaded: 0 });
+
+export const newProgress = (): Progress => ({
+  place: story[0]!.id, floor: 0, recalled: 0, trail: null, story: 0, cleared: {}, birds: [], run: null, stats: noStats(), hero: newHero(),
+});
 
 export function sumStats(a: RunStats, b: RunStats): RunStats {
   const sum = noStats();
@@ -23,16 +44,34 @@ export function sumStats(a: RunStats, b: RunStats): RunStats {
   return sum;
 }
 
-/** O que ficou guardado, se ainda fizer sentido: o mapa pode ter mudado entretanto. */
+const count = (value: unknown, most = Infinity): number => Math.max(0, Math.min(most, Math.floor(Number(value)) || 0));
+
+/** Põe uma gravação em ordem. O mapa pode ter mudado entretanto, e uma gravação estragada não pode impedir ninguém de jogar. */
+export function restored(saved: Partial<Progress> & { zone?: number }): Progress | null {
+  const fresh = newProgress();
+  const old = saved.zone !== undefined ? FIRST_ZONES[saved.zone] : undefined;
+  const reached = old ? story.findIndex(({ id }) => id === old) : count(saved.story, story.length);
+  const place = placeOf(old ?? saved.place ?? '') ?? story[Math.min(reached, story.length - 1)]!;
+  const hero = { ...fresh.hero, ...saved.hero };
+  const stats = sumStats(fresh.stats, { ...fresh.stats, ...saved.stats });
+  const floor = place.kind === 'dungeon' ? count(saved.floor, 99) : 0;
+  const memories = place.zone(place.kind === 'haven' ? chaptersDone(reached) : floor).memories.length;
+  const trail = saved.trail && Array.isArray(saved.trail.groups) && Number.isFinite(saved.trail.at?.x) ? saved.trail : null;
+  const progress: Progress = {
+    place: place.id, floor, recalled: count(saved.recalled, memories), trail, story: reached,
+    cleared: Object.fromEntries(Object.entries(saved.cleared ?? {}).filter(([id, n]) => placeOf(id) && count(n) > 0)),
+    birds: ALL_BIRDS.filter((id) => saved.birds?.includes(id)),
+    run: place.kind === 'dungeon' ? { paradoxes: saved.run?.paradoxes ?? [], haul: { ...newHaul(), ...saved.run?.haul } } : null,
+    stats: Object.values(stats).every(Number.isFinite) ? stats : fresh.stats,
+    hero: hero.worn?.weapon ? hero : fresh.hero,
+  };
+  const untouched = progress.story === 0 && !progress.recalled && !progress.trail && progress.hero.level === 1;
+  return untouched ? null : progress;
+}
+
 export function loadProgress(): Progress | null {
-  const saved = recall<Progress>(KEY);
-  const zone = campaign[saved?.zone ?? -1];
-  if (!saved || !zone || (saved.zone === 0 && !saved.recalled && !((saved.hero?.level ?? 1) > 1))) return null;
-  const recalled = Math.min(Number(saved.recalled) || 0, zone.memories.length);
-  const stats = sumStats(noStats(), { ...noStats(), ...saved.stats });
-  // Uma gravação antiga ou estragada não pode impedir ninguém de jogar.
-  const hero = { ...newHero(), ...saved.hero };
-  return { zone: saved.zone, recalled, stats: Object.values(stats).every(Number.isFinite) ? stats : noStats(), hero: hero.worn?.weapon ? hero : newHero() };
+  const saved = recall<Partial<Progress>>(KEY);
+  return saved && typeof saved === 'object' ? restored(saved) : null;
 }
 
 export const saveProgress = (progress: Progress | null): void => remember(KEY, progress);
@@ -46,3 +85,28 @@ export function setBestTime(time: number): boolean {
   remember(RECORD, time);
   return true;
 }
+
+/** Quantos capítulos já acabaram, com a história neste ponto. */
+export function chaptersDone(reached: number): number {
+  const now = story[reached];
+  return now ? Math.max(0, now.chapter - 1) : story.at(-1)!.chapter;
+}
+
+/** Já se pode ir a este sítio? */
+export const isOpen = (place: Place, { story: reached }: Pick<Progress, 'story'>): boolean => reached >= place.opens;
+
+/** Um sítio acabou. Devolve o que isso muda na história. */
+export function complete(progress: Progress, place: Place): { advanced: boolean; chapter: boolean; first: boolean } {
+  const { cleared, hero } = progress;
+  const before = cleared[place.id] ?? 0;
+  cleared[place.id] = place.kind === 'dungeon' ? Math.max(before, progress.floor + 1) : before + 1;
+  const now = story[progress.story];
+  const advanced = now?.id === place.id && cleared[place.id]! >= place.floors;
+  const done = chaptersDone(progress.story);
+  if (advanced) progress.story++;
+  hero.tier = Math.max(hero.tier, story[progress.story]?.chapter ?? hero.tier);
+  return { advanced, chapter: chaptersDone(progress.story) > done, first: before === 0 };
+}
+
+/** O que vem a seguir na história, ou Evenfall se já não houver nada. */
+export const nextPlace = (progress: Progress): Place => story[progress.story] ?? evenfall;

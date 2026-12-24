@@ -1,20 +1,22 @@
 import { Sound } from './audio/sound.ts';
-import { baseLucius, campaign, configFor, gameConfig, type SkillId } from './config/index.ts';
+import { ALL_BIRDS, birdText, chapters, evenfall, type Place, placeOf, residents, story, twisted, visit } from './campaign/atlas.ts';
+import { baseLucius, configFor, gameConfig, type SkillId } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
-import { type Hero, newHero, outfitOf } from './hero/hero.ts';
-import { Journey } from './hero/journey.ts';
+import { forfeit, type Hero, newHaul, outfitOf, pocket } from './hero/hero.ts';
+import { Journey, type Spoils } from './hero/journey.ts';
 import view from './data/view.json' with { type: 'json' };
 import type { EffectName } from './audio/mixer.ts';
 import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
-import { bestTime, loadProgress, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
+import { bestTime, chaptersDone, complete, isOpen, loadProgress, newProgress, nextPlace, noStats, type Progress, saveProgress, setBestTime, sumStats } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
 import { STORY } from './story/index.ts';
 import { Cinema } from './ui/cinema.ts';
 import { el } from './ui/dom.ts';
 import { materials } from './ui/engraving.ts';
 import { Folio, type FolioPage } from './ui/folio/folio.ts';
+import { Talk } from './ui/talk.ts';
 import { Hud } from './ui/hud.ts';
 import { Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
@@ -27,7 +29,7 @@ type Mode = 'title' | 'story' | 'playing' | 'paused' | 'ended';
 const DEFEAT_DELAY = 1.1;
 const VICTORY_DELAY = 0.35;
 /** Teclas do caderno. */
-const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyO: 'workshop' };
+const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyO: 'workshop', KeyN: 'atlas' };
 
 /** Junta simulação, desenho, controlos e interface, e decide em que modo o jogo está. */
 export class Game {
@@ -37,6 +39,7 @@ export class Game {
   readonly #controls: Controls;
   readonly #hud: Hud;
   readonly #labels: WorldLabels;
+  readonly #talk: Talk;
   readonly #pad: TouchPad;
   readonly #screens: Screens;
   readonly #folio = new Folio();
@@ -52,7 +55,9 @@ export class Game {
   /** Cutscenes já vistas desde o título: repetir uma tentativa não repete a história. */
   readonly #told = new Set<string>();
   #afterStory: () => void = () => {};
-  #progress: Progress = { zone: 0, recalled: 0, stats: noStats(), hero: newHero() };
+  #progress: Progress = newProgress();
+  /** O que este sítio larga a mais. */
+  #spoils: Spoils = {};
   /** Subiu de nível há pouco: o aviso espera pelo fim da cena ou do combate. */
   #grown = 0;
 
@@ -72,7 +77,9 @@ export class Game {
     this.#hud = new Hud(projector);
     this.#labels = new WorldLabels(projector);
     this.#pad = new TouchPad(projector);
-    host.append(materials(), this.#labels.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root, this.#folio.root);
+    this.#talk = new Talk(projector);
+    this.#talk.onOpen = (page) => this.#openFolio(page);
+    host.append(materials(), this.#labels.root, this.#talk.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root, this.#folio.root);
 
     this.#controls = new Controls(canvas, this.#pad.root);
     this.#controls.onPause = () => {
@@ -87,6 +94,10 @@ export class Game {
     this.#folio.onChange = () => {
       this.#retune();
       this.#save();
+    };
+    this.#folio.onTravel = (place, floor, paradoxes) => {
+      this.#folio.close();
+      this.#goTo(place, floor, paradoxes);
     };
     this.#cinema.onSkip = () => this.#endStory(true);
     this.view.onSound = (name) => this.#sound.cue(name as EffectName);
@@ -134,8 +145,17 @@ export class Game {
     return this.#progress.hero;
   }
 
-  /** Guarda o que se ganhou, sem mexer no sítio onde se recomeça. */
+  get progress(): Progress {
+    return this.#progress;
+  }
+
+  get #place(): Place {
+    return placeOf(this.#progress.place)!;
+  }
+
+  /** Guarda o que se ganhou, e a última sala que ficou em paz. */
   #save(): void {
+    this.#progress.trail = this.world.trail;
     saveProgress({ ...this.#progress, stats: this.#spent });
   }
 
@@ -150,7 +170,7 @@ export class Game {
     if (this.#mode !== 'playing' && !this.#folio.open) return;
     if (this.#mode === 'playing') this.#setMode('paused');
     this.#hud.fresh = false;
-    this.#folio.show(this.hero, page);
+    this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon' }, page);
   }
 
   #closeFolio(): void {
@@ -162,24 +182,39 @@ export class Game {
     this.#loop.start();
   }
 
-  /** Entra na campanha: `zone` é a posição em `campaign`, `recalled` as memórias já encontradas nela. */
-  play({ zone = 0, recalled = 0, stats = noStats(), hero = newHero() }: Partial<Progress> = {}): void {
-    this.#progress = { zone, recalled, stats, hero };
+  /** Entra na campanha onde `from` disser; sem nada, começa do princípio. */
+  play(from: Partial<Progress> = {}): void {
+    this.#progress = { ...newProgress(), ...from };
     saveProgress(this.#progress);
-    this.world = new World(configFor(campaign[zone]!, hero), recalled);
+    const { floor, recalled, trail, cleared, birds, run, hero } = this.#progress;
+    const place = this.#place;
+    const { zone, legend } = visit(place, place.kind === 'haven' ? chaptersDone(this.#progress.story) : floor, cleared[place.id] ?? 0, hero.level, this.#progress.story);
+    const { rules, luck } = twisted(run?.paradoxes ?? []);
+    this.#spoils = { luck, ...(legend ? { legend } : {}) };
+    this.world = new World({ ...configFor(zone, hero), rules, found: birds }, recalled, trail);
     this.view.attach(this.world);
     this.#attach();
     this.#freeze = 0;
     this.#veil();
     this.#screens.close();
     const { story, name, objective, chapter } = this.world.zone;
-    // Quem recomeça numa memória já viu a chegada.
-    this.#tell(recalled ? undefined : story.start, () => this.#hud.announce(name, objective, chapter));
+    // Quem recomeça a meio já viu a chegada.
+    this.#tell(recalled || trail || cleared[place.id] ? undefined : story.start, () => this.#hud.announce(name, objective, chapter));
   }
 
-  /** Volta à última memória. O tempo perdido também conta. */
+  /** Volta à última sala que ficou em paz. O tempo perdido também conta. */
   restart(): void {
-    this.play({ ...this.#progress, stats: this.#spent });
+    this.play({ ...this.#progress, trail: this.world.trail, stats: this.#spent });
+  }
+
+  /** Segue para outro sítio do mapa. */
+  #goTo(place: Place, floor = 0, paradoxes: string[] = [], haul = newHaul()): void {
+    this.play({ ...this.#progress, stats: this.#spent, place: place.id, floor, recalled: 0, trail: null, run: place.kind === 'dungeon' ? { paradoxes, haul } : null });
+  }
+
+  /** Para onde se vai quando não há mais nada a fazer aqui: casa, se já houver uma. */
+  #goHome(): void {
+    this.#goTo(isOpen(evenfall, this.#progress) ? evenfall : nextPlace(this.#progress));
   }
 
   /** Volta ao título. O que se gastou nesta tentativa conta na mesma. */
@@ -192,18 +227,47 @@ export class Game {
     return sumStats(this.#progress.stats, this.world.stats);
   }
 
-  /** Passa à zona seguinte; depois da última, acaba o capítulo. */
+  /** Um sítio acabou: a história anda, a descida continua, ou volta-se a casa. */
   #advance(): void {
-    const stats = this.#spent;
-    const zone = this.#progress.zone + 1;
-    if (zone < campaign.length) {
-      this.play({ zone, stats, hero: this.hero });
-      return;
+    const place = this.#place;
+    this.#progress.stats = this.#spent;
+    Object.assign(this.world.stats, noStats());
+    const { advanced, chapter } = complete(this.#progress, place);
+    if (place.kind === 'dungeon') return this.#landing(place, advanced);
+    if (advanced && this.#progress.story === story.length) {
+      this.#veil();
+      this.#end(VICTORY_DELAY);
+    } else if (advanced && !chapter) this.#goTo(nextPlace(this.#progress));
+    else {
+      this.#goHome();
+      const back = chapter ? residents[chaptersDone(this.#progress.story)] : null;
+      const resident = this.world.zone.haven?.residents.find(({ model }) => model === back);
+      if (resident) this.#hud.announce('Evenfall', `${resident.name} has come home.`, chapters[place.chapter]!.title);
     }
-    this.#progress = { ...this.#progress, stats };
-    saveProgress(null);
-    this.#veil();
-    this.#end(VICTORY_DELAY);
+  }
+
+  /** O fundo de um andar: descer mais, com o que se traz em risco, ou subir com tudo. */
+  #landing(place: Place, advanced: boolean): void {
+    const { floor, run } = this.#progress;
+    const { paradoxes, haul } = run!;
+    this.#setMode('paused');
+    this.#screens.landing(
+      { place: place.name, floor: floor + 1, needed: advanced ? 0 : Math.max(0, place.floors - (this.#progress.cleared[place.id] ?? 0)), advanced, items: this.hero.bag.filter(({ id }) => haul.items.includes(id)), dust: haul.dust },
+      {
+        deeper: () => this.#goTo(place, floor + 1, paradoxes, haul),
+        leave: () => (advanced ? this.#goTo(nextPlace(this.#progress)) : this.#goHome()),
+      },
+    );
+  }
+
+  /** Caiu, ou desistiu, dentro de uma masmorra: metade do que trazia fica lá em baixo. */
+  #drop(): number {
+    const { run } = this.#progress;
+    if (!run) return 0;
+    const lost = forfeit(this.hero, run.haul, Math.random);
+    this.world.trail = null;
+    this.#save();
+    return lost;
   }
 
   /** Mostra uma cutscene, se houver e ainda não se viu, e só depois segue o jogo. */
@@ -254,7 +318,7 @@ export class Game {
         this.#told.clear();
         this.play();
       },
-      saved: saved && { place: campaign[saved.zone]!.name, chapter: campaign[saved.zone]!.chapter, resume: () => this.play(saved) },
+      saved: saved && { place: placeOf(saved.place)!.name, chapter: chapters[(story[saved.story] ?? story.at(-1)!).chapter]!.name, resume: () => this.play(saved) },
       record: bestTime(),
     });
   }
@@ -281,6 +345,7 @@ export class Game {
     this.view.dress(this.hero.worn);
     this.#hud.fresh = false;
     if (this.world.enemyTotal > 0) this.#travel();
+    this.#talk.attach(this.world);
     const { story, memories, turn } = this.world.zone;
     const recalled = (id: SkillId) => () => this.#hud.announce(this.world.player.abilities[id].name, skillHint(id, this.#host.classList.contains('touch')), 'You remember');
     const freeze = (seconds: number) => () => (this.#freeze = Math.max(this.#freeze, seconds));
@@ -296,14 +361,24 @@ export class Game {
       this.#tell(memory.story, recalled(memory.skill));
     });
     events.on('bossTurned', () => turn && this.#tell(story.turn, recalled(turn.skill)));
-    events.on('zoneCleared', () => this.#tell(story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.')));
-    events.on('zoneCompleted', () => this.#tell(story.end, () => this.#advance()));
+    events.on('bossMet', ({ enemy }) => !enemy.optional && !this.#progress.cleared[this.#place.id] && this.#tell(story.meet, () => {}));
+    events.on('zoneCleared', () => this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce('The Fracture Is Open', 'Step through.')));
+    events.on('birdFound', ({ bird }) => {
+      this.#progress.birds = ALL_BIRDS.filter((id) => id === bird.id || this.#progress.birds.includes(id));
+      this.#save();
+      this.#sound.cue('gather');
+      this.#hud.paper(birdText(bird.id, chaptersDone(this.#progress.story)), this.#progress.birds.length, ALL_BIRDS.length);
+    });
+    events.on('gateReached', () => this.#mode === 'playing' && this.#openFolio('atlas'));
+    events.on('zoneCompleted', () => this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.end, () => this.#advance()));
   }
 
   /** A partida conta para Lucius: experiência, saque e recolha. */
   #travel(): void {
-    const journey = new Journey(this.hero);
+    const journey = new Journey(this.hero, Math.random, this.#spoils);
     journey.onFind = (find) => {
+      const { run } = this.#progress;
+      if (run) pocket(run.haul, find.items, find.gain, find.tier);
       this.#hud.found(find);
       const best = Math.max(-1, ...find.items.map(({ rarity }) => rarity));
       if (best >= 0) this.#hud.fresh = true;
@@ -357,11 +432,12 @@ export class Game {
     this.#endDelay -= dt;
     if (this.#endDelay > 0) return;
     if (this.world.phase === 'lost') {
-      this.#screens.defeat({ restart: () => this.restart(), leave: () => this.#leave() });
+      const lost = this.#progress.run && this.#drop();
+      this.#screens.defeat({ restart: () => this.restart(), leave: () => (this.#progress.run ? this.#goHome() : this.#leave()) }, lost);
       return;
     }
-    const { stats } = this.#progress;
-    this.#screens.victory(this.world.zone.chapter, stats, setBestTime(stats.time), { restart: () => this.play({ hero: this.hero }), leave: () => this.#enterTitle() });
+    const { stats, birds } = this.#progress;
+    this.#screens.victory(stats, setBestTime(stats.time), [birds.length, ALL_BIRDS.length], { home: () => this.#goHome(), leave: () => this.#leave() });
   }
 
   #render(alpha: number, frameDt: number): void {
@@ -380,6 +456,7 @@ export class Game {
     this.#hud.update(this.world);
     if (playing) this.#pad.update(this.world, this.#controls.touch);
     this.#labels.update(this.world, dt);
+    this.#talk.update();
     this.#sound.update();
   }
 
@@ -402,10 +479,19 @@ export class Game {
 
   #pause(): void {
     this.#setMode('paused');
-    const { zone, enemyTotal: total, enemiesLeft, stats } = this.world;
+    const { zone, enemyTotal: total, enemiesLeft, stats, trail } = this.world;
+    const { recalled, run } = this.#progress;
     this.#screens.pause(
-      { zone: zone.name, chapter: zone.chapter, fallen: total - enemiesLeft, total, time: this.#progress.stats.time + stats.time, remembered: this.#progress.recalled > 0 },
-      { resume: () => this.#resume(), restart: () => this.restart(), leave: () => this.#leave() },
+      { zone: zone.name, chapter: zone.chapter, fallen: total - enemiesLeft, total, time: this.#progress.stats.time + stats.time, remembered: recalled > 0 || trail !== null, dive: run !== null, haven: zone.haven !== undefined },
+      {
+        resume: () => this.#resume(),
+        restart: () => {
+          if (!run) return this.restart();
+          this.#drop();
+          this.#goHome();
+        },
+        leave: () => this.#leave(),
+      },
     );
   }
 

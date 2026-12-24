@@ -1,8 +1,10 @@
 import type { SkillId } from '../config/index.ts';
 import type { Settings } from '../settings.ts';
 import type { RunStats } from '../world/world.ts';
+import { type Item, nameOf, ratingOf } from '../hero/items.ts';
 import { el } from './dom.ts';
 import { crown, logo, rule } from './engraving.ts';
+import { artOf, plate } from './folio/art.ts';
 import { icon, type IconName } from './icons.ts';
 import { settingRows } from './settings-rows.ts';
 import { type Stop, Wheel, type WheelOptions } from './wheel.ts';
@@ -17,6 +19,10 @@ const TIPS = [
   'Shooting slows you down. Mix shots with steps.',
   'Landing hits restores mana. Dodging spends it.',
   'Out of combat, your health comes back on its own.',
+  'Every third or fourth hit of a combo lands harder. Don’t stop halfway.',
+  'If you fall, you start over from the last room you made quiet.',
+  'Look past the side paths. Somebody small left something there.',
+  'The best things in Evenfall aren’t on the road. Check the Atlas for places off it.'
 ];
 
 /** Estas só fazem sentido depois de recordar a habilidade. */
@@ -45,7 +51,7 @@ const COMMANDS: Command[] = [
   { name: 'Time Shift', text: 'Cross space, and chasms, to the cursor.', keys: ['Q'], touch: 'shift', skill: 'shift' },
   { name: 'Stasis', text: 'Stop time where you point.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
   { name: 'Time Collapse', text: 'Drag everything to one point, then burst.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
-  { name: 'Folio', text: 'Gear, the Weave, and your workshop.', keys: ['I'], touch: 'satchel' },
+  { name: 'Folio', text: 'Gear, the Weave, your workshop, and the map.', keys: ['I'], touch: 'satchel' },
   { name: 'Pause', text: 'Time stops. Literally.', keys: ['Esc'] },
   { name: 'Sound', text: 'Turn it on or off at any time.', keys: ['M'] },
 ];
@@ -86,6 +92,21 @@ export interface PauseInfo {
   time: number;
   /** Já há uma memória para onde voltar? */
   remembered: boolean;
+  /** Está a meio de uma descida a uma masmorra? */
+  dive: boolean;
+  haven: boolean;
+}
+
+/** O fundo de um andar. */
+export interface LandingInfo {
+  place: string;
+  floor: number;
+  /** Quantos andares a história ainda pede. */
+  needed: number;
+  /** Este andar abriu o caminho da história. */
+  advanced: boolean;
+  items: Item[];
+  dust: number;
 }
 
 export interface TitleInfo {
@@ -170,7 +191,7 @@ export class Screens {
         option('Continue', actions.resume),
         option('Controls', () => this.#commands(again(1))),
         option('Settings', () => this.#options(again(2))),
-        option(info.remembered ? 'Return to Memory' : 'Restart', actions.restart),
+        ...(info.haven ? [] : [option(info.dive ? 'Give Up the Dive' : info.remembered ? 'Return to Last Memory' : 'Restart', info.dive ? () => this.#surrender(actions.restart, again(3)) : actions.restart)]),
         option('Quit to Title', actions.leave),
       ],
       wheel: { pitch: 58, at: 0.54, selected },
@@ -182,7 +203,7 @@ export class Screens {
           el('p', 'chapter', info.chapter),
           el('h2', '', info.zone),
           rule(),
-          el('p', 'figures', el('span', '', `${info.fallen} of ${info.total} enemies defeated`), el('span', '', clock(info.time))),
+          el('p', 'figures', ...(info.haven ? [] : [el('span', '', `${info.fallen} of ${info.total} enemies defeated`)]), el('span', '', clock(info.time))),
           el('p', 'tip', this.#nextTip()),
         ),
       ],
@@ -190,14 +211,46 @@ export class Screens {
     });
   }
 
-  defeat(actions: { restart(): void; leave(): void }): void {
-    this.#end('defeat', 'Time Pulls Back', 'No one will remember this attempt but you.', [el('p', 'tip', this.#nextTip())], [
+  /** `lost`: quantas peças ficaram lá em baixo, se foi numa masmorra. */
+  defeat(actions: { restart(): void; leave(): void }, lost: number | null = null): void {
+    const line = lost === null ? 'No one will remember this attempt but you.' : lost ? `You left ${lost} ${lost === 1 ? 'piece' : 'pieces'} and half your haul down there.` : 'You left half your haul down there.';
+    this.#end('defeat', 'Time Pulls Back', line, [el('p', 'tip', this.#nextTip())], [
       option('Try Again', actions.restart),
-      option('Quit to Title', actions.leave),
+      option(lost === null ? 'Quit to Title' : 'Climb Out', actions.leave),
     ]);
   }
 
-  victory(chapter: string, stats: RunStats, record: boolean, actions: { restart(): void; leave(): void }): void {
+  /** O fundo de um andar: o que se traz, e a escolha de o arriscar. */
+  landing({ place, floor, needed, advanced, items, dust }: LandingInfo, actions: { deeper(): void; leave(): void }): void {
+    const best = [...items].sort((a, b) => b.rarity - a.rarity || ratingOf(b) - ratingOf(a)).slice(0, 6);
+    const haul = el('div', 'haul', ...best.map((item) => {
+      const piece = plate(item, artOf(item));
+      const cell = el('span', '', piece);
+      cell.title = nameOf(item);
+      return cell;
+    }));
+    const line = advanced ? 'The way through is open. Whatever’s below is only for you.' : needed ? `${needed} more ${needed === 1 ? 'floor' : 'floors'} to the way through.` : 'It goes on. It always goes on.';
+    const carried = items.length || dust ? `You’re carrying ${items.length} ${items.length === 1 ? 'piece' : 'pieces'} and ${dust} Time Dust. Fall down there and half of it stays.` : 'You’re not carrying anything yet.';
+    this.#end('landing', `Floor ${floor} Cleared`, line, [...(best.length ? [haul] : []), el('p', 'tip', carried)], [
+      option('Go Deeper', actions.deeper),
+      option(advanced ? 'Move On' : 'Leave', actions.leave),
+    ], place);
+  }
+
+  /** Desistir de uma descida custa o mesmo que cair. */
+  #surrender(give: () => void, back: () => void): void {
+    this.#show({
+      kind: 'options',
+      label: 'Give Up the Dive',
+      stops: [option('Back', back), option('Drop It and Climb', give)],
+      wheel: { pitch: 58, at: 0.55 },
+      around: [heading('Give Up?'), el('p', 'help', 'You climb out now, and half of what you found on this dive stays behind.')],
+      hints: [[['Esc'], 'Back']],
+      back,
+    });
+  }
+
+  victory(stats: RunStats, record: boolean, [found, birds]: [number, number], actions: { home(): void; leave(): void }): void {
     const accuracy = stats.shots ? Math.round((stats.hits / stats.shots) * 100) : 0;
     const figure = (name: string, value: string, note = '') => el('div', '', el('dt', '', name), el('dd', '', value), note && el('small', '', note));
     const results = el(
@@ -207,14 +260,15 @@ export class Screens {
       figure('Damage taken', String(stats.damageTaken)),
       figure('Hits evaded', String(stats.evaded)),
       figure('Accuracy', `${accuracy}%`),
+      figure('Paper birds', `${found} of ${birds}`, found < birds ? 'She left more' : 'Every one'),
     );
-    this.#end('victory', 'The Day Is Over', `End of ${chapter.replace(' · ', ', ')}. Other days are still waiting for theirs.`, [results], [
-      option('Play Again', actions.restart),
+    this.#end('victory', 'Four', 'The city is awake. It’s eight o’clock, and then it’s one second past.', [results], [
+      option('Walk Home', actions.home),
       option('Quit to Title', actions.leave),
     ]);
   }
 
-  #end(kind: string, title: string, line: string, extra: Node[], stops: Stop[]): void {
+  #end(kind: string, title: string, line: string, extra: Node[], stops: Stop[], above = ''): void {
     const list = el('div', 'choices', ...stops.map(({ node }) => node));
     this.#show({
       kind: `end ${kind}`,
@@ -222,7 +276,7 @@ export class Screens {
       // Sem mostrador ao lado: aqui o mostrador é a moldura.
       stops: [],
       wheel: { pitch: 0, at: 0.5 },
-      around: [el('section', 'finale', el('div', 'medal', crown(), el('h1', '', title)), el('p', 'line', line), ...extra, list)],
+      around: [el('section', 'finale', ...(above ? [el('p', 'above', above)] : []), el('div', 'medal', crown(), el('h1', '', title)), el('p', 'line', line), ...extra, list)],
       hints: [[['←', '→'], 'Select'], [['Enter'], 'Confirm']],
     });
     stops.forEach(({ focus }) => focus!.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && document.activeElement !== focus && focus!.focus()));

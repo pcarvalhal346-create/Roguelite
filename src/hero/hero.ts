@@ -107,6 +107,37 @@ function pay(hero: Hero, cost: Cost, tier = 1): boolean {
   return true;
 }
 
+/** O que se trouxe de uma descida e ainda se pode perder. */
+export interface Haul {
+  /** Identificadores das peças. */
+  items: number[];
+  stock: Record<string, number>;
+  dust: number;
+}
+
+export const newHaul = (): Haul => ({ items: [], stock: {}, dust: 0 });
+
+/** Junta ao saque da descida o que se acabou de encontrar. */
+export function pocket(haul: Haul, items: readonly Item[], gain: Cost, tier: number): void {
+  haul.items.push(...items.map(({ id }) => id));
+  for (const [name, n] of Object.entries(gain)) {
+    if (name === 'dust') haul.dust += n;
+    else haul.stock[`${name}${tier}`] = (haul.stock[`${name}${tier}`] ?? 0) + n;
+  }
+}
+
+/** Caiu lá em baixo: metade do que trazia fica. O que já vestiu é dele. Devolve quantas peças perdeu. */
+export function forfeit(hero: Hero, haul: Haul, random: () => number): number {
+  const loose = hero.bag.filter(({ id }) => haul.items.includes(id));
+  // As melhores também se perdem: é isso que torna a descida uma escolha.
+  const lost = new Set(loose.map((item) => ({ item, by: random() })).sort((a, b) => a.by - b.by).slice(0, Math.floor(loose.length / 2)).map(({ item }) => item.id));
+  hero.bag = hero.bag.filter(({ id }) => !lost.has(id));
+  for (const [name, n] of Object.entries(haul.stock)) hero.stock[name] = Math.max(0, (hero.stock[name] ?? 0) - Math.floor(n / 2));
+  hero.dust = Math.max(0, hero.dust - Math.floor(haul.dust / 2));
+  Object.assign(haul, newHaul());
+  return lost.size;
+}
+
 /** Guarda na mala. Se não couber, desfaz-se: nada fica pelo caminho. Devolve se coube. */
 export function stow(hero: Hero, item: Item): boolean {
   if (hero.bag.length < BAG_SIZE) {

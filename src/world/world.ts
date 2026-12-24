@@ -2,7 +2,7 @@ import { thinkEnemy } from '../ai/enemy-brain.ts';
 import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, stepFields } from '../combat/skills.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, ChestConfig, GameConfig, GatherConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, Rules, SkillId, SpawnConfig, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, ChestConfig, GameConfig, GatherConfig, MemoryConfig, CutConfig, EnemyConfig, ProjectileAbility, ResidentConfig, Rules, SkillId, SpawnConfig, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
@@ -66,6 +66,9 @@ export interface GameEvents {
   counted: { seconds: number };
   /** O guardião e Lucius veem-se pela primeira vez. */
   bossMet: { enemy: Enemy };
+  /** Em Evenfall: Lucius chegou-se a alguém, ou afastou-se. */
+  greeted: { resident: ResidentConfig | null };
+  gateReached: undefined;
   /** Último inimigo derrotado: a saída abre. */
   zoneCleared: void;
   zoneCompleted: void;
@@ -105,6 +108,8 @@ const LOST_AFTER = 9;
 const AGAIN = 0.4;
 const SHADOW = { reach: 0.85, damage: 0.12 };
 /** O rebentamento à chegada de um guardião que voltou atrás. */
+/** A que distância se fala com quem voltou. */
+const TALK = 2.5;
 /** A que distância de um guardião começa a conversa. */
 const MEETING = 11.5;
 export const RETURN = { radius: 3.6, fuse: 0.7, share: 1 };
@@ -141,6 +146,9 @@ export class World {
   enemyTotal: number;
   /** Quem ainda está por aparecer. */
   waiting: SpawnConfig[];
+  /** Em Evenfall: quem está ao pé de Lucius. */
+  near: ResidentConfig | null = null;
+  #atGate = false;
   /** Emboscadas por pisar, e sinos cujo grupo ainda está de pé. */
   ambushes: AmbushConfig[];
   ringing: AmbushConfig[] = [];
@@ -290,6 +298,7 @@ export class World {
     this.#stepProjectiles(dt, enemyDt);
     stepHazards(this, enemyDt);
     this.#quiet = this.inCombat ? 0 : this.#quiet + dt;
+    this.#visit();
     this.#haunt(dt);
     this.#keepVigil(dt);
     this.#spring();
@@ -304,6 +313,21 @@ export class World {
   /** Dá corpo a um inimigo da zona. */
   #embody(spawn: SpawnConfig): Enemy {
     return new Enemy(this.#nextEnemyId++, enemyFor(this.#config, this.rules, spawn), spawn);
+  }
+
+  /** Em casa não se luta: conversa-se, e sai-se pelo portão. */
+  #visit(): void {
+    const { zone: { haven, exit }, player } = this;
+    if (!haven) return;
+    const close = haven.residents.map((resident) => ({ resident, far: distance(resident.at, player.pos) })).sort((a, b) => a.far - b.far)[0];
+    const near = close && close.far < (close.resident === this.near ? TALK + 0.6 : TALK) ? close.resident : null;
+    if (near !== this.near) {
+      this.near = near;
+      this.events.emit('greeted', { resident: near });
+    }
+    const atGate = distance(player.pos, exit) < exit.radius;
+    if (atGate && !this.#atGate) this.events.emit('gateReached', undefined);
+    this.#atGate = atGate;
   }
 
   /** O que a zona ou a masmorra fazem a Lucius enquanto ele luta. */
@@ -521,7 +545,7 @@ export class World {
     const { group, config } = enemy;
     this.#kill(enemy);
     // Quem o guardião trouxe de volta só existe enquanto ele existir.
-    if (config.boss) {
+    if (config.boss && !enemy.optional) {
       this.waiting = [];
       for (const other of this.enemies) if (other.alive) this.#kill(other);
     } else if (this.rules.again && !enemy.weakened && !enemy.spent) {

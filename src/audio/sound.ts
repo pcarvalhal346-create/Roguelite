@@ -7,7 +7,7 @@ import { closestOnSegment } from '../world/collision.ts';
 import type { World } from '../world/world.ts';
 import { type EffectName, Mixer, type PlayOptions } from './mixer.ts';
 import { Bank } from './bank.ts';
-import { type Mood, Music, TRACKS } from './music.ts';
+import { type Mood, Music, soundOf, TRACKS } from './music.ts';
 import type { Voice } from './voice.ts';
 
 /** Em pausa, espera que o último clique acabe antes de adormecer o áudio. */
@@ -84,7 +84,7 @@ export class Sound {
         this.#mixer = new Mixer(this.#ctx, this.#bank);
         this.#mixer.setVolumes(this.#hushed ? 0 : this.#volumes.music, this.#volumes.effects);
         this.#music = new Music(this.#mixer, this.#bank);
-        if (this.#world) this.#music.enter(this.#world.zone.id);
+        if (this.#world) this.#music.enter(soundOf(this.#world.zone));
         void this.#bank.load(this.#ctx);
       }
       if (this.#ctx.state !== 'running') this.#settle();
@@ -97,7 +97,7 @@ export class Sound {
     this.#world = world;
     this.#safely(() => {
       this.#mixer?.reset();
-      this.#music?.enter(world.zone.id);
+      this.#music?.enter(soundOf(world.zone));
     });
 
     const { events } = world;

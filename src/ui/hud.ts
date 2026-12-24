@@ -35,7 +35,7 @@ class Gauge {
   }
 }
 
-/** Índices num arco de mostrador, um por guarda. */
+/** Índices num arco de mostrador, um por sala. */
 const ARC = { radius: 520, step: 1.9 };
 
 function indices(count: number): SVGSVGElement {
@@ -109,8 +109,10 @@ export class Hud {
   readonly #finds = el('div', 'finds');
   readonly #satchel = el('button', 'folio-button', art('satchel'), el('kbd', '', 'I'));
   onSatchel: () => void = () => {};
-  #fallen = -1;
-  #total = -1;
+  readonly #paper = el('div', 'paper');
+  /** Salas por acalmar: uma marca por cada. */
+  #rooms: number[] = [];
+  #left = -1;
 
   constructor(projector: Projector) {
     this.#projector = projector;
@@ -129,14 +131,16 @@ export class Hud {
       el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills.shift.root, this.#skills.stasis.root, this.#rewind.root, this.#skills.collapse.root, this.#dodge.root), this.#mana.root),
       this.#lifeLine,
       this.#finds,
+      this.#paper,
       this.#satchel,
     );
   }
 
   attach(world: World): void {
-    this.#fallen = -1;
-    this.#total = -1;
-    this.#guards.replaceChildren();
+    this.#left = -1;
+    this.#rooms = [...new Set([...world.enemies, ...world.waiting].filter(({ optional }) => !optional).map(({ group }) => group))].sort((a, b) => a - b);
+    this.#guards.replaceChildren(...(this.#rooms.length ? [indices(this.#rooms.length)] : []));
+    this.#paper.classList.remove('on');
     this.#boss.attach(world.boss);
     this.#banner.replaceChildren();
     this.#vignette.classList.remove('hit');
@@ -180,6 +184,12 @@ export class Hud {
     }
   }
 
+  /** Um pássaro desdobrado: o que ela lá escreveu. */
+  paper(text: string, found: number, total: number): void {
+    this.#paper.replaceChildren(el('p', '', text), el('small', '', `${found} of ${total}`));
+    replay(this.#paper, 'on');
+  }
+
   #toast(line: HTMLElement): void {
     line.addEventListener('animationend', () => line.remove());
     this.#finds.append(line);
@@ -205,14 +215,11 @@ export class Hud {
   }
 
   #showGuards(world: World): void {
-    if (world.enemyTotal !== this.#total) {
-      this.#total = world.enemyTotal;
-      this.#guards.replaceChildren(...(this.#total ? [indices(this.#total)] : []));
-    }
-    const fallen = world.enemyTotal - world.enemiesLeft;
-    if (fallen === this.#fallen) return;
-    this.#fallen = fallen;
-    this.#guards.querySelectorAll('.batons path').forEach((baton, i) => baton.classList.toggle('out', i < fallen));
+    const left = world.enemiesLeft;
+    if (left === this.#left) return;
+    this.#left = left;
+    const quiet = this.#rooms.map((room) => !world.guarded((group) => group === room));
+    this.#guards.querySelectorAll('.batons path').forEach((baton, i) => baton.classList.toggle('out', quiet[i]));
     this.#guards.classList.toggle('done', world.cleared);
   }
 

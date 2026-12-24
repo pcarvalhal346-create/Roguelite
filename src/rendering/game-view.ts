@@ -4,10 +4,10 @@ import {
 import { glowOf } from '../assets/arms.ts';
 import { createCharacter } from '../assets/index.ts';
 import { keyOf, type Wardrobe } from '../assets/lucius-body.ts';
-import { add, damp, distance, scale, type Vec2 } from '../core/math.ts';
+import { add, angleOf, damp, distance, scale, sub, type Vec2 } from '../core/math.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
-import type { AmbushConfig, BirdConfig, ChestConfig, MemoryConfig, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, BirdConfig, ChestConfig, MemoryConfig, ResidentConfig, ZoneConfig } from '../config/index.ts';
 import type { Enemy } from '../entities/enemy.ts';
 import type { Script } from '../story/script.ts';
 import { RETURN, swingOf, type World } from '../world/world.ts';
@@ -71,6 +71,8 @@ export class GameView {
   onStep: (model: string, pos: Vec2, effort: number) => void = () => {};
   #cutscene: Cutscene | null = null;
   readonly #enemies = new Map<Enemy, CharacterView>();
+  /** Quem voltou a Evenfall. */
+  readonly #folk = new Map<ResidentConfig, CharacterView>();
   #player!: CharacterView;
   #echo!: EchoTrail;
   #world!: World;
@@ -144,6 +146,9 @@ export class GameView {
     this.#telegraphs.clear();
     for (const { rig } of this.#enemies.values()) rig.dispose();
     this.#enemies.clear();
+    for (const { rig } of this.#folk.values()) rig.dispose();
+    this.#folk.clear();
+    for (const resident of world.zone.haven?.residents ?? []) this.#folk.set(resident, this.#spawn(resident.model, (resident.facing * Math.PI) / 180));
     this.#embody();
     for (const shrine of this.#shrines.values()) shrine.dispose();
     this.#shrines.clear();
@@ -283,6 +288,13 @@ export class GameView {
       const pose = scene?.foePose(enemyPose(enemy)) ?? enemyPose(enemy);
       character.rig.update(pose, worldDt * enemy.pace, dt);
       if (character.stepped() && pose.action === 'move' && pose.speed > 0.15) this.onStep(enemy.config.model, enemy.pos, pose.speed);
+    }
+    for (const [resident, character] of this.#folk) {
+      // Quem tem Lucius ao pé vira-se para ele.
+      const facing = this.#world.near === resident ? angleOf(sub(this.#player.position, resident.at)) : (resident.facing * Math.PI) / 180;
+      character.place(resident.at, resident.at, 1, facing, 5, dt);
+      character.visible = distance(resident.at, scene ? scene.focus : this.#player.position) < this.camera.visibleRadius + OFFSCREEN;
+      if (character.visible) character.rig.update({ action: 'move', progress: 0, speed: 0, forward: 1 }, dt);
     }
     this.#projectiles.update(this.#world.projectiles, alpha, this.#time);
     this.#telegraphs.update(this.#world.enemies, this.#world.hazards, (e) => this.positionOf(e));

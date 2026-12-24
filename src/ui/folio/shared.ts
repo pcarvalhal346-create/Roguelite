@@ -1,3 +1,5 @@
+import type { Place } from '../../campaign/atlas.ts';
+import type { Progress } from '../../progress.ts';
 import { amount, type Hero } from '../../hero/hero.ts';
 import { type Cost, type Material } from '../../hero/items.ts';
 import { type Mods, type Stat, STATS } from '../../hero/stats.ts';
@@ -8,6 +10,10 @@ import { art } from './art.ts';
 /** O que cada separador do Folio pode pedir a quem o abriu. */
 export interface Desk {
   hero: Hero;
+  progress: Progress;
+  /** Pode-se partir daqui? A meio de um combate, ou de uma descida, não. */
+  settled: boolean;
+  travel(place: Place, floor: number, paradoxes: string[]): void;
   /** Algo mudou: refaz Lucius, guarda, e volta a desenhar. */
   changed(sound: FolioSound): void;
   refuse(): void;

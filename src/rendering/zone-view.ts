@@ -5,6 +5,7 @@ import {
 import { merge, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial, windUniforms } from '../assets/materials.ts';
 import '../assets/places.ts';
+import { townHouse } from '../assets/town.ts';
 import { floorDialGeometry, LAMP_LIGHT, lampGeometry, mushroomGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
 import type { ZoneConfig } from '../config/index.ts';
 import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';
@@ -65,6 +66,7 @@ export class ZoneView {
     if (this.#leaves) this.present.add(this.#leaves.mesh);
     this.#addFloor();
     this.#addObstacles();
+    this.#addHomes();
     this.#addLamps();
     this.#addRuins();
   }
@@ -185,9 +187,19 @@ export class ZoneView {
     this.present.add(dial);
   }
 
+  /** Em Evenfall, as casas que já voltaram. */
+  #addHomes(): void {
+    const { haven } = this.#zone;
+    if (!haven?.homes.length) return;
+    this.#addSolid(haven.homes.map(({ at, facing, seed }) => townHouse(createRandom(seed)).rotateY(MathUtils.degToRad(facing)).translate(at.x, 0, at.z)));
+  }
+
   #addObstacles(): void {
+    // As casas ocupam lugar, mas desenham-se à parte.
+    const things = this.#zone.obstacles.filter(({ model }) => model !== 'home');
+    if (!things.length) return;
     this.#addSolid(
-      this.#zone.obstacles.map((o) => {
+      things.map((o) => {
         const model = OBSTACLE_MODELS[o.model];
         if (!model) throw new Error(`Obstáculo sem modelo: "${o.model}"`);
         const b = o.b ?? o.a;
@@ -222,6 +234,7 @@ export class ZoneView {
   }
 
   #addRuins(): void {
+    if (!this.#zone.scenery.ruins.length) return;
     this.#addSolid(
       this.#zone.scenery.ruins.map((r) => {
         const model = RUIN_MODELS[r.model];

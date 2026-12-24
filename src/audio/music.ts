@@ -1,4 +1,5 @@
 import data from '../data/audio.json' with { type: 'json' };
+import { bestiary, type ZoneConfig } from '../config/index.ts';
 import type { Bank } from './bank.ts';
 import { tick } from './effects.ts';
 import { AMBIENT, type Mixer } from './mixer.ts';
@@ -6,12 +7,12 @@ import type { Voice } from './voice.ts';
 
 /** Marca-se com esta folga, para um fotograma lento não deixar buracos na música. */
 const LOOKAHEAD = 0.5;
-const { volumes, loops, zones, wind, clock } = data.music;
+const { volumes, loops, looks, wind, clock } = data.music;
 
 /** `hush` é o silêncio de propósito: quando o Guardião vira o dia, e quando Lucius cai. */
 export type Mood = 'calm' | 'fight' | 'second' | 'after' | 'hush';
 
-interface ZoneSound {
+export interface ZoneSound {
   calm?: string;
   fight?: string;
   second?: string;
@@ -24,12 +25,22 @@ interface ZoneSound {
   around: [string, number, number][];
 }
 
-const ZONES = zones as unknown as Record<string, ZoneSound>;
+const LOOKS = looks as unknown as Record<string, ZoneSound>;
+const BOSSES = data.music.bosses as Record<string, Partial<ZoneSound>>;
 export const TRACKS = Object.keys(loops);
 
+/** O que se ouve numa zona: o som do lugar, com a música do guardião por cima, se lá houver um. */
+export function soundOf({ look, enemies }: Pick<ZoneConfig, 'look' | 'enemies'>): ZoneSound {
+  const place = LOOKS[look] ?? LOOKS.street!;
+  const boss = enemies.find(({ type, optional }) => !optional && bestiary[type]?.boss);
+  if (!boss) return place;
+  // Diante de um guardião não se passeia: até ao primeiro golpe só há o vento.
+  const { calm: _, ...quiet } = place;
+  return { ...quiet, ...(BOSSES[boss.type] ?? BOSSES.any) };
+}
+
 /** As músicas de que uma zona precisa. */
-export const tracksOf = (zone: string): string[] => {
-  const { calm, fight, second, after } = ZONES[zone]!;
+export const tracksOf = ({ calm, fight, second, after }: ZoneSound): string[] => {
   return [calm, fight, second, after].filter((name) => name !== undefined);
 };
 
@@ -74,7 +85,7 @@ export class Music {
   readonly #wind: GainNode;
   readonly #calm: GainNode;
   readonly #fight: GainNode;
-  #zone: ZoneSound = ZONES.fratura!;
+  #zone: ZoneSound = LOOKS.street!;
   #mood: Mood = 'calm';
   #stroll: Track | null = null;
   #battle: Track | null = null;
@@ -101,9 +112,9 @@ export class Music {
   }
 
   /** Outra zona: a peça antiga apaga-se devagar, a não ser que seja a mesma. */
-  enter(id: string): void {
+  enter(sound: ZoneSound): void {
     const now = this.#mixer.ctx.currentTime;
-    this.#zone = ZONES[id]!;
+    this.#zone = sound;
     this.#battle?.stop(now, 1.2);
     this.#battle = null;
     if (this.#stroll && this.#stroll.name !== this.#zone.calm) {
@@ -112,7 +123,7 @@ export class Music {
     }
     this.#wind.gain.setTargetAtTime(this.#zone.wind, now, 0.8);
     this.#around = this.#zone.around.map(([clip, min, max]) => ({ clip, min, max, at: now + this.#between(min, max) }));
-    void this.#bank.keep(tracksOf(id));
+    void this.#bank.keep(tracksOf(sound));
   }
 
   /** Chama-se em cada fotograma; marca o que falta até `horizon` segundos à frente. */

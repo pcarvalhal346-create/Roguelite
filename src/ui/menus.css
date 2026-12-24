@@ -123,6 +123,11 @@
 .victory .crown-hand { animation-name: complete; }
 @keyframes unwind { from { rotate: 300deg; } to { rotate: -40deg; } }
 @keyframes complete { from { rotate: -200deg; } to { rotate: 0deg; } }
+.finale .above { color: var(--brass-light); font: 500 22px/1 var(--carved); }
+.finale .tip { max-width: 30em; }
+.haul { display: flex; justify-content: center; gap: 10px; }
+.haul span { width: clamp(46px, 9vh, 74px); }
+.landing .crown-hand { animation-name: complete; }
 .results { display: flex; justify-content: center; gap: clamp(18px, 4vw, 54px); margin-block: 4px; }
 .results div { display: grid; align-content: start; }
 .results dt { color: var(--ash); font-size: 17px; }

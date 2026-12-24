@@ -222,3 +222,30 @@ export function twisted(ids: readonly string[]): { rules: Partial<Rules>; luck: 
   const chosen = paradoxes.filter(({ id }) => ids.includes(id));
   return { rules: Object.assign({}, ...chosen.map(({ rules }) => rules)), luck: chosen.reduce((sum, { luck }) => sum + luck, 0) };
 }
+
+/** Com que sorte larga a peça lendária quem já foi vencido uma vez, e o eco dele à solta. */
+const AGAIN = { lair: 0.3, echo: 0.2 };
+
+/** O sítio tal como está hoje. Onde já se venceu, tudo sobe até perto de Lucius e anda um eco à solta. */
+export function visit(place: Place, floor: number, times: number, heroLevel: number, reached = 0): { zone: ZoneConfig; legend?: { slot: Slot; kind?: Form | Family; chance: number } } {
+  const drawn = place.zone(floor);
+  // O que se recordou não se volta a esquecer, mesmo num sítio de antes disso.
+  const zone = reached >= evenfall.opens ? { ...drawn, skills: ALL, memories: [] } : drawn;
+  if (place.kind === 'haven' || place.kind === 'dungeon') return { zone };
+  if (place.legend) return { zone: times ? raised(zone, heroLevel) : zone, legend: { ...place.legend, chance: times ? AGAIN.lair : 1 } };
+  const roamer = times > 0 && !place.boss ? roamerOf(place, times) : null;
+  if (!roamer) return { zone: times ? raised(zone, heroLevel) : zone };
+  const spots = zone.enemies.filter(({ optional }) => optional);
+  const { at, group } = (spots.length ? spots : zone.enemies).at(-1)!;
+  const echo = { type: roamer.boss!, group, at, patrol: [], optional: true };
+  return { zone: { ...raised(zone, heroLevel), enemies: [...zone.enemies, echo] }, legend: { ...roamer.legend!, chance: AGAIN.echo } };
+}
+
+const raised = (zone: ZoneConfig, heroLevel: number): ZoneConfig => ({ ...zone, level: Math.max(zone.level ?? 1, Math.min(story.at(-1)!.level, heroLevel - 1)) });
+
+/** Que guardião deixou o eco que anda num sítio já vencido. Muda a cada visita. */
+export function roamerOf(place: Place, times: number): Place | null {
+  if (place.chapter === 0 || place.kind !== 'story') return null;
+  const known = detours.filter(({ chapter }) => chapter <= place.chapter);
+  return known[(seedOf(place.id) + times) % known.length] ?? null;
+}
