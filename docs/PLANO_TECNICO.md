@@ -27,7 +27,8 @@ A simulação não conhece o Three.js nem o DOM. Recebe intenções, avança em 
 | `src/assets` | Personagens, cenário, plantas e cidade feitos em código | sim |
 | `src/rendering` | Cena, câmara, vistas, efeitos, pós-processamento, realização das cutscenes | sim |
 | `src/hero` | Níveis, rede, equipamento, fabrico, obras: contas sem ecrã | não |
-| `src/campaign` | Paragens, zonas geradas com semente, masmorras, Evenfall e promessas | não |
+| `src/campaign` | Paragens, masmorras, Evenfall, promessas, noites, quadro, calendário e contar outra vez | não |
+| `src/worldgen` | Desenho de zonas com semente: caminhos, mapas abertos, mobília, cenas e placas | não |
 | `src/audio` | Gravações, síntese, música por camadas e mistura | não |
 | `src/ui` | HUD, menus, legendas e texto flutuante em HTML, SVG e CSS | não |
 
@@ -123,13 +124,65 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Paredes altas ao fundo e cortadas rente do lado da câmara | Vê-se que é uma caverna, e nunca se perde um inimigo atrás de uma pedra |
 | As lanternas ficam pintadas no mapa do chão; só a de Lucius é uma luz a sério | Podem ser quantas forem precisas sem pesar num telemóvel |
 
+## Decisões dos mapas abertos
+
+| Decisão | Porquê |
+|---|---|
+| O mesmo gerador faz os caminhos a direito e os mapas abertos (`layOut` e `sprawl`) | As etapas de corrida e de passeio precisam de uma estrada; as outras, de escolhas |
+| Um desenho que não cabe deita-se fora e tenta-se outro, até 160 vezes, sempre pela mesma ordem | A mesma semente dá sempre o mesmo mapa, e nunca há um mapa partido |
+| O nevoeiro guarda pontos por onde se passou, e não uma imagem (`src/world/chart.ts`) | Cabe na gravação e desenha-se em qualquer tamanho |
+| A gravação de um mapa a meio traz uma marca do desenho (`stampOf`) | Se o mapa mudou entretanto, recomeça-se a etapa em vez de acordar dentro de uma parede |
+| As cenas e as placas juntam-se no fim, com sorte própria (`src/worldgen/adorn.ts`) | Acrescentar uma não muda o resto de nenhum mapa já desenhado |
+| Uma placa magoa inimigos em percentagem da vida deles | Serve do nível 6 ao 60 sem mais números |
+| Os nomes do que está no chão afastam-se com uma folga (`src/ui/stacking.ts`) | Sem ela, várias peças junto à borda do ecrã podiam empurrar-se para sempre e parar o jogo |
+
+## Decisões do pós-campanha
+
+| Decisão | Porquê |
+|---|---|
+| Uma noite é uma receita feita da semente, da profundidade e das escolhas (`hourFrom`) | Guarda-se em meia dúzia de números e joga-se igual em qualquer lado |
+| As regras tortas usam o mesmo `Rules` das masmorras; quatro pares não se podem juntar | Não há um segundo sistema, nem combinações impossíveis |
+| O calendário sorteia a partir da data do computador | Sem servidor não há como impedir batota, e não há com quem competir: os recordes são só de quem joga |
+| Contar outra vez usa outra gravação, com as mesmas pessoas e o mesmo Lucius | Ninguém perde a cidade que levou a história inteira a levantar |
+| O diário só lê (`src/memoir.ts`, `src/honors.ts`) | Os feitos medem-se do que já está na gravação; nada precisa de se lembrar de os contar |
+| As gravações têm versão e passos de migração (`STEPS` em `src/progress.ts`) | Uma gravação antiga abre sempre; antes de a mudar guarda-se uma cópia |
+| Se o browser não deixar guardar, joga-se em memória e avisa-se | Numa janela privada também se pode jogar |
+
+### O que foi pedido e onde está
+
+O pedido *Ecos do Abismo* dava nomes de sistemas. Aproveitou-se o que servia ao jogo, com nomes dele:
+
+| Pedido | No jogo | Módulo |
+|---|---|---|
+| Transição e fim da campanha | A manhã a seguir, e a conversa que abre as noites | `campaign/hours.ts`, `data/hours.json` |
+| Masmorras de Eco, profundidade, modificadores, modos | The Unwritten Hours | `campaign/hours.ts` |
+| Mestria | Years | `hero/years.ts`, `data/years.json` |
+| Saque e forja do pós-jogo | Peças rachadas; reescrever um atributo | `hero/items.ts`, `hero/hero.ts` |
+| Guardiões do mundo e boatos | Os que andam à solta | `campaign/notes.ts` |
+| Contratos | The Board | `campaign/notes.ts` |
+| Novo Jogo+ | Tell It Again | `campaign/telling.ts` |
+| Desafios do dia e da semana | The Calendar | `campaign/calendar.ts` |
+| Coleções, bestiário, feitos, títulos | The Journal | `memoir.ts`, `honors.ts`, `ui/folio/journal.ts` |
+| Configuração central e proteção contra azar | Tudo em `src/data/`; as lendárias ficam mais prováveis a cada noite sem uma (`prize`) | `data/hours.json` |
+| Persistência com versão | `VERSION` e `STEPS` | `progress.ts` |
+
+Ficaram de fora consumíveis, criaturas invocadas, gemas e combinações de equipamento guardadas.
+
 ## Como se testa
 
 1. **Unitários** (`npm test`): regras de combate, IA, colisões, controlos, poses dos modelos e um teste com entradas ao acaso.
 2. **Equilíbrio** (`npm run balance`): perfis de jogador com tempo de reação, erro de pontaria e distrações. Procura-se que jogar melhor sofra menos dano e que nenhuma tática passiva seja fiável.
-3. **Partida completa** (`npm run test:e2e`): a build final jogada no Chromium com eventos de rato e teclado, sem erros na consola.
+3. **Partida completa** (`npm run test:e2e`): a build final jogada no Chromium com eventos de rato, teclado e toque, sem erros na consola. Cada parte corre sozinha pelo nome; `depois` parte de uma gravação já acabada e passa pelo calendário, pelo diário e por contar outra vez.
 
-Problemas que estes testes apanharam e que agora têm teste próprio: guardas presos contra a borda do vazio; cliques de movimento lidos da posição errada do cursor; espadas a atravessar o chão.
+Problemas que estes testes apanharam e que agora têm teste próprio: guardas presos contra a borda do vazio; cliques de movimento lidos da posição errada do cursor; espadas a atravessar o chão; os nomes do saque a empurrarem-se para sempre junto à borda do ecrã.
+
+## Limitações conhecidas
+
+- **Nunca foi jogado por pessoas do princípio ao fim.** As durações e o equilíbrio vêm de jogadores simulados.
+- **O desempenho só foi medido com desenho por software**, sem placa gráfica, e nunca num telemóvel a sério. A qualidade baixa sozinha quando os fotogramas demoram.
+- **O som foi verificado por medição** (níveis, cortes, vozes ao mesmo tempo) e não de ouvido.
+- Em noites muito fundas (20) um jogador simulado competente cai quase sempre; é de propósito, mas o ponto certo só se acerta com gente a jogar.
+- A gravação vive no browser. Limpar os dados do site apaga-a, e não há cópia noutro lado.
 
 ## Fases originais
 
@@ -142,3 +195,4 @@ O plano de cinco fases foi ultrapassado por pedidos feitos pelo caminho. O que e
 | 3 — Progressão | Experiência, níveis, loot, inventário, equipamento, rede | feita |
 | 4 — Mundo e narrativa | Aldeia, zonas, NPCs, diálogos, missões, capítulos, crafting | feita |
 | 5 — Polimento | Modelos definitivos, otimização, equilíbrio, guardar e carregar | em curso |
+| Depois do pedido | Mapas abertos, segunda árvore, saque no chão, pós-campanha, diário | feita |

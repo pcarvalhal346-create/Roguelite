@@ -12,7 +12,8 @@ RPG de ação isométrico 3D, single-player e offline, no browser. Junta:
 - combate estratégico em tempo real;
 - loot e progressão de ARPG;
 - uma rede de progressão de habilidades e atributos;
-- uma campanha com princípio, meio e fim, e uma cidade para reconstruir à volta dela.
+- mapas abertos onde se procura o caminho e se encontra o que ninguém mandou procurar;
+- uma campanha com princípio, meio e fim, uma cidade para reconstruir à volta dela, e razões para voltar depois do fim.
 
 **Prioridade absoluta:** simplicidade, diversão, fluidez do combate e qualidade da experiência. Quando houver conflito entre ter mais funcionalidades e jogar melhor, ganha o jogar melhor.
 
@@ -54,8 +55,9 @@ A história conta-se em cenas curtas feitas com o próprio jogo, com poucas pala
 | Espaço | Time Skip: a esquiva |
 | Q · W · E · R | Habilidades |
 | T | Dar a mão, e largá-la |
-| I · C · O · N · B | Caderno: equipamento, rede, oficina, mapa e cidade |
-| F | Abrir a arca que está à mão |
+| I · C · K · O · N · B · J | Caderno: equipamento, rede, habilidades, oficina, mapa, cidade e diário |
+| Tab | Mapa grande do sítio onde se está |
+| F | Mexer no que está à mão: arca, gruta, relógio, pessoa |
 | F · G | Falar com os residentes |
 | Esc | Pausa; numa cutscene, saltar |
 | M | Som |
@@ -70,7 +72,7 @@ Pilares:
 
 1. **Tudo o que magoa avisa primeiro.** Os ataques fortes mostram a área e o tempo que falta.
 2. **Atacar tem um preço.** Disparar abranda Lucius; quem dispara sem parar é apanhado.
-3. **O cenário é uma arma.** Pilares travam projéteis e investidas.
+3. **O cenário é uma arma.** Pilares travam projéteis e investidas; as placas no chão rebentam com quem lá estiver, amigo ou não.
 4. **A mana paga a sobrevivência.** Acertar recupera mana; fugir gasta-a.
 
 ### Habilidades de Lucius
@@ -87,6 +89,10 @@ Pilares:
 Todas são configuráveis por dados, sem tocar na lógica principal.
 
 O conjunto lê-se numa frase: Espaço foge, Q marca, W para, E volta atrás, R junta e rebenta. A combinação que o jogo ensina é Q, W, bater, e deixar o prazo acabar.
+
+### A segunda árvore
+
+Q, W e R são lugares, não habilidades. Doze habilidades de combate cabem neles, quatro por classe, e cada uma tem duas variantes que lhe mudam a regra (nunca só os números). Aprendem-se com lições que os níveis e a história dão. Ao lado de cada uma há um **ensaio**: Lucius usa-a ali mesmo, contra bonecos, antes de se escolher. O Time Skip e o Rewind não se trocam: são quem ele é.
 
 ### Dificuldade
 
@@ -121,13 +127,30 @@ A transformação de Lucius. Aceita-a no fim do capítulo V, logo depois de se l
 
 ### Inimigos
 
-25 tipos, que entram por capítulos, e 17 guardiões com fases próprias. Cada tipo faz uma coisa que os outros não fazem, para que juntá-los seja um problema novo. 
+25 tipos, que entram por capítulos, e 17 guardiões com fases próprias. Cada tipo faz uma coisa que os outros não fazem, para que juntá-los seja um problema novo.
+
+Os mais velhos de cada grupo trazem **dons**, nove ao todo (escudo, pressa, regeneração, salto, invocação, aura, explosão…). Cada dom vê-se no corpo antes de se sentir, e da primeira vez Lucius diz para que serve.
 
 ### Masmorras
 
 Uma por capítulo, do I ao VII, por baixo do sítio onde a história vai. São cavernas: rocha a toda a volta, escuro para lá dela, e a luz que Lucius leva ao peito. A história pede cinco andares; depois disso desce-se até onde se aguentar. Quem cai perde metade do que lá apanhou. Antes de descer podem juntar-se paradoxos: regras tortas que dificultam e pagam mais.
 
-## 6. Progressão
+### Placas no chão
+
+A partir do nível 6 há placas de latão nas clareiras onde se luta. Quem as pisa tem menos de um segundo para sair do círculo; quem lá ficar, seja quem for, leva com ele. Tiram um terço da vida a um inimigo comum e muito pouco a um guardião. Vêem-se sempre, passam-se por cima com o Time Skip e voltam a armar-se: são para usar, não para castigar.
+
+## 6. Explorar
+
+Noventa das cem paragens são mapas abertos. O mapa começa vazio e desenha-se por onde Lucius passa; a Fratura que leva à etapa seguinte está escondida.
+
+- **O que ajuda:** relógios de sol cuja sombra aponta para a Fratura; ampulhetas que se viram uma vez e dão uma bênção.
+- **O que se encontra:** grutas com guardião e arca no fundo, ladrões que fogem com o saque, relógios amaldiçoados, caravanas atacadas, acampamentos a dormir, fendas que é preciso aguentar.
+- **Quem se encontra:** gente parada no tempo que pede uma coisa — vencer alguém, encontrar, proteger, seguir um rasto, dar corda a três molas. Metade das vezes a despedida é uma escolha, e quem for para Evenfall fica lá.
+- **O que se vê:** cenas que alguém deixou a meio, nos recantos. Um tabuleiro de xadrez a uma jogada do fim, três pratos e um lambido, uma porta sem casa com os sapatos à entrada. Lucius diz uma frase, uma vez, e fica no diário.
+
+Nada disto é preciso para seguir a história, e nada abranda quem não quer parar. Cada etapa tem a sua hora, o seu tempo e a sua luz.
+
+## 7. Progressão
 
 - Nível máximo 40; experiência por combate, recolha e zonas acabadas; pontos para a rede; subir de nível cura.
 - **A Rede** tem 66 nós à volta de um mostrador, em três classes que se podem misturar:
@@ -136,18 +159,37 @@ Uma por capítulo, do I ao VII, por baixo do sítio onde a história vai. São c
   - **Paradox Weaver** — habilidades, truques e tempo emprestado.
 - Os nós grandes mudam regras; os pequenos dão atributos. Pode refazer-se.
 
-## 7. Equipamento, fabrico e cidade
+## 8. Equipamento, fabrico e cidade
 
 - Oito tiers, do estanho à luz de estrelas; cinco raridades: comum, incomum, raro, épico, lendário.
 - Quatro armas com cadências diferentes. **A arma, o casaco, o capuz e as botas veem-se em Lucius.**
 - Materiais recolhem-se pelo caminho, e servem para fabricar, melhorar e reconstruir. Nada obriga a repetir zonas: quem segue a história chega sempre com o nível certo.
-- As peças lendárias com nome próprio estão nos nove desvios, fora da história.
+- O saque cai no chão, com um feixe da cor da raridade e o nome por cima. Compara-se ali mesmo com o que se traz vestido, e o que não presta pode desfazer-se ao apanhar.
+- **Conjuntos** (três) e **25 peças lendárias**, cada uma com o seu desenho e uma regra que pede outra maneira de jogar. As dos guardiões estão nos nove desvios, fora da história.
+- Na oficina também se reescreve um atributo de uma peça. As peças **rachadas**, das noites fundas, são mais fortes e trazem um atributo a mais, com um defeito à vista: ou se vive com ele, ou se conserta e se perde o que dava.
 - **Evenfall** volta casa a casa. Cada residente tem uma história em quatro episódios (promessas) e três obras; ambas dão vantagens que ficam.
 
-## 8. Interface
+## 9. Depois do fim
 
-Vida e mana, experiência e nível, medalhões das habilidades, um caderno com equipamento, rede, oficina, mapa e cidade, conversas, pausa, definições, guardar e continuar. Consistente, legível, e sem ocupar ecrã de que o combate precisa.
+A história acaba. O que fica por fazer tem uma razão para existir: **de cada vez que Lucius voltou atrás, deixou uma noite a meio**, com alguém lá dentro. Foram onze mil, mais as que o jogador gastou — e o capítulo VII mostra essa conta, a giz, na parede.
 
-## 9. Fora do âmbito
+| Sistema | O que é |
+|---|---|
+| **The Unwritten Hours** | Noites por acabar, com semente, seis géneros e vinte profundidades. Mais fundo há mais regras tortas, que se juntam, mais dons e melhor saque |
+| **Years** | Depois do nível 40, a experiência dá anos, gastos em seis virtudes com rendimento a cair |
+| **The Board** | Três papéis na praça. Um é sempre um boato: um guardião à solta num sítio da história |
+| **The Calendar** | Uma noite igual para quem a abrir no mesmo dia, e outra para a semana. Os recordes ficam neste computador |
+| **Tell It Again** | Tick pede a história outra vez, com guardas maiores, e muda uma coisa por capítulo. Guarda-se à parte |
+| **The Journal** | O que se conheceu, encontrou e fez. Os feitos dão nomes e cores para a capa, e mais nada |
+
+Nada se perde por faltar um dia: a página do dia dá as mesmas coisas que uma noite qualquer, mais um carimbo.
+
+## 10. Interface
+
+Vida e mana, experiência e nível, medalhões das habilidades, um mapa no canto, um caderno com equipamento, rede, habilidades, oficina, mapa, cidade e diário, conversas, pausa, definições, guardar e continuar. Consistente, legível, e sem ocupar ecrã de que o combate precisa.
+
+## 11. Fora do âmbito
 
 Servidores, bases de dados externas, autenticação, funcionalidades online, profissões, mercados, e repetir zonas por obrigação.
+
+Do que foi proposto a meio do caminho, ficou de fora de propósito: machados, arcos e escudos (Lucius luta com ponteiros), uma raridade acima da lendária, gemas e encaixes, consumíveis, criaturas invocadas, e guardar várias combinações de equipamento com nome. Cada um pedia mais ecrã do que dava de jogo.

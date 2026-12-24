@@ -75,6 +75,20 @@ A pergunta fica aberta dois capítulos: de quem é a mão? **The Stranger** resp
 
 Antes do capítulo V a voz já lá estava. Ouve-se seis vezes, ao fim de seis combates (*"Don't slow down." "I'm not letting go. Are you?"*), e Lucius responde uma: *"That one sounded like me."*
 
+## A conta
+
+No fundo da masmorra do capítulo VII há uma parede riscada a giz. Alguém esteve ali a contar.
+
+> Somebody was keeping count down here.
+> Eleven thousand, four hundred and six.
+> And *(o número de vezes que o jogador usou o Rewind)* more, at the bottom. That chalk's fresh.
+> Those are mine. That's how I got down here.
+> And I never closed a single one behind me.
+
+**As Fraturas que o jogador atravessou a história inteira são os Rewinds dele.** Cada vez que Lucius voltou atrás deixou uma noite a meio, com uma porta aberta e alguém lá dentro. O número é o verdadeiro, desta gravação. O botão que salvou o jogador tantas vezes é o que abriu o buraco por onde ele andou.
+
+É também o que dá razão ao que há depois do fim: as noites por acabar são essas, e agora Lucius pode ir fechá-las, uma a uma.
+
 ## O fim
 
 A praça, às oito menos três segundos. Lucius está atrás de si próprio, que volta e volta e volta. Vence-o ficando parado ao lado dele.
@@ -110,6 +124,11 @@ O que se conta fora das cenas principais, e que as cenas não podem contradizer.
   - **Maren** está zangada, e tem razão. Acaba a deixar ir os pássaros, com Lucius ao lado.
   - O relógio de Lucius anda três segundos atrasado porque foi Wren que o arranjou.
 - **Obras.** Vinte e quatro, três por casa. Quando a cidade fica inteira, ninguém lança foguetes: há pássaros.
+
+- **Quem se encontra pelo caminho.** Gente parada num instante, em 59 sítios. Pedem uma coisa pequena, e alguns vão viver para Evenfall.
+- **Cenas a meio.** Quinze, nos recantos dos mapas. Lucius diz uma frase, e nenhuma é uma explicação: *"One of them would fit me. The other one would fit my arm."*
+- **A manhã a seguir.** Maren faz a pergunta que faltava — *"Did you ever finish one?"* — e é ela que lhe diz para ir. E para voltar a casa entre uma e outra.
+- **Tick** quer ouvir tudo outra vez. *"You know how it ends." "That's why it's good."*
 
 ## Regras para escrever
 
