@@ -31,6 +31,8 @@ export interface Skill {
   rewindAt?: number;
   /** Usa as habilidades que já recordou? */
   casts?: boolean;
+  /** Sai do caminho para abrir as arcas, recolher os veios e apanhar os pássaros? */
+  explores?: boolean;
   /** Joga com o manípulo e a mira automática do telemóvel. */
   touch?: boolean;
 }
@@ -72,11 +74,28 @@ function chooseMagic(world: World): PlayerIntent['skill'] {
   return null;
 }
 
+/** Ao fim destes segundos sem lá chegar, desiste-se do que se foi buscar. */
+const PATIENCE = 14;
+/** Até onde se vê, em metros, uma coisa que valha o desvio. */
+const CURIOSITY = 27;
+
+/** O que ainda há para apanhar à volta, do mais perto para o mais longe. */
+function treasures({ chests, nodes, birds, player }: World, tired: WeakSet<object>): { what: object; at: Vec2 }[] {
+  return [
+    ...chests.map((chest) => ({ what: chest as object, at: chest.at })),
+    ...nodes.filter(({ progress }) => progress < 1).map((node) => ({ what: node.config as object, at: node.config.at })),
+    ...birds.map((bird) => ({ what: bird as object, at: bird.at })),
+  ].filter(({ what, at }) => !tired.has(what) && distance(at, player.pos) < CURIOSITY).sort((a, b) => distance(a.at, player.pos) - distance(b.at, player.pos));
+}
+
 export function createBot(skill: Skill, random: () => number): Bot {
   let route: readonly Vec2[] = [];
   let waypoint = 0;
   let time = 0;
   let target: Enemy | null = null;
+  let wish: { what: object; since: number } | null = null;
+  let strayed = false;
+  const tired = new WeakSet<object>();
   /** Quando é que cada golpe foi visto, e com quanta folga o jogador lhe vai fugir. */
   const seen = new WeakMap<object, { at: number; dodgeAt: number }>();
 
@@ -114,7 +133,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
     const { player } = world;
     const me = player.pos;
     // O percurso até à saída é a linha do caminho; quem recomeça a meio apanha-a no ponto mais perto.
-    if (route.length === 0 || distance(me, route[waypoint] ?? world.zone.exit) > 17) {
+    if (route.length === 0 || (waypoint < route.length && distance(me, route[waypoint]!) > 17)) {
       route = world.zone.road;
       waypoint = route.reduce((best, p, i) => (distance(p, me) < distance(route[best]!, me) ? i : best), 0);
     }
@@ -130,9 +149,31 @@ export function createBot(skill: Skill, random: () => number): Bot {
     const awake = world.enemies.filter((e) => e.alive && (e.engaged || distance(e.pos, me) < 11));
     const nearest = awake.sort((a, b) => distance(a.pos, me) - distance(b.pos, me))[0];
 
+    if (!nearest && skill.explores) {
+      const near = treasures(world, tired);
+      const chosen = near.find(({ what }) => what === wish?.what) ?? near[0];
+      if (chosen) {
+        strayed = true;
+        if (chosen.what !== wish?.what) wish = { what: chosen.what, since: time };
+        if (time - wish.since > PATIENCE) tired.add(chosen.what);
+        walk(distance(me, chosen.at) < 1.2 ? me : chosen.at);
+        return intent;
+      }
+      // Acabou o que havia: apanha-se o caminho no ponto mais perto.
+      if (strayed) route = [];
+      strayed = false;
+    }
+    wish = null;
+
     if (!nearest || !skill.attacks) {
-      const goal = route[waypoint] ?? world.zone.exit;
-      if (distance(me, goal) < 1.2 && waypoint < route.length) waypoint++;
+      // No fim do caminho, se ainda faltar alguém, segue para onde o jogo aponta.
+      const goal = route[waypoint] ?? world.goal ?? world.ambushes[0]?.at ?? world.zone.exit;
+      if (distance(me, goal) < 1.2 && waypoint < route.length && !world.ambushes.some(({ at }) => distance(at, me) < 9)) waypoint++;
+      else if (distance(me, goal) < 1.2 && waypoint < route.length) {
+        // Um sino por tocar ou uma emboscada por saltar: vai-se lá.
+        walk(world.ambushes.reduce((a, b) => (distance(a.at, me) < distance(b.at, me) ? a : b)).at);
+        return intent;
+      }
       // Um vão só se passa com o Time Shift.
       const { shift } = player.abilities;
       const gap = player.skills.has('shift') && distance(me, goal) <= shift.range && !world.terrain.isPathFree(me, goal, player.config.radius);

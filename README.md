@@ -69,6 +69,6 @@ Ainda **não** existem: habilidades Q, W e R, experiência, loot, inventário, d
 
 ## Créditos
 
-Modelos, cenário, efeitos, sons, música e gravuras da interface são originais e gerados em código. Fontes: Grenze, Grenze Gotisch e Alegreya Sans, sob a SIL Open Font License 1.1 (licenças em `src/ui/fonts/`).
+Modelos, cenário, efeitos visuais e gravuras da interface são originais e gerados em código. A música é composta para o jogo e tocada com gravações reais da [VSCO 2: Community Edition](https://versilian-studios.com/vsco-community/), de Versilian Studios/Sam Gossner e Ivy Audio/Simon Dalzell (CC0), e do FluidR3, de Frank Wen (MIT). Os efeitos juntam o [SFX Kit by Wyzowl](https://github.com/wyzowl/sfx-kit) (CC0), a VSCO 2 e sons feitos em código. Detalhes em [docs/AUDIO.md](docs/AUDIO.md). Fontes: Grenze, Grenze Gotisch e Alegreya Sans, sob a SIL Open Font License 1.1 (licenças em `src/ui/fonts/`).
 
 O jogo que estava antes neste repositório, *Sinos do Ossuário*, continua no ramo `claude/focused-gates-5oizrg`.

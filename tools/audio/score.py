@@ -17,6 +17,7 @@ import tempfile
 
 import numpy as np
 
+import orchestra
 from common import RATE, band, level, load, save
 
 FONT = '/usr/share/sounds/sf2/FluidR3_GM.sf2'
@@ -38,7 +39,7 @@ def pitch(name):
 class Piece:
     def __init__(self, tempo, beats, seed=1):
         self.tempo, self.beats, self.random = tempo, beats, random.Random(seed)
-        self.parts, self.events = {}, []
+        self.parts, self.events, self.notes, self.pedal = {}, [], {}, {}
 
     @property
     def seconds(self): return self.beats * 60 / self.tempo
@@ -54,6 +55,7 @@ class Piece:
         for note in notes if isinstance(notes, (list, tuple)) else [notes]:
             start = max(0, at + self.random.gauss(0, loose) * self.tempo / 60)
             strength = max(1, min(127, round(velocity * self.random.uniform(0.93, 1.07))))
+            self.notes.setdefault(part, []).append((start, length, pitch(note), strength))
             self.events += [(start, 1, bytes([0x90 | channel, pitch(note), strength])), (start + length, 0, bytes([0x80 | channel, pitch(note), 0]))]
 
     def line(self, part, at, notes, velocity=70, legato=1.0):
@@ -69,14 +71,37 @@ class Piece:
         for i in range(steps + 1):
             t = i / steps
             rise = t / shape if t < shape else (1 - t) / (1 - shape)
+            self.pedal.setdefault(part, []).append((at + t * length * 0.999, low + (high - low) * np.sin(rise * np.pi / 2)))
             self.events.append((at + t * length * 0.999, 0, bytes([0xB0 | channel, 11, round(low + (high - low) * np.sin(rise * np.pi / 2))])))
 
     def render(self):
+        """Com a orquestra a sério, se a houver; o que ela não tem, e tudo se não a houver, sai do FluidSynth."""
+        if not orchestra.available(): return self.synth()
+        seconds, beat = self.seconds + TAIL, 60 / self.tempo
+        out, sent = np.zeros((2, int(seconds * RATE))), np.zeros((2, int(seconds * RATE)))
+        for part, (_, program, _, pan, reverb) in self.parts.items():
+            notes = self.notes.get(part, [])
+            real = [(at * beat, length * beat, note, force) for at, length, note, force in notes if orchestra.plays(program, note)]
+            dry = np.zeros_like(out)
+            if real:
+                x = orchestra.perform(real, program, seconds, self.tempo, self.random) * orchestra.swells(self.pedal.get(part, []), seconds, self.tempo)
+                x = orchestra.matched(x, self.synth(part, lambda note, p=program: orchestra.plays(p, note)))
+                lean = (pan - 64) / 64
+                dry += x * np.array([[1 - max(0, lean) * .7], [1 + min(0, lean) * .7]])
+            if len(real) < len(notes): dry += self.synth(part, lambda note, p=program: not orchestra.plays(p, note))
+            out += dry
+            sent += dry * 0.55 * (reverb / 127) ** 1.3
+        return out + orchestra.echoed(band(sent, 140, 9000), orchestra.hall())
+
+    def synth(self, only=None, where=None):
+        """No FluidSynth. `only`: só esta parte, a seco."""
+        channel = self.parts[only][0] if only else None
+        events = [e for e in self.events if channel is None or (e[2][0] & 15 == channel and (e[2][0] & 0xF0 == 0xB0 or where(e[2][1])))]
         head = [(0, -1, bytes([0xB0 | c, k, v])) for c, _, vol, pan, rev in self.parts.values() for k, v in ((7, vol), (10, pan), (91, rev), (93, 8))]
         head += [(0, -1, bytes([0xC0 | c, 48 if p == KIT else p])) for c, p, *_ in self.parts.values()]
         data, last = b'\xff\x51\x03' + round(6e7 / self.tempo).to_bytes(3, 'big'), 0
         track = b'\x00' + data
-        for at, _, message in sorted(head + self.events, key=lambda e: (e[0], e[1])):
+        for at, _, message in sorted(head + events, key=lambda e: (e[0], e[1])):
             tick = round(at * 480)
             track += varint(tick - last) + message
             last = tick
@@ -85,10 +110,12 @@ class Piece:
         midi = b'MThd' + struct.pack('>IHHH', 6, 0, 1, 480) + b'MTrk' + struct.pack('>I', len(track)) + track
         with tempfile.TemporaryDirectory() as folder:
             open(f'{folder}/a.mid', 'wb').write(midi)
-            subprocess.run(['fluidsynth', '-niq', '-g', '0.5', '-r', str(RATE), '-F', f'{folder}/a.wav',
+            subprocess.run(['fluidsynth', '-niq', *(['-o', 'synth.reverb.active=0', '-o', 'synth.chorus.active=0'] if only else []), '-g', '0.5', '-r', str(RATE), '-F', f'{folder}/a.wav',
                             '-o', 'synth.reverb.room-size=0.82', '-o', 'synth.reverb.damp=0.35', '-o', 'synth.reverb.width=0.9', '-o', 'synth.reverb.level=0.75',
                             '-o', 'synth.polyphony=512', FONT, f'{folder}/a.mid'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return load(f'{folder}/a.wav', 2)
+            x = load(f'{folder}/a.wav', 2)
+        length = int((self.seconds + TAIL) * RATE)
+        return np.pad(x, ((0, 0), (0, max(0, length - x.shape[1]))))[:, :length]
 
 
 def varint(n):
@@ -689,12 +716,13 @@ PIECES = {
 OLD = {'rua', 'rua-luta', 'bosque', 'bosque-luta', 'adro', 'adro-2', 'memoria', 'descanso', 'derrota'}
 
 if __name__ == '__main__':
+    print('Toca:', 'a orquestra VSCO 2' if orchestra.available() else 'o FluidSynth (sem VSCO)')
     for name in sys.argv[1:] or PIECES:
         make, volume = PIECES[name]
         piece = make()
         x = piece.render()
         length = int((piece.seconds + TAIL) * RATE)
-        x = band(np.pad(x, ((0, 0), (0, max(0, length - x.shape[1]))))[:, :length], 32, 15000)
+        x = band(x, 32, 15000)
         fade = int(1.5 * RATE)
         x[:, -fade:] *= np.linspace(1, 0, fade) ** 2
         save(name, level(x, volume), '64k' if name not in OLD else '72k')

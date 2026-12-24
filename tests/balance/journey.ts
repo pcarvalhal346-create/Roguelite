@@ -1,5 +1,6 @@
 /**
- * A campanha inteira jogada por jogadores simulados, com níveis, saque, grelha e oficina: `npm run journey [jogador]`.
+ * A campanha inteira jogada por jogadores simulados, com níveis, saque, grelha e oficina: `npm run journey [jogador] [semente]`.
+ * `--amostra=3` joga uma em cada três etapas parecidas e estima as outras; `--a-direito` não explora; `--tudo` mostra cada sítio.
  * Mede quanto tempo dura a jogar, quantas vezes se morre, e se o nível de Lucius acompanha o da história.
  * Cada fio joga dois capítulos e começa-os com um Lucius a par; se acabar o capítulo a par, as contas batem certo.
  */
@@ -23,7 +24,7 @@ const RETRY = 4;
 const STUCK = 5;
 const LIMIT = 1500;
 
-interface Stop { id: string; chapter: number; level: number; hero: number; seconds: number; deaths: number; detour: number; stuck: boolean }
+interface Stop { id: string; chapter: number; level: number; hero: number; seconds: number; deaths: number; detour: number; stuck: boolean; played: boolean }
 
 /** Gasta o que houver: veste o melhor, desfaz o resto, melhora e fabrica o que ficou para trás. */
 function manage(hero: Hero, cls: HeroClass, random: () => number): void {
@@ -62,14 +63,14 @@ function patient(bot: Bot): Bot {
   return (world, dt) => {
     const intent = bot(world, dt);
     const { boss } = world;
-    if (!boss?.config.boss?.vigil || boss.phase < 2 || world.vigil === undefined || world.vigil === null) return intent;
-    const { pos } = boss;
-    const calm: PlayerIntent = { ...intent, attack: false, skill: null, rewind: false, dodge: false, moveTo: distance(pos, world.player.pos) > 1.8 ? pos : world.player.pos };
-    return calm;
+    if (!boss?.alive || world.vigil === null) return intent;
+    const calm: PlayerIntent = { ...intent, attack: false, skill: null, rewind: false };
+    if (intent.dodge && !world.keeping) return calm;
+    return { ...calm, dodge: false, moveTo: distance(boss.pos, world.player.pos) > 1.8 ? boss.pos : world.player.pos };
   };
 }
 
-function walk(chapters: number[], skill: string, seed: number): Stop[] {
+function walk(chapters: number[], skill: string, seed: number, sample: number): Stop[] {
   const random = createRandom(seed * 977 + chapters[0]! * 31);
   const cls: HeroClass = (['chronomancer', 'keeper', 'weaver'] as const)[seed % 3]!;
   const stops: Stop[] = [];
@@ -83,7 +84,7 @@ function walk(chapters: number[], skill: string, seed: number): Stop[] {
       let [seconds, deaths, recalled] = [0, 0, 0];
       let world = new World(configFor(zone, hero));
       for (;;) {
-        const bot = patient(createBot(SKILLS[skill]!, random));
+        const bot = patient(createBot({ ...SKILLS[skill]!, explores: !process.argv.includes('--a-direito') }, random));
         world.events.on('memoryFound', () => recalled++);
         const journey = new Journey(hero, random, legend ? { legend } : {});
         journey.onLevel = () => {
@@ -107,7 +108,20 @@ function walk(chapters: number[], skill: string, seed: number): Stop[] {
     for (let at = from; at < story.length && story[at]!.chapter === chapter; at++) {
       const place = story[at]!;
       hero.tier = Math.max(hero.tier, place.chapter);
-      const stop: Stop = { id: place.id, chapter, level: place.level, hero: hero.level, seconds: 0, deaths: 0, detour: 0, stuck: false };
+      const stop: Stop = { id: place.id, chapter, level: place.level, hero: hero.level, seconds: 0, deaths: 0, detour: 0, stuck: false, played: true };
+      // Por amostra: as etapas parecidas umas com as outras contam-se sem se jogarem, mas o que dão, dão.
+      if (sample > 1 && place.kind === 'story' && !place.boss && at > 1 && (at - from) % sample !== 1) {
+        const world = new World(configFor(visit(place, 0, 0, hero.level, at).zone, hero));
+        const journey = new Journey(hero, random);
+        journey.attach(world);
+        for (const enemy of world.enemies) world.events.emit('enemyDied', { enemy });
+        for (const chest of world.chests) world.events.emit('chestOpened', { chest });
+        for (const node of world.nodes) world.events.emit('gathered', { node });
+        world.events.emit('zoneCompleted', undefined);
+        manage(hero, cls, random);
+        stops.push({ ...stop, played: false });
+        continue;
+      }
       for (let floor = 0; floor < (place.kind === 'dungeon' ? place.floors : 1); floor++) {
         for (let tries = 0; ; tries++) {
           const go = play(at, floor, 0);
@@ -137,12 +151,17 @@ if (isMainThread) {
   const skill = process.argv[2] ?? 'competente';
   const seed = Number(process.argv[3] ?? 1);
   const detail = process.argv.includes('--tudo');
+  const sample = Number(process.argv.find((arg) => arg.startsWith('--amostra='))?.split('=')[1] ?? 1);
   const shares = [[0, 1, 8], [2, 7], [3, 6], [4, 5]];
   const all = (await Promise.all(shares.map((chapters) => new Promise<Stop[]>((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { chapters, skill, seed } });
+    const worker = new Worker(new URL(import.meta.url), { workerData: { chapters, skill, seed, sample } });
     worker.once('message', resolve);
     worker.once('error', reject);
   })))).flat().sort((a, b) => story.findIndex(({ id }) => id === a.id) - story.findIndex(({ id }) => id === b.id));
+  for (const skipped of all.filter(({ played }) => !played)) {
+    const alike = all.filter((s) => s.played && s.chapter === skipped.chapter && /^[ivx]+-\d+$/.test(s.id));
+    skipped.seconds = alike.reduce((n, s) => n + s.seconds, 0) / alike.length;
+  }
   const rows = [...new Set(all.map(({ chapter }) => chapter))].map((chapter) => {
     const stops = all.filter((s) => s.chapter === chapter);
     const sum = (pick: (s: Stop) => number) => stops.reduce((n, s) => n + pick(s), 0);
@@ -156,6 +175,6 @@ if (isMainThread) {
   const hours = all.reduce((n, s) => n + s.seconds + s.detour, 0) / 3600;
   console.log(`${skill}: ${hours.toFixed(1)} h a jogar a história, ${all.reduce((n, s) => n + s.deaths, 0)} mortes`);
 } else {
-  const { chapters, skill, seed } = workerData as { chapters: number[]; skill: string; seed: number };
-  parentPort!.postMessage(walk(chapters, skill, seed));
+  const { chapters, skill, sample } = workerData as { chapters: number[]; skill: string; sample: number };
+  parentPort!.postMessage(walk(chapters, skill, seed, sample));
 }

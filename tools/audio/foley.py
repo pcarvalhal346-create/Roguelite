@@ -1,15 +1,16 @@
 """
-Passos, armas, magia, bichos e vozes. Cada som junta camadas: gravações em domínio público (SFX Kit, CC0),
+Passos, armas, magia, bichos e vozes. Cada som junta camadas: gravações em domínio público (SFX Kit e VSCO 2, CC0),
 instrumentos do FluidR3 (MIT) e sons feitos aqui de raiz, vozes incluídas. Fica tudo em src/audio/bank.
 
     npm pack @fastmotion/sfx@0.7.0 && tar -xzf fastmotion-sfx-0.7.0.tgz
-    python3 tools/audio/foley.py package/sounds [som…]
+    VSCO=<pasta da VSCO-2-CE> python3 tools/audio/foley.py package/sounds [som…]
 """
 import pathlib
 import sys
 
 import numpy as np
 
+import orchestra
 import score
 from common import RATE, band, level, load, save
 
@@ -470,12 +471,70 @@ def recolhe(i): return mix((clip(f'{F}-wood-touch', [.9, .8][i]), .9), (clip(f'{
 def pagina(_): return clip('props-page-turn', 1.15)
 
 
+# ── Metal, pele e vidro a sério ─────────────────────────────────────────────
+# Camadas da orquestra por cima do que já lá está: (gravação, volume, atraso, velocidade da fita, mais).
+
+DRUM, CYMBAL, METAL, JUNK = 'Percussion/BDrumNewhit', 'Percussion/susCymb1', 'VSCO 1 Percussion/varMetal', 'Miscellania Raw/Misc 1'
+GIANT, CLASH = 'VSCO 1 Percussion/drums/other/ethnic/giant', f'{METAL}/Cymbals/clash'
+REAL = {
+    'acerta': [(f'{GIANT}/sticks/EthnicLargeSticks_hit_f_1', .5, 0, 1.25, dict(length=.35))],
+    'no-ferro': [('Percussion/Anvil_Hit1_v1_Sum', .45, 0, [1.05, .94], dict(length=.7)), ('Percussion/BrakeDrum1_Hammer_v1_Sum', .5, .004, 1.1, dict(length=.5))],
+    'no-sino': [('Percussion/TB_hit_C4_v4_rr1', .7, 0, [.5, .56], dict(length=1.6)), ('Percussion/BrakeDrum1_Hammer_v2_Sum', .5, 0, .8, dict(length=.7))],
+    'espada': [(f'{CYMBAL}-scrape1_v1', .3, 0, 1.7, dict(low=1500, length=.4)), (f'{METAL}/various/brake_mp', .16, .1, 1.7, dict(low=900, length=.5))],
+    'embate': [(f'{CLASH}/crash_hit_ff_verytight', .4, 0, .85, dict(length=1)), ('Percussion/BrakeDrum1_Hammer_v3_Sum', .7, .01, .8, dict(length=.9)), (f'{DRUM}_v5_rr1_Sum', .7, 0, 1.2, dict(length=.8))],
+    'guarda-cai': [('Percussion/BrakeDrum1_Hammer_v1_Sum', .35, .33, .85, dict(length=.6))],
+    'remate': [('Percussion/Anvil_Hit1_v2_Sum', .3, .06, [1.5, 1.34], dict(length=.7)), (f'{DRUM}_v5_rr2_Sum', .6, .06, 1.35, dict(length=.5)), (f'{CLASH}/crash_hit_mp_loose', .2, .06, 1.3, dict(low=1200, length=.8))],
+    'rewind': [(f'{CYMBAL}-hit_mp_rr1', .4, 0, 1.6, dict(low=900, length=.42, reverse=True))],
+    'rewind-chega': [(f'{METAL}/Gong/gong_smack_2', .55, 0, 1.15, dict(length=2)), (f'{DRUM}_v7_rr1_Sum', .7, 0, 1.1, dict(length=1)), (f'{CLASH}/crash_hit_ff_loose', .3, .01, 1.1, dict(low=700, length=1.6))],
+    'salto': [(f'{METAL}/various/windchimes_fastAsc1', .3, .05, 1.8, dict(low=1500, length=.6)), (f'{METAL}/various/Fing_Cymb', .28, .1, 1, dict(length=1))],
+    'pausa': [(f'{CYMBAL}-bow-1', .5, 0, .7, dict(length=2.1)), ('Percussion/vibraring_v1_rr1', .3, .05, .9, dict(length=2))],
+    'colapso': [(f'{CYMBAL}-cresc-Short_v1', .6, 0, 'fim', dict(low=300, length=.75)), (f'{GIANT}/mallet/EthnicLargeMallet_hit_mf_1', .4, .36, 1.1, dict(length=.3)), (f'{GIANT}/mallet/EthnicLargeMallet_hit_f_1', .5, .56, 1.2, dict(length=.2))],
+    'colapso-rebenta': [(f'{METAL}/Gong/gong_hit_ff_hard', .7, 0, .9, dict(length=3)), (f'{DRUM}_v7_rr2_Sum', .9, 0, .85, dict(length=1.6)), (f'{JUNK}/glass_break3', .25, .03, .8, dict(low=1200, length=1.2))],
+    'perfeita': [(f'{METAL}/various/Fing_Cymb', .5, 0, .75, dict(length=2)), (f'{METAL}/various/bell_tree_scrape2', .16, .02, 1, dict(low=2000, length=1.6))],
+    'martelo': [('Percussion/Anvil_Hit1_v3_Sum', .4, 0, [.62, .56], dict(length=1.6)), (f'{DRUM}_v7_rr1_Sum', .8, 0, .8, dict(length=1.6)), (f'{METAL}/Gong/gong_smack_low_1', .5, .01, .9, dict(length=2))],
+    'badalada': [('Percussion/TB_hit_C4_v4_rr1', .8, 0, [.561, .667, .5], dict(length=2.4)), (f'{METAL}/Gong/gong_hit_mp', .3, 0, 1, dict(length=2))],
+    'vira-o-dia': [(f'{METAL}/Gong/gong_roll_medium_f', .5, 0, 'fim', dict(length=3.3)), (f'{METAL}/Gong/gong_hit_fff', .8, 3.3, .8, dict(length=3)), (f'{DRUM}_v7_rr1_Sum', .8, 3.3, .75, dict(length=2))],
+    'sineiro-cala': [(f'{METAL}/Gong/gong_hit_ff', .6, 0, .7, dict(length=4)), (f'{CLASH}/crash_hit_fff_loose', .3, 0, .7, dict(length=3))],
+    'fratura': [(f'{JUNK}/glass_break2', .4, .04, .7, dict(low=500, length=2)), (f'{METAL}/Gong/gong_hit_f', .5, 0, .8, dict(length=3))],
+    'vidro-parte': [(f'{JUNK}/glass_break5', .9, 0, 1, dict(length=1.2))],
+    'bigorna': [('Percussion/Anvil_Hit1_v2_Sum', .9, 0, [1, 1.12], dict(length=1.1))],
+    'fabrica': [('Percussion/Anvil_Hit1_v2_Sum', .8, 0, 1, dict(length=1)), ('Percussion/Anvil_Hit1_v2_Sum', .8, .34, 1.12, dict(length=1)), ('Percussion/Anvil_Hit1_v3_Sum', .9, .68, 1, dict(length=1.6))],
+    'nivel': [(f'{CYMBAL}-cresc-Short_v1', .22, 0, 'fim', dict(low=600, length=.4)), (f'{CLASH}/crash_hit_mp_loose', .25, .38, 1, dict(low=500, length=2.2)), (f'{METAL}/various/windchimes_asc1', .2, .4, 1, dict(low=2000, length=1.8))],
+    'reliquia': [(f'{METAL}/various/bell_tree_scrape1', .3, 0, 1, dict(low=1500, length=2.4)), (f'{METAL}/various/Fing_Cymb', .3, .3, 1, dict(length=1.6))],
+    'arca': [(f'{METAL}/various/windchimes_fastAsc1', .2, .4, 1, dict(low=1500, length=1.2))],
+    'segundo': [(f'{METAL}/various/Fing_Cymb', .16, 0, 1.2, dict(length=1.8))],
+    'foguete': [(f'{DRUM}_v7_rr2_Sum', .8, 1, 1.1, dict(length=1.4))],
+    'doze': [('Percussion/TB_hit_C4_v4_rr1', .7, 0, .561, dict(length=6)), (f'{METAL}/Gong/gong_hit_mf', .4, 0, .75, dict(length=6))],
+}
+
+
+def recorded(path, rate=1.0, low=0.0, length=None, reverse=False):
+    """Uma gravação da orquestra. `rate='fim'`: guarda o fim, para um crescendo acabar onde deve."""
+    x = orchestra.sample(orchestra.HOME / f'{path}.wav')[0].mean(0)
+    if rate == 'fim': return band(x, low)[:int(np.argmax(np.convolve(np.abs(x), np.ones(2000), 'same')))][-int(length * RATE):]
+    x = bend(x, rate)
+    if low: x = band(x, low)
+    if length:
+        x = x[:int(length * RATE)]
+        x = x * np.minimum(1, np.linspace(5, 0, len(x)))
+    return x[::-1] if reverse else x
+
+
+def enriched(name, take, x):
+    """Junta as gravações a sério, se a orquestra lá estiver."""
+    base = name.rsplit('-', 1)[0] if name[-1].isdigit() else name
+    layers = REAL.get(base) or (REAL['segundo'] if name.startswith('segundo-') else None)
+    if not layers or not orchestra.available(): return x
+    one = lambda rate: rate[take % len(rate)] if isinstance(rate, list) else rate
+    return mix((x, 1), *[(recorded(path, one(rate), **more), gain, at) for path, gain, at, rate, more in layers])
+
+
 if __name__ == '__main__':
     wanted = sys.argv[2:]
     for name, (make, i, volume) in SOUNDS.items():
         if wanted and not any(name.startswith(w) for w in wanted): continue
         rng = np.random.default_rng(sum(map(ord, name)))
-        x = make(i)
+        x = enriched(name, i, make(i))
         top = np.abs(x).max()
         last = np.nonzero(np.abs(x) > top * 0.003)[0][-1] + 1
         x = band(x[:last], 28, 16000)
