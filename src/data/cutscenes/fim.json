@@ -9,6 +9,7 @@
     ],
     "cast": [],
     "tracks": {
+      "drift": [[0, 0.5]],
       "dark": [[0, 1], [1.1, 0]],
       "mood": [[0, 1]]
     },
@@ -87,6 +88,7 @@
       {"model": "maren", "from": 6.98, "keys": [{"at": 0, "x": 0, "z": -9.4, "facing": 0}, {"at": 7.48, "x": 0, "z": -9.4, "facing": 0}, {"at": 9.88, "x": 0, "z": -7.6, "facing": 0}]}
     ],
     "tracks": {
+      "drift": [[0, 0], [8, 0.8]],
       "city": [[0, 1]],
       "clock": [[0, 1]],
       "erase": [[0, 11], [3.6, 0]],
@@ -131,6 +133,7 @@
     ],
     "whole": {"cast": [{"model": "wren", "ghost": true, "from": 17.89, "keys": [{"at": 0, "x": 1.5, "z": -9, "facing": 0}, {"at": 17.69, "x": 1.5, "z": -9, "facing": 0, "haste": 1}, {"at": 21.69, "x": 1.2, "z": 9, "haste": 1}]}], "lines": [{"at": 18.09, "until": 20.49, "text": "Race you home, Papa.", "who": "Wren"}]},
     "tracks": {
+      "drift": [[0, 1]],
       "city": [[0, 1]],
       "clock": [[0, 1]],
       "dark": [[0, 1], [1.4, 0], [20.09, 0], [21.69, 1]]

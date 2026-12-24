@@ -56,7 +56,7 @@ const COMMANDS: Command[] = [
   { name: 'Stasis', text: 'Stop time where you point.', keys: ['W'], touch: 'stasis', skill: 'stasis' },
   { name: 'Time Collapse', text: 'Drag everything to one point, then burst.', keys: ['R'], touch: 'collapse', skill: 'collapse' },
   { name: 'The Cold Hand', text: 'Fill it by fighting, then take it. Again to let go.', keys: ['T'], touch: 'grasp', hand: true },
-  { name: 'Folio', text: 'Gear, the Weave, your workshop, and the map.', keys: ['I'], touch: 'satchel' },
+  { name: 'Folio', text: 'Gear, the Weave, the workshop, the map, and the town.', keys: ['I'], touch: 'satchel' },
   { name: 'Pause', text: 'Time stops. Literally.', keys: ['Esc'] },
   { name: 'Sound', text: 'Turn it on or off at any time.', keys: ['M'] },
 ];
@@ -222,10 +222,11 @@ export class Screens {
   }
 
   /** `lost`: quantas peças ficaram lá em baixo, se foi numa masmorra. */
-  defeat(actions: { restart(): void; leave(): void }, lost: number | null = null, late = false): void {
+  defeat(actions: { restart(): void; home?(): void; leave(): void }, lost: number | null = null, late = false): void {
     const line = late ? 'So close. Run it again.' : lost === null ? 'No one will remember this attempt but you.' : lost ? `You left ${lost} ${lost === 1 ? 'piece' : 'pieces'} and half your haul down there.` : 'You left half your haul down there.';
     this.#end('defeat', 'Time Pulls Back', line, [el('p', 'tip', this.#nextTip())], [
       option('Try Again', actions.restart),
+      ...(actions.home ? [option('Back to Evenfall', actions.home)] : []),
       option(lost === null ? 'Quit to Title' : 'Climb Out', actions.leave),
     ]);
   }

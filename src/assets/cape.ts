@@ -23,6 +23,10 @@ const ITERATIONS = 4;
 const MAX_STEP = 1 / 50;
 /** Um salto maior do que isto é um recomeço, não um movimento. */
 const TELEPORT = 2.5;
+/** Virar mais do que isto num só fotograma é um corte, não é virar-se. */
+const FLIP = Math.cos(1.7);
+/** Até onde a capa passa para a frente do corpo, em metros. */
+const FRONT = 0.06;
 
 /** Capa com física: pontos ligados por fios, presos à gola, que não atravessam o corpo nem o chão. */
 export class Cape {
@@ -34,6 +38,7 @@ export class Cape {
   readonly #geometry = new BufferGeometry();
   readonly #materials: [ToonMaterial, ToonMaterial];
   readonly #body = new Vector3();
+  readonly #ahead = new Vector3();
   readonly #scratch = new Vector3();
   #time = 0;
   #ready = false;
@@ -79,7 +84,13 @@ export class Cape {
   update(dt: number, scale: number): void {
     this.#options.anchor.updateWorldMatrix(true, false);
     this.#body.set(0, 0, 0).applyMatrix4(this.#options.anchor.matrixWorld);
-    if (!this.#ready || this.#body.distanceTo(this.#points[Math.floor(COLUMNS / 2)]!) > TELEPORT) this.#settle(scale);
+    const { elements: e } = this.#options.anchor.matrixWorld;
+    const long = Math.hypot(e[8]!, e[10]!) || 1;
+    const [ax, az] = [e[8]! / long, e[10]! / long];
+    // Um corte de câmara vira-o de repente: a capa vira com ele, em vez de lhe ficar à frente.
+    const flipped = ax * this.#ahead.x + az * this.#ahead.z < FLIP;
+    this.#ahead.set(ax, 0, az);
+    if (!this.#ready || flipped || this.#body.distanceTo(this.#points[Math.floor(COLUMNS / 2)]!) > TELEPORT) this.#settle(scale);
     const steps = Math.min(5, Math.ceil(dt / MAX_STEP));
     for (let i = 0; i < steps; i++) this.#step(dt / steps, scale);
     if (dt > 0) this.#upload();
@@ -191,6 +202,12 @@ export class Cape {
       if (d < radius) {
         p.x += (dx / d) * (radius - d);
         p.z += (dz / d) * (radius - d);
+      }
+      // Pode vir para os lados com o vento; para a frente do peito, não.
+      const front = (p.x - this.#body.x) * this.#ahead.x + (p.z - this.#body.z) * this.#ahead.z - FRONT * scale;
+      if (front > 0) {
+        p.x -= this.#ahead.x * front * 0.45;
+        p.z -= this.#ahead.z * front * 0.45;
       }
       if (p.y < 0.04) p.y = 0.04;
     }

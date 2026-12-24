@@ -422,6 +422,8 @@ export interface ZoneConfig {
   objective: string;
   /** Que cenário usar; ver `src/rendering/looks.ts`. */
   look: string;
+  /** Debaixo de terra: há paredes à volta e está escuro. */
+  below?: boolean;
   /** O que Lucius já recorda ao chegar. */
   skills: SkillId[];
   memories: MemoryConfig[];

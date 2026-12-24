@@ -56,6 +56,8 @@ export class Mixer {
   readonly buses: Record<Bus, GainNode>;
   readonly #game: GainNode;
   readonly #master: GainNode;
+  /** Quanto de cada mesa vai à sala, e quanto é o normal. */
+  readonly #rooms: [send: GainNode, amount: number][];
   readonly #time: BiquadFilterNode;
   readonly #bend: ConstantSourceNode;
   readonly #noise: AudioBuffer;
@@ -100,12 +102,18 @@ export class Mixer {
     reverb.buffer = this.#echoes(space.seconds);
     reverb.connect(this.#game);
     // A música já traz a sua sala.
-    this.buses.world.connect(this.#gain(space.world, reverb));
-    this.buses.player.connect(this.#gain(space.player, reverb));
+    this.#rooms = [[this.#gain(space.world, reverb), space.world], [this.#gain(space.player, reverb), space.player]];
+    this.buses.world.connect(this.#rooms[0]![0]);
+    this.buses.player.connect(this.#rooms[1]![0]);
 
     this.#noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const samples = this.#noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = random() * 2 - 1;
+  }
+
+  /** Debaixo de terra tudo volta das paredes. */
+  set below(below: boolean) {
+    for (const [send, amount] of this.#rooms) send.gain.setTargetAtTime(amount * (below ? data.space.below : 1), this.ctx.currentTime, 0.3);
   }
 
   get noise(): AudioBuffer {

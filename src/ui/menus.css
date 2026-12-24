@@ -67,11 +67,13 @@
 .tip { color: #cfc7e0; text-wrap: pretty; }
 
 /* Comandos ---------------------------------------------------------------- */
-.command { gap: 18px; width: min(600px, var(--room)); }
+.command { gap: 18px; width: min(680px, var(--room)); }
+/* A lista enche a altura toda: o título sai-lhe da frente. */
+.commands .heading { left: auto; right: max(var(--right), 7vw); }
 .command .keys { flex: none; display: grid; justify-items: center; width: 78px; color: var(--brass-light); }
 .command .keys .icon { width: 38px; height: 38px; }
 .command .keys kbd { min-width: 36px; height: 32px; font-size: 18px; }
-.command .name { flex: none; width: 4.3em; font: 700 25px/1 var(--carved); }
+.command .name { flex: none; width: 5.7em; font: 700 25px/1 var(--carved); }
 .command .text { color: #cfc7e0; white-space: normal; line-height: 1.2; text-wrap: balance; }
 .turn-hint { display: none; }
 
@@ -174,7 +176,7 @@
   .gradation { width: 178px; }
   .command { gap: 10px; }
   .command .keys { width: 40px; }
-  .command .name { font-size: 22px; width: 4em; }
+  .command .name { font-size: 20px; width: 5.7em; }
   .command .text { font-size: 17px; }
   .help { left: var(--column); right: var(--right); bottom: calc(var(--bottom) + 10px); text-align: left; max-width: none; }
   .hints { display: none; }

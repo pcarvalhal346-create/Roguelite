@@ -596,7 +596,9 @@ export class Game {
     if (this.#endDelay > 0) return;
     if (this.world.phase === 'lost') {
       const lost = this.#progress.run && this.#drop();
-      this.#screens.defeat({ restart: () => this.restart(), leave: () => (this.#progress.run ? this.#goHome() : this.#leave()) }, lost, this.world.rushLeft === 0);
+      // Quem perde pode ir a casa forjar e pensar, sem passar pelo título.
+      const home = !this.#progress.run && isOpen(evenfall, this.#progress) ? { home: () => this.#goHome() } : {};
+      this.#screens.defeat({ restart: () => this.restart(), ...home, leave: () => (this.#progress.run ? this.#goHome() : this.#leave()) }, lost, this.world.rushLeft === 0);
       return;
     }
     const { stats, birds } = this.#progress;

@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { merge, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial, windUniforms } from '../assets/materials.ts';
+import { LANTERN_FLAME, lanternGeometry } from '../assets/cavern.ts';
 import '../assets/places.ts';
 import { townHouse } from '../assets/town.ts';
 import { workPieces } from '../assets/works.ts';
@@ -12,6 +13,7 @@ import type { ZoneConfig } from '../config/index.ts';
 import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import { distanceToUnion } from '../world/collision.ts';
+import { Cavern } from './cavern.ts';
 import { glowSprite, glowTexture } from './glow.ts';
 import { type Contact, Land } from './land.ts';
 import { applyLook, lookOf, type LookSettings } from './looks.ts';
@@ -25,6 +27,8 @@ const ROW = 0.86;
 /** Segundos que uma obra demora a sair do chão. */
 const RISE = 0.95;
 const LANES = 4;
+/** Contra o preto, muitas poeiras pareciam estrelas. */
+const MOTES_BELOW = 34;
 const SLAB_KINDS = 3;
 /** Até onde chegam os anéis de laje de um adro, para lá do mostrador. */
 const COURT_EDGE = 5.6;
@@ -37,12 +41,14 @@ export class ZoneView {
   readonly look: LookSettings;
   readonly #zone: ZoneConfig;
   readonly #random: () => number;
-  readonly #mist = createMist();
+  readonly #mist: ReturnType<typeof createMist>;
   readonly #motes: ReturnType<typeof createMotes>;
   readonly #leaves: ReturnType<typeof createLeaves> | null;
   readonly #land: Land;
   readonly #vegetation: Vegetation;
   readonly #monument: Monument;
+  /** Só debaixo de terra. */
+  readonly #cavern: Cavern | null;
   /** Pedra e madeira pousadas no chão, e a dos destroços que flutuam. */
   /** As casas de Evenfall, e a obra que se está a levantar. */
   #homes: Mesh[] | null = null;
@@ -52,10 +58,11 @@ export class ZoneView {
 
   constructor(zone: ZoneConfig) {
     this.#zone = zone;
-    const look = (this.look = lookOf(zone.look));
+    const look = (this.look = lookOf(zone.look, zone.below));
     applyLook(look);
+    this.#mist = createMist(!look.cave);
     this.#random = createRandom(zone.seed);
-    this.#motes = createMotes(look.motes);
+    this.#motes = createMotes(look.motes, look.cave ? MOTES_BELOW : undefined);
     this.#leaves = look.leaves ? createLeaves(look.leaves) : null;
     const { groves, lamps } = zone.scenery;
     const growths = plantGroves(zone, look, this.#random);
@@ -64,12 +71,15 @@ export class ZoneView {
       ...lamps.map((p) => ({ ...p, radius: 0.3 })),
       ...zone.obstacles.flatMap(({ a, b, radius }) => (b ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({ ...lerpVec(a, b, t), radius })) : [{ ...a, radius: radius * 1.1 }])),
     ];
-    this.#land = new Land(zone, groves.map((g) => ({ a: vec(g.x, g.z), b: vec(g.x, g.z), radius: g.radius })), contacts);
+    this.#land = new Land(zone, groves.map((g) => ({ a: vec(g.x, g.z), b: vec(g.x, g.z), radius: g.radius })), contacts, look.cave, lamps);
+    this.#land.uniforms.uLantern.value.set(look.lampLight);
     this.#vegetation = new Vegetation(zone, look, this.#land, growths, this.#random);
     this.#monument = new Monument(zone, this.#floating, this.#random);
     this.present.add(this.#land.mesh, this.#vegetation.root, this.#monument.root);
     this.root.add(this.#mist.root, this.present, this.#motes.mesh);
     if (this.#leaves) this.present.add(this.#leaves.mesh);
+    this.#cavern = look.cave ? new Cavern(look.cave, zone.playerStart, zone.road, this.#random) : null;
+    if (this.#cavern) this.present.add(this.#cavern.root);
     this.#addFloor();
     this.#addObstacles();
     this.#addHomes();
@@ -80,6 +90,7 @@ export class ZoneView {
   /** O céu só faz falta quando a câmara desce. */
   set sky(visible: boolean) {
     this.#mist.sky.visible = visible;
+    if (this.#cavern) this.#cavern.ceiling = visible;
   }
 
   /** Quanta relva se desenha, de 0 a 1. */
@@ -91,6 +102,7 @@ export class ZoneView {
     windUniforms.uWindTime.value = time;
     this.#mist.update(focus.x, focus.z);
     this.#motes.update(time, focus.x, focus.z);
+    this.#cavern?.update(time, focus);
     this.#leaves?.update(dt, focus.x, focus.z, this.#monument.open);
     this.#monument.update(time, dt, exitOpen);
     this.#grow(dt);
@@ -172,7 +184,7 @@ export class ZoneView {
       }
     }
     // Para lá da saída continuam, a pairar, em direção ao relógio.
-    for (let k = 0; k < 16; k++) {
+    for (let k = 0; k < (this.look.cave ? 0 : 16); k++) {
       const t = 0.3 + (k / 16) * 0.9;
       const p = lerpVec(exit, scenery.clock, t);
       const side = (random() - 0.5) * 2.6;
@@ -266,9 +278,11 @@ export class ZoneView {
   #addLamps(): void {
     const { lamps } = this.#zone.scenery;
     if (!lamps.length) return;
-    const { lamp, lampLight } = this.look;
-    const [geometry, height] = lamp === 'lamp' ? [lampGeometry(), LAMP_LIGHT] : [mushroomGeometry(this.#random), 0.9];
-    this.#addSolid(lamps.map(({ x, z }) => geometry.clone().rotateY(this.#random() * 6).translate(x, 0, z)));
+    const { lamp, lampLight, cave } = this.look;
+    const hung = cave && lamp === 'lamp';
+    const [geometry, height] = hung ? [lanternGeometry(this.#random), LANTERN_FLAME.y] : lamp === 'lamp' ? [lampGeometry(), LAMP_LIGHT] : [mushroomGeometry(this.#random), 0.9];
+    const turns = lamps.map(() => this.#random() * 6);
+    this.#addSolid(lamps.map(({ x, z }, i) => geometry.clone().rotateY(turns[i]!).translate(x, 0, z)));
     const poolGeometry = new PlaneGeometry(7, 7).rotateX(-Math.PI / 2);
     const poolMaterial = new MeshBasicMaterial({
       map: glowTexture(),
@@ -278,9 +292,10 @@ export class ZoneView {
       blending: AdditiveBlending,
       depthWrite: false,
     });
-    for (const { x, z } of lamps) {
-      const glow = glowSprite(lampLight, 3, 0.34);
-      glow.position.set(x, height, z);
+    for (const [i, { x, z }] of lamps.entries()) {
+      const glow = glowSprite(lampLight, cave ? 3.4 : 3, cave ? 0.38 : 0.34);
+      const off = hung ? LANTERN_FLAME.x : 0;
+      glow.position.set(x + Math.cos(turns[i]!) * off, height, z - Math.sin(turns[i]!) * off);
       const pool = new Mesh(poolGeometry, poolMaterial);
       pool.position.set(x, 0.1, z);
       this.present.add(glow, pool);

@@ -54,8 +54,8 @@ const plane = (y: number, body: string, transparent: boolean): Mesh => {
   return mesh;
 };
 
-/** Céu de noite. A câmara do jogo nunca o vê: só o título e as cutscenes. */
-function createSky(): Mesh {
+/** Céu de noite, ou o escuro do teto de uma caverna. A câmara do jogo nunca o vê: só o título e as cutscenes. */
+function createSky(open: boolean): Mesh {
   const material = new ShaderMaterial({
     uniforms: lookUniforms,
     vertexShader: /* glsl */ `
@@ -74,10 +74,14 @@ function createSky(): Mesh {
         // A costura do céu fica virada para onde nenhuma câmara olha.
         vec2 sphere = vec2(atan(dir.x + dir.z, dir.z - dir.x) * 1.6, up * 3.0);
         color = mix(color, uCloud, smoothstep(0.52, 0.8, fbm(sphere * vec2(1.6, 4.0))) * smoothstep(-0.05, 0.12, up) * smoothstep(0.6, 0.15, up) * 0.45);
+        ${open ? /* glsl */ `
         vec2 cell = floor(sphere * 34.0);
         vec2 spot = fract(sphere * 34.0) - 0.5 - (vec2(hash(cell), hash(cell + 7.0)) - 0.5) * 0.7;
         float bright = step(0.9, hash(cell + 3.0)) * hash(cell + 11.0);
-        color += vec3(0.95, 0.92, 1.0) * bright * smoothstep(0.09, 0.0, length(spot)) * smoothstep(0.04, 0.3, up) * 1.6;
+        color += vec3(0.95, 0.92, 1.0) * bright * smoothstep(0.09, 0.0, length(spot)) * smoothstep(0.04, 0.3, up) * 1.6;` : /* glsl */ `
+        // Camadas de rocha, quase sem luz.
+        float strata = fbm(vec2(up * 9.0 + fbm(sphere * 1.3) * 1.6, sphere.x * 0.35));
+        color = mix(uHorizon, uCloud * 2.6, smoothstep(0.42, 0.72, strata) * smoothstep(0.75, 0.05, up));`}
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -91,7 +95,7 @@ function createSky(): Mesh {
 }
 
 /** Mar de névoa por baixo das ilhas, em duas alturas que se movem a ritmos diferentes. */
-export function createMist(): { root: Group; sky: Mesh; update(x: number, z: number): void } {
+export function createMist(open = true): { root: Group; sky: Mesh; update(x: number, z: number): void } {
   const root = new Group();
   // Ao longe, o mar de névoa funde-se com o céu, para não se ver onde acaba.
   const sea = plane(MIST_LEVEL, `gl_FragColor = vec4(mix(mistColor(vPos), uHorizon, smoothstep(30.0, 62.0, distance(vPos, vCentre))), 1.0);`, false);
@@ -104,8 +108,9 @@ export function createMist(): { root: Group; sky: Mesh; update(x: number, z: num
     true,
   );
   wisps.renderOrder = -5;
-  const sky = createSky();
-  root.add(sky, sea, wisps);
+  const sky = createSky(open);
+  root.add(sky, sea);
+  if (open) root.add(wisps);
   return {
     root,
     sky,
@@ -119,14 +124,16 @@ export interface AirOptions {
   /** Pinceladas de cor e escurecimento junto ao chão, para nada parecer pousado por cima. */
   painted?: boolean;
   grounded?: boolean;
+  /** Numa caverna, a cor do vértice diz quanto a rocha já se meteu no escuro. */
+  cave?: boolean;
 }
 
 /**
  * Mete um material no ar da zona: sombras de nuvens, e a névoa a engolir o que desce. A névoa usa a cor
  * exata do que está por trás de cada píxel, por isso o fundo das falésias não deixa recorte.
  */
-export function inTheAir<M extends Material>(material: M, { painted = false, grounded = false }: AirOptions = {}): M {
-  return patchShader(material, `air${painted ? '-painted' : ''}${grounded ? '-grounded' : ''}`, (shader) => {
+export function inTheAir<M extends Material>(material: M, { painted = false, grounded = false, cave = false }: AirOptions = {}): M {
+  return patchShader(material, `air${painted ? '-painted' : ''}${grounded ? '-grounded' : ''}${cave ? '-cave' : ''}`, (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
@@ -156,6 +163,7 @@ export function inTheAir<M extends Material>(material: M, { painted = false, gro
         float cloud = smoothstep(0.4, 0.62, texture2D(uNoise, vWorld.xz * 0.013 + uWindTime * vec2(0.0036, 0.0017)).g);
         outgoingLight *= mix(vec3(0.8, 0.79, 0.93), vec3(1.0), cloud);
         float mistAmount = smoothstep(-0.8, ${HIDDEN_AT.toFixed(1)}, vWorld.y);
+        ${cave ? 'mistAmount = max(mistAmount, 1.0 - vColor.r);' : ''}
         if (mistAmount > 0.0) {
           // No jogo o raio de visão tem a mesma direção em todo o ecrã; nas cutscenes não.
           vec3 ray = isOrthographic ? vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z) : cameraPosition - vWorld;

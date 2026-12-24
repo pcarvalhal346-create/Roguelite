@@ -19,7 +19,7 @@ export class Monument {
   readonly #rift: Rift;
   #open = 0;
 
-  constructor({ exit, scenery }: ZoneConfig, solid: Material, random: () => number) {
+  constructor({ exit, scenery, below }: ZoneConfig, solid: Material, random: () => number) {
     const { x, y, z, radius } = scenery.clock;
     const face = new Group();
     face.position.set(x, y, z);
@@ -47,6 +47,8 @@ export class Monument {
     const halo = glowSprite(PALETTE.violet, radius * 4.2, 0.4);
     halo.position.z = -2.4;
     face.add(halo);
+    // Debaixo de terra não há céu onde o pendurar.
+    face.visible = !below;
     this.root.add(face);
 
     this.#rift = new Rift(exit, random);

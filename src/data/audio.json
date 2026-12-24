@@ -1,7 +1,7 @@
 {
   "maxVoices": 26,
   "buses": {"music": 1, "world": 1, "player": 1, "ui": 1},
-  "space": {"seconds": 2.2, "world": 0.2, "player": 0.16},
+  "space": {"seconds": 2.2, "world": 0.2, "player": 0.16, "below": 2.4},
   "limiter": {"threshold": -14, "knee": 10, "ratio": 12, "attack": 0.003, "release": 0.18, "output": 0.6},
   "slow": {"cutoff": 320, "cents": -900, "fall": 0.07, "rise": 0.35},
   "stereo": {"width": 0.65, "reach": 10, "far": 16},
@@ -12,9 +12,9 @@
     "fizzle": {"bus": "world", "volume": 0.841, "vary": 100, "gap": 0.05, "priority": 0},
     "dodge": {"bus": "player", "volume": 1.51, "vary": 90, "gap": 0.05, "priority": 5, "clip": "esquiva", "gain": 0.9, "synth": 0.4},
     "handReady": {"bus": "player", "volume": 0.5, "vary": 0, "gap": 0.5, "priority": 6, "clip": "sininho", "gain": 0.5, "synth": 0.8},
-    "handTaken": {"bus": "player", "volume": 0.62, "vary": 0, "gap": 0.2, "priority": 10, "clip": "colapso-rebenta", "gain": 0.8, "synth": 0.9},
+    "handTaken": {"bus": "player", "volume": 0.42, "vary": 0, "gap": 0.2, "priority": 10, "clip": "colapso-rebenta", "gain": 0.8, "synth": 0.9},
     "handLet": {"bus": "player", "volume": 0.6, "vary": 0, "gap": 0.2, "priority": 9, "clip": "vidro-parte", "gain": 0.9, "synth": 0.7},
-    "handStruck": {"bus": "player", "volume": 0.62, "vary": 0.05, "gap": 0.05, "priority": 5, "clip": "espada", "gain": 0.55, "synth": 0.5},
+    "handStruck": {"bus": "player", "volume": 0.62, "vary": 50, "gap": 0.05, "priority": 5, "clip": "espada", "gain": 0.55, "synth": 0.5},
     "stasisBroke": {"bus": "player", "volume": 0.7, "vary": 0, "gap": 0.1, "priority": 7, "clip": "vidro-parte", "gain": 1, "synth": 0.5},
     "perfect": {"bus": "player", "volume": 0.636, "vary": 0, "gap": 0.2, "priority": 8, "clip": "perfeita", "gain": 0.9, "synth": 0.5},
     "rewind": {"bus": "player", "volume": 0.75, "vary": 0, "gap": 0.2, "priority": 8, "clip": "rewind", "gain": 0.9, "synth": 0.6},
@@ -43,7 +43,7 @@
     "chimeCall": {"bus": "world", "volume": 0.6, "vary": 10, "gap": 0.1, "priority": 7, "clip": "badaladas-chama", "gain": 0.9, "synth": 0.45},
     "chime": {"bus": "world", "volume": 0.6, "vary": 0, "gap": 0.04, "priority": 6, "clip": "badalada", "gain": 0.8, "synth": 0.25},
     "hammer": {"bus": "world", "volume": 0.8, "vary": 40, "gap": 0.05, "priority": 7, "clip": "martelo", "gain": 0.9, "synth": 0.25},
-    "turnBack": {"bus": "player", "volume": 0.6, "vary": 0, "gap": 1, "priority": 9, "clip": "vira-o-dia", "gain": 0.85, "synth": 0.2},
+    "turnBack": {"bus": "player", "volume": 0.46, "vary": 0, "gap": 1, "priority": 9, "clip": "vira-o-dia", "gain": 0.85, "synth": 0.2},
     "tock": {"bus": "world", "volume": 1.4, "vary": 6, "gap": 0.1, "priority": 6},
     "tear": {"bus": "player", "volume": 0.38, "vary": 0, "gap": 1, "priority": 9},
     "erase": {"bus": "world", "volume": 0.3, "vary": 0, "gap": 1, "priority": 9, "clip": "apaga", "gain": 0.8, "synth": 0.6},
@@ -92,6 +92,7 @@
       "paradox": {"calm": "paradoxo", "fight": "forja-luta", "wind": 1, "clock": 1.6, "around": [["sino-ao-longe", 7, 18], ["chamamento-ao-longe", 14, 32]]},
       "evening": {"calm": "serao", "fight": "rua-luta", "wind": 0.4, "clock": 0.8, "around": [["grilo", 1.5, 6], ["portada", 14, 34]]}
     },
+    "below": {"wind": 0.35, "clock": 0, "around": [["gota", 1.1, 4.2], ["seixo", 11, 28], ["sino-ao-longe", 30, 70]]},
     "bosses": {
       "any": {"fight": "guardiao", "second": "adro-2", "after": "lembranca"},
       "guardian": {"fight": "adro", "second": "adro-2", "after": "rua"},

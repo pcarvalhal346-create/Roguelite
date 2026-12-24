@@ -90,7 +90,10 @@ export class Sound {
         this.#mixer = new Mixer(this.#ctx, this.#bank);
         this.#mixer.setVolumes(this.#hushed ? 0 : this.#volumes.music, this.#volumes.effects);
         this.#music = new Music(this.#mixer, this.#bank);
-        if (this.#world) this.#music.enter(soundOf(this.#world.zone));
+        if (this.#world) {
+          this.#mixer.below = this.#world.zone.below ?? false;
+          this.#music.enter(soundOf(this.#world.zone));
+        }
         void this.#bank.load(this.#ctx);
       }
       if (this.#ctx.state !== 'running') this.#settle();
@@ -103,6 +106,7 @@ export class Sound {
     this.#world = world;
     this.#safely(() => {
       this.#mixer?.reset();
+      if (this.#mixer) this.#mixer.below = world.zone.below ?? false;
       this.#music?.enter(soundOf(world.zone));
     });
 

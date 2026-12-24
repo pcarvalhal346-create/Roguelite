@@ -8,7 +8,7 @@ import { Sigil } from './vfx/sigil.ts';
 
 const LOOKS: Record<Guise, { glass: number; edge: number; sand: number; rim: number; core: number }> = {
   cold: { glass: 0x1c2a58, edge: 0xe9f7ff, sand: 0x93dcff, rim: 0xdff3ff, core: 0x5aa6e8 },
-  warm: { glass: 0xb8782c, edge: 0xfff4d0, sand: 0xffe9a8, rim: 0xffd97a, core: 0xffcf6b },
+  warm: { glass: 0x9a8f86, edge: 0xfffbea, sand: 0xfff2c4, rim: 0xfff0bd, core: 0xd9d6ff },
 };
 const [SHIFT, TURN, BACK, BONE] = [new Matrix4(), new Matrix4(), new Matrix4(), new Matrix4()];
 
@@ -32,8 +32,8 @@ export class Vanguard {
     this.#hologram = hologramMaterial(tones);
     this.#ghost = new PoseGhost(body, this.#hologram.material);
     this.#ghost.mesh.renderOrder = 3;
-    this.#mark = new Sigil().dress({ rim, core, force: 0.75, spin: 2.6, pool: 0.5 });
-    this.#ground = new Sigil().dress({ rim, core, force: 0.6, spin: -1.5, pool: 0.75 });
+    this.#mark = new Sigil().dress({ rim, core, force: 0.75, spin: 2.6, pool: guise === 'warm' ? 0.25 : 0.5 });
+    this.#ground = new Sigil().dress({ rim, core, force: 0.6, spin: -1.5, pool: guise === 'warm' ? 0.3 : 0.75 });
     this.#mark.mesh.scale.setScalar(1);
     this.#ground.mesh.scale.setScalar(2.3);
     parent.add(this.#ghost.mesh, this.#mark.mesh, this.#ground.mesh);

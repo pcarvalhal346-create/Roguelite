@@ -1,6 +1,7 @@
 import {
   type BufferGeometry, Group, InstancedMesh, type Material, Matrix4, Quaternion, Vector3,
 } from 'three';
+import { type CaveKind, cavePlant } from '../assets/cavern.ts';
 import { outlineMaterial, swayWithWind, toonMaterial } from '../assets/materials.ts';
 import { sampleNoise } from '../assets/noise.ts';
 import { PALETTE } from '../assets/palette.ts';
@@ -15,7 +16,7 @@ import { inTheAir } from './mist.ts';
 type Random = () => number;
 
 interface Growth extends Vec2 {
-  kind: TreeKind;
+  kind: TreeKind | CaveKind;
   tree: boolean;
   size: number;
   spin: number;
@@ -39,7 +40,7 @@ export function plantGroves(zone: ZoneConfig, look: LookSettings, random: Random
       const fromPath = distanceToUnion(p, zone.ground);
       const tree = fromPath > 1.15;
       if (fromPath < 0.45 || growths.some((q) => distance(p, q) < (tree && q.tree ? 1.65 : 0.85))) continue;
-      const kinds = near ? look.nearExit : look.trees;
+      const kinds: readonly (readonly [Growth['kind'], number])[] = look.cave ? look.cave.kinds : near ? look.nearExit : look.trees;
       let roll = random();
       const [kind] = kinds.find(([, share]) => (roll -= share) < 0) ?? kinds[0]!;
       const [small, large] = look.treeSize;
@@ -79,6 +80,7 @@ export class Vegetation {
     this.#look = look;
     this.#random = random;
     this.#addTrees(growths);
+    if (look.cave) return;
     this.#addGrass();
     this.#addFlowers();
   }
@@ -89,13 +91,16 @@ export class Vegetation {
   }
 
   #addTrees(growths: readonly Growth[]): void {
-    const leaf = inTheAir(toonMaterial({ leafy: true, rimStrength: 0.3, ...TREES }), { grounded: true });
-    const line = swayWithWind(inTheAir(outlineMaterial(0.032)), TREES.sway, TREES.swayFrom);
+    const { cave } = this.#look;
+    const leaf = cave ? inTheAir(toonMaterial(), { painted: true, grounded: true }) : inTheAir(toonMaterial({ leafy: true, rimStrength: 0.3, ...TREES }), { grounded: true });
+    const line = cave ? inTheAir(outlineMaterial(0.032)) : swayWithWind(inTheAir(outlineMaterial(0.032)), TREES.sway, TREES.swayFrom);
     const models = new Map<string, Plant>();
     const batches = new Map<string, Growth[]>();
     for (const growth of growths) {
       const model = `${growth.tree ? 'tree' : 'bush'}-${growth.kind}`;
-      if (!models.has(model)) models.set(model, (growth.tree ? treePlant : bushPlant)(growth.kind, this.#random));
+      if (!models.has(model)) {
+        models.set(model, cave ? cavePlant(growth.kind as CaveKind, cave.tones, this.#random, !growth.tree) : (growth.tree ? treePlant : bushPlant)(growth.kind as TreeKind, this.#random));
+      }
       const key = `${model}|${growth.grove}`;
       batches.set(key, [...(batches.get(key) ?? []), growth]);
     }

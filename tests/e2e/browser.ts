@@ -60,11 +60,11 @@ export async function inject(page: any, entry: string, name: string): Promise<vo
 
 export const state = (page: any): Promise<any> =>
   page.evaluate(() => {
-    const { world, mode } = (window as any).lucius;
+    const { world, mode, progress } = (window as any).lucius;
     const { player, stats, phase, enemies } = world;
     const { nodes, context } = (window as any).audio;
     return {
-      mode, phase, zone: world.zone.id, skills: [...player.skills], stats: { ...stats }, health: player.health, pos: { ...player.pos }, rewindCooldown: player.rewindCooldown,
+      mode, phase, zone: world.zone.id, place: progress.place, story: progress.story, skills: [...player.skills], stats: { ...stats }, health: player.health, pos: { ...player.pos }, rewindCooldown: player.rewindCooldown,
       enemies: enemies.length, audio: context?.state ?? 'none', audioNodes: nodes.size,
     };
   });

@@ -343,6 +343,15 @@ def coruja(i): return mix((instrument(score.OCARINA, [['A4', 'G4'][i]], .32, 60,
 def ramo(i): return mix((clip(f'{F}-wood-slide', [.5, .42][i], 120, 2600), 1), (grains(.5, 26, 1500, 7000), .3, .2))
 @sound(-26, 2)
 def lufada(i): return mix((air([2.2, 2.8][i], 250, 2400), 1), (grains([2.2, 2.8][i], 420, 1800, 9000, rise=.9), .55))
+@sound(-27, 3)
+def gota(i):
+    # O ar preso debaixo da gota canta, e o som sobe enquanto a bolha encolhe.
+    t = ramp(.16)
+    low, high = [(620, 1450), (760, 1800), (520, 1180)][i]
+    drop = np.sin(2 * np.pi * (low * t + (high - low) * t * t / .32)) * np.exp(-t * 34) * np.minimum(1, t * 900)
+    return mix((clip('props-drip', [.8, 1, .68][i], 200, 7000), .9), (drop, .6), (band(drop, 200, 2600), .4, .19), (band(drop, 200, 1800), .2, .41), (band(drop, 200, 1300), .1, .66))
+@sound(-28, 2)
+def seixo(i): return band(mix((clip(f'{I}-light-soft', [1.7, 1.45][i], 300, 5200), 1), (clip(f'{I}-light-soft', [2.1, 1.9][i], 400, 5200), .6, [.16, .21][i]), (clip(f'{I}-light-soft', [2.4, 2.2][i], 500, 5200), .35, [.27, .36][i]), (grains(.7, 34, 1400, 6500), .35, .05)), 200, 5200)
 @sound(-28)
 def chamamento_ao_longe(_): return band(mix((bugle(1.3, [(0, 260), (.2, 480), (.55, 760), (1, 300)], .3), 1)), 200, 1400)
 @sound(-27)

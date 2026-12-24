@@ -17,7 +17,7 @@ No fim pediu que lhe tirassem aquela noite da cabeça. Mas Wren estava em todas 
 ## Porque é que emociona, e não só surpreende
 
 - **A resposta está à vista desde o primeiro minuto.** O holograma anda três segundos atrás de Lucius com uma mão aberta. Quem jogar segunda vez vê logo.
-- **O jogador fez o que Lucius fez.** Passou vinte horas a voltar atrás para não perder. O fim pede-lhe que não o faça.
+- **O jogador fez o que Lucius fez.** Passou o jogo inteiro a voltar atrás para não perder. O fim pede-lhe que não o faça.
 - **Cada guardião é alguém que recusou um fim.** Vencê-los é deixá-los acabar. Lucius ensina-o a oito pessoas antes de o conseguir fazer.
 - **O fim não a devolve.** Devolve a cidade, a memória dela e três segundos de mão dada. É triste e é bom, ao mesmo tempo.
 
@@ -51,6 +51,30 @@ No fim pediu que lhe tirassem aquela noite da cabeça. Mas Wren estava em todas 
 | VII | **The Paradox** | O avesso da cidade | **The Stranger**, com as habilidades de Lucius | Tudo. *"You asked me to make you forget. I have carried her ever since."* |
 | VIII | **The Fourth Second** | A praça, a torre, os três segundos | **O pai que não para**: ele mesmo | O quarto segundo |
 
+## A mão fria
+
+*"My left hand is still cold."* É das primeiras coisas que Lucius diz, e durante cinco capítulos parece uma maneira de falar.
+
+No fim do capítulo V ele diz, pela primeira vez, *"I had a daughter."* É a frase mais verdadeira que disse até ali, e dói demais. Nesse instante, de joelhos na neve, alguém responde-lhe com a voz dele:
+
+> **A Cold Voice:** I've still got her.
+> **Lucius:** Who's there?
+> **A Cold Voice:** You let go.
+> **Lucius:** I didn't.
+
+A neve para no ar. À frente dele está ele próprio, com o cabelo branco, os olhos gastos e a mão esquerda estendida: *"Take my hand. We can still make it."* E Lucius aceita, porque qualquer pessoa aceitava. *"It was the first time all winter that my hand didn't hurt."*
+
+**Não é um demónio, nem é outro.** É o Lucius que nunca teria largado. Não é cruel: está cansado. Por isso é mais forte do que ele, e por isso não consegue voltar atrás — nunca saiu de lá. O que diz no combate são coisas que Lucius já pensou.
+
+A pergunta fica aberta dois capítulos: de quem é a mão? **The Stranger** responde no fim do VII:
+
+> **Lucius:** So it's his hand. The cold one.
+> **Stranger:** He never stopped reaching.
+
+É a mão do pai que ainda está na praça, a voltar e a voltar. Antes disso já Maren avisara: *"That isn't your hand."* Contra ele, dar a mão só o alimenta. É preciso largá-la para o deixar descansar, e quando ele descansa: *"And my left hand was warm."* A partir daí o poder continua, com outra cor.
+
+Antes do capítulo V a voz já lá estava. Ouve-se seis vezes, ao fim de seis combates (*"Don't slow down." "I'm not letting go. Are you?"*), e Lucius responde uma: *"That one sounded like me."*
+
 ## O fim
 
 A praça, às oito menos três segundos. Lucius está atrás de si próprio, que volta e volta e volta. Vence-o ficando parado ao lado dele.
@@ -68,6 +92,23 @@ E o jogador, pela primeira vez, vê passar o quarto.
 O sino toca a décima segunda. A cidade volta: as janelas, as lojas, Maren à porta. Falta uma pessoa, e agora toda a gente se lembra dela.
 
 Última imagem: Lucius sobe a Clockmakers' Row. O holograma vem três segundos atrás, como sempre veio. Desta vez vai de mão dada.
+
+## À volta da estrada
+
+O que se conta fora das cenas principais, e que as cenas não podem contradizer.
+
+- **Pensamentos.** Depois de alguns combates Lucius pensa alto, em 92 sítios. O nome dela só aparece depois de ele o descobrir.
+- **Pássaros de papel.** São 21, dobrados por Wren. Antes do capítulo V a letra quase não se lê.
+- **Promessas.** Cada residente pede quatro coisas, e em cada uma conta mais um bocado de si:
+  - **Tamsin** perdeu o irmão, Bram, no inverno da febre. Estava a fazer os patins de Wren.
+  - **Mr. Almond** levava pão às escondidas a quem não podia pagar, e fez o bolo de chocolate das sete velas.
+  - **Finch** é filho de quem guardava a luz do porto.
+  - **Pell** nunca chegou a dar o anel a **Miss Oriole**.
+  - **June** perdeu o marido, Walter. *Biscuit* era o cavalo da carruagem.
+  - **Tick** acenou a Wren com um berlinde naquela noite.
+  - **Maren** está zangada, e tem razão. Acaba a deixar ir os pássaros, com Lucius ao lado.
+  - O relógio de Lucius anda três segundos atrasado porque foi Wren que o arranjou.
+- **Obras.** Vinte e quatro, três por casa. Quando a cidade fica inteira, ninguém lança foguetes: há pássaros.
 
 ## Regras para escrever
 

@@ -30,8 +30,9 @@ const BOSSES = data.music.bosses as Record<string, Partial<ZoneSound>>;
 export const TRACKS = Object.keys(loops);
 
 /** O que se ouve numa zona: o som do lugar, com a música do guardião por cima, se lá houver um. */
-export function soundOf({ look, enemies }: Pick<ZoneConfig, 'look' | 'enemies'>): ZoneSound {
-  const place = LOOKS[look] ?? LOOKS.street!;
+export function soundOf({ look, enemies, below }: Pick<ZoneConfig, 'look' | 'enemies' | 'below'>): ZoneSound {
+  // A música é a do capítulo; o que se ouve à volta é a caverna.
+  const place = { ...(LOOKS[look] ?? LOOKS.street!), ...(below ? (data.music.below as unknown as Partial<ZoneSound>) : {}) };
   const boss = enemies.find(({ type, optional }) => !optional && bestiary[type]?.boss);
   if (!boss) return place;
   // Diante de um guardião não se passeia: até ao primeiro golpe só há o vento.

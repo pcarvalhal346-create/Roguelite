@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { PALETTE } from '../assets/palette.ts';
+import type { CaveKind, CaveTones } from '../assets/cavern.ts';
 import type { TreeKind } from '../assets/plants.ts';
 
 /** O ambiente de uma zona: tudo o que faz um sítio parecer outro sem mexer nas regras. */
@@ -50,6 +51,17 @@ export interface LookSettings {
   motes: readonly [number, number];
   /** Folhas paradas no ar, à espera de que o tempo volte. */
   leaves?: readonly number[];
+  /** Debaixo de terra: o que lá nasce, que altura têm as paredes, e a cor da luz que Lucius leva. */
+  cave?: Cave;
+}
+
+export interface Cave {
+  kinds: readonly (readonly [CaveKind, number])[];
+  tones: CaveTones;
+  wall: number;
+  lantern: number;
+  /** A claridade que entra pelo buraco da entrada. */
+  day: number;
 }
 
 const street: LookSettings = {
@@ -301,10 +313,68 @@ const evening: LookSettings = {
 
 const LOOKS: Record<string, LookSettings> = { street, woods, court, sanctuary, harbor, foundry, winter, carnival, paradox, evening };
 
-export function lookOf(name: string): LookSettings {
+/** Cada masmorra: três tons de rocha, o que lá brilha e o que lá nasce. */
+interface Depth {
+  rock: readonly [dark: number, middle: number, light: number];
+  floor: readonly [dark: number, middle: number, light: number];
+  gem: readonly [low: number, high: number];
+  kinds: Cave['kinds'];
+  lamp: number;
+  /** A luz que desce sabe-se lá de onde, e a que o chão devolve. */
+  air: readonly [above: number, below: number];
+  wall?: number;
+}
+
+const DEPTHS: Record<string, Depth> = {
+  /** Terra preta, raízes e cogumelos que dão luz. */
+  woods: { rock: [0x2a2740, 0x4a4258, 0x7a6a72], floor: [0x3a3a4e, 0x55505c, 0x7d7068], gem: [0x2f9fc0, 0xb8f4ff], kinds: [['root', 0.4], ['fungus', 0.35], ['spire', 0.25]], lamp: 0x7fe3ff, air: [0x86b4d8, 0x3c3450] },
+  /** Uma cripta de pedra violeta. */
+  sanctuary: { rock: [0x2a2550, 0x4c4480, 0x8478b0], floor: [0x3c3866, 0x5a5484, 0x8a82ac], gem: [0x7a5ae0, 0xe0d0ff], kinds: [['crystal', 0.55], ['spire', 0.45]], lamp: 0xffd38a, air: [0xa49cf0, 0x40346a] },
+  /** Uma gruta de mar, com a água a escorrer das paredes. */
+  harbor: { rock: [0x14303e, 0x2a5664, 0x5c9498], floor: [0x1f4252, 0x36646c, 0x6a9690], gem: [0x2ab4b8, 0xc8fff0], kinds: [['spire', 0.6], ['crystal', 0.4]], lamp: 0xffe0a0, air: [0x84dcea, 0x2a405c] },
+  /** Rocha queimada, com veios de quartzo. */
+  foundry: { rock: [0x2c2036, 0x54405e, 0x8c7088], floor: [0x40304a, 0x64506a, 0x937c8c], gem: [0xb088d8, 0xf6e4ff], kinds: [['spire', 0.65], ['crystal', 0.35]], lamp: 0xffe2b0, air: [0xc8a4d8, 0x503850] },
+  /** Gelo por dentro. */
+  winter: { rock: [0x2c4a7c, 0x5a86b8, 0xbcdcf2], floor: [0x42598a, 0x6282ac, 0x92aecb], gem: [0x6ac0f0, 0xffffff], kinds: [['crystal', 0.65], ['spire', 0.35]], lamp: 0xffe6b4, air: [0xa8d0ff, 0x4a5c90] },
+  /** Por baixo do palco há outro palco. */
+  carnival: { rock: [0x2c1a4c, 0x583a7c, 0x9c74b0], floor: [0x40285e, 0x684a80, 0x9c7c9c], gem: [0xd060b8, 0xffd0f0], kinds: [['crystal', 0.45], ['fungus', 0.25], ['spire', 0.3]], lamp: 0xffd890, air: [0xc49cf4, 0x4c2f68] },
+  /** Escadas que ninguém acabou de fazer. */
+  paradox: { rock: [0x221e4a, 0x48427e, 0x8a84bc], floor: [0x3e3a62, 0x5e5884, 0x9690b2], gem: [0x4aa0ff, 0xd0f0ff], kinds: [['crystal', 0.8], ['spire', 0.2]], lamp: 0xcfe4ff, air: [0xb4b0ee, 0x443c74] },
+};
+
+const cache = new Map<string, LookSettings>();
+/** O preto de lá de baixo ainda tem um resto da cor da rocha. */
+const DARK = 0.16;
+
+/** O mesmo lugar, visto por baixo. */
+function depthOf(name: string, above: LookSettings): LookSettings {
+  const depth = DEPTHS[name] ?? DEPTHS.woods!;
+  const { rock, floor, gem, kinds, lamp, air, wall = 5.4 } = depth;
+  const dark = new Color(rock[0]).multiplyScalar(DARK);
+  const shade = (amount: number) => dark.clone().multiplyScalar(amount).getHex();
+  const { leaves: _, ...rest } = above;
+  return {
+    ...rest,
+    colors: {
+      mistDeep: shade(0.8), mistLight: shade(1), mistWarm: shade(1.25), horizon: shade(0.8), skyLow: shade(0.8), skyMid: shade(0.6), skyTop: shade(0.4), cloud: shade(1),
+      grassDeep: floor[0], grassMid: floor[1], grassLight: floor[2], grassTip: floor[2],
+      dirt: above.colors.dirt, dirtLight: above.colors.dirtLight, pebble: above.colors.pebble, faded: floor[0], fadedLight: floor[1],
+      rockDark: rock[0], rock: rock[1], rockLight: rock[2],
+    },
+    sun: { color: air[0], strength: 1.05 },
+    sky: { above: air[0], below: air[1], strength: 0.95 },
+    grass: 0, flowers: 0, treeSize: [0.75, 1.35], lampLight: lamp,
+    cave: { kinds, tones: { rock: rock[1], rockTop: rock[2], gem: gem[0], gemTop: gem[1] }, wall, lantern: 0xdfe6ff, day: new Color(air[0]).lerp(new Color(0xffffff), 0.3).getHex() },
+  };
+}
+
+export function lookOf(name: string, below = false): LookSettings {
   const look = LOOKS[name];
   if (!look) throw new Error(`Ambiente desconhecido: "${name}"`);
-  return look;
+  if (!below) return look;
+  let deep = cache.get(name);
+  if (!deep) cache.set(name, (deep = depthOf(name, look)));
+  return deep;
 }
 
 const NAMES = Object.keys(street.colors) as (keyof Look)[];

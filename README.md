@@ -7,7 +7,20 @@ RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, 
 ![Prólogo: Lucius aguenta a Fratura enquanto a cidade se apaga à sua volta](docs/prologo.jpg)
 
 - **Visão do jogo:** [`GAME_DESIGN.md`](GAME_DESIGN.md)
+- **História, com o fim:** [`docs/HISTORIA.md`](docs/HISTORIA.md)
 - **Arquitetura, decisões e fases:** [`docs/PLANO_TECNICO.md`](docs/PLANO_TECNICO.md)
+
+![A mão fria: o outro Lucius estende a mão, na neve](docs/mao-fria.jpg)
+
+## O que tem
+
+- **Campanha** em oito capítulos e um prólogo, com 100 paragens de história, sete masmorras por andares e oito guardiões.
+- **Desvios:** nove sítios fora da história, cada um com um guardião e uma peça lendária.
+- **Lucius:** ataque em cadência, esquiva perfeita, Time Shift, Stasis, Time Collapse, e um Rewind com um holograma que o segue três segundos atrás.
+- **A mão fria:** a partir do fim do capítulo V, uma transformação que muda o corpo, as habilidades e as cores do mundo, e que tem um preço.
+- **Progressão:** 40 níveis, uma rede de 66 nós com três classes, quatro armas, oito tiers, cinco raridades, recolha e fabrico.
+- **Evenfall:** uma cidade que volta casa a casa, com 32 promessas aos residentes e 24 obras para a reconstruir.
+- **O jogo fala inglês americano.** O código e a documentação estão em português.
 
 ## Jogar
 
@@ -24,10 +37,18 @@ npm run dev        # abre o endereço indicado, normalmente http://localhost:517
 | Botão esquerdo | Botão de ataque (arrastar para mirar) | Atacar; manter premido repete |
 | Espaço | Botão de esquiva | Esquivar; gasta mana. No último instante, abranda o mundo |
 | E | Botão de Rewind | Voltar ao lugar e à vida de há três segundos |
+| Q · W · R | Um botão por habilidade | Time Shift, Stasis e Time Collapse, à medida que se recordam |
+| T | Botão da mão | Dar a mão, e largá-la (do capítulo VI em diante) |
+| I · C · O · N · B | Botão da bolsa | Caderno: equipamento, rede, oficina, mapa e cidade |
+| F · G | Botões na conversa | Em Evenfall: ver o que oferecem, ouvir o que pedem |
 | Esc | Botão de pausa | Pausa; numa cutscene, saltar |
 | M | — | Ligar e desligar o som |
 
-Objetivo: derrotar os guardas e os arqueiros da Rua dos Relojoeiros e atravessar a Fratura. O prólogo dura 46 segundos e pode saltar-se; uma partida dura cerca de um minuto.
+O jogo guarda sozinho, neste browser.
+
+## Quanto dura
+
+Medido com jogadores simulados que jogam a campanha do princípio ao fim (`npm run journey`): um jogador competente demora **cerca de 9 horas de combate e caminho** só na estrada da história. As cutscenes, as conversas, os menus, as promessas, os desvios, as obras e as masmorras mais fundas somam-se a isso. São estimativas de simulação; ainda ninguém o jogou inteiro com um cronómetro na mão.
 
 ## Comandos
 
@@ -38,34 +59,25 @@ Objetivo: derrotar os guardas e os arqueiros da Rua dos Relojoeiros e atravessar
 | `npm run preview` | Serve a build |
 | `npm test` | Testes unitários (Node, sem browser) |
 | `npm run balance` | Seis perfis de jogador simulado jogam a zona e sai uma tabela de equilíbrio |
-| `npm run test:e2e` | Joga a build num Chromium verdadeiro, do título à vitória. `menus`, `cenas` ou `partidas` corre só um grupo. Precisa do Playwright (ver `tests/e2e/play.ts`) |
+| `npm run journey -- competente 1 --amostra=6` | Um perfil joga a campanha e sai o tempo, as mortes e os níveis por capítulo |
+| `npm run test:e2e` | Joga a build num Chromium verdadeiro. `menus`, `cenas`, `sons`, `partida` ou `toque` corre só esse grupo. Precisa do Playwright (ver `tests/e2e/play.ts`) |
 
 ## Afinar o jogo
 
-Os números estão em `src/data/` e não obrigam a mexer em código:
+Os números e os textos estão em `src/data/` e não obrigam a mexer em código:
 
 | Ficheiro | Conteúdo |
 |---|---|
-| `player.json` | Vida, mana, velocidade, esquiva, recuperação |
-| `abilities.json` | Temporal Bolt: dano, cadência, alcance, abrandamento |
-| `enemies.json` | Atributos e ataques dos inimigos |
-| `zones/*.json` | Chão, obstáculos, inimigos e cenário da zona |
-| `cutscenes/*.json` | Guiões das cutscenes: planos de câmara, legendas, luz, sons e o que Lucius faz |
-| `audio.json` | Mistura dos sons e acordes da música |
-| `view.json` | Câmara, imagem do título, níveis de qualidade, tremor e paragens de impacto |
+| `player.json` · `abilities.json` | Lucius, a mão fria e as habilidades |
+| `enemies.json` | Atributos e ataques dos 25 inimigos e 17 guardiões |
+| `campaign.json` · `zones/*.json` | Capítulos, paragens, desvios e as zonas feitas à mão |
+| `hero.json` · `weave.json` · `items.json` | Níveis, rede e equipamento |
+| `evenfall.json` · `promises.json` | Cidade, residentes, obras e promessas |
+| `scenes.json` · `cutscenes/*.json` | Que cena toca onde, e os guiões |
+| `whispers.json` · `cold.json` | O que Lucius pensa alto, e o que a voz fria lhe diz |
+| `audio.json` · `view.json` | Mistura e música; câmara, qualidade e impacto |
 
-Depois de mudar números de combate, corre `npm run balance`.
-
-## Progresso
-
-- [x] **Fase 1 — Protótipo jogável:** cenário, câmara isométrica, Lucius, movimento, colisões, ataque básico, esquiva, um inimigo com dois ataques, vida e mana, interface básica
-- [x] **Pedidos depois da Fase 1:** Lucius, inimigos e cenário novos; esquiva perfeita; Rewind com eco; som e música; arqueiro; controlos táteis; menus, HUD e definições; cutscenes de abertura, da Fratura a abrir e da travessia
-- [ ] Fase 2 — Combate: Q, W e R, terceiro inimigo, primeiro boss
-- [ ] Fase 3 — Progressão: experiência, loot, inventário, rede temporal
-- [ ] Fase 4 — Mundo e narrativa
-- [ ] Fase 5 — Polimento
-
-Ainda **não** existem: habilidades Q, W e R, experiência, loot, inventário, diálogos com escolhas nem guardar a campanha. Ficam guardados as definições e o melhor tempo.
+Depois de mudar números de combate, corre `npm run balance` e `npm run journey`.
 
 ## Créditos
 

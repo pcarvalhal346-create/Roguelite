@@ -105,6 +105,8 @@ export class Hud {
   readonly #guards = el('div', 'guards');
   readonly #boss = new BossBar();
   readonly #banner = el('div', 'banner');
+  /** Avisos à espera de vez. */
+  readonly #next: [title: string, line: string, above: string][] = [];
   readonly #vignette = el('div', 'vignette');
   readonly #compass = el('div', 'compass', engrave('-20 -20 40 40', '', '<path d="M17 0-7 -10-2 0-7 10Z" fill="url(#brass)" stroke="#0b0919" stroke-width="2.4" paint-order="stroke"/>'));
   readonly #level = el('b');
@@ -126,6 +128,12 @@ export class Hud {
     this.#satchel.tabIndex = -1;
     this.#satchel.setAttribute('aria-label', 'Open the folio');
     this.#satchel.addEventListener('click', () => this.onSatchel());
+    this.#banner.addEventListener('animationend', (e) => {
+      if (e.target !== this.#banner) return;
+      this.#banner.classList.remove('on');
+      const waiting = this.#next.shift();
+      if (waiting) this.announce(...waiting);
+    });
     this.root = el(
       'div',
       'hud',
@@ -152,6 +160,8 @@ export class Hud {
     this.hushed();
     this.#boss.attach(world.boss);
     this.#banner.replaceChildren();
+    this.#banner.classList.remove('on');
+    this.#next.length = 0;
     this.#vignette.classList.remove('hit');
     world.events.on('playerHurt', () => replay(this.#vignette, 'hit'));
     world.events.on('manaDenied', () => replay(this.#mana.root, 'denied'));
@@ -159,6 +169,11 @@ export class Hud {
 
   /** Título grande que aparece e desaparece sozinho. */
   announce(title: string, line: string, above = ''): void {
+    // Subir de nível no instante em que se recorda uma habilidade não pode tapar a habilidade.
+    if (this.#banner.getAnimations().length > 0) {
+      this.#next.push([title, line, above]);
+      return;
+    }
     this.#banner.replaceChildren(el('p', 'above', above), el('h2', '', title), rule(), el('p', '', line));
     replay(this.#banner, 'on');
   }

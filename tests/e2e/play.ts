@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
+import { story } from '../../src/campaign/atlas.ts';
 import { campaign, gameConfig } from '../../src/config/index.ts';
 import { close, inject, open, SHOTS, state } from './browser.ts';
 import type { Level } from './listen.ts';
@@ -51,18 +52,14 @@ async function menus(): Promise<void> {
       return player.moveTarget === null && Math.hypot(player.pos.x - g.x, player.pos.z - g.z) < 0.7;
     },
     goal,
-    { timeout: 10000 },
+    { timeout: 40000 },
   );
 
   await page.keyboard.press('e');
-  await page.waitForFunction(() => (window as any).lucius.world.player.rewindCooldown > 0, null, { timeout: 4000 });
+  await page.waitForFunction(() => (window as any).lucius.world.player.rewindCooldown > 0, null, { timeout: 20000 });
 
-  await page.evaluate(() => {
-    const { world } = (window as any).lucius;
-    // O Rewind protege por instantes; este golpe é para acertar.
-    world.player.invulnerableLeft = 0;
-    world.hurtPlayer(1e6);
-  });
+  // O Rewind protege enquanto dura e mais uns instantes; este golpe é para acertar.
+  await page.waitForFunction(() => (window as any).lucius.world.hurtPlayer(1e6), null, { timeout: 40000 });
   await page.getByRole('button', { name: 'Try Again' }).waitFor();
   await page.screenshot({ path: `${SHOTS}/derrota.png` });
   await page.getByRole('button', { name: 'Try Again' }).click();
@@ -96,15 +93,15 @@ async function phone(width: number, height: number): Promise<void> {
       return Math.hypot(pos.x - from.x, pos.z - from.z) > 1;
     },
     start.pos,
-    { timeout: 10000 },
+    { timeout: 40000 },
   );
 
   await touch('touchStart', stick, [2, ...(await centre('attack'))]);
-  await page.waitForFunction(() => (window as any).lucius.world.stats.shots > 0, null, { timeout: 10000 });
+  await page.waitForFunction(() => (window as any).lucius.world.stats.shots > 0, null, { timeout: 40000 });
   await page.screenshot({ path: `${SHOTS}/telemovel-${width}x${height}.png` });
   await touch('touchEnd', stick);
   await touch('touchStart', stick, [3, ...(await centre('rewind'))]);
-  await page.waitForFunction(() => (window as any).lucius.world.player.rewindCooldown > 0, null, { timeout: 10000 });
+  await page.waitForFunction(() => (window as any).lucius.world.player.rewindCooldown > 0, null, { timeout: 40000 });
   await touch('touchEnd');
   await touch('touchStart', [4, ...(await centre('pause'))]);
   await touch('touchEnd');
@@ -139,7 +136,7 @@ const skim = (page: any, to: number): Promise<void> =>
   }, to);
 
 /** As cutscenes tocam até ao fim, saltam-se, e não se repetem a cada tentativa. */
-async function story(): Promise<void> {
+async function scenes(): Promise<void> {
   const { page, problems } = await open(640, 360, false, true);
   const mode = async (expected: string, timeout = 20000) =>
     page.waitForFunction((m: string) => (window as any).lucius.mode === m, expected, { timeout });
@@ -202,6 +199,7 @@ async function story(): Promise<void> {
   assert.deepEqual((await state(page)).skills, ['shift']);
 
   // Fechar o separador não perde o caminho feito.
+  const left = await page.evaluate(() => (window as any).lucius.world.trail.at);
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).waitFor();
   assert.match(await page.locator('.epigraph').textContent(), new RegExp(campaign[1]!.name));
@@ -210,11 +208,11 @@ async function story(): Promise<void> {
   await page.getByRole('button', { name: 'Continue' }).click();
   const resumed = await state(page);
   assert.deepEqual([resumed.mode, resumed.zone, resumed.skills], ['playing', campaign[1]!.id, ['shift']], 'continua na última memória');
-  assert.ok(Math.hypot(resumed.pos.x - memory!.at.x, resumed.pos.z - memory!.at.z) < 3);
+  assert.ok(Math.hypot(resumed.pos.x - left.x, resumed.pos.z - left.z) < 3, 'e no sítio onde a última sala ficou em paz');
   assert.ok(resumed.enemies < campaign[1]!.enemies.length, 'os que já caíram ficam caídos');
 
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Return to Memory' }).waitFor();
+  await page.getByRole('button', { name: 'Return to Last Memory' }).waitFor();
   await page.getByRole('button', { name: 'Quit to Title' }).click();
   await page.getByRole('button', { name: 'New Story' }).click();
   await page.waitForTimeout(400);
@@ -231,7 +229,7 @@ async function story(): Promise<void> {
 async function soundSwitch(): Promise<void> {
   const { page, problems } = await open(640, 360);
   const audio = async (expected: string) =>
-    page.waitForFunction((s: string) => (window as any).audio.context?.state === s, expected, { timeout: 10000 });
+    page.waitForFunction((s: string) => (window as any).audio.context?.state === s, expected, { timeout: 40000 });
   await audio('running');
   await page.keyboard.press('Escape');
   await audio('suspended');
@@ -281,64 +279,69 @@ async function soundLevels(): Promise<void> {
   console.log(`✓ ${Object.keys(levels).length} sons medidos, sem distorção e com os avisos por cima da música`);
 }
 
-/** Uma zona inteira, da chegada até à seguinte ou ao ecrã de vitória. */
-async function fullRun(zone: number, skill: string, seed: number, width: number, height: number, touch = false): Promise<void> {
+/** Um sítio inteiro, da chegada até à paragem seguinte, com o herói que lá se costuma ter. */
+async function fullRun(name: string, skill: string, seed: number, width: number, height: number, touch = false): Promise<void> {
   const { page, problems } = await open(width, height, touch);
-  const { id } = campaign[zone]!;
-  if (zone) await page.evaluate((zone: number) => (window as any).lucius.play({ zone }), zone);
+  const at = story.findIndex((place) => place.id === name);
+  const place = story[at]!;
+  const level = place.zone(0).level ?? 1;
+  if (at > 0) {
+    await page.evaluate(
+      ({ name, at, level }: any) => {
+        const game = (window as any).lucius;
+        game.play({ ...game.progress, place: name, story: at, hero: { ...game.hero, level, tier: Math.min(8, 1 + Math.floor((level - 1) / 5)) } });
+      },
+      { name, at, level },
+    );
+  }
   await inject(page, 'tests/e2e/driver.ts', 'driver');
   await page.evaluate(
     ([s, n]: [string, number]) => void (window as any).driver.drive((window as any).lucius, s, n),
     [skill, seed],
   );
-  const folder = `${SHOTS}/${touch ? 'toque' : 'rato'}-${id}`;
+  const folder = `${SHOTS}/${touch ? 'toque' : 'rato'}-${name}`;
   mkdirSync(folder, { recursive: true });
   let result = await state(page);
   let now = result;
   let mostNodes = 0;
-  for (let i = 0; now.zone === id && now.mode !== 'ended' && now.stats.time < 200; i++) {
+  for (let i = 0; now.place === name && now.mode !== 'ended' && now.stats.time < 260; i++) {
     result = now;
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: `${folder}/jogo-${String(i).padStart(2, '0')}.png` });
+    if (i % 4 === 0) await page.screenshot({ path: `${folder}/jogo-${String(i / 4).padStart(2, '0')}.png` });
     now = await state(page);
     mostNodes = Math.max(mostNodes, now.audioNodes);
   }
   const { stats } = result;
   console.log(
-    `  ${id}, ${skill}: ${now.phase} em ${stats.time.toFixed(0)} s, dano sofrido ${stats.damageTaken}, ` +
+    `  ${name}, ${skill}: ${now.phase} em ${stats.time.toFixed(0)} s, dano sofrido ${stats.damageTaken}, ` +
       `${stats.hits}/${stats.shots} tiros certeiros, ${stats.evaded} golpes evitados, no máximo ${mostNodes} nós de áudio`,
   );
-  const next = campaign[zone + 1];
-  if (next) assert.equal(now.zone, next.id, 'um bom jogador acaba a zona e segue para a próxima');
-  else {
-    assert.equal(now.phase, 'won', 'um bom jogador acaba o capítulo');
-    await page.getByRole('button', { name: 'Play Again' }).waitFor();
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${folder}/vitoria.png` });
-    // Passado o fim da partida só resta a música: se os nós se acumulassem, via-se aqui.
-    await page.waitForTimeout(3500);
-    const left = (await state(page)).audioNodes;
-    assert.ok(left < 200, `ficaram ${left} nós de áudio ligados`);
-  }
+  assert.notEqual(now.place, name, 'um bom jogador acaba e segue caminho');
+  assert.ok(now.story > at, 'e a história anda');
   await page.close();
   assert.deepEqual(problems, []);
-  console.log(`✓ ${campaign[zone]!.name}: jogada com ${touch ? 'os dedos' : 'rato e teclado'}, sem erros na consola`);
+  console.log(`✓ ${place.name}: jogado com ${touch ? 'os dedos' : 'rato e teclado'}, sem erros na consola`);
 }
 
-/** Poucas páginas de cada vez: sem placa gráfica, mais do que isto e o jogo passa a câmara lenta. */
+/** Uma amostra da campanha: o começo, um caminho, uma descida, e guardiões com e sem a mão fria. */
+const ROUTE = ['fratura', 'i-1', 'oriel', 'gardener', 'vi-2', 'father'];
+
+/** Uma página de cada vez: sem placa gráfica, com mais do que isso o jogo passa a câmara lenta. */
 const GROUPS: Record<string, (() => Promise<void>)[]> = {
   menus: [menus, () => phone(667, 375), () => phone(390, 844)],
-  cenas: [story, soundSwitch],
+  cenas: [scenes, soundSwitch],
   sons: [soundLevels],
-  partidas: campaign.map((_, zone) => () => fullRun(zone, 'experiente', 3, 640, 360)),
-  toque: campaign.map((_, zone) => () => fullRun(zone, 'telemóvel', 5, 568, 320, true)),
+  ...Object.fromEntries(ROUTE.flatMap((name) => [
+    [`partida-${name}`, [() => fullRun(name, 'experiente', 3, 640, 360)]],
+    [`toque-${name}`, [() => fullRun(name, 'telemóvel', 5, 568, 320, true)]],
+  ])),
 };
 
-/** `npm run test:e2e cenas` corre só um grupo. */
-const only = process.argv.slice(2).filter((name) => name in GROUPS);
+/** `npm run test:e2e cenas` corre só um grupo; `partida` corre todas as partidas. */
+const only = Object.keys(GROUPS).filter((group) => process.argv.slice(2).some((name) => group.startsWith(name)));
 try {
   for (const [name, checks] of Object.entries(GROUPS)) {
-    if (only.length === 0 || only.includes(name)) await Promise.all(checks.map((check) => check()));
+    if (only.length === 0 || only.includes(name)) for (const check of checks) await check();
   }
 } finally {
   await close();

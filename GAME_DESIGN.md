@@ -12,7 +12,7 @@ RPG de ação isométrico 3D, single-player e offline, no browser. Junta:
 - combate estratégico em tempo real;
 - loot e progressão de ARPG;
 - uma rede de progressão de habilidades e atributos;
-- uma campanha linear de fantasia épica, de uma a duas horas.
+- uma campanha com princípio, meio e fim, e uma cidade para reconstruir à volta dela.
 
 **Prioridade absoluta:** simplicidade, diversão, fluidez do combate e qualidade da experiência. Quando houver conflito entre ter mais funcionalidades e jogar melhor, ganha o jogar melhor.
 
@@ -20,33 +20,20 @@ Albion Online, Diablo, Final Fantasy X e Black Clover são referências conceptu
 
 ## 2. História
 
-Lucius é um jovem mago com a capacidade rara de manipular o tempo, num mundo onde a magia determina o destino das pessoas. Testemunha a **Fratura**: a sua cidade desaparece da própria história e todos a esquecem, exceto ele.
+Lucius é um mago do tempo e o único que se lembra de Evenfall, a cidade que desapareceu da própria história. Só consegue voltar três segundos atrás. O jogo é descobrir porquê.
 
-Durante a jornada descobre que uma força misteriosa manipula o passado para controlar o futuro. Ao usar a sua magia recupera memórias perdidas e aproxima-se de uma verdade perturbadora sobre a sua ligação à Fratura.
+A história inteira, com o fim, está em [`docs/HISTORIA.md`](docs/HISTORIA.md). **A magia temporal é a identidade do jogo**, na história e nas mecânicas: cada regra do combate quer dizer alguma coisa.
 
-Temas: mistério, rivalidades, evolução pessoal, sacrifício, reviravoltas, batalhas épicas. **A magia temporal é a identidade do jogo**, na história e nas mecânicas.
-
-| Parte | Conteúdo |
+| Mecânica | O que quer dizer |
 |---|---|
-| Prólogo — A Fratura | Lucius, os controlos e o desaparecimento da cidade |
-| Capítulo I — Ecos Perdidos | Floresta afetada por anomalias temporais |
-| Capítulo II — O Santuário Quebrado | Uma antiga ordem de magos e os segredos da magia temporal |
-| Capítulo III — O Paradoxo | A força responsável pela Fratura e a revelação sobre o passado de Lucius |
+| O holograma três segundos atrás, com a mão aberta | Alguém que ele se esqueceu de levar |
+| O Rewind | O que ele fez vezes demais naquela noite |
+| *Count to four* | O segundo que ele nunca deixou passar |
+| A mão fria | A parte dele que nunca largou |
 
 ### Cutscenes
 
-A história conta-se em cenas curtas feitas com o próprio jogo, com poucas palavras e sempre saltáveis.
-
-| Momento | O que acontece | Estado |
-|---|---|---|
-| `prologo` | A Rua dos Relojoeiros à noite, o relógio que não toca, a Fratura a apagar a cidade. Lucius aguenta-a com o seu poder e é o único que se lembra. Pega no tempo e chega ao início da rua | feita |
-| `fratura` | O último guarda cai e a passagem abre-se | feita |
-| `travessia` | Do outro lado a cidade está inteira, por um instante. Alguém diz-lhe que não devia lembrar-se | feita |
-| Capítulo I | Chegada à floresta; o primeiro eco de uma memória | com o capítulo |
-| Capítulo II | O santuário e a ordem de magos; o boss | com o capítulo |
-| Capítulo III | O Paradoxo e a verdade sobre Lucius; o final | com o capítulo |
-
-**O desconhecido.** Não tem rosto: no lugar dele há dois ponteiros. Traz nas costas o pedaço de mostrador que falta ao de Lucius. O jogo mostra-o e nunca o explica antes do Capítulo III.
+A história conta-se em cenas curtas feitas com o próprio jogo, com poucas palavras e sempre saltáveis. O tom é o de um bom anime: um silêncio antes da frase que dói, um plano das mãos em vez de uma explicação, vento, neve e papéis. Nenhuma cena copia outra obra.
 
 ## 3. Direção artística
 
@@ -66,8 +53,9 @@ A história conta-se em cenas curtas feitas com o próprio jogo, com poucas pala
 | Botão esquerdo | Ataque básico |
 | Espaço | Esquiva |
 | Q · W · E · R | Habilidades |
-| I | Inventário |
-| C | Progressão do personagem |
+| T | Dar a mão, e largá-la |
+| I · C · O · N · B | Caderno: equipamento, rede, oficina, mapa e cidade |
+| F · G | Falar com os residentes |
 | Esc | Pausa; numa cutscene, saltar |
 | M | Som |
 
@@ -96,34 +84,44 @@ Pilares:
 
 Todas são configuráveis por dados, sem tocar na lógica principal.
 
+### A mão fria
+
+A transformação de Lucius. Aceita-a no fim do capítulo V, logo depois de se lembrar do nome da filha.
+
+- **Enche-se a combater:** acertar, levar pancada e esquivar no último instante. Cheia, dá-se com T.
+- **Muda-lhe o corpo:** cabelo branco solto, olhos acesos sem íris, fendas na cara, uma garra de ponteiros no braço esquerdo, capa rasgada e o relógio das costas partido. A arma continua a ser a dele. O mundo perde a cor, menos o que pode magoar.
+- **Durante doze segundos:** as habilidades ficam mais fortes e baratas, o dano que sofre baixa, e o holograma passa para a frente e chega primeiro aos inimigos.
+- **O preço:** não há Rewind nem vida a voltar. Quem larga a tempo, por escolha, recupera logo o Rewind; quem fica até ao fim espera a recarga toda.
+- **Contra o Pai** não serve: a mão é dele, e bater-lhe assim cura-o. É preciso largá-la.
+- **Depois do Pai** a mão aquece: o mesmo poder, com outro corpo, de luz.
+
+É uma escolha em cada combate, e a história diz a mesma coisa que a regra: agarrar com força funciona, até ser a única coisa que se faz.
+
 ### Inimigos
 
-Cinco arquétipos: Guerreiro, Arqueiro, Mago, Guardião pesado e Criatura temporal, cada um com padrões de ataque próprios.
-Estados: Idle, Patrol, Chase, Attack, Stunned, Dead.
+25 tipos, que entram por capítulos, e 17 guardiões com fases próprias. Cada tipo faz uma coisa que os outros não fazem, para que juntá-los seja um problema novo. As masmorras acrescentam paradoxos: regras escolhidas que dificultam e pagam mais.
 
 ## 6. Progressão
 
-- Nível máximo inicial 20; experiência por combate e missões; um ponto por nível; curva configurável.
-- Atributos: vida máxima, mana máxima, poder mágico, defesa, velocidade de movimento, probabilidade de crítico, redução de cooldown. Sem atributos redundantes nem fórmulas complicadas.
-- **Rede temporal** de cerca de 30 nós ligados, a partir do centro:
-  - **Chronomancer** — dano mágico e velocidade;
-  - **Keeper** — defesa e recuperação;
-  - **Paradox Weaver** — controlo e modificadores de habilidades.
-- Os nós dão atributos, passivas ou alteram habilidades. A rede é expansível.
+- Nível máximo 40; experiência por combate, recolha e zonas acabadas; pontos para a rede; subir de nível cura.
+- **A Rede** tem 66 nós à volta de um mostrador, em três classes que se podem misturar:
+  - **Chronomancer** — estilhaços, velocidade e o instante exato;
+  - **Keeper** — aguentar, recuperar e voltar;
+  - **Paradox Weaver** — habilidades, truques e tempo emprestado.
+- Os nós grandes mudam regras; os pequenos dão atributos. Pode refazer-se.
 
-## 7. Loot e crafting
+## 7. Equipamento, fabrico e cidade
 
-- Raridades: comum (cinzento), incomum (verde), raro (azul), épico (roxo), lendário (dourado).
-- Tiers 1, 2 e 3, independentes da raridade.
-- Espaços: arma, capacete, armadura, botas, amuleto, anel.
-- Os lendários mudam habilidades ou incentivam outro estilo de combate.
-- Pouco loot, mas que importa. Inventário, comparação, tooltips, equipar e desequipar.
-- Crafting simples: desmantelar, obter materiais, melhorar, fabricar alguns itens. Sem profissões, economia complexa, recolha obrigatória ou grind.
+- Oito tiers, do estanho à luz de estrelas; cinco raridades: comum, incomum, raro, épico, lendário.
+- Quatro armas com cadências diferentes. **A arma, o casaco, o capuz e as botas veem-se em Lucius.**
+- Materiais recolhem-se pelo caminho, e servem para fabricar, melhorar e reconstruir. Nada obriga a repetir zonas: quem segue a história chega sempre com o nível certo.
+- As peças lendárias com nome próprio estão nos nove desvios, fora da história.
+- **Evenfall** volta casa a casa. Cada residente tem uma história em quatro episódios (promessas) e três obras; ambas dão vantagens que ficam.
 
 ## 8. Interface
 
-Vida e mana, experiência e nível, barra de habilidades com cooldowns, inventário, rede de progressão, tooltips, diálogos, pausa, definições, guardar e continuar. Consistente, legível, e sem ocupar ecrã de que o combate precisa.
+Vida e mana, experiência e nível, medalhões das habilidades, um caderno com equipamento, rede, oficina, mapa e cidade, conversas, pausa, definições, guardar e continuar. Consistente, legível, e sem ocupar ecrã de que o combate precisa.
 
 ## 9. Fora do âmbito
 
-Servidores, bases de dados externas, autenticação, funcionalidades online, profissões, economia, recolha de recursos obrigatória.
+Servidores, bases de dados externas, autenticação, funcionalidades online, profissões, mercados, e repetir zonas por obrigação.

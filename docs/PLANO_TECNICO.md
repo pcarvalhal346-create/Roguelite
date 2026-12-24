@@ -26,12 +26,14 @@ A simulação não conhece o Three.js nem o DOM. Recebe intenções, avança em 
 | `src/story` | Lê os guiões das cutscenes num instante: planos, legendas, atores | não |
 | `src/assets` | Personagens, cenário, plantas e cidade feitos em código | sim |
 | `src/rendering` | Cena, câmara, vistas, efeitos, pós-processamento, realização das cutscenes | sim |
-| `src/audio` | Síntese dos sons e da música, mistura | não |
+| `src/hero` | Níveis, rede, equipamento, fabrico, obras: contas sem ecrã | não |
+| `src/campaign` | Paragens, zonas geradas com semente, masmorras, Evenfall e promessas | não |
+| `src/audio` | Gravações, síntese, música por camadas e mistura | não |
 | `src/ui` | HUD, menus, legendas e texto flutuante em HTML, SVG e CSS | não |
 
 `src/game.ts` junta as peças e decide o modo (título, história, a jogar, pausa, fim).
 
-As pastas de habilidades, inventário, loot, progressão e missões aparecem na fase que as usa. Não há pastas vazias à espera.
+
 
 ## Decisões
 
@@ -97,6 +99,18 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Menus num mostrador de relógio, em latão, esmalte e tinta | A interface pertence ao mundo do jogo |
 | A qualidade baixa sozinha e nunca sobe | Um telemóvel fraco joga fluido, sem saltos de nitidez |
 
+## Decisões da campanha
+
+| Decisão | Porquê |
+|---|---|
+| Zonas feitas à mão no princípio e geradas com semente depois | A mesma paragem é sempre o mesmo sítio, e 100 paragens cabem em poucos kB |
+| O nível dos sítios acompanha a história | Quem segue a estrada nunca precisa de repetir uma zona para passar |
+| Música e efeitos com gravações CC0, e síntese por baixo | A orquestra soa a orquestra, e os avisos continuam a durar o que o ataque dura |
+| A mão fria é uma classe sem ecrã (`src/combat/cold-hand.ts`) | Enche, dura, bate e acaba dentro da simulação, e testa-se em Node |
+| O outro corpo tem os mesmos ossos que Lucius (`src/assets/unbound.ts`) | Faz todos os gestos, ataques e cenas sem uma animação nova |
+| A cor sai no pós-processamento, menos onde é perigo | A transformação muda o mundo inteiro sem esconder um único aviso |
+| A cada frase da voz fria só se ouve uma vez por sessão | Repetida, deixava de meter medo |
+
 ## Como se testa
 
 1. **Unitários** (`npm test`): regras de combate, IA, colisões, controlos, poses dos modelos e um teste com entradas ao acaso.
@@ -105,14 +119,14 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 
 Problemas que estes testes apanharam e que agora têm teste próprio: guardas presos contra a borda do vazio; cliques de movimento lidos da posição errada do cursor; espadas a atravessar o chão.
 
-## Fases
+## Fases originais
+
+O plano de cinco fases foi ultrapassado por pedidos feitos pelo caminho. O que existe está no [`README.md`](../README.md).
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | 1 — Protótipo jogável | Projeto, cenário, câmara, Lucius, movimento, colisões, ataque básico, um inimigo, vida e mana, interface básica | feita |
-| 2 — Combate | Habilidades Q/W/E/R, cooldowns, IA, efeitos, áudio, três inimigos, primeiro boss | Rewind, áudio, efeitos e segundo inimigo já feitos, a pedido; o resto por aprovar |
-| 3 — Progressão | Experiência, níveis, loot, inventário, equipamento, rede | — |
-| 4 — Mundo e narrativa | Aldeia, zonas, NPCs, diálogos, missões, capítulos, crafting | — |
-| 5 — Polimento | Modelos definitivos, otimização, equilíbrio, guardar e carregar | — |
-
-Cada fase acaba com uma build jogável e só avança com aprovação.
+| 2 — Combate | Habilidades Q/W/E/R, cooldowns, IA, efeitos, áudio, três inimigos, primeiro boss | feita |
+| 3 — Progressão | Experiência, níveis, loot, inventário, equipamento, rede | feita |
+| 4 — Mundo e narrativa | Aldeia, zonas, NPCs, diálogos, missões, capítulos, crafting | feita |
+| 5 — Polimento | Modelos definitivos, otimização, equilíbrio, guardar e carregar | em curso |

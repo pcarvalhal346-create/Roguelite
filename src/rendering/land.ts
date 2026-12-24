@@ -1,12 +1,12 @@
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, LinearFilter, type Material, Mesh, RGBAFormat,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, LinearFilter, type Material, Mesh, RGBAFormat,
   ShapeUtils, Vector2, Vector4,
 } from 'three';
 import { patchShader, toonMaterial } from '../assets/materials.ts';
 import { sampleNoise } from '../assets/noise.ts';
 import type { Capsule, ZoneConfig } from '../config/index.ts';
 import { clamp, distance, smoothstep, type Vec2, vec } from '../core/math.ts';
-import { lookGlsl, lookUniforms } from './looks.ts';
+import { type Cave, lookGlsl, lookUniforms } from './looks.ts';
 import { inTheAir } from './mist.ts';
 
 /** O chão visível passa um pouco da linha pisável, para Lucius não ficar com os pés no ar. */
@@ -139,9 +139,33 @@ const CLIFF: readonly (readonly [number, number, number])[] = [
   [0, -8.6, 0.6],
 ];
 
+/**
+ * Parede de caverna, de baixo para cima: [recuo, fração da altura, irregularidade, quanto ainda apanha luz].
+ * As duas últimas filas são o topo da rocha, já no escuro.
+ */
+const WALL: readonly (readonly [number, number, number, number])[] = [
+  [0, 0, 0, 1],
+  [0.1, 0.035, 0.04, 1],
+  [0.34, 0.16, 0.3, 1],
+  [0.24, 0.34, 0.36, 1],
+  [0.66, 0.5, 0.5, 0.93],
+  [0.52, 0.7, 0.5, 0.78],
+  [0.95, 0.86, 0.6, 0.55],
+  [0.8, 1, 0.5, 0.28],
+];
+/** Do lado da câmara a rocha está cortada rente, para se ver lá para dentro. */
+const CUT = 0.5;
+/** Para onde olha a câmara do jogo, no chão, e quanto chão tapa cada metro de parede. */
+const AWAY = vec(-Math.SQRT1_2, -Math.SQRT1_2);
+const HIDES = 1.04;
+/** Até onde se vê o topo da rocha antes de ser só preto. */
+const CAP = 3.4;
+/** Alcance de uma lanterna no chão, em metros. */
+const LANTERN = 5.6;
+
 /** Pintura do chão, partilhada com a relva: a base de cada tufo tem a cor do sítio onde nasce. */
 const PAINT_GLSL = /* glsl */ `
-  uniform sampler2D uLand; uniform vec4 uLandRect; uniform vec3 uFracture;
+  uniform sampler2D uLand; uniform vec4 uLandRect; uniform vec3 uFracture, uLantern;
   ${lookGlsl('grassDeep', 'grassMid', 'grassLight', 'grassTip', 'dirt', 'dirtLight', 'pebble', 'faded', 'fadedLight', 'rockDark', 'rock', 'rockLight')}
   float fadedAt(vec2 p, float mid) {
     return 1.0 - smoothstep(3.0, 12.5, distance(p, uFracture.xy) + (mid - 0.5) * 6.0);
@@ -175,6 +199,25 @@ const PAINT_GLSL = /* glsl */ `
     return color * mix(vec3(0.5, 0.48, 0.72), vec3(1.0), land.b);
   }`;
 
+type Push = (p: readonly number[], n: readonly number[], shade?: number) => void;
+
+/** Para onde vira um triângulo. */
+function faceOf(p: readonly number[], q: readonly number[], r: readonly number[]): number[] {
+  const [ux, uy, uz] = [q[0]! - p[0]!, q[1]! - p[1]!, q[2]! - p[2]!];
+  const [vx, vy, vz] = [r[0]! - p[0]!, r[1]! - p[1]!, r[2]! - p[2]!];
+  const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+  const len = Math.hypot(...n) || 1;
+  return n.map((v) => v / len);
+}
+
+/** Rocha em camadas. `up` é a altura em metros. */
+const ROCK_GLSL = /* glsl */ `
+  float warp = texture2D(uNoise, p * 0.09).r;
+  float layer = texture2D(uNoise, vec2(0.21, vWorld.y * 0.105 + warp * 0.12)).r;
+  vec3 rock = mix(uRockDark, uRock, smoothstep(0.36, 0.4, layer));
+  rock = mix(rock, uRockLight, smoothstep(0.55, 0.59, layer) * 0.8);
+  rock *= 0.9 + 0.2 * texture2D(uNoise, vec2(p.x - p.y, vWorld.y * 2.0) * 0.12).g;`;
+
 export class Land {
   readonly mesh: Mesh;
   /** Linhas da borda das ilhas: é onde a relva é mais alta. */
@@ -184,7 +227,11 @@ export class Land {
   readonly #road: Field;
   readonly #rect: Vector4;
 
-  constructor(zone: ZoneConfig, extra: readonly Capsule[], contacts: readonly Contact[]) {
+  readonly #cave: Cave | undefined;
+
+  /** `lights`: numa caverna, as lanternas acesas, que aqui ficam pintadas no chão e na rocha. */
+  constructor(zone: ZoneConfig, extra: readonly Capsule[], contacts: readonly Contact[], cave?: Cave, lights: readonly Vec2[] = []) {
+    this.#cave = cave;
     const solid = capsuleField([...zone.ground, ...extra], 1.6);
     this.#edge = (x, z) => solid(x, z) - RIM - RAGGED * sampleNoise(1, x * 0.11, z * 0.11);
     this.#road = capsuleField(zone.road.slice(1).map((b, i) => ({ a: zone.road[i]!, b, radius: 0 })), 0);
@@ -195,10 +242,11 @@ export class Land {
     this.#rect = new Vector4(x0, z0, x1 - x0, z1 - z0);
     this.rims = traceLoops(this.#edge, x0, z0, Math.ceil((x1 - x0) / CELL), Math.ceil((z1 - z0) / CELL));
     this.uniforms = {
-      uLand: { value: this.#bake(contacts) },
+      uLand: { value: this.#bake(contacts, lights) },
       uLandRect: { value: this.#rect },
       /** Posição da Fratura e quanto está aberta. */
       uFracture: { value: { x: zone.exit.x, y: zone.exit.z, z: 0 } },
+      uLantern: { value: new Color(1, 1, 1) },
       ...lookUniforms,
     };
     this.mesh = new Mesh(this.#build(), this.#material());
@@ -240,7 +288,7 @@ export class Land {
     });
   }
 
-  #bake(contacts: readonly Contact[]): DataTexture {
+  #bake(contacts: readonly Contact[], lights: readonly Vec2[]): DataTexture {
     const { x, y, z: width, w: depth } = this.#rect;
     const size = Math.max(width, depth) > MAP_SIZE.from ? MAP_SIZE.large : MAP_SIZE.small;
     const data = new Uint8Array(size * size * 4).fill(255);
@@ -251,6 +299,13 @@ export class Land {
         const i = (r * size + c) * 4;
         data[i] = clamp(this.#road(px, pz) / ROAD_RANGE, 0, 1) * 255;
         data[i + 1] = clamp(-this.#edge(px, pz) / EDGE_RANGE, 0, 1) * 255;
+        if (!this.#cave) continue;
+        let lit = 0;
+        for (const { x: lx, z: lz } of lights) {
+          const [dx, dz] = [px - lx, pz - lz];
+          if (Math.abs(dx) < LANTERN && Math.abs(dz) < LANTERN) lit += clamp(1 - Math.hypot(dx, dz) / LANTERN, 0, 1) ** 1.6;
+        }
+        data[i + 3] = clamp(lit, 0, 1) * 255;
       }
     }
     for (const { x: cx, z: cz, radius } of contacts) {
@@ -276,7 +331,9 @@ export class Land {
   #build(): BufferGeometry {
     const positions: number[] = [];
     const normals: number[] = [];
-    const push = (p: readonly number[], n: readonly number[]) => {
+    const shades: number[] = [];
+    const push: Push = (p, n, shade = 1) => {
+      shades.push(shade, shade, shade);
       positions.push(p[0]!, p[1]!, p[2]!);
       normals.push(n[0]!, n[1]!, n[2]!);
     };
@@ -294,23 +351,19 @@ export class Land {
       }
     });
 
-    for (const loop of this.rims) this.#addCliff(loop, push);
+    for (const loop of this.rims) (this.#cave ? this.#addWall(loop, push, this.#cave.wall) : this.#addCliff(loop, push));
     const geometry = new BufferGeometry();
     const count = positions.length / 3;
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
     geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
-    geometry.setAttribute('color', new BufferAttribute(new Float32Array(count * 3).fill(1), 3));
+    geometry.setAttribute('color', new BufferAttribute(new Float32Array(shades), 3));
     geometry.setAttribute('aFx', new BufferAttribute(new Float32Array(count * 2), 2));
     return geometry;
   }
 
   /** Falésia: um lábio de relva arredondado e, por baixo, camadas de rocha facetada. */
-  #addCliff(loop: readonly Vec2[], push: (p: readonly number[], n: readonly number[]) => void): void {
-    const outward = loop.map(({ x, z }) => {
-      const [dx, dz] = [this.#edge(x + 0.2, z) - this.#edge(x - 0.2, z), this.#edge(x, z + 0.2) - this.#edge(x, z - 0.2)];
-      const len = Math.hypot(dx, dz) || 1;
-      return [dx / len, dz / len] as const;
-    });
+  #addCliff(loop: readonly Vec2[], push: Push): void {
+    const outward = this.#outwardOf(loop);
     const rings = CLIFF.map(([out, y, rough], level) =>
       loop.map((p, i) => {
         const [nx, nz] = outward[i]!;
@@ -340,12 +393,72 @@ export class Land {
           continue;
         }
         for (const [p, q, r] of (k + level) % 2 ? [[a, c, b], [b, c, d]] as const : [[a, c, d], [a, d, b]] as const) {
-          const [ux, uy, uz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-          const [vx, vy, vz] = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
-          const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx] as const;
-          const len = Math.hypot(...n) || 1;
-          const normal = n.map((v) => v / len);
+          const normal = faceOf(p, q, r);
           push(p, normal); push(q, normal); push(r, normal);
+        }
+      }
+    }
+  }
+
+  /** Para que lado fica o vazio, em cada ponto do contorno. */
+  #outwardOf(loop: readonly Vec2[]): (readonly [number, number])[] {
+    return loop.map(({ x, z }) => {
+      const [dx, dz] = [this.#edge(x + 0.2, z) - this.#edge(x - 0.2, z), this.#edge(x, z + 0.2) - this.#edge(x, z - 0.2)];
+      const len = Math.hypot(dx, dz) || 1;
+      return [dx / len, dz / len] as const;
+    });
+  }
+
+  /** A que distância volta a haver chão, a partir de um ponto da borda e numa direção. */
+  #gap(from: Vec2, dx: number, dz: number, far: number): number {
+    for (let s = 0.9; s < far; s += 0.45) if (this.#edge(from.x + dx * s, from.z + dz * s) < 0.15) return s;
+    return far;
+  }
+
+  /**
+   * Parede de caverna: alta ao fundo, cortada rente do lado da câmara, e nunca tão alta que tape o
+   * corredor que passa por trás dela.
+   */
+  #addWall(loop: readonly Vec2[], push: Push, tall: number): void {
+    const outward = this.#outwardOf(loop);
+    const count = loop.length;
+    const near = (list: readonly number[], reach: number, join: (values: number[]) => number) =>
+      list.map((_, i) => join(Array.from({ length: reach * 2 + 1 }, (__, k) => list[(i + k - reach + count) % count]!)));
+    const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+    const heights = near(near(loop.map((p, i) => {
+      const [nx, nz] = outward[i]!;
+      const facing = nx * AWAY.x + nz * AWAY.z;
+      const jagged = 0.72 + 0.62 * sampleNoise(2, p.x * 0.05 + 0.3, p.z * 0.05);
+      const wanted = CUT + (tall * jagged - CUT) * smoothstep((facing + 0.1) / 0.7);
+      return Math.max(CUT * 0.6, Math.min(wanted, (this.#gap(p, AWAY.x, AWAY.z, tall * 1.6) - 1) / HIDES));
+    }), 1, (values) => Math.min(...values)), 2, mean);
+    const caps = near(near(loop.map((p, i) => this.#gap(p, ...outward[i]!, CAP * 2) / 2), 1, (values) => Math.min(...values)), 1, mean);
+
+    const rings = [
+      ...WALL.map(([out, up, rough, shade], level) => loop.map((p, i) => {
+        const [nx, nz] = outward[i]!;
+        const height = heights[i]!;
+        const column = sampleNoise(0, p.x * 0.11 + 0.2, p.z * 0.11) - 0.5;
+        const own = sampleNoise(3, p.x * 0.17 + level * 0.31, p.z * 0.17) - 0.5;
+        const grown = Math.min(1, height / 2.6);
+        const d = Math.min(caps[i]! * 0.8, Math.max(-0.12 - 0.3 * up * grown, (out + rough * (column * 1.8 + own * 1.3)) * (0.35 + 0.65 * grown)));
+        // Uma parede baixa vê-se inteira; numa alta, a luz não chega lá acima.
+        return { at: [p.x + nx * d, height * up + (level > 1 ? rough * own * 0.5 * grown : 0), p.z + nz * d] as const, shade: 1 - (1 - shade) * (0.55 + 0.45 * grown) };
+      })),
+      ...[[0.55, 0.12, 0.05], [1, -0.5, 0]].map(([out, drop, shade]) => loop.map((p, i) => {
+        const [nx, nz] = outward[i]!;
+        const d = Math.max(caps[i]! * out!, 0.1);
+        return { at: [p.x + nx * d, heights[i]! + drop!, p.z + nz * d] as const, shade: shade! };
+      })),
+    ];
+    const forward = this.#runsClockwise(loop, outward);
+    for (let level = 0; level + 1 < rings.length; level++) {
+      for (let k = 0; k < count; k++) {
+        const [i, j] = forward ? [(k + 1) % count, k] : [k, (k + 1) % count];
+        const [a, b, c, d] = [rings[level]![i]!, rings[level]![j]!, rings[level + 1]![i]!, rings[level + 1]![j]!];
+        for (const [p, q, r] of (k + level) % 2 ? [[a, b, c], [b, d, c]] as const : [[a, d, c], [a, b, d]] as const) {
+          const normal = faceOf(p.at, q.at, r.at);
+          push(p.at, normal, p.shade); push(q.at, normal, q.shade); push(r.at, normal, r.shade);
         }
       }
     }
@@ -363,6 +476,19 @@ export class Land {
   }
 
   #material(): Material {
+    if (this.#cave) {
+      const deep = inTheAir(toonMaterial({ rimStrength: 0.1 }), { cave: true });
+      return this.paint(deep, 'fragment', 'cave', /* glsl */ `
+        vec2 p = vWorld.xz;
+        vec3 ground = paintGround(p, faded, bare);
+        float crumbs = 0.1 + 0.3 * texture2D(uNoise, p * 0.31).a;
+        ${ROCK_GLSL}
+        // Ao pé da parede o chão é cascalho.
+        diffuseColor.rgb = mix(ground, rock, smoothstep(crumbs - 0.05, crumbs + 0.05, vWorld.y));
+        // As lanternas ficam pintadas: assim podem ser quantas forem precisas.
+        float lamp = texture2D(uLand, (p - uLandRect.xy) / uLandRect.zw).a * smoothstep(4.6, 0.6, vWorld.y);
+        diffuseColor.rgb *= mix(vec3(1.0), uLantern * 2.5, smoothstep(0.0, 0.9, lamp));`);
+    }
     const material = inTheAir(toonMaterial({ rimStrength: 0.18 }));
     return this.paint(material, 'fragment', 'ground', /* glsl */ `
       vec2 p = vWorld.xz;
@@ -373,11 +499,7 @@ export class Land {
         diffuseColor.rgb = ground * mix(1.0, 0.72, smoothstep(-0.05, -0.3, vWorld.y));
         diffuseColor.rgb *= 1.0 + 0.3 * smoothstep(-0.02, -0.07, vWorld.y) * smoothstep(-0.2, -0.1, vWorld.y);
       } else {
-        float warp = texture2D(uNoise, p * 0.09).r;
-        float layer = texture2D(uNoise, vec2(0.21, vWorld.y * 0.105 + warp * 0.12)).r;
-        vec3 rock = mix(uRockDark, uRock, smoothstep(0.36, 0.4, layer));
-        rock = mix(rock, uRockLight, smoothstep(0.55, 0.59, layer) * 0.8);
-        rock *= 0.9 + 0.2 * texture2D(uNoise, vec2(p.x - p.y, vWorld.y * 2.0) * 0.12).g;
+        ${ROCK_GLSL}
         // Sombra do lábio, e musgo a escorrer.
         rock *= mix(vec3(0.5, 0.46, 0.66), vec3(1.0), smoothstep(-0.35, -0.95, vWorld.y));
         diffuseColor.rgb = rock;

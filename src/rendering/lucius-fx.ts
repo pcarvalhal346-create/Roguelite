@@ -7,10 +7,10 @@ import type { Effects } from './effects.ts';
 
 type Tones = readonly [blue: number, white: number, violet: number, gold: number, paleGold: number];
 const OWN: Tones = [PALETTE.time, PALETTE.timeBright, PALETTE.violet, PALETTE.gold, PALETTE.goldBright];
-/** De mão dada a magia perde o ouro e o violeta; quando a mão aquece, só fica ouro. */
+/** De mão dada a magia perde o ouro e o violeta; quando a mão aquece, fica marfim. Ouro cheio, somado a um chão roxo, dava laranja: a cor do perigo. */
 const TONES: Record<Guise, Tones> = {
   cold: [0x8fd8ff, 0xf2fbff, 0x4a6fc0, 0xd4e8ff, 0xf4faff],
-  warm: [0xffe2a0, 0xfffaf0, 0xc79bff, 0xffc94f, 0xfff0c0],
+  warm: [0xe9e6ff, 0xfffdf6, 0xc4adff, 0xfff0b8, 0xfffaea],
 };
 let [BLUE, WHITE, VIOLET, GOLD, PALE_GOLD] = OWN;
 /** Altura do peito, de onde sai a magia. */

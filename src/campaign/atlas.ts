@@ -262,8 +262,12 @@ function floorOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, numbe
   const twist = (['road', 'ambush', 'siege', 'storm', 'ambush', 'hunt'] as const)[floor % 6]!;
   const level = base.level + Math.floor(floor / 2);
   const champion = [lead, champions[floor % champions.length]!] as const;
+  // Conta-se uma coisa à entrada, e outra ao fim do último andar que a história pede.
+  const { start, end } = scenesOf(base.id) ?? {};
+  const story = { ...(start && floor === 0 ? { start } : {}), ...(end && floor === base.floors - 1 ? { end } : {}) };
+  const drawn = generate(recipeFor({ ...base, twist }, foes, { rooms: data.rooms.dungeon, sides: 1, ambush: 0.5, elites: 2, seed: seedOf(base.id) + floor * 7, champion, story }, level));
   return {
-    ...generate(recipeFor({ ...base, twist }, foes, { rooms: data.rooms.dungeon, sides: 1, ambush: 0.5, elites: 2, seed: seedOf(base.id) + floor * 7, champion, ...(floor === base.floors - 1 ? { story: scenesOf(base.id) } : {}) }, level)),
+    ...drawn, below: true, scenery: { ...drawn.scenery, ruins: [] },
     id: `${base.id}-${floor}`, name: `${base.name} · Floor ${floor + 1}`,
   };
 }
