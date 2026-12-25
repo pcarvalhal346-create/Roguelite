@@ -114,14 +114,13 @@ const PATIENCE = 14;
 const CURIOSITY = 27;
 
 /** O que ainda há para apanhar à volta, do mais perto para o mais longe. */
-function treasures({ happenings, errands, chests, nodes, birds, memories, keepsakes, paths, player, zone, chart: { state } }: World, tired: WeakSet<object>, wished?: object): { what: object; at: Vec2 }[] {
+function treasures(world: World, tired: WeakSet<object>, wished?: object): { what: object; at: Vec2 }[] {
+  const { happenings, errands, chests, nodes, birds, memories, keepsakes, paths, player, zone, chart: { state }, folds } = world;
   const { errand, dials = [], boons = [], caves = [] } = zone;
   // Com a corda a correr não se para para apanhar flores.
   if (errands.winding && errands.running.count) return errands.springs.filter(({ left, secret, at }) => !secret && left === 0 && distance(at, player.pos) < CURIOSITY && paths.reaches(at)).map((spring) => ({ what: spring as object, at: spring.at }));
-  return [
+  const all = [
     ...(errand && (state.errand === 'new' || (state.errand === 'asked' && state.deed)) ? [{ what: errand as object, at: errands.where }] : []),
-    // Quem vê uma passagem aberta para onde quer ir não vai a pé.
-    ...(errands.shortcut && (state.errand === 'asked' ? distance(errands.shortcut[0], player.pos) < distance(errands.where, player.pos) : state.crossed) ? [{ what: errands.shortcut[state.errand === 'asked' ? 0 : 1] as object, at: errands.shortcut[state.errand === 'asked' ? 0 : 1] }] : []),
     ...(errands.trailing ? [{ what: errand!.clues![state.step] as object, at: errand!.stops![state.step]! }] : []),
     ...(state.errand === 'new' ? [] : errands.springs.filter(({ left, secret }) => left === 0 && (secret || !state.deed)).map((spring) => ({ what: spring as object, at: spring.at }))),
     ...(errand?.kind === 'find' && !state.deed ? [{ what: errand.target as object, at: errand.target }] : []),
@@ -135,13 +134,20 @@ function treasures({ happenings, errands, chests, nodes, birds, memories, keepsa
     ...birds.map((bird) => ({ what: bird as object, at: bird.at })),
     ...memories.slice(0, 1).map((memory) => ({ what: memory as object, at: memory.at })),
   ].filter(({ what, at }) => !tired.has(what) && distance(at, player.pos) < (what === wished ? 3 : 1) * CURIOSITY && (what === wished || paths.reaches(at))).sort((a, b) => distance(a.at, player.pos) - distance(b.at, player.pos));
+  if (all.length > 0) return all;
+  // Quem já apanhou o que havia, e vê uma passagem aberta para onde quer ir, não vai a pé.
+  const door = folds.all.find(({ to }) => (to === 'errand' ? errands.owing : !errands.owing && world.cleared));
+  const goal = door && (door.to === 'errand' ? errands.where : zone.exit);
+  if (door && distance(door.far, player.pos) < CURIOSITY && distance(door.far, player.pos) < distance(goal!, player.pos)) return [{ what: door, at: door.far }];
+  const home = folds.to('errand');
+  return home?.crossed && !errands.owing && distance(home.near, player.pos) < 6 ? [{ what: home, at: home.near }] : [];
 }
 
 /** O que é que a mão de Lucius alcança agora. */
 const held = (world: World): object | null => {
   const reach = world.atHand;
   if (!reach) return null;
-  return reach.kind === 'chest' ? reach.chest : reach.kind === 'cave' ? reach.cave : reach.kind === 'boon' ? reach.boon : reach.kind === 'errand' ? reach.errand : reach.kind === 'tale' ? reach.tale : reach.kind === 'clue' ? reach.clue : reach.kind === 'spring' ? reach.spring : reach.at;
+  return reach.kind === 'chest' ? reach.chest : reach.kind === 'cave' ? reach.cave : reach.kind === 'boon' ? reach.boon : reach.kind === 'errand' ? reach.errand : reach.kind === 'tale' ? reach.tale : reach.kind === 'clue' ? reach.clue : reach.kind === 'spring' ? reach.spring : reach.kind === 'shortcut' ? reach.fold : reach.at;
 };
 
 /** Num mapa aberto procura-se: primeiro o que se prometeu, depois o que ainda não se viu, e no fim o que ficou para trás. */
@@ -237,8 +243,8 @@ export function createBot(skill: Skill, random: () => number): Bot {
 
     // Numa corrida contra o tempo não se para a lutar.
     const racing = world.rushLeft !== null;
-    // Com o manípulo não se anda para quem está do outro lado de um vão e ainda não nos viu.
-    const awake = racing ? [] : world.enemies.filter((e) => e.alive && (e.engaged || (distance(e.pos, me) < 11 && (!skill.touch || world.paths.reaches(e.pos)))));
+    // Quem está do outro lado de um vão e ainda não nos viu fica para depois de o saltar.
+    const awake = racing ? [] : world.enemies.filter((e) => e.alive && (e.engaged || (distance(e.pos, me) < 11 && world.paths.reaches(e.pos))));
     const nearest = awake.sort((a, b) => distance(a.pos, me) - distance(b.pos, me))[0];
 
     if (!nearest && skill.explores && !racing) {

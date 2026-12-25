@@ -327,7 +327,7 @@ export class GameView {
 
   /** Abre e fecha as pontas da passagem, conforme o mundo as tem. */
   #fold(dt: number): void {
-    const ends = this.#world.errands.shortcut ?? ([] as readonly Vec2[]);
+    const ends = this.#world.folds.all.flatMap(({ far, near }) => [far, near]);
     for (const at of ends) {
       if (this.#folds.some((fold) => fold.at === at)) continue;
       const view = new FoldView(at);

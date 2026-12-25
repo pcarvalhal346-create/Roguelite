@@ -371,7 +371,7 @@ async function foldedWay(width: number, height: number): Promise<void> {
   await tap('It’s Done');
   await page.waitForFunction(() => (window as any).lucius.world.chart.state.errand === 'kept');
   await tap('Step Through');
-  await page.waitForFunction(() => (window as any).lucius.world.errands.shortcut === null);
+  await page.waitForFunction(() => (window as any).lucius.world.folds.all.length === 0);
   assert.ok((await away()) > 38, 'e volta para onde estava');
   await page.close();
   assert.deepEqual(problems, []);

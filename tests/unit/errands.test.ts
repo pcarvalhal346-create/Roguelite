@@ -70,10 +70,10 @@ test('quem cumpre um pedido longe de quem o fez tem uma passagem para lá, e out
   const { world, go, use } = meet(zone);
   const { state } = world.chart;
   use();
-  assert.equal(world.errands.shortcut, null, 'antes de se cumprir não há nada');
+  assert.equal(world.folds.all.length, 0, 'antes de se cumprir não há nada');
   go(zone.errand!.target);
   assert.ok(state.deed);
-  const [far, near] = world.errands.shortcut!;
+  const { far, near } = world.folds.to('errand')!;
   assert.ok(distance(far, zone.errand!.target) < 6 && distance(near, zone.errand!.at) < 4);
   for (const end of [far, near]) assert.ok(world.terrain.isFree(end, 0.6));
   go(far);
@@ -85,11 +85,11 @@ test('quem cumpre um pedido longe de quem o fez tem uma passagem para lá, e out
   assert.equal(world.atHand?.kind, 'errand', 'sai já ao pé de quem está à espera');
   use();
   assert.equal(state.errand, 'kept');
-  assert.ok(world.errands.shortcut, 'por ela ainda se volta');
+  assert.ok(world.folds.to('errand'), 'por ela ainda se volta');
   go(near);
   use();
   assert.ok(distance(world.player.pos, far) < 1);
-  assert.equal(world.errands.shortcut, null, 'e depois fecha-se');
+  assert.equal(world.folds.all.length, 0, 'e depois fecha-se');
 });
 
 test('a passagem não se abre ao lado de quem pediu, e fecha-se a quem voltou a pé', () => {
@@ -99,15 +99,41 @@ test('a passagem não se abre ao lado de quem pediu, e fecha-se a quem voltou a 
   near.use();
   near.go(beside.errand.target);
   assert.ok(near.world.chart.state.deed);
-  assert.equal(near.world.errands.shortcut, null);
+  assert.equal(near.world.folds.all.length, 0);
   const walked = meet(zone);
   walked.use();
   walked.go(zone.errand!.target);
-  assert.ok(walked.world.errands.shortcut);
+  assert.ok(walked.world.folds.to('errand'));
   walked.go(zone.errand!.at);
   walked.use();
   assert.equal(walked.world.chart.state.errand, 'kept');
-  assert.equal(walked.world.errands.shortcut, null);
+  assert.equal(walked.world.folds.all.length, 0);
+});
+
+test('num mapa já vazio abre-se uma passagem para a saída, se já se souber onde ela é', () => {
+  const wide = open.map((place) => place.zone(0, 0)).filter((zone) => zone.wide && zone.happenings?.every(({ kind }) => kind !== 'camp'));
+  for (const zone of wide.filter((_, i) => i % 5 === 0)) {
+    const world = new World(configFor(zone, newHero()));
+    const { exit } = zone;
+    const empty = () => {
+      world.enemies.length = world.waiting.length = world.memories.length = world.keepsakes.length = 0;
+      world.events.emit('zoneCleared', undefined);
+    };
+    empty();
+    assert.equal(world.folds.all.length, 0, `${zone.id}: primeiro é preciso dar com ela`);
+    world.chart.reveal();
+    world.events.emit('exitFound', { dial: exit });
+    const fold = world.folds.to('exit')!;
+    assert.ok(fold, `${zone.id}: não se abriu`);
+    assert.ok(distance(fold.far, world.player.pos) < 2.2, `${zone.id}: abre-se ao alcance da mão`);
+    copy(world.player.pos, fold.far);
+    world.step(STEP, intent({ open: true }));
+    const off = distance(world.player.pos, exit);
+    assert.ok(off > exit.radius + 0.5 && off < exit.radius + 4, `${zone.id}: sai ao pé da saída, e não dentro dela (${off.toFixed(1)} m)`);
+    assert.ok(world.terrain.isFree(world.player.pos, 0.3), `${zone.id}: pousa em chão firme`);
+    empty();
+    assert.equal(world.folds.all.length, 1, 'e só há uma');
+  }
 });
 
 test('o eco espera por quem se atrasa', () => {

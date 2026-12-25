@@ -152,13 +152,14 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | O mesmo gerador faz os caminhos a direito e os mapas abertos (`layOut` e `sprawl`) | As etapas de corrida e de passeio precisam de uma estrada; as outras, de escolhas |
 | Um desenho que não cabe deita-se fora e tenta-se outro, até 160 vezes, sempre pela mesma ordem | A mesma semente dá sempre o mesmo mapa, e nunca há um mapa partido |
 | Mapas ligados por portões e escadas (`src/worldgen/passage.ts`, `linkOf` em `atlas.ts`) | Uma Fratura por paragem cansava. O estado de cada mapa atravessado fica guardado, para se poder voltar |
-| Quem cumpre um pedido longe de quem o fez tem ao lado uma passagem para lá, e outra para voltar (`shortcut`, em `src/world/errands.ts`) | Medido na Fundição: eram 180 m a pé por um mapa já vazio, só para dizer que estava feito. A maior espera desceu de 51 para 16 s. Abaixo de 38 m vai-se a pé, e um rasto acaba já ao pé de quem pediu |
+| Quando só falta andar por um mapa já vazio, o tempo dobra-se: abre-se uma passagem para quem fez um pedido, ou para a saída que já se conhece (`src/world/folds.ts`) | Medido: as maiores esperas de quase todos os mapas eram estas caminhadas, de 20 a 50 s. Abaixo de 38 m não se abre, quem quiser continua a ir a pé, e pela mesma passagem volta-se atrás buscar o que ficou |
 | O nevoeiro guarda pontos por onde se passou, e não uma imagem (`src/world/chart.ts`) | Cabe na gravação e desenha-se em qualquer tamanho |
 | O mapa grande mostra a forma da zona toda, a preto onde não se foi, e para o jogo enquanto está aberto (`src/ui/chart.ts`) | Pedido: saber onde se está e o que falta. Vê-se que há caminho, mas não o que lá está: a Fratura, as grutas e os baús continuam por descobrir |
 | O botão do mapa fica por cima da camada dos dedos (`z-index` em `chart.css`), e o teste de telemóvel toca-lhe | Esteve por baixo, e no telemóvel o mapa não abria. Quem estiver em `.hud` e for para tocar precisa do mesmo |
 | A gravação de um mapa a meio traz uma marca do desenho (`stampOf`) | Se o mapa mudou entretanto, recomeça-se a etapa em vez de acordar dentro de uma parede |
 | As cenas e as placas juntam-se no fim, com sorte própria (`src/worldgen/adorn.ts`) | Acrescentar uma não muda o resto de nenhum mapa já desenhado |
 | Uma placa magoa inimigos em percentagem da vida deles | Serve do nível 6 ao 60 sem mais números |
+| Cada guardião procura caminho numa grelha da largura dele (`#vast`, em `src/world/world.ts`) | Usava a dos inimigos comuns: metia-se entre um caldeirão e a beira e lá ficava. Oito em dezassete prendiam-se, e uma luta de dois minutos durava doze |
 | Os nomes do que está no chão afastam-se com uma folga (`src/ui/stacking.ts`) | Sem ela, várias peças junto à borda do ecrã podiam empurrar-se para sempre e parar o jogo |
 
 ## Decisões do pós-campanha

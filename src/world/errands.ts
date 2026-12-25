@@ -1,13 +1,10 @@
 import type { ErrandConfig } from '../config/index.ts';
-import { add, angleOf, copy, distance, fromAngle, scale, sub, type Vec2, vec } from '../core/math.ts';
+import { add, angleOf, copy, distance, scale, sub, type Vec2, vec } from '../core/math.ts';
 import data from '../data/favors.json' with { type: 'json' };
 import type { FlowField } from './navigation.ts';
 import type { Reach, World } from './world.ts';
 
 const { reach: REACH, guide: GUIDE, shortcut: SHORTCUT } = data;
-
-/** Para onde a câmara olha: o que fica para esse lado aparece atrás. */
-const BEHIND = Math.PI * 1.25;
 
 /** O eco de quem por ali passou. Anda à frente de Lucius, e espera por ele. */
 export interface Guide {
@@ -95,8 +92,6 @@ export class Errands {
     const { errand, deed, step } = this.#state;
     if ((errand === 'new' || (errand === 'asked' && deed)) && distance(this.where, pos) < REACH.talk) return { kind: 'errand', at: this.where, errand: config };
     if (errand === 'new') return null;
-    const end = this.shortcut?.findIndex((at) => distance(at, pos) < SHORTCUT.reach) ?? -1;
-    if (end >= 0) return { kind: 'shortcut', at: this.shortcut![end]!, back: end === 1, errand: config };
     if (this.trailing && distance(config.stops![step]!, pos) < REACH.clue) return { kind: 'clue', at: config.stops![step]!, clue: config.clues![step]! };
     const index = this.springs.findIndex(({ at, left, secret }) => (secret ? left === 0 : !deed && left < config.seconds! - 1) && distance(at, pos) < REACH.spring);
     return index < 0 ? null : { kind: 'spring', at: this.springs[index]!.at, index, spring: this.springs[index]! };
@@ -125,7 +120,7 @@ export class Errands {
   #keep(parting: Parting | null): void {
     this.#state.errand = 'kept';
     // Quem veio a pé já não precisa dela; quem veio por ela ainda pode voltar.
-    if (!this.#state.crossed) this.#state.shortcut = null;
+    if (!this.#world.folds.to('errand')?.crossed) this.#world.folds.shut('errand');
     this.#world.events.emit('errandKept', { errand: this.config!, at: this.where, parting, extra: this.#state.fourth });
     this.#world.mark();
   }
@@ -156,41 +151,14 @@ export class Errands {
     const { deed } = this.#state;
     if (deed) return;
     this.#state.deed = true;
-    if (this.#state.errand === 'asked') this.#fold();
+    // Entregar um pedido não é voltar o mapa inteiro atrás. Um rasto já acaba ao pé de quem pediu.
+    if (this.owing && !this.config!.meets) this.#world.folds.open('errand', this.config!.at, SHORTCUT.near);
     this.#world.events.emit('errandDone', { errand: this.config! });
   }
 
-  /** As duas pontas da passagem, se houver uma: onde se fez o que era pedido, e ao pé de quem o pediu. */
-  get shortcut(): readonly [far: Vec2, near: Vec2] | null {
-    return this.#state.shortcut;
-  }
-
-  /** Entregar um pedido não é voltar o mapa inteiro atrás: se for longe, o tempo dobra-se entre os dois sítios. */
-  #fold(): void {
-    const { player: { pos }, terrain } = this.#world;
-    const { at, meets } = this.config!;
-    if (meets) return;
-    const way = this.#world.fieldTo(at);
-    if (!way.reaches(pos) || way.lengthFrom(pos) < SHORTCUT.from) return;
-    // Primeiro atrás e para o lado, como a câmara os vê: assim a passagem não tapa ninguém.
-    const beside = (centre: Vec2, away: number) => Array.from({ length: 24 }, (_, i) => add(centre, scale(fromAngle(BEHIND + (i % 2 ? -1 : 1) * (0.9 + (i >> 1) * 0.19)), away)))
-      .find((spot) => terrain.isFree(spot, SHORTCUT.girth) && terrain.isLineClear(centre, spot, 0.2) && way.reaches(spot));
-    const [far, near] = [beside(pos, SHORTCUT.far), beside(at, SHORTCUT.near)];
-    if (far && near) this.#state.shortcut = [far, near];
-  }
-
-  /** Lucius passa para a outra ponta. A passagem fecha-se atrás dele quando já não há por que voltar. */
-  cross(back: boolean): void {
-    const [far, near] = this.shortcut!;
-    const { player, terrain } = this.#world;
-    const from = copy(vec(), player.pos);
-    // Sai já ao alcance da voz de quem está à espera.
-    const close = add(this.config!.at, scale(sub(near, this.config!.at), SHORTCUT.land / SHORTCUT.near));
-    player.leap(back ? far : terrain.isFree(close, player.config.radius) ? close : near);
-    if (!back) player.facing = angleOf(sub(this.config!.at, player.pos));
-    this.#state.crossed = true;
-    if (back && this.#state.errand === 'kept') this.#state.shortcut = null;
-    this.#world.events.emit('shortcutTaken', { from, to: copy(vec(), player.pos), back });
+  /** Prometeu-se, e ainda não se foi dizer que está feito. */
+  get owing(): boolean {
+    return this.#state.errand === 'asked';
   }
 
   /** Caiu o último de um grupo. */

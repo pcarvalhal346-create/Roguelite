@@ -8,7 +8,7 @@ const CLEARANCE = 0.55;
 /** A folga de quem é mais largo do que isso. Entre dois obstáculos há sempre pelo menos o dobro. */
 export const BROAD = 0.76;
 /** Entre duas células passa quem tiver menos isto do que a folga: a meio de uma curva o chão aperta. */
-const BEND = 0.05;
+export const BEND = 0.05;
 /** As duas larguras com que se anda por aí, conforme a grelha. Um corpo maior do que o caminho ficava a bater na beira. */
 export const GIRTH = { slim: CLEARANCE - BEND, broad: BROAD - BEND } as const;
 /** Um recanto com menos células do que isto, atrás de uma arca ou de uma planta, não é sítio de onde se parta nem aonde se vá. */
@@ -59,18 +59,22 @@ export class NavGrid {
   readonly #min: Vec2;
   /** Metros livres à volta do centro de cada célula. */
   readonly #room: Float32Array;
+  /** Até que folga se mediu. */
+  readonly #reach: number;
   readonly #clearance: number;
 
   /** `like`: outra grelha do mesmo terreno, para não medir tudo outra vez. */
   constructor(terrain: Terrain, clearance = CLEARANCE, like?: NavGrid) {
     this.terrain = terrain;
     this.#clearance = clearance;
+    // Um obstáculo só interessa até à maior folga de que alguém precisa.
+    this.#reach = Math.max(BROAD, clearance) + ROOMY;
     const xs = terrain.ground.flatMap((g) => [g.a.x - g.radius, g.b.x - g.radius, g.a.x + g.radius, g.b.x + g.radius]);
     const zs = terrain.ground.flatMap((g) => [g.a.z - g.radius, g.b.z - g.radius, g.a.z + g.radius, g.b.z + g.radius]);
     this.#min = vec(Math.min(...xs), Math.min(...zs));
     this.columns = Math.ceil((Math.max(...xs) - this.#min.x) / CELL) + 1;
     this.rows = Math.ceil((Math.max(...zs) - this.#min.z) / CELL) + 1;
-    this.#room = like ? like.#room : this.#measure();
+    this.#room = like && like.#reach >= this.#reach ? like.#room : this.#measure();
     this.#open = Array.from(this.#room, (room) => room >= clearance);
     this.#ways = this.#link();
     this.#closePockets();
@@ -90,8 +94,7 @@ export class NavGrid {
       }
     };
     for (const piece of this.terrain.ground) each(piece, (i, gap) => (room[i] = Math.max(room[i]!, -gap)));
-    // Um obstáculo só interessa até à maior folga de que alguém precisa.
-    const reach = BROAD + ROOMY;
+    const reach = this.#reach;
     for (const body of this.terrain.bodies) each({ ...body, radius: body.radius + reach }, (i, gap) => (room[i] = Math.min(room[i]!, gap + reach)));
     return room;
   }

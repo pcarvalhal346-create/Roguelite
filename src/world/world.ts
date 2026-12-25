@@ -19,11 +19,12 @@ import { threatAt } from '../hero/hero.ts';
 import { Chart, type ChartState } from './chart.ts';
 import { chestBody, closestOnSegment, Terrain } from './collision.ts';
 import { Errands, type Parting, type Spring } from './errands.ts';
+import { type Fold, Folds } from './folds.ts';
 import { Happenings } from './happenings.ts';
 import { Roadside, type Sight, type Trap } from './roadside.ts';
 import { LastSeconds } from './last-seconds.ts';
 import { Strains } from './strains.ts';
-import { BROAD, FlowField, GIRTH, NavGrid } from './navigation.ts';
+import { BEND, BROAD, FlowField, GIRTH, NavGrid } from './navigation.ts';
 
 export interface GameEvents {
   /** `step`: que golpe da sequência é, a contar do zero. `finisher`: é o que a fecha. */
@@ -168,7 +169,8 @@ export interface GameEvents {
   errandKept: { errand: ErrandConfig; at: Vec2; parting: Parting | null; extra: boolean };
   /** Alguém espera que se decida o que vai ser dele; ver `Errands.settle`. */
   partingReached: { errand: ErrandConfig };
-  /** Passou pela passagem que se abre quando o que lhe pediram fica longe de quem pediu. */
+  /** Abriu-se uma passagem para onde só faltava ir a pé; e Lucius passou por ela. */
+  folded: { to: Fold['to'] };
   shortcutTaken: { from: Vec2; to: Vec2; back: boolean };
   guideRose: { at: Vec2 };
   clueRead: { clue: readonly [name: string, text: string]; index: number; last: boolean };
@@ -213,8 +215,8 @@ export type Reach =
   | { kind: 'dial'; at: Vec2; index: number }
   | { kind: 'boon'; at: Vec2; index: number; boon: BoonConfig }
   | { kind: 'errand'; at: Vec2; errand: ErrandConfig }
-  /** `back`: a ponta que fica ao pé de quem pediu. */
-  | { kind: 'shortcut'; at: Vec2; back: boolean; errand: ErrandConfig }
+  /** `back`: a ponta que fica ao pé do destino. */
+  | { kind: 'shortcut'; at: Vec2; back: boolean; fold: Fold }
   | { kind: 'clue'; at: Vec2; clue: readonly [name: string, text: string] }
   | { kind: 'spring'; at: Vec2; index: number; spring: Spring }
   | { kind: 'tale'; at: Vec2; index: number; tale: HappeningConfig };
@@ -309,6 +311,8 @@ export class World {
   readonly #grid: NavGrid;
   /** O mesmo, para quem não cabe em todo o lado. Só se faz se houver alguém assim. */
   #broad: FlowField | null = null;
+  /** Os de quem é ainda maior, por largura. */
+  readonly #vast = new Map<number, FlowField>();
   #detour: FlowField | null = null;
   readonly player: Player;
   /** Memórias ainda por encontrar. */
@@ -356,6 +360,7 @@ export class World {
   readonly happenings: Happenings;
   readonly roadside: Roadside;
   readonly errands: Errands;
+  readonly folds: Folds;
   /** O que as peças lendárias e os conjuntos fazem. */
   readonly relics = new Relics(this);
   /** O que uma hora por escrever faz a quem lá entra. */
@@ -434,6 +439,7 @@ export class World {
     this.happenings = new Happenings(this);
     this.roadside = new Roadside(this);
     this.errands = new Errands(this);
+    this.folds = new Folds(this);
   }
 
   get enemiesLeft(): number {
@@ -1182,6 +1188,13 @@ export class World {
   }
 
   #wayRound({ pos, girth }: Enemy): Vec2 {
+    // Um guardião tem o caminho dele: pelo dos outros metia-se entre um caldeirão e a beira, e lá ficava.
+    if (girth > GIRTH.broad) {
+      if (!this.#vast.has(girth)) this.#vast.set(girth, new FlowField(new NavGrid(this.terrain, girth + BEND)));
+      const field = this.#vast.get(girth)!;
+      field.setGoal(this.player.pos);
+      if (field.reaches(pos)) return field.directionFrom(pos, girth);
+    }
     if (girth > GIRTH.slim) {
       this.#broad ??= new FlowField(new NavGrid(this.terrain, BROAD, this.#grid));
       this.#broad.setGoal(this.player.pos);
@@ -1394,7 +1407,7 @@ export class World {
     if (this.inCombat || !this.player.alive || this.phase !== 'playing') return null;
     const { zone, player: { pos }, chart: { state } } = this;
     const within = (at: Vec2, reach: number) => distance(at, pos) < reach;
-    const other = this.errands.atHand ?? this.happenings.atHand;
+    const other = this.errands.atHand ?? this.folds.atHand ?? this.happenings.atHand;
     if (other) return other;
     const cave = state.hollow ? undefined : zone.caves?.find(({ at }) => within(at, STEP_REACH));
     if (cave) return { kind: 'cave', at: cave.at, cave };
@@ -1426,7 +1439,7 @@ export class World {
       this.events.emit('boonTaken', { boon: reach.boon });
     }
     if (reach.kind === 'errand') this.errands.listen();
-    if (reach.kind === 'shortcut') this.errands.cross(reach.back);
+    if (reach.kind === 'shortcut') this.folds.cross(reach.fold, reach.back);
     if (reach.kind === 'clue') this.errands.read();
     if (reach.kind === 'spring') this.errands.wind(reach.index);
     if (reach.kind === 'tale') this.happenings.begin(reach.index);

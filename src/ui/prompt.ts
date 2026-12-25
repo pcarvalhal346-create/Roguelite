@@ -1,6 +1,7 @@
 import { GIFTS } from '../combat/gifts.ts';
 import type { BoonKind, HappeningConfig } from '../config/index.ts';
 import happenings from '../data/happenings.json' with { type: 'json' };
+import { onwards } from '../world/tasks.ts';
 import type { Reach, World } from '../world/world.ts';
 import { el, replay } from './dom.ts';
 import type { Projector } from './world-labels.ts';
@@ -35,7 +36,7 @@ function wording(reach: Reach, world: World): readonly [act: string, what?: stri
     case 'tale': return taleWording(reach.tale);
     case 'clue': return ['Look Closer', reach.clue[0]];
     case 'spring': return reach.spring.secret ? ['Wind It', 'Nobody said anything about this one'] : world.zone.errand!.device!;
-    case 'shortcut': return reach.back ? ['Step Through', 'Back to where you were'] : ['Step Through', `To ${reach.errand.who.replace(/^(The|An?) /, (article) => article.toLowerCase())}`];
+    case 'shortcut': return reach.back ? ['Step Through', 'Back to where you were'] : ['Step Through', reach.fold.to === 'exit' ? `To ${onwards(world.zone).at}` : `To ${world.zone.errand!.who.replace(/^(The|An?) /, (article) => article.toLowerCase())}`];
     case 'errand': return [world.chart.state.deed ? 'It’s Done' : 'Listen', reach.errand.who];
   }
 }

@@ -979,9 +979,9 @@ export class Game {
     events.on('errandAsked', ({ errand: { who, ask } }) => this.#hud.talk(who, ask));
     events.on('errandDone', ({ errand: { kind, who, track } }) => {
       this.#sound.cue(kind === 'wind' ? 'chimeCall' : 'littleBell');
-      if (this.world.errands.shortcut) this.#hud.whisper({ text: 'Time folded. There’s a short way back.' });
       if (kind === 'wind') this.#hud.announce('All at Once', `Go back to ${who.replace(/^(The|An?) /, (article) => article.toLowerCase())}.`, track);
     });
+    events.on('folded', ({ to }) => this.#hud.whisper({ text: to === 'exit' ? 'Time folded. The way out is one step from here.' : 'Time folded. There’s a short way back.' }));
     events.on('shortcutTaken', () => this.#sound.cue('dodge'));
     events.on('clueRead', ({ clue: [name, text], index }) => {
       this.#sound.cue('page');
