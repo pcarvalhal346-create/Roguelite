@@ -83,7 +83,7 @@ const FINAL = /* glsl */ `
 
     // Sombras frias e luzes quentes, como na pintura.
     float l = luma(color);
-    color *= mix(vec3(0.93, 0.95, 1.1), vec3(1.05, 1.0, 0.93), smoothstep(0.04, 0.6, l));
+    color *= mix(vec3(0.88, 0.95, 1.1), vec3(1.07, 1.01, 0.92), smoothstep(0.03, 0.5, l));
 
     // Mundo abrandado: tudo o que não brilha arrefece.
     vec3 cold = mix(vec3(l), vec3(l) * uTint * 1.5, 0.65);
@@ -154,7 +154,7 @@ export class PostProcess {
     uCold: { value: 0 },
     uAspect: { value: 1 },
     uTint: { value: new Color(PALETTE.time) },
-    uShade: { value: new Color(0x5a4f9c) },
+    uShade: { value: new Color(0x5c6494) },
     uRings: { value: Array.from({ length: RIPPLES }, () => new Vector4()) },
   });
 

@@ -179,6 +179,8 @@ export interface AirOptions {
   /** Pinceladas de cor e escurecimento junto ao chão, para nada parecer pousado por cima. */
   painted?: boolean;
   grounded?: boolean;
+  /** Pedra lavrada: fendas finas e a borda gasta. */
+  worn?: boolean;
   /** Numa caverna, a cor do vértice diz quanto a rocha já se meteu no escuro. */
   cave?: boolean;
 }
@@ -187,8 +189,8 @@ export interface AirOptions {
  * Mete um material no ar da zona: sombras de nuvens, e a névoa a engolir o que desce. A névoa usa a cor
  * exata do que está por trás de cada píxel, por isso o fundo das falésias não deixa recorte.
  */
-export function inTheAir<M extends Material>(material: M, { painted = false, grounded = false, cave = false }: AirOptions = {}): M {
-  return patchShader(material, `air${painted ? '-painted' : ''}${grounded ? '-grounded' : ''}${cave ? '-cave' : ''}`, (shader) => {
+export function inTheAir<M extends Material>(material: M, { painted = false, grounded = false, worn = false, cave = false }: AirOptions = {}): M {
+  return patchShader(material, `air${painted ? '-painted' : ''}${worn ? '-worn' : ''}${grounded ? '-grounded' : ''}${cave ? '-cave' : ''}`, (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
@@ -208,15 +210,23 @@ export function inTheAir<M extends Material>(material: M, { painted = false, gro
         `#include <color_fragment>
         ${painted ? /* glsl */ `
         float blot = texture2D(uNoise, (vWorld.xz + vWorld.y * vec2(0.8, 0.6)) * 0.21).r;
-        diffuseColor.rgb *= mix(vec3(0.86, 0.84, 0.95), vec3(1.1, 1.09, 1.03), smoothstep(0.36, 0.62, blot));` : ''}
+        diffuseColor.rgb *= mix(vec3(0.82, 0.83, 0.93), vec3(1.12, 1.08, 1.0), smoothstep(0.36, 0.62, blot));
+        float stroke = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.17 + vWorld.y * 0.9, (vWorld.x - vWorld.z) * 0.6 + vWorld.y * 0.12)).a;
+        diffuseColor.rgb *= 0.9 + 0.18 * smoothstep(0.28, 0.75, stroke);` : ''}
+        ${worn ? /* glsl */ `
+        vec2 slab = vWorld.xz;
+        float vein = texture2D(uNoise, slab * 0.19 + 0.5).g;
+        float crack = smoothstep(0.012, 0.004, abs(vein - 0.5)) * smoothstep(0.45, 0.6, texture2D(uNoise, slab * 0.31).r);
+        diffuseColor.rgb *= 1.0 - 0.42 * crack;
+        diffuseColor.rgb *= 0.94 + 0.14 * step(0.62, texture2D(uNoise, slab * 0.83).a);` : ''}
         ${grounded ? /* glsl */ `
-        diffuseColor.rgb *= mix(vec3(0.6, 0.56, 0.78), vec3(1.0), smoothstep(-0.15, 0.85, vWorld.y));` : ''}`,
+        diffuseColor.rgb *= mix(vec3(0.5, 0.49, 0.62), vec3(1.0), smoothstep(-0.15, 0.9, vWorld.y));` : ''}`,
       )
       .replace(
         '#include <opaque_fragment>',
         /* glsl */ `
         float cloud = smoothstep(0.4, 0.62, texture2D(uNoise, vWorld.xz * 0.013 + uWindTime * vec2(0.0036, 0.0017)).g);
-        outgoingLight *= mix(vec3(0.8, 0.79, 0.93), vec3(1.0), cloud);
+        outgoingLight *= mix(vec3(0.76, 0.79, 0.91), vec3(1.0), cloud);
         float mistAmount = smoothstep(-0.8, ${HIDDEN_AT.toFixed(1)}, vWorld.y);
         ${cave ? 'mistAmount = max(mistAmount, 1.0 - vColor.r);' : ''}
         if (mistAmount > 0.0) {

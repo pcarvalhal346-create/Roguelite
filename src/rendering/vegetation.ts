@@ -1,11 +1,11 @@
 import {
-  type BufferGeometry, Group, InstancedMesh, type Material, Matrix4, Quaternion, Vector3,
+  type BufferGeometry, Color, Group, InstancedMesh, type Material, Matrix4, Quaternion, Vector3,
 } from 'three';
 import { type CaveKind, cavePlant } from '../assets/cavern.ts';
 import { outlineMaterial, swayWithWind, toonMaterial } from '../assets/materials.ts';
 import { sampleNoise } from '../assets/noise.ts';
 import { PALETTE } from '../assets/palette.ts';
-import { bushPlant, flowerCluster, grassTuft, type Plant, treePlant, type TreeKind } from '../assets/plants.ts';
+import { bushPlant, flowerCluster, grassTuft, type Plant, rockCluster, treePlant, type TreeKind } from '../assets/plants.ts';
 import type { ZoneConfig } from '../config/index.ts';
 import { clamp, distance, lerpVec, type Vec2, vec } from '../core/math.ts';
 import { distanceToUnion } from '../world/collision.ts';
@@ -49,7 +49,29 @@ export function plantGroves(zone: ZoneConfig, look: LookSettings, random: Random
       growths.push({ ...p, kind, tree, size: tree ? small + random() * (large - small) : 0.85 + random() * 0.6, spin: random() * 6, grove: index });
     }
   });
+  if (!look.cave) fringe(zone, look, growths, random);
   return growths;
+}
+
+/** Metros entre dois arbustos da orla, em média. */
+const FRINGE = 3.4;
+
+/** Arbustos pela borda das ilhas, já fora do que se pisa: sem eles o chão acabava de repente. */
+function fringe(zone: ZoneConfig, look: LookSettings, growths: Growth[], random: Random): void {
+  const kinds = look.trees;
+  for (const { a, b, radius } of zone.ground) {
+    const length = distance(a, b) * 2 + radius * Math.PI * 2;
+    for (let i = 0; i < length / FRINGE; i++) {
+      const at = lerpVec(a, b, random());
+      const angle = random() * Math.PI * 2;
+      const p = vec(at.x + Math.cos(angle) * (radius + 0.34), at.z + Math.sin(angle) * (radius + 0.34));
+      const out = distanceToUnion(p, zone.ground);
+      if (out < 0.2 || out > 0.6 || [zone.exit, zone.back?.at, zone.way?.at].some((q) => q && distance(p, q) < 3.4) || growths.some((q) => distance(p, q) < 1.1)) continue;
+      let roll = random();
+      const [kind] = kinds.find(([, share]) => (roll -= share) < 0) ?? kinds[0]!;
+      growths.push({ ...p, kind, tree: false, size: 0.6 + random() * 0.65, spin: random() * 6, grove: 1000 + Math.floor(p.x / 14) * 64 + Math.floor(p.z / 14) });
+    }
+  }
 }
 
 export const contactsOf = (growths: readonly Growth[]): Contact[] =>
@@ -97,6 +119,7 @@ export class Vegetation {
     if (look.cave) return;
     this.#addGrass();
     this.#addFlowers();
+    this.#addRocks();
   }
 
   /** Fração da relva a desenhar. Os tufos estão baralhados, por isso ralea por igual. */
@@ -107,7 +130,7 @@ export class Vegetation {
   #addTrees(growths: readonly Growth[]): void {
     const { cave } = this.#look;
     const leaf = cave ? inTheAir(toonMaterial(), { painted: true, grounded: true }) : inTheAir(toonMaterial({ leafy: true, rimStrength: 0.3, ...TREES }), { grounded: true });
-    const line = cave ? inTheAir(outlineMaterial(0.032)) : swayWithWind(inTheAir(outlineMaterial(0.032)), TREES.sway, TREES.swayFrom);
+    const line = cave ? inTheAir(outlineMaterial(0.024)) : swayWithWind(inTheAir(outlineMaterial(0.022)), TREES.sway, TREES.swayFrom);
     const models = new Map<string, Plant>();
     const batches = new Map<string, Growth[]>();
     for (const growth of growths) {
@@ -182,6 +205,29 @@ export class Vegetation {
       const mesh = instances(tuft, material, matrices, false);
       this.#grass.push(mesh);
       this.root.add(mesh);
+    }
+  }
+
+  /** Pedras caídas pela orla, da cor da falésia de onde vieram. */
+  #addRocks(): void {
+    const random = this.#random;
+    const { rock, rockLight } = this.#look.colors;
+    const [from, to] = [new Color(rock), new Color(rockLight)];
+    const { exit, back, way, ground } = this.#zone;
+    const gates = [exit, back?.at, way?.at].filter((q) => q !== undefined);
+    const spots = this.#land.rims.flatMap((loop) => loop.flatMap((p) => {
+      if (random() > 0.2) return [];
+      const at = vec(p.x + (random() - 0.5) * 1.5, p.z + (random() - 0.5) * 1.5);
+      const edge = this.#land.edgeAt(at);
+      return edge < -0.12 && edge > -1.1 && distanceToUnion(at, ground) > -0.15 && gates.every((q) => distance(at, q) > 2.8) ? [at] : [];
+    }));
+    const [fill, line] = [inTheAir(toonMaterial({ rimStrength: 0.25 }), { painted: true, grounded: true }), inTheAir(outlineMaterial(0.022))];
+    const shape = rockCluster(random);
+    for (const patch of inPatches(spots, FLOWER_PATCH)) {
+      const matrices = patch.map((p) => placed(p, random() * 6, 0.45 + random() ** 2 * 0.95));
+      const mesh = instances(shape, fill, matrices, true);
+      patch.forEach((_, i) => mesh.setColorAt(i, from.clone().lerp(to, 0.25 + random() * 0.6)));
+      this.root.add(mesh, instances(shape, line, matrices, false));
     }
   }
 

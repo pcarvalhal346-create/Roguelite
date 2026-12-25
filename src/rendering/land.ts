@@ -6,7 +6,7 @@ import { patchShader, toonMaterial } from '../assets/materials.ts';
 import { sampleNoise } from '../assets/noise.ts';
 import type { Capsule, ZoneConfig } from '../config/index.ts';
 import { clamp, distance, smoothstep, type Vec2, vec } from '../core/math.ts';
-import { type Cave, lookGlsl, lookUniforms } from './looks.ts';
+import { lookGlsl, type LookSettings, lookUniforms } from './looks.ts';
 import { inTheAir } from './mist.ts';
 
 /** O chão visível passa um pouco da linha pisável, para Lucius não ficar com os pés no ar. */
@@ -212,12 +212,40 @@ const PAINT_GLSL = /* glsl */ `
     dirt = mix(dirt, uPebble, pebble * 0.55);
     dirt = mix(dirt, uFaded * 0.9, smoothstep(0.2, 0.8, faded) * 0.8);
     // A relva faz sombra na terra, junto à orla.
-    dirt *= mix(vec3(0.66, 0.6, 0.76), vec3(1.0), smoothstep(1.72, 1.35, road));
+    dirt *= mix(vec3(0.62, 0.6, 0.68), vec3(1.0), smoothstep(1.72, 1.3, road));
     vec3 color = mix(grass, dirt, bare);
 
     float margin = land.g * ${EDGE_RANGE.toFixed(1)};
-    color *= mix(vec3(0.6, 0.66, 0.86), vec3(1.0), smoothstep(0.1, 1.9, margin + (mid - 0.5) * 1.2));
-    return color * mix(vec3(0.5, 0.48, 0.72), vec3(1.0), land.b);
+    color *= mix(vec3(0.58, 0.64, 0.8), vec3(1.0), smoothstep(0.1, 1.9, margin + (mid - 0.5) * 1.2));
+    return color * mix(vec3(0.4, 0.41, 0.56), vec3(1.0), land.b);
+  }`;
+
+/** Pinceladas largas e o que caiu ao chão: junta-se debaixo das copas, nas bermas e em manchas. */
+const LITTER_GLSL = /* glsl */ `
+  uniform vec3 uLitter[2]; uniform vec2 uLittered;
+  vec3 brushed(vec3 color, vec2 p) {
+    float stroke = texture2D(uNoise, vec2((p.x + p.y) * 0.31 + (p.x - p.y) * 0.07, (p.x - p.y) * 0.1)).a;
+    float dab = texture2D(uNoise, vec2((p.x - p.y) * 0.24, (p.x + p.y) * 0.11 + (p.x - p.y) * 0.05) + 0.31).a;
+    return color * (0.88 + 0.13 * smoothstep(0.25, 0.75, stroke) + 0.11 * smoothstep(0.35, 0.8, dab));
+  }
+  vec3 littered(vec3 color, vec2 p, float shade) {
+    float patches = texture2D(uNoise, p * 0.053 + 0.6).r;
+    float much = uLittered.x * (smoothstep(0.5, 0.74, patches) * 0.42 + (1.0 - shade) * 0.75);
+    if (much < 0.02) return color;
+    for (int k = 0; k < 2; k++) {
+      vec2 q = p * (k == 0 ? 2.7 : 3.6) + float(k) * 7.3;
+      vec2 cell = floor(q);
+      float pick = hash(cell), turn = hash(cell + 19.0) * 6.283;
+      if (pick > much) continue;
+      vec2 at = fract(q) - 0.5 - (vec2(hash(cell + 5.0), hash(cell + 11.0)) - 0.5) * 0.42;
+      vec2 leaf = vec2(cos(turn) * at.x + sin(turn) * at.y, cos(turn) * at.y - sin(turn) * at.x);
+      float body = length(vec2(leaf.x, leaf.y * uLittered.y * (1.0 + 1.6 * abs(leaf.x))));
+      vec3 tint = mix(uLitter[0], uLitter[1], step(0.5, fract(pick * 57.0))) * (0.62 + 0.5 * fract(pick * 91.0)) * mix(0.62, 1.0, shade);
+      // Uma sombra curta por baixo, e uma metade mais clara do que a outra.
+      color *= 1.0 - 0.34 * smoothstep(0.34, 0.2, length(vec2(leaf.x + 0.03, (leaf.y + 0.05) * uLittered.y)));
+      color = mix(color, tint * (leaf.y > 0.0 ? 1.12 : 0.84), smoothstep(0.27, 0.235, body));
+    }
+    return color;
   }`;
 
 type Push = (p: readonly number[], n: readonly number[], shade?: number) => void;
@@ -237,7 +265,7 @@ const ROCK_GLSL = /* glsl */ `
   float layer = texture2D(uNoise, vec2(0.21, vWorld.y * 0.105 + warp * 0.12)).r;
   vec3 rock = mix(uRockDark, uRock, smoothstep(0.36, 0.4, layer));
   rock = mix(rock, uRockLight, smoothstep(0.55, 0.59, layer) * 0.8);
-  rock *= 0.9 + 0.2 * texture2D(uNoise, vec2(p.x - p.y, vWorld.y * 2.0) * 0.12).g;`;
+  rock *= 0.8 + 0.22 * texture2D(uNoise, vec2(p.x - p.y, vWorld.y * 2.0) * 0.12).g + 0.2 * smoothstep(0.3, 0.7, texture2D(uNoise, vec2((p.x - p.y) * 0.5, vWorld.y * 0.16 + p.x * 0.05)).a);`;
 
 export class Land {
   readonly mesh: Mesh;
@@ -248,10 +276,10 @@ export class Land {
   readonly #road: Field;
   readonly #rect: Vector4;
 
-  readonly #cave: Cave | undefined;
+  readonly #cave: LookSettings['cave'];
 
   /** `lights`: numa caverna, as lanternas acesas, que aqui ficam pintadas no chão e na rocha. */
-  constructor(zone: ZoneConfig, extra: readonly Capsule[], contacts: readonly Contact[], cave?: Cave, lights: readonly Vec2[] = []) {
+  constructor(zone: ZoneConfig, extra: readonly Capsule[], contacts: readonly Contact[], { cave, litter }: Pick<LookSettings, 'cave' | 'litter'>, lights: readonly Vec2[] = []) {
     this.#cave = cave;
     const solid = capsuleField([...zone.ground, ...extra], 1.6);
     this.#edge = (x, z) => solid(x, z) - RIM - RAGGED * sampleNoise(1, x * 0.11, z * 0.11);
@@ -268,6 +296,9 @@ export class Land {
       /** Posição da Fratura e quanto está aberta. */
       uFracture: { value: zone.way ? { x: 1e5, y: 1e5, z: 0 } : { x: zone.exit.x, y: zone.exit.z, z: 0 } },
       uLantern: { value: new Color(1, 1, 1) },
+      uLitter: { value: litter.slice(0, 2).map((color) => new Color(color)) },
+      /** Quanto se juntou, e quão comprido é cada bocado. */
+      uLittered: { value: new Vector2(litter[2], litter[3] === 'leaf' ? 2.3 : 1.25) },
       ...lookUniforms,
     };
     this.mesh = new Mesh(this.#build(), this.#material());
@@ -299,7 +330,7 @@ export class Land {
         ${use}`;
       if (stage === 'fragment') {
         shader.fragmentShader = shader.fragmentShader
-          .replace('void main() {', `${PAINT_GLSL}\nvoid main() {`)
+          .replace('void main() {', `${PAINT_GLSL}\n${LITTER_GLSL}\nvoid main() {`)
           .replace('#include <color_fragment>', `#include <color_fragment>\n${body}`);
         return;
       }
@@ -501,7 +532,7 @@ export class Land {
       const deep = inTheAir(toonMaterial({ rimStrength: 0.1 }), { cave: true });
       return this.paint(deep, 'fragment', 'cave', /* glsl */ `
         vec2 p = vWorld.xz;
-        vec3 ground = paintGround(p, faded, bare);
+        vec3 ground = littered(brushed(paintGround(p, faded, bare), p), p, 1.0);
         float crumbs = 0.1 + 0.3 * texture2D(uNoise, p * 0.31).a;
         ${ROCK_GLSL}
         // Ao pé da parede o chão é cascalho.
@@ -513,7 +544,8 @@ export class Land {
     const material = inTheAir(toonMaterial({ rimStrength: 0.18 }));
     return this.paint(material, 'fragment', 'ground', /* glsl */ `
       vec2 p = vWorld.xz;
-      vec3 ground = paintGround(p, faded, bare);
+      vec3 ground = brushed(paintGround(p, faded, bare), p);
+      if (vWorld.y > -0.01) ground = littered(ground, p, texture2D(uLand, (p - uLandRect.xy) / uLandRect.zw).b);
       // Franja de relva pendurada na borda.
       float fringe = 0.2 + 0.34 * texture2D(uNoise, vec2(p.x + p.y, p.x - p.y) * 0.19).a;
       if (vWorld.y > -fringe) {
@@ -522,7 +554,7 @@ export class Land {
       } else {
         ${ROCK_GLSL}
         // Sombra do lábio, e musgo a escorrer.
-        rock *= mix(vec3(0.5, 0.46, 0.66), vec3(1.0), smoothstep(-0.35, -0.95, vWorld.y));
+        rock *= mix(vec3(0.46, 0.46, 0.6), vec3(1.0), smoothstep(-0.35, -0.95, vWorld.y));
         diffuseColor.rgb = rock;
       }`);
   }

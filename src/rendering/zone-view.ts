@@ -97,7 +97,7 @@ export class ZoneView {
       ...lamps.map((p) => ({ ...p, radius: 0.3 })),
       ...zone.obstacles.flatMap(({ a, b, radius }) => (b ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({ ...lerpVec(a, b, t), radius })) : [{ ...a, radius: radius * 1.1 }])),
     ];
-    this.#land = new Land(zone, groves.map((g) => ({ a: vec(g.x, g.z), b: vec(g.x, g.z), radius: g.radius })), contacts, look.cave, lamps);
+    this.#land = new Land(zone, groves.map((g) => ({ a: vec(g.x, g.z), b: vec(g.x, g.z), radius: g.radius })), contacts, look, lamps);
     this.#land.uniforms.uLantern.value.set(look.lampLight);
     this.#vegetation = new Vegetation(zone, look, this.#land, growths, this.#random);
     const { rock, rockLight } = look.colors;
@@ -241,7 +241,7 @@ export class ZoneView {
       place(new Vector3(p.x + side, 0.1 + t * 1.5 + random() * 0.6, p.z - side), random() * 3, 0.3 + t * 0.6, 0.7 + random() * 0.5, 0.7 + random() * 0.4, tone());
     }
     for (const { matrices, tints } of kinds) {
-      const slabs = new InstancedMesh(slabGeometry(random), inTheAir(toonMaterial({ rimStrength: 0.15 }), { painted: true }), matrices.length);
+      const slabs = new InstancedMesh(slabGeometry(random), inTheAir(toonMaterial({ rimStrength: 0.15 }), { painted: true, worn: true }), matrices.length);
       matrices.forEach((m, i) => {
         slabs.setMatrixAt(i, m);
         slabs.setColorAt(i, tints[i]!);

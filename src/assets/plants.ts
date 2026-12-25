@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, Vector3 } from 'three';
-import { merge, part, taperedTube, type Triple, withOutlineNormals } from './geometry.ts';
+import { bevelBox, merge, part, taperedTube, type Triple, withOutlineNormals } from './geometry.ts';
 import { PALETTE } from './palette.ts';
 
 type Random = () => number;
@@ -17,19 +17,19 @@ interface Foliage {
 }
 
 const FOLIAGE = {
-  green: { low: 0x1f6b62, high: 0x5fb35a, light: 0xb2dc68 },
-  teal: { low: 0x1f5672, high: 0x3d9f88, light: 0x86d6a4 },
-  gold: { low: 0x8f7a45, high: 0xe0bd55, light: 0xffeb9a },
-  violet: { low: 0x463a8c, high: 0x8f78d6, light: 0xcdb9ff },
+  green: { low: 0x24544c, high: 0x64914a, light: 0xc2c860 },
+  teal: { low: 0x1e4a5c, high: 0x42837a, light: 0x98c694 },
+  gold: { low: 0x74563a, high: 0xce9a3e, light: 0xffdc80 },
+  violet: { low: 0x3e3468, high: 0x7c66a4, light: 0xc8aed8 },
   /** Árvores velhas da floresta, a meio de um outono que não acaba. */
-  elder: { low: 0x7a4a44, high: 0xd9893f, light: 0xffd87a },
-  amber: { low: 0x8a6a3c, high: 0xe0b04c, light: 0xfff0a0 },
-  dusk: { low: 0x173e55, high: 0x2f8088, light: 0x8fd6c0 },
+  elder: { low: 0x5a3438, high: 0xb8662c, light: 0xf4b254 },
+  amber: { low: 0x6a4a34, high: 0xc48a38, light: 0xf8d676 },
+  dusk: { low: 0x1c3c4c, high: 0x3c706c, light: 0x9cbc90 },
   /** Já sem cor nenhuma: só luz. */
-  silver: { low: 0x46518c, high: 0x95a6d6, light: 0xe9f2ff },
+  silver: { low: 0x465070, high: 0x92a0b4, light: 0xe6ead8 },
   /** Neve pousada em cima de folhas que não caíram. */
   frost: { low: 0x5a7fa8, high: 0xc3d9ea, light: 0xffffff },
-  rose: { low: 0x7a4a78, high: 0xd88aa8, light: 0xffd0d8 },
+  rose: { low: 0x5c4058, high: 0xac7a84, light: 0xf4ccbc },
   /** Fuligem de fundição. */
   rust: { low: 0x3f2f48, high: 0x8a5348, light: 0xd89a68 },
   /** Papel recortado, de feira. */
@@ -106,6 +106,7 @@ function canopy(puffs: readonly Puff[], { low, high, light }: Foliage, leafCount
 
   const leaves = new LeafBuilder();
   const [dir, side, along] = [new Vector3(), new Vector3(), new Vector3()];
+  /** Cada tufo de folhas apanha a sua luz: uns quase no escuro, outros acesos. */
   for (let made = 0, tries = 0; made < leafCount && tries < leafCount * 6; tries++) {
     const [x, y, z, r] = puffs[Math.floor(random() * puffs.length)]!;
     dir.set(random() - 0.5, random() * 0.9 - 0.32, random() - 0.5).normalize();
@@ -113,8 +114,8 @@ function canopy(puffs: readonly Puff[], { low, high, light }: Foliage, leafCount
     if (puffs.some(([px, py, pz, pr]) => Math.hypot(at.x - px, (at.y - py) / 0.84, at.z - pz) < pr * 0.97)) continue;
     made++;
     const normal = soften(at, dir);
-    const color = shade(at.y, random() * 0.26 - 0.06);
-    const dark = color.clone().multiplyScalar(0.86);
+    const color = shade(at.y, random() * 0.42 - 0.14);
+    const dark = color.clone().multiplyScalar(0.74);
     side.set(random() - 0.5, random() - 0.5, random() - 0.5).cross(dir).normalize();
     along.crossVectors(dir, side);
     // Três folhas abertas em leque, um pouco levantadas da copa.
@@ -164,7 +165,7 @@ function elderPlant(kind: TreeKind, random: Random): Plant {
     [lean + 0.1, height, 1.15, 0.8], [lean - 0.65, height + 1.25, -0.35, 0.72], [lean + 0.7, height + 1.3, 0.1, 0.62], [lean - 1.75, height - 0.45, -0.3, 0.5],
   ];
   const branches = [...puffs.slice(1, 5), puffs[7]!].map(([x, y, z]): Triple => [x * 0.82, y - 0.15, z * 0.82]);
-  const crown = canopy(puffs, FOLIAGE[kind], 120, 0.36, random);
+  const crown = canopy(puffs, FOLIAGE[kind], 210, 0.34, random);
   const wood = trunk(height, lean, branches, random, 2);
   return { solid: withOutlineNormals(merge([wood, crown.solid])), full: merge([wood, crown.full]) };
 }
@@ -179,13 +180,13 @@ export function treePlant(kind: TreeKind, random: Random): Plant {
     ? [[lean, height + 0.15, 0, 0.86], [lean + 0.5, height - 0.3, 0.25, 0.62], [lean - 0.55, height - 0.22, 0.1, 0.64], [lean + 0.05, height - 0.3, -0.5, 0.6], [lean - 0.05, height + 0.95, 0.02, 0.62], [lean + 0.03, height + 1.5, 0, 0.36]]
     : [[lean, height + 0.5, 0, 0.9], [lean + 0.82, height + 0.12, 0.15, 0.68], [lean - 0.78, height + 0.05, 0.3, 0.66], [lean + 0.2, height + 0.05, -0.78, 0.66], [lean + 0.12, height - 0.02, 0.76, 0.6], [lean - 0.4, height + 0.86, -0.25, 0.56]];
   const branches = puffs.slice(1, 4).map(([x, y, z]): Triple => [x * 0.8, y - 0.1, z * 0.8]);
-  const crown = canopy(puffs, FOLIAGE[kind], 84, 0.34, random);
+  const crown = canopy(puffs, FOLIAGE[kind], 150, 0.31, random);
   const wood = trunk(height, lean, branches, random);
   return { solid: withOutlineNormals(merge([wood, crown.solid])), full: merge([wood, crown.full]) };
 }
 
 export function bushPlant(kind: TreeKind, random: Random): Plant {
-  const { solid, full } = canopy([[0, 0.28, 0, 0.42], [0.42, 0.2, 0.1, 0.32], [-0.38, 0.22, 0.12, 0.34], [0.06, 0.2, -0.32, 0.3]], FOLIAGE[kind], 34, 0.24, random);
+  const { solid, full } = canopy([[0, 0.28, 0, 0.42], [0.42, 0.2, 0.1, 0.32], [-0.38, 0.22, 0.12, 0.34], [0.06, 0.2, -0.32, 0.3]], FOLIAGE[kind], 52, 0.22, random);
   return { solid: withOutlineNormals(solid), full };
 }
 
@@ -230,4 +231,11 @@ export function flowerCluster(color: number, heart: number, random: Random): Buf
     parts.push(part(new CylinderGeometry(size * 0.26, size * 0.26, 0.012, 5), heart, { at: [at.x, at.y + 0.014, at.z], glow: 0.8 }));
   }
   return merge([leaves.build(), ...parts]);
+}
+
+/** Pedras caídas, meio enterradas: a cor vem de cada cópia. */
+export function rockCluster(random: Random): BufferGeometry {
+  const stones: readonly (readonly [number, number, number])[] = [[0, 0, 0.42], [0.4, 0.14, 0.26], [-0.32, 0.26, 0.2], [0.12, 0.44, 0.13]];
+  return withOutlineNormals(merge(stones.map(([x, z, size]) =>
+    part(bevelBox(size * (1.1 + random() * 0.4), size * (0.8 + random() * 0.3), size * (0.9 + random() * 0.4), size * 0.24, size * 0.13, random), 0xb4b0b8, { at: [x, size * 0.24, z], rotate: [random() * 0.5 - 0.25, random() * 6, random() * 0.5 - 0.25], top: 0xffffff }))));
 }
