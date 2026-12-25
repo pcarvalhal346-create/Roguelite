@@ -37,6 +37,7 @@ export class Memory {
   update(dt: number): void {
     const { holding, loop } = this.#world.last!;
     this.#time += dt;
+    this.#city.gather();
     // O tempo só anda para lá do terceiro segundo a quem lhe deu a mão.
     this.#city.update(this.#time, dt, { clock: 1, tear: holding ? 0 : 0.25 * (loop / LOOP) ** 3, erase: 0, fall: 0, stranger: 0 });
     this.#wren.config.keys[1]!.act = this.#wren.config.keys[0]!.act = holding ? 'hold' : 'stand';

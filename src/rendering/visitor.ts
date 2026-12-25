@@ -1,7 +1,7 @@
 import { Group, type Material, Mesh } from 'three';
-import { withOutlineNormals } from '../assets/geometry.ts';
+import { bystander } from '../assets/crowd.ts';
 import { outlineMaterial, toonMaterial } from '../assets/materials.ts';
-import { stranger } from '../assets/town.ts';
+import { STRANGER_SIZE } from './city.ts';
 import { inTheAir } from './mist.ts';
 
 /** Dissolução com que já não resta nada da figura. */
@@ -14,13 +14,13 @@ export class Visitor {
   readonly #material = inTheAir(toonMaterial(), { painted: true });
 
   constructor({ x, z, facing }: { x: number; z: number; facing: number }) {
-    const geometry = withOutlineNormals(stranger());
+    const geometry = bystander('stranger');
     this.#body = new Mesh(geometry, this.#material);
     this.#body.castShadow = true;
-    this.root.add(this.#body, new Mesh(geometry, inTheAir(outlineMaterial(0.03))));
+    this.root.add(this.#body, new Mesh(geometry, inTheAir(outlineMaterial(0.0085))));
     this.root.position.set(x, 0, z);
     this.root.rotation.y = (facing * Math.PI) / 180;
-    this.root.scale.setScalar(1.16);
+    this.root.scale.setScalar(STRANGER_SIZE);
   }
 
   /** De 0, ausente, a 1, inteira. */

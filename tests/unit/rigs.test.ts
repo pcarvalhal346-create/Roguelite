@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Box3 } from 'three';
+import { Box3, type Mesh } from 'three';
 import { createCharacter } from '../../src/assets/index.ts';
 import type { CharacterPose } from '../../src/assets/rig.ts';
 
@@ -56,3 +56,28 @@ for (const name of ['lucius', 'warrior', 'archer', 'errant', 'guardian']) {
     });
   }
 }
+
+test('a capa cai da mesma maneira num ecrã lento, num rápido e num que soluça', () => {
+  /** Até onde sobe a bainha em quatro segundos a correr e a parar. */
+  const hem = (frame: (i: number) => number): number => {
+    const rig = createCharacter('lucius');
+    const cloth = rig.loose!.children[0] as Mesh;
+    let [time, highest] = [0, 0];
+    for (let i = 0; time < 4; i++) {
+      const dt = frame(i);
+      time += dt;
+      const running = time % 2 < 1;
+      if (running) rig.root.position.x += dt * 5;
+      rig.root.rotation.y = Math.PI / 2;
+      rig.update({ action: 'move', progress: 0, speed: running ? 1 : 0, forward: 1 }, dt);
+      const { array, count } = cloth.geometry.getAttribute('position');
+      if (time > 0.5) for (let k = count - 13; k < count; k++) highest = Math.max(highest, array[k * 3 + 1]!);
+    }
+    return highest;
+  };
+  const steady = hem(() => 1 / 60);
+  assert.ok(steady < 1.7, `a 60 por segundo: ${steady}`);
+  assert.ok(Math.abs(hem(() => 1 / 144) - steady) < 0.35);
+  const hiccup = hem((i) => (i % 30 ? 1 / 144 : 1 / 12));
+  assert.ok(hiccup < steady + 0.15, `aos soluços: ${hiccup}, contra ${steady}`);
+});

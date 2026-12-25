@@ -75,6 +75,8 @@ export class GameView {
   readonly #skills: SkillView;
   readonly #shrines = new Map<MemoryConfig, Shrine>();
   #deposits: Deposit[] = [];
+  /** O que está pousado no chão de hoje, à espera de Lucius. */
+  readonly #laid = new Group();
   readonly #coffers = new Map<ChestConfig, Coffer>();
   readonly #bells = new Map<AmbushConfig, Belfry>();
   readonly #birds = new Map<BirdConfig, PaperBird>();
@@ -142,7 +144,7 @@ export class GameView {
       this.#renderer.shadowMap.type = PCFShadowMap;
     }
     this.#scene.background = new Color(PALETTE.mistDeep);
-    this.#scene.add(this.#actors);
+    this.#scene.add(this.#actors, this.#laid);
     this.#scene.add(this.#sky);
     this.#sun.castShadow = true;
     this.#sun.shadow.bias = -0.0006;
@@ -263,7 +265,7 @@ export class GameView {
     for (const memory of world.memories) {
       const shrine = new Shrine(memory);
       this.#shrines.set(memory, shrine);
-      this.#scene.add(shrine.root);
+      this.#laid.add(shrine.root);
     }
     for (const thing of this.#tokens) thing.dispose();
     this.#bells.clear();
@@ -276,7 +278,7 @@ export class GameView {
     this.#landmarks();
     this.#coffers.clear();
     for (const chest of world.chests) this.#coffers.set(chest, new Coffer(chest));
-    for (const thing of this.#tokens) this.#scene.add(thing.root);
+    for (const thing of this.#tokens) this.#laid.add(thing.root);
     this.#meet();
     this.#zone.reset();
     this.#post.slow = this.#post.grey = this.#post.cold = 0;
@@ -554,6 +556,8 @@ export class GameView {
     this.#followWithSun(focus);
     this.#setMood(frameDt, stopped);
     this.#bend();
+    // A cidade de antes não tinha baús nem relógios de sol: o que está pousado é de hoje.
+    this.#laid.visible = this.#zone.present.visible;
     this.#post.render(this.#scene, this.camera.active);
   }
 

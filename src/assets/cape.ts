@@ -21,6 +21,8 @@ const COLUMNS = 13;
 const ROWS = 10;
 const ITERATIONS = 4;
 const MAX_STEP = 1 / 50;
+/** Metros por segundo: mais do que isto já não é vento, é erro. */
+const FASTEST = 14;
 /** Um salto maior do que isto é um recomeço, não um movimento. */
 const TELEPORT = 2.5;
 /** Virar mais do que isto num só fotograma é um corte, não é virar-se. */
@@ -156,10 +158,15 @@ export class Cape {
     this.#ready = scale > 0;
   }
 
+  /** Duração do passo anterior. */
+  #last = 0;
+
   #step(dt: number, scale: number): void {
     if (dt <= 0) return;
     this.#time += dt;
-    const drag = Math.exp(-3.2 * dt);
+    // A velocidade guarda-se como caminho do último passo: se este é mais curto, o caminho também. Sem isto, um soluço de imagem atirava a capa ao ar.
+    const carry = Math.exp(-3.2 * dt) * Math.min(2, dt / (this.#last || dt));
+    this.#last = dt;
     for (let i = 0; i < this.#points.length; i++) {
       const p = this.#points[i]!;
       const old = this.#previous[i]!;
@@ -170,7 +177,7 @@ export class Cape {
       }
       const t = Math.floor(i / COLUMNS) / (ROWS - 1);
       const gust = 0.9 + Math.sin(this.#time * 1.7 + p.x) * 0.7 + Math.sin(this.#time * 4.3 + i * 0.7) * 0.5;
-      this.#scratch.copy(p).sub(old).multiplyScalar(drag);
+      this.#scratch.copy(p).sub(old).multiplyScalar(carry).clampLength(0, FASTEST * dt);
       old.copy(p);
       p.add(this.#scratch);
       p.y -= 12.5 * dt * dt;

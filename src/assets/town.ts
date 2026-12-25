@@ -1,5 +1,5 @@
-import { BoxGeometry, type BufferGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
-import { bevelBox, bevelPrism, lathe, merge, part, type Triple, turned } from './geometry.ts';
+import { BoxGeometry, type BufferGeometry, ConeGeometry, CylinderGeometry, TorusGeometry } from 'three';
+import { bevelBox, bevelPrism, merge, part, type Triple } from './geometry.ts';
 import { PALETTE } from './palette.ts';
 import { finialGeometry, gear } from './props.ts';
 
@@ -112,49 +112,5 @@ export function clockTower(clock: number, radius: number, random: Random): Buffe
     part(bevelPrism([[-1.1, 0], [1.1, 0], [1.1, 2], [0.62, 2.8], [0, 3.1], [-0.62, 2.8], [-1.1, 2]], 0.24, 0.05), PALETTE.stoneDark, { at: [0, 0, 0.02] }),
     part(bevelPrism([[-0.8, 0], [0.8, 0], [0.8, 1.9], [0.45, 2.5], [0, 2.75], [-0.45, 2.5], [-0.8, 1.9]], 0.05, 0.01), LIT, { at: [0, 0, 0.27], glow: 0.7 }),
   );
-  return merge(pieces);
-}
-
-const CLOTH = [0x6d5a8f, 0x8a5f6e, 0x4f6f8c, 0x7d7456, 0x5b7a6d, 0x94786a];
-const SKIN = [0xf0c6a4, 0xd9a27e, 0xa8714f, 0xf5d6bd];
-const HAIR = [0x3a2a33, 0x7a4a34, 0xc9a25e, 0x8d8a99];
-
-/** Habitante da cidade: silhueta simples, sem rosto nítido. É como Lucius se lembra deles. */
-export function citizen(random: Random): BufferGeometry {
-  const cloth = pick(CLOTH, random);
-  const hooded = random() < 0.35;
-  const ring = (r: number, y: number) => () => [r, y] as const;
-  const pieces = [
-    part(turned([ring(0.33, 0), ring(0.3, 0.25), ring(0.2, 0.78), ring(0.23, 1.06), ring(0.12, 1.22)], 9), cloth, { top: 0xffffff & (cloth + 0x101010) }),
-    part(new TorusGeometry(0.21, 0.03, 5, 12), PALETTE.brass, { at: [0, 0.79, 0], rotate: [Math.PI / 2, 0, 0], metal: 0.6 }),
-    part(new SphereGeometry(0.2, 12, 9), pick(SKIN, random), { at: [0, 1.4, 0.02], face: true }),
-    ...[-1, 1].map((side) => part(new CylinderGeometry(0.055, 0.075, 0.56, 6), cloth, { at: [side * 0.25, 0.86, 0.03], rotate: [0.1, 0, side * 0.2] })),
-  ];
-  if (hooded) pieces.push(part(new ConeGeometry(0.27, 0.6, 9), cloth, { at: [0, 1.6, -0.06], rotate: [-0.32, 0, 0] }));
-  else {
-    pieces.push(part(new SphereGeometry(0.215, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), pick(HAIR, random), { at: [0, 1.43, -0.03], rotate: [-0.35, 0, 0] }));
-    if (random() < 0.4) pieces.push(part(turned([ring(0.36, 0), ring(0.35, 0.04), ring(0.2, 0.06), ring(0.17, 0.26)], 12), PALETTE.timber, { at: [0, 1.52, -0.02], rotate: [-0.1, 0, 0] }));
-  }
-  return merge(pieces);
-}
-
-/** Quem está por trás de tudo: alto, sem cara, com o mostrador que falta ao de Lucius. */
-export function stranger(): BufferGeometry {
-  const gold = { glow: 0.9 } as const;
-  const pieces = [
-    // Manto fechado até ao chão, gola alta e capuz.
-    part(lathe([[0.58, 0], [0.47, 0.3], [0.36, 0.85], [0.31, 1.35], [0.35, 1.62], [0.33, 1.8], [0.22, 1.94], [0.12, 2]], 24), 0x1b1637, { top: 0x4a3f86 }),
-    part(lathe([[0.2, 0], [0.34, 0.16], [0.36, 0.3]], 20, Math.PI * 0.3, Math.PI * 1.4), 0x2f2860, { at: [0, 1.82, -0.02], rotate: [0.1, Math.PI / 2, 0] }),
-    part(lathe([[0.592, 0.02], [0.575, 0.1]], 24), PALETTE.brass, { metal: 0.8 }),
-    part(new SphereGeometry(0.27, 18, 12), 0x2a2452, { at: [0, 2.24, -0.04], scale: [1, 1.18, 1.05], top: 0x4a3f86 }),
-    part(new ConeGeometry(0.13, 0.3, 12), 0x3a3170, { at: [0, 2.5, -0.17], rotate: [-0.9, 0, 0] }),
-    part(new SphereGeometry(0.21, 12, 9), 0x05040c, { at: [0, 2.22, 0.09], scale: [0.9, 1.1, 0.9] }),
-    // Onde devia haver um rosto há dois ponteiros.
-    part(new BoxGeometry(0.02, 0.2, 0.02), PALETTE.goldBright, { ...gold, at: [0, 2.29, 0.29] }),
-    part(new BoxGeometry(0.02, 0.13, 0.02), PALETTE.goldBright, { ...gold, at: [0.045, 2.17, 0.29], rotate: [0, 0, 0.8] }),
-    ...[-1, 1].map((side) => part(lathe([[0.13, 0], [0.1, 0.5], [0.12, 0.8], [0.03, 0.92]], 14), 0x241e48, { at: [side * 0.39, 0.9, 0.05], rotate: [0, 0, side * 0.13], top: 0x4a3f86 })),
-    part(new TorusGeometry(0.56, 0.018, 6, 24, Math.PI * 0.42), PALETTE.gold, { ...gold, at: [0, 2.24, -0.34], rotate: [0, 0, 1.7] }),
-    part(new TorusGeometry(0.46, 0.01, 6, 24, Math.PI * 0.55), PALETTE.gold, { ...gold, at: [0, 2.24, -0.34], rotate: [0, 0, 1.2] }),
-  ];
   return merge(pieces);
 }

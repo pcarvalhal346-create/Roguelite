@@ -181,6 +181,7 @@ export class Cutscene {
     post.white = this.#track('white');
     if (this.#city) {
       const past = this.#track('city') > 0.5;
+      this.#city.gather();
       this.#city.root.visible = past;
       zone.present.visible = !past;
       const light = past ? NIGHT : this.#daylight;

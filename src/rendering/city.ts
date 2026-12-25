@@ -3,7 +3,8 @@ import { part, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial, type ToonMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
 import { clockFaceGeometry, clockHandGeometry, floorDialGeometry, LAMP_LIGHT, lampGeometry, slabGeometry } from '../assets/props.ts';
-import { citizen, clockTower, stranger, townHouse } from '../assets/town.ts';
+import { type Bystander, bystander } from '../assets/crowd.ts';
+import { clockTower, townHouse } from '../assets/town.ts';
 import type { ZoneConfig } from '../config/index.ts';
 import { add, angleOf, clamp, distance, lerp, lerpAngle, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
@@ -20,10 +21,12 @@ const LAMP_GLOW = 0.5;
 const WARMTH = 8;
 
 /** `[r, f]` em metros a partir do centro da praça: para a direita e em direção à torre. */
-const PEOPLE: readonly (readonly [r: number, f: number, size: number])[] = [
-  [-2.3, -4.6, 1], [-2.9, -4.1, 0.68], [2.5, -3.2, 1.04], [3.3, -3.7, 0.98], [-5.6, 0.6, 1.02], [5.9, 1.4, 1],
-  [-3.4, 4.2, 0.96], [-4.1, 4.7, 1.05], [4.9, 5.7, 1], [2.9, 3.1, 0.7], [6.4, -6.6, 1], [-6.6, -7.2, 1.03],
+const PEOPLE: readonly (readonly [r: number, f: number, who: Bystander])[] = [
+  [-2.3, -4.6, 'ticketgirl'], [-2.9, -4.1, 'coatgirl'], [2.5, -3.2, 'magician'], [3.3, -3.7, 'assistant'], [-5.6, 0.6, 'nightkeeper'], [5.9, 1.4, 'teacher'],
+  [-3.4, 4.2, 'cups'], [-4.1, 4.7, 'postman'], [4.9, 5.7, 'quarter'], [2.9, 3.1, 'coatboy'], [6.4, -6.6, 'watchman'], [-6.6, -7.2, 'carousel'],
 ];
+/** Tamanho da figura sem cara, ao lado do guardião que será. */
+export const STRANGER_SIZE = 0.87;
 
 interface Piece {
   group: Group;
@@ -65,6 +68,8 @@ export class City {
   readonly #riftAt: Vec2;
   readonly #place: (r: number, f: number) => Vec2;
   readonly #waste: { dispose(): void }[] = [];
+  /** Quem ainda não chegou à rua. */
+  readonly #coming: (() => void)[];
   readonly #warmth = new PointLight(0xffc98a, WARMTH, 7.5, 1.4);
   #ticks = 0;
   #clockTime = 0;
@@ -99,17 +104,20 @@ export class City {
     this.#waste.push(tower);
     this.#raise(tower, this.#place(0, 14.2), back, { height: 24, full: 5.2, random, start: 4.2, tilt: 0.03 });
 
-    PEOPLE.forEach(([r, f, size]) => {
-      const geometry = withOutlineNormals(citizen(random));
-      this.#waste.push(geometry);
-      this.#raise(geometry, this.#place(r, f), random() * 6, { height: 1.8, full: 1.45, random, person: true }).scale.setScalar(size * 1.12);
+    this.#coming = PEOPLE.map(([r, f, who]) => {
+      const yaw = random() * 6;
+      return () => {
+        const geometry = bystander(who);
+        this.#waste.push(geometry);
+        this.#raise(geometry, this.#place(r, f), yaw, { height: 2, full: 1.45, random, person: true });
+      };
     });
 
-    const dark = withOutlineNormals(stranger());
+    const dark = bystander('stranger');
     this.#waste.push(dark);
-    this.#raise(dark, this.#place(0, 5.4), back, { height: 2.6, full: 1.6, random });
+    this.#raise(dark, this.#place(0, 5.4), back, { height: 3.8, full: 1.75, random, person: true });
     this.#stranger = this.#pieces.pop()!;
-    this.#stranger.group.scale.setScalar(1.16);
+    this.#stranger.group.scale.setScalar(STRANGER_SIZE);
 
     this.#hang(clock.radius, random);
     const front = this.#place(0, 13.7);
@@ -120,6 +128,11 @@ export class City {
     this.#light(random);
     this.#rift = new Rift(this.#riftAt, random, 1.75);
     this.root.add(this.#face, this.#rift.root);
+  }
+
+  /** Chega uma pessoa por imagem: as doze de uma vez paravam a cena por um instante. */
+  gather(): void {
+    this.#coming.pop()?.();
   }
 
   update(time: number, dt: number, state: CityState): void {
@@ -156,7 +169,7 @@ export class City {
     const group = new Group();
     const mesh = new Mesh(geometry, material);
     mesh.castShadow = mesh.receiveShadow = true;
-    const line = new Mesh(geometry, inTheAir(outlineMaterial(person ? 0.018 : 0.035)));
+    const line = new Mesh(geometry, inTheAir(outlineMaterial(person ? 0.0085 : 0.035)));
     group.add(mesh, line);
     group.position.set(at.x, 0, at.z);
     group.rotation.y = yaw;
