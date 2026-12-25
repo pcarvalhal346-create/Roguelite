@@ -74,7 +74,7 @@ export class Sound {
     if (opened) this.unlock();
   }
 
-  /** Em pausa só se ouvem os menus. */
+  /** Nos menus o mundo cala-se, e a música continua. */
   set paused(paused: boolean) {
     this.#paused = paused;
     this.#settle();
@@ -197,7 +197,7 @@ export class Sound {
       events.on('enemySkipped', ({ to }) => this.#play('blinkIn', { ...this.#at(to), pitch: 1.35 })),
       events.on('enemyDied', ({ enemy }) => this.#gesture(enemy, 'death', { clip: CAST[enemy.config.model]?.death })),
       // Uma Fratura rasga-se; um portão destranca-se.
-      events.on('zoneCleared', () => (world.zone.way ? (this.#play('chest', this.#at(world.zone.way.at)), this.#play('littleBell')) : this.#play('fracture'))),
+      events.on('zoneCleared', () => (world.zone.hollow ? this.#play('littleBell') : world.zone.way ? (this.#play('chest', this.#at(world.zone.way.at)), this.#play('littleBell')) : this.#play('fracture'))),
       events.on('zoneCompleted', () => world.zone.way?.kind !== 'road' && this.#play('crossed')),
     ];
   }
@@ -282,7 +282,7 @@ export class Sound {
     this.#safely(() => this.#music?.lead(name));
   }
 
-  /** Sons dos menus. Ouvem-se também em pausa, com o resto calado. */
+  /** Sons dos menus. Ouvem-se também em pausa, com o mundo calado. */
   menu(name: 'click' | 'select' | 'page' | 'node' | 'equip' | 'craft'): void {
     this.#safely(() => {
       if (this.#muted || !this.#ctx) return;
@@ -299,7 +299,7 @@ export class Sound {
       clearTimeout(this.#sleep);
       const audible = !this.#muted && !document.hidden;
       this.#mixer!.open(!this.#paused, audible);
-      if (audible && !this.#paused) this.#wake();
+      if (audible) this.#wake();
       else this.#sleep = setTimeout(() => void this.#ctx?.suspend().catch(() => {}), SLEEP);
     });
   }

@@ -55,6 +55,8 @@ export class Mixer {
   readonly random: () => number;
   readonly buses: Record<Bus, GainNode>;
   readonly #game: GainNode;
+  /** O que se passa no mundo. Nos menus cala-se, e a música fica. */
+  readonly #stages: readonly [world: GainNode, player: GainNode];
   readonly #master: GainNode;
   /** Quanto de cada mesa vai à sala, e quanto é o normal. */
   readonly #rooms: [send: GainNode, amount: number][];
@@ -91,10 +93,11 @@ export class Mixer {
     this.#bend.offset.value = 0;
     this.#bend.start();
 
+    this.#stages = [this.#gain(1, this.#time), this.#gain(1, this.#game)];
     this.buses = {
       music: this.#gain(buses.music, this.#time),
-      world: this.#gain(buses.world, this.#time),
-      player: this.#gain(buses.player, this.#game),
+      world: this.#gain(buses.world, this.#stages[0]),
+      player: this.#gain(buses.player, this.#stages[1]),
       ui: this.#gain(buses.ui, this.#master),
     };
 
@@ -103,8 +106,7 @@ export class Mixer {
     reverb.connect(this.#game);
     // A música já traz a sua sala.
     this.#rooms = [[this.#gain(space.world, reverb), space.world], [this.#gain(space.player, reverb), space.player]];
-    this.buses.world.connect(this.#rooms[0]![0]);
-    this.buses.player.connect(this.#rooms[1]![0]);
+    this.#stages.forEach((stage, i) => stage.connect(this.#rooms[i]![0]));
 
     this.#noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const samples = this.#noise.getChannelData(0);
@@ -221,9 +223,9 @@ export class Mixer {
     this.#bend.offset.linearRampToValueAtTime(0, now + FADE);
   }
 
-  /** Abre ou fecha o jogo (em pausa só a interface se ouve) e a saída inteira. */
-  open(game: boolean, master: boolean): void {
-    this.#game.gain.setTargetAtTime(game ? 1 : 0, this.ctx.currentTime, FADE);
+  /** Abre ou fecha o mundo (nos menus só se ouvem a música e a interface) e a saída inteira. */
+  open(world: boolean, master: boolean): void {
+    for (const { gain } of this.#stages) gain.setTargetAtTime(world ? 1 : 0, this.ctx.currentTime, FADE);
     this.#master.gain.setTargetAtTime(master ? 1 : 0, this.ctx.currentTime, FADE);
   }
 

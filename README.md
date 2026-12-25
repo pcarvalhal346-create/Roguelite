@@ -86,6 +86,7 @@ O que há depois do fim não tem duração: uma noite leva de 2 a 7 minutos, e h
 | `npm run journey -- competente 1 --amostra=6` | Um perfil joga a campanha e sai o tempo, as mortes e os níveis por capítulo. `--a-volta` joga só os desvios e as promessas |
 | `node tests/balance/hours.ts competente fundo=1,10` | As noites, por profundidade e género |
 | `node tests/balance/arts.ts` | As doze habilidades, umas contra as outras |
+| `node tests/balance/builds.ts minutos=5 fundo=20` | O Lucius mais partido do jogo: inventa centenas de nível 40 e cruza os melhores |
 | `npm run test:e2e` | Joga a build num Chromium verdadeiro. `menus`, `habilidades`, `equipamento`, `noites`, `depois`, `cenas`, `quieto`, `passagem`, `dedos`, `sons`, `partida-<sítio>` ou `toque-<sítio>` corre só esse grupo. Precisa do Playwright (ver `tests/e2e/play.ts`) |
 
 ## Afinar o jogo

@@ -436,16 +436,6 @@ export const effects: Partial<Record<EffectName, Recipe>> = {
       .noise({ filter: 'lowpass', from: 3800, to: 140, glide: 0.5, decay: 0.7, gain: 0.8 });
     pebbles(v, 7, 0.12, 0.7, 0.16);
   },
-
-  /** O ponteiro do menu a passar por uma opção. */
-  select(v) {
-    tick(v, 0, 0.5, true);
-  },
-
-  click(v) {
-    tick(v, 0, 0.7);
-    v.tone({ at: 0.004, from: A5, decay: 0.07, gain: 0.16 });
-  },
 };
 
 /** Lascas a cair, em instantes e tons ao acaso. */

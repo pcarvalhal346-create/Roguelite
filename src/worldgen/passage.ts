@@ -10,6 +10,8 @@ const CLEAR = 4.4;
 /** A quantos metros do portão se fica quando se chega por ele. */
 export const INSIDE = 3.4;
 const BODY = 0.6;
+/** Ao pé do portão por onde se chegou não há nada para apanhar: quem lá fosse buscá-lo voltava para trás sem querer. */
+export const UNTOUCHED = 4.2;
 
 const onwards = (from: Vec2, angle: number, by: number): Vec2 => add(from, scale(fromAngle(angle), by));
 const round = ({ x, z }: Vec2): Vec2 => vec(Math.round(x * 100) / 100, Math.round(z * 100) / 100);
@@ -63,6 +65,9 @@ function intoFrom({ ground, road, obstacles, playerStart, gather = [] }: ZoneCon
 export const beyond = ({ way, back }: Pick<ZoneConfig, 'way' | 'back'>): Capsule[] =>
   [way, back].flatMap((gate) => (gate?.reach ? [{ a: onwards(gate.at, gate.facing, -1.5), b: onwards(gate.at, gate.facing, gate.reach), radius: ROAD.radius }] : []));
 
+/** Acaba numa Fratura? De um mapa ligado sai-se pelo portão, e de uma gruta não há saída à vista: quem acabou diz que se quer ir embora. */
+export const torn = ({ way, hollow }: Pick<ZoneConfig, 'way' | 'hollow'>): boolean => !way && !hollow;
+
 /** Onde fica quem acabou de chegar por aqui. */
 export const insideOf = ({ at, facing }: PassageConfig): Vec2 => onwards(at, facing, -INSIDE);
 
@@ -80,6 +85,7 @@ export function joined(zone: ZoneConfig, { next, prior }: { next?: { kind: Passa
   const { groves, lamps, ruins } = zone.scenery;
   return {
     ...zone, ...links,
+    ...(back && zone.gather ? { gather: zone.gather.filter(({ at }) => distance(at, back.at) > UNTOUCHED) } : {}),
     scenery: { ...zone.scenery, groves: groves.filter((g) => off(g, g.radius - 0.6)), lamps: lamps.filter((p) => off(p, 0.6)), ruins: ruins.filter((r) => off(r, 3.4)) },
   };
 }

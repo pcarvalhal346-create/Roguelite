@@ -391,6 +391,66 @@ async function foldedWay(width: number, height: number): Promise<void> {
   console.log(`✓ passagem em ${width}×${height}: entrega-se um pedido longe, e volta-se, com três toques`);
 }
 
+/** De uma gruta sai-se por um botão em baixo, e ele só aparece quando já não há lá nada por fazer. */
+async function caveWay(width: number, height: number, touch: boolean): Promise<void> {
+  const { page, problems } = await open(width, height, touch);
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'ii-4', story: 16, trail: null });
+    (document.querySelector('.skip') as HTMLElement | null)?.click();
+  });
+  await page.waitForFunction(() => (window as any).lucius.mode === 'playing');
+  const outside = await page.evaluate(() => {
+    const { world } = (window as any).lucius;
+    world.events.emit('caveEntered', { cave: world.zone.caves[0] });
+    return world.zone.name;
+  });
+  await page.waitForFunction(() => (window as any).lucius.world.zone.hollow);
+  const leave = page.getByRole('button', { name: `${touch ? 'Tap' : 'Click'} Here to Leave the Dungeon` });
+  await page.evaluate(() => {
+    const { world, view } = (window as any).lucius;
+    world.waiting.length = world.keepsakes.length = 0;
+    for (const enemy of [...world.enemies]) world.hurtEnemy(enemy, 1e9, { x: 0, z: 1 }, 0);
+    for (const pos of [world.player.pos, world.player.prevPos]) Object.assign(pos, world.zone.exit);
+    view.camera.snapTo(world.player.pos);
+  });
+  await page.waitForTimeout(3500);
+  assert.equal(await leave.count(), 0, 'com uma arca fechada ainda não se sai');
+  await page.locator('.tasks').getByText(/chest/).waitFor();
+  for (let left = await page.evaluate(() => (window as any).lucius.world.chests.length); left > 0; left--) {
+    await page.evaluate(() => {
+      const { world, view } = (window as any).lucius;
+      const { at } = world.chests[0];
+      for (const pos of [world.player.pos, world.player.prevPos]) Object.assign(pos, { x: at.x + 1.2, z: at.z + 0.6 });
+      view.camera.snapTo(world.player.pos);
+    });
+    await page.waitForFunction(() => (window as any).lucius.world.atHand?.kind === 'chest');
+    if (touch) await page.locator('.prompt button').first().tap();
+    else await page.keyboard.press('f');
+    await page.waitForFunction((n: number) => (window as any).lucius.world.chests.length < n, left);
+  }
+  await leave.waitFor();
+  await page.waitForTimeout(500);
+  const box = (await leave.boundingBox())!;
+  assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height && box.height >= 40, 'o botão cabe no ecrã');
+  if (touch) {
+    const covered: string[] = await page.evaluate(({ x, y, width: w, height: h }: any) => [...document.querySelectorAll('.pad .dial, .stick-base')].filter((dial) => {
+      const o = dial.getBoundingClientRect();
+      const [cx, cy] = [o.left + o.width / 2, o.top + o.height / 2];
+      return o.width > 0 && Math.hypot(cx - Math.min(x + w, Math.max(x, cx)), cy - Math.min(y + h, Math.max(y, cy))) < o.width / 2 - 2;
+    }).map((dial) => dial.getAttribute('class')), box);
+    assert.deepEqual(covered, [], 'e não tapa nenhum outro');
+  }
+  await page.screenshot({ path: `${SHOTS}/sair-da-gruta-${width}x${height}.png` });
+  if (touch) await leave.tap();
+  else await leave.click();
+  await page.waitForFunction((name: string) => (window as any).lucius.world.zone.name === name, outside);
+  assert.ok(await page.evaluate(() => (window as any).lucius.world.chart.state.hollow), 'a gruta fica feita');
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ gruta em ${width}×${height}: sem saída no mapa, e um botão para sair só depois do último inimigo e da última arca`);
+}
+
 /** Passa depressa por uma cutscene, sem a desenhar. */
 const skim = (page: any, to: number): Promise<void> =>
   page.evaluate((t: number) => {
@@ -693,10 +753,11 @@ async function soundSwitch(): Promise<void> {
   const audio = async (expected: string) =>
     page.waitForFunction((s: string) => (window as any).audio.context?.state === s, expected, { timeout: 40000 });
   await audio('running');
+  // Nos menus o mundo cala-se, mas a música não.
   await page.keyboard.press('Escape');
-  await audio('suspended');
-  await page.keyboard.press('Escape');
+  await page.waitForTimeout(6000);
   await audio('running');
+  await page.keyboard.press('Escape');
   await page.keyboard.press('m');
   await audio('suspended');
   await page.reload();
@@ -707,7 +768,7 @@ async function soundSwitch(): Promise<void> {
   await audio('running');
   await page.close();
   assert.deepEqual(problems, []);
-  console.log('✓ som: começa com um clique, cala-se em pausa e com M, e lembra-se da escolha');
+  console.log('✓ som: começa com um clique, continua nos menus, cala-se com M, e lembra-se da escolha');
 }
 
 /** Mede todos os sons: têm de se ouvir, de não distorcer e de respeitar a mistura. `--som=bolt,hurt` mostra só esses, e depressa. */
@@ -794,6 +855,47 @@ async function fullRun(name: string, skill: string, seed: number, width: number,
   console.log(`✓ ${place.name}: jogado com ${touch ? 'os dedos' : 'rato e teclado'}, sem erros na consola`);
 }
 
+/** O fim da história fica guardado no próprio ecrã do fim; e uma noite com guardião continua depois de ele cair. */
+async function afterTheEnd(): Promise<void> {
+  const { page, problems } = await open(402, 770, true);
+  await page.evaluate((last: number) => {
+    const { lucius: game } = window as any;
+    game.play({ ...game.progress, place: 'father', floor: 1, story: last, hero: { ...game.progress.hero, level: 40, tier: 8 } });
+  }, story.length - 1);
+  await page.evaluate(() => (window as any).lucius.world.events.emit('zoneCompleted', undefined));
+  for (let i = 0; i < 6 && !(await page.locator('.screens.victory, .screens.end.victory').count()); i++) {
+    if (await page.locator('.cinema .skip').isVisible()) await page.locator('.cinema .skip').tap();
+    await page.waitForTimeout(1500);
+  }
+  // Fecha-se o jogo aqui, sem carregar em nada.
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).tap();
+  await page.waitForFunction(() => (window as any).lucius.progress.place === 'evenfall', null, { timeout: 20000 });
+  assert.equal(await page.evaluate(() => (window as any).lucius.progress.story), story.length, 'quem fecha o jogo no ecrã do fim já o acabou');
+
+  await page.evaluate(() => {
+    const { lucius: game } = window as any;
+    const now = { attempt: 77, depth: 2, mode: 'descent', look: 'woods', guests: null, modifiers: [], boss: 'tailor', focus: 'glass', seed: 65243, falls: 0, time: 0, rewinds: 0 };
+    game.play({ ...game.progress, place: 'unwritten', floor: 2, trail: null, hours: { ...game.progress.hours, told: true, now } });
+  });
+  await page.waitForFunction(() => (window as any).lucius.mode === 'playing' && (window as any).lucius.world.boss, null, { timeout: 20000 });
+  await page.evaluate(() => {
+    const { world } = (window as any).lucius;
+    world.waiting.length = 0;
+    for (let i = 0; i < 4; i++) for (const enemy of [...world.enemies]) if (enemy.alive) world.hurtEnemy(enemy, 1e9, { x: 0, z: 1 }, 0);
+  });
+  const clock = () => page.evaluate(() => (window as any).lucius.world.stats.time);
+  await page.waitForTimeout(6000);
+  const before = await clock();
+  await page.waitForTimeout(1500);
+  assert.ok((await clock()) > before, 'o guardião caiu, e o jogo continua');
+  await page.evaluate(() => (window as any).lucius.world.events.emit('zoneCompleted', undefined));
+  await page.locator('.award').waitFor();
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log('✓ depois do fim: a vitória fica guardada, e as noites com guardião acabam');
+}
+
 /** Uma cena pode apanhar Lucius a correr. Em nenhuma ele mexe as pernas sem sair do sítio, nem desliza sem as mexer. */
 async function stillness(): Promise<void> {
   const { page, problems } = await open(640, 360);
@@ -841,9 +943,11 @@ const GROUPS: Record<string, (() => Promise<void>)[]> = {
   noites: [() => nights(1024, 576), () => nights(667, 375, true)],
   depois: [() => later(1024, 576), () => later(667, 375, true)],
   cenas: [scenes, soundSwitch],
+  fim: [afterTheEnd],
   quieto: [stillness],
   dedos: [thumbRoom],
   passagem: [() => foldedWay(402, 770), () => foldedWay(844, 330)],
+  gruta: [() => caveWay(402, 770, true), () => caveWay(844, 330, true), () => caveWay(1024, 576, false)],
   sons: [soundLevels],
   ...Object.fromEntries(ROUTE.flatMap((name) => [
     [`partida-${name}`, [() => fullRun(name, 'experiente', 3, 640, 360)]],

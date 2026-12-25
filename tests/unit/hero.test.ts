@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { baseLucius } from '../../src/config/index.ts';
+import { baseLucius, gameConfig } from '../../src/config/index.ts';
 import { createRandom } from '../../src/core/random.ts';
 import weave from '../../src/data/weave.json' with { type: 'json' };
 import {
-  affords, BAG_SIZE, canTake, craft, earn, equip, gainXp, type Hero, itemOf, MAX_LEVEL, modsFor, newHero, outfitOf, pointsLeft, reforge, salvage, take, tierAt, unequip,
+  affords, BAG_SIZE, canTake, craft, earn, equip, freshness, gainXp, type Hero, itemOf, MAX_LEVEL, modsFor, newHero, outfitOf, pointsLeft, reforge, salvage, take, threatAt, tierAt, unequip,
   unweave, upgrade, xpFor, xpToNext,
 } from '../../src/hero/hero.ts';
 import { craftCost, FAMILIES, FORMS, makeItem, modsOf, nameOf, powerOf, RARITIES, ratingOf, rollRarity, SLOTS, TOP_TIER } from '../../src/hero/items.ts';
+import { Journey } from '../../src/hero/journey.ts';
 import { PERKS, STATS } from '../../src/hero/stats.ts';
 import { classOf, LINKS, NODES, priceOf, reachable } from '../../src/hero/weave.ts';
+import { World } from '../../src/world/world.ts';
 
 const rich = (): Hero => {
   const hero = newHero();
@@ -39,6 +41,42 @@ test('inimigos muito abaixo do nível de Lucius quase não ensinam', () => {
   assert.ok(xpFor(10, 10, 10) > xpFor(10, 10, 15));
   assert.ok(xpFor(10, 10, 30) * 9 <= xpFor(10, 10, 10));
   assert.ok(xpFor(10, 5, 5, 'elite') > 3 * xpFor(10, 5, 5));
+});
+
+test('o pó cobre o material que falta, e só esse', () => {
+  const hero = newHero();
+  hero.tier = 3;
+  const cost = craftCost('coat', 3, 0);
+  earn(hero, { ...cost, dust: 0 }, 3);
+  hero.stock.cloth3! -= 2;
+  hero.dust = cost.dust! + 2 * 40 * 3 - 1;
+  assert.ok(!affords(hero, cost, 3));
+  assert.equal(craft(hero, { slot: 'coat', kind: 'scholar', tier: 3 }, 0, () => 0.5), null);
+  hero.dust++;
+  assert.ok(craft(hero, { slot: 'coat', kind: 'scholar', tier: 3 }, 0, () => 0.5));
+  assert.deepEqual([hero.dust, hero.stock.cloth3], [0, 0]);
+});
+
+test('quem se adianta à história aprende menos com tudo, e quem se atrasa apanha-a', () => {
+  assert.equal(freshness(10, 10), 1);
+  assert.ok(freshness(10, 14) <= 0.3, 'quatro níveis à frente quase não se aprende');
+  assert.ok(freshness(10, 7) > 1.3);
+  const taught = (level: number): number => {
+    const hero = newHero();
+    hero.level = level;
+    const world = new World({ ...gameConfig, zone: { ...gameConfig.zone, level: 10, enemies: [] } });
+    new Journey(hero, () => 0.99).attach(world);
+    world.events.emit('zoneCompleted', undefined);
+    return hero.xp;
+  };
+  assert.ok(taught(14) < taught(10) * 0.3, 'acabar um mapa também conta');
+});
+
+test('a força dos inimigos cresce depressa até meio da história, e a partir daí ao ritmo de Lucius', () => {
+  const pace = (level: number) => threatAt(level + 1).damage / threatAt(level).damage;
+  assert.equal(threatAt(1).damage, 1);
+  assert.ok(pace(8) > pace(30) + 0.01);
+  for (let level = 1; level < 60; level++) assert.ok(pace(level) > 1.05 && pace(level) < 1.09, `nível ${level}`);
 });
 
 test('a grelha está bem escrita: todos os nós se alcançam e fazem alguma coisa', () => {

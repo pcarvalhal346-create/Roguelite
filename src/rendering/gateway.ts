@@ -94,15 +94,15 @@ export class Gateway implements Exit {
   }
 }
 
-/** Uma escada: para o andar de baixo, ou para cima, de onde vem a luz do dia. */
+/** Uma escada para o andar de baixo. */
 export class Stairway implements Exit {
   readonly root = new Group();
   readonly #mouth: CaveMouth;
   #open = 0;
 
-  constructor({ kind, at, facing }: PassageConfig, tones: { rock: number; rockTop: number }) {
+  constructor({ at, facing }: PassageConfig, tones: { rock: number; rockTop: number }) {
     const spot: Vec2 = add(at, scale(fromAngle(facing), SUNK));
-    this.#mouth = new CaveMouth({ model: 'mouth', a: spot, radius: 1.9, height: 3.4, facing: (facing * 180) / Math.PI + 180 }, tones, kind === 'up');
+    this.#mouth = new CaveMouth({ model: 'mouth', a: spot, radius: 1.9, height: 3.4, facing: (facing * 180) / Math.PI + 180 }, tones);
     this.root.add(this.#mouth.root);
   }
 

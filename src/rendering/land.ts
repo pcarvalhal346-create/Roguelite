@@ -6,6 +6,7 @@ import { patchShader, toonMaterial } from '../assets/materials.ts';
 import { sampleNoise } from '../assets/noise.ts';
 import type { Capsule, ZoneConfig } from '../config/index.ts';
 import { clamp, distance, smoothstep, type Vec2, vec } from '../core/math.ts';
+import { torn } from '../worldgen/passage.ts';
 import { lookGlsl, type LookSettings, lookUniforms } from './looks.ts';
 import { inTheAir } from './mist.ts';
 
@@ -294,7 +295,7 @@ export class Land {
       uLand: { value: this.#bake(contacts, lights) },
       uLandRect: { value: this.#rect },
       /** Posição da Fratura e quanto está aberta. */
-      uFracture: { value: zone.way ? { x: 1e5, y: 1e5, z: 0 } : { x: zone.exit.x, y: zone.exit.z, z: 0 } },
+      uFracture: { value: torn(zone) ? { x: zone.exit.x, y: zone.exit.z, z: 0 } : { x: 1e5, y: 1e5, z: 0 } },
       uLantern: { value: new Color(1, 1, 1) },
       uLitter: { value: litter.slice(0, 2).map((color) => new Color(color)) },
       /** Quanto se juntou, e quão comprido é cada bocado. */

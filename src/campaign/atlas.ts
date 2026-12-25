@@ -245,7 +245,7 @@ function hollowOf(base: Omit<Place, 'zone' | 'opens'>, foes: Record<string, numb
     ...recipeFor({ ...base, id, name, objective: 'Reach the bottom.', twist: 'road' }, foes, { rooms: 3, sides: 1, elites: 1, ambush: 0.4, waves: HOLLOW_WAVES, champion: [lead, champion], keepsakes: [find], prize: 2, story: {}, below: true }, base.level + 1),
     ...drawnAs(id, 3, times), chapter: base.name,
   });
-  return joined({ ...drawn, below: true, hollow: true, scenery: { ...drawn.scenery, ruins: [] } }, { next: { kind: 'up', name: base.name } });
+  return { ...drawn, below: true, hollow: true, scenery: { ...drawn.scenery, ruins: [] } };
 }
 
 export const leadOf = (foes: Record<string, number>, random: () => number): string => {

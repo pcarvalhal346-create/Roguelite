@@ -24,8 +24,8 @@ export class Folds {
   constructor(world: World) {
     this.#world = world;
     const wayOut = () => {
-      const { zone: { wide, exit }, chart: { state } } = world;
-      if (wide && world.cleared && state.exit) this.open('exit', exit, exit.radius + SHORTCUT.near);
+      const { zone: { wide, hollow, exit }, chart: { state } } = world;
+      if (wide && !hollow && world.cleared && state.exit) this.open('exit', exit, exit.radius + SHORTCUT.near);
     };
     world.events.on('zoneCleared', wayOut);
     world.events.on('exitFound', wayOut);

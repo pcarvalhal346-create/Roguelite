@@ -362,6 +362,8 @@ export class Game {
     // O mapa de onde veio ainda está como o deixou?
     this.world.open = !above && keptAt(this.#progress, priorOf(place)) !== null;
     if (by) this.world.enter(by);
+    // No fundo de uma masmorra não se procura a saída: pede-se.
+    this.world.leavable = zone.hollow || (hour ? zone.below === true && floor + 1 >= floorsOf(hour) : place.kind === 'dungeon' && floor + 1 >= place.floors);
     this.view.warm = hand === 'warm';
     this.view.attach(this.world);
     this.#attach();
@@ -490,6 +492,12 @@ export class Game {
   #leave(): void {
     this.#save();
     this.#enterTitle();
+  }
+
+  /** A história acabou: fica já guardada em casa, que é no ecrã do fim que mais se fecha um jogo. */
+  #settle(): void {
+    this.#honors.push(...earned(this.#progress));
+    saveProgress({ ...this.#progress, place: evenfall.id, floor: 0, recalled: 0, trail: null, above: null, run: null });
   }
 
   /** O que se guarda neste instante: o que já estava, mais o que se gastou neste sítio. */
@@ -635,6 +643,7 @@ export class Game {
     if (place.whose) return this.#bringBack(place, place.whose);
     if (place.kind === 'dungeon') return this.#landing(place, advanced);
     if (advanced && this.#progress.story === story.length) {
+      this.#settle();
       this.#veil();
       this.#end(VICTORY_DELAY);
     } else if (advanced && !chapter) this.#goTo(nextPlace(this.#progress));
@@ -926,7 +935,7 @@ export class Game {
     });
     events.on('timeRanOut', () => this.#end(DEFEAT_DELAY));
     events.on('zoneCleared', () => {
-      if (this.world.zone.hollow) return this.#hud.announce('Nothing Left Down Here', 'The way up is open.');
+      if (this.world.zone.hollow) return this.#hud.announce('Quiet Down Here', this.world.chests.length ? 'Open every chest, and you can go.' : 'You can go whenever you’re ready.');
       const run = () => this.#hour ? this.#hud.announce(this.#progress.floor + 1 < floorsOf(this.#hour) ? 'Quiet Again' : 'Eight O’Clock', this.#progress.floor + 1 < floorsOf(this.#hour) ? 'The stairs are open.' : 'It finally rang. Go home.') : this.#place.whose ? this.#hud.announce(...onwards(this.world.zone).opened) : this.#tell(this.#progress.cleared[this.#place.id] ? undefined : story.open, () => this.#hud.announce(...onwards(this.world.zone).opened));
       // Primeiro vê-se o guardião cair.
       if (this.world.boss && !this.world.boss.alive) this.#soon = { left: view.slowMotion.scene, run };
@@ -1159,7 +1168,10 @@ export class Game {
     }
     if (this.#mode === 'playing') {
       if (this.#soon && (this.#soon.left -= dt) <= 0) {
-        this.#soon.run();
+        const { run } = this.#soon;
+        // Só uma vez: o que ficasse aqui repetia-se a cada passo, e o jogo não voltava a andar.
+        this.#soon = null;
+        run();
         return;
       }
       const destination = this.#controls.clickedGround(this.view.camera);
@@ -1191,7 +1203,7 @@ export class Game {
     const { birds, telling } = this.#progress;
     const stats = spentHere(this.#progress);
     // Com tudo o que ele já sabe, contá-la depressa não é recorde.
-    this.#screens.victory(stats, !telling && setBestTime(stats.time), [birds.length, ALL_BIRDS.length], { home: () => this.#goHome(), leave: () => this.#leave() });
+    this.#screens.victory(stats, !telling && setBestTime(stats.time), [birds.length, ALL_BIRDS.length], { home: () => this.#goHome(), leave: () => this.#enterTitle() });
   }
 
   #render(alpha: number, frameDt: number): void {
@@ -1218,7 +1230,7 @@ export class Game {
     if (playing) this.#pad.update(this.world, this.#controls.touch);
     this.#labels.update(this.world, dt);
     this.#talk.update();
-    this.#prompt.update(this.world);
+    this.#prompt.update(this.world, this.#host.classList.contains('touch'));
     this.#sound.update();
   }
 

@@ -173,7 +173,7 @@ export function pinsOf(world: World): Pin[] {
     // Quem vende continua lá; o resto acaba quando acaba. Um ladrão não tem sítio.
     if (kind !== 'thief' && seen(at) && (kind === 'caravan' || !state.ended.includes(i))) pins.push({ mark: kind, at });
   });
-  if (state.exit) pins.push({ mark: zone.way || zone.keepsakes ? 'door' : 'exit', at: zone.way?.at ?? zone.exit, far: true });
+  if (state.exit && !zone.hollow) pins.push({ mark: zone.way || zone.keepsakes ? 'door' : 'exit', at: zone.way?.at ?? zone.exit, far: true });
   // Por onde se volta atrás, só enquanto há para onde voltar.
   if (zone.back && world.open) pins.push({ mark: 'door', at: zone.back.at });
   return pins;

@@ -1,6 +1,7 @@
 import type { AmbushConfig, BoonConfig, Capsule, CaveConfig, ChestConfig, ErrandConfig, GatherConfig, HappeningConfig, KeepsakeConfig, ObstacleConfig, SpawnConfig, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, distance, fromAngle, lerpVec, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import type { Gift } from '../combat/gifts.ts';
+import { bestiary } from '../config/index.ts';
 import { createRandom } from '../core/random.ts';
 import favors from '../data/favors.json' with { type: 'json' };
 import happenings from '../data/happenings.json' with { type: 'json' };
@@ -470,13 +471,16 @@ function nudge(at: Vec2, ground: readonly Capsule[], obstacles: readonly Obstacl
 }
 
 /** Quanto pesa cada inimigo numa sala. Quem não está aqui pesa 1. */
-const BURDEN: Record<string, number> = { smith: 1.8, stilt: 1.6, drowned: 1.3, reaper: 1.4, page: 0.5, cinder: 0.5, lantern: 0.6, hollow: 1.3, sentry: 1.3, ironclad: 1.6, frostguard: 1.4, halfway: 1.2, taken: 1.7 };
+const BURDEN: Record<string, number> = { smith: 1.8, stilt: 1.6, drowned: 1.3, reaper: 1.4, page: 0.5, cinder: 0.5, lantern: 0.6, hollow: 1.3, sentry: 1.3, ironclad: 1.6, deckhand: 1.2, frostguard: 1.4, halfway: 1.2, taken: 1.7 };
 /** Destes basta um por sala: dois a proteger-se um ao outro nunca mais acabavam. */
 const ALONE = new Set(['crier']);
+/** Quem dispara de longe e lá fica. Em cada grupo são quando muito metade: uma sala cheia deles é só fugir. */
+const shoots = (type: string): boolean => (bestiary[type]?.holdDistance ?? 0) >= 7;
 
 /** Junta gente até encher a sala, sem deixar uma sala só com quem luta de longe. */
 function createParty({ foes }: Recipe, random: Random): (load: number) => string[] {
   const names = Object.keys(foes);
+  const mixed = names.some((name) => !shoots(name) && !ALONE.has(name));
   const total = Object.values(foes).reduce((a, b) => a + b, 0);
   const draw = () => {
     let roll = random() * total;
@@ -491,6 +495,7 @@ function createParty({ foes }: Recipe, random: Random): (load: number) => string
         if (names.every((name) => ALONE.has(name))) break;
         continue;
       }
+      if (mixed && shoots(type) && party.filter(shoots).length >= 1 + Math.floor(party.length / 2)) continue;
       // Os pequenos andam aos três.
       const count = (BURDEN[type] ?? 1) <= 0.5 ? 3 : 1;
       for (let i = 0; i < count; i++) party.push(type);

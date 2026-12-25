@@ -3,11 +3,12 @@
  * `--amostra=3` joga uma em cada três etapas parecidas e estima as outras; `--a-direito` não explora; `--dificuldade=merciless` muda a dificuldade; `--tudo` mostra cada sítio.
  * Mede quanto tempo dura a jogar, quantas vezes se morre, e se o nível de Lucius acompanha o da história.
  * `--a-volta` joga só o que está fora da estrada: os desvios e as promessas.
+ * `--seguido` joga tudo de uma ponta à outra com o mesmo Lucius, como quem tem uma só gravação: demora mais, e mostra se ele se adianta à história.
  * Cada fio joga dois capítulos e começa-os com um Lucius a par; se acabar o capítulo a par, as contas batem certo.
  */
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { handAt, type Place, places, story, visit } from '../../src/campaign/atlas.ts';
-import { configFor, type Difficulty, TRIALS, type ZoneConfig } from '../../src/config/index.ts';
+import { configFor, type Difficulty, trialAfter, type ZoneConfig } from '../../src/config/index.ts';
 import { STEP } from '../../src/core/loop.ts';
 import { createRandom } from '../../src/core/random.ts';
 import { amount, type Hero } from '../../src/hero/hero.ts';
@@ -23,7 +24,9 @@ const RETRY = 4;
 /** Ao fim destas mortes seguidas, um jogador volta atrás para se fortalecer. */
 const STUCK = 5;
 const LIMIT = 1500;
-const trial = TRIALS[(process.argv.find((arg) => arg.startsWith('--dificuldade='))?.split('=')[1] ?? 'steady') as Difficulty];
+const onward = process.argv.includes('--seguido');
+const difficulty = (process.argv.find((arg) => arg.startsWith('--dificuldade='))?.split('=')[1] ?? 'steady') as Difficulty;
+const trial = trialAfter(difficulty);
 
 /** O que não é preciso para acabar a história, posto a par de onde ela já vai. */
 const ASIDE = places.filter(({ kind }) => kind !== 'story' && kind !== 'dungeon' && kind !== 'haven' && kind !== 'hour');
@@ -31,7 +34,7 @@ const ASIDE = places.filter(({ kind }) => kind !== 'story' && kind !== 'dungeon'
 const ASIDES = 4;
 const reachedBy = ({ chapter }: Place): number => story.findLastIndex((place) => place.chapter === chapter);
 
-interface Stop { id: string; chapter: number; level: number; hero: number; seconds: number; deaths: number; detour: number; stuck: boolean; played: boolean; left: string }
+interface Stop { id: string; chapter: number; level: number; hero: number; seconds: number; deaths: number; detour: number; stuck: boolean; played: boolean; left: string; hurt: number }
 
 function walk(chapters: number[], skill: string, seed: number, sample: number): Stop[] {
   const random = createRandom(seed * 977 + chapters[0]! * 31);
@@ -39,6 +42,8 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
   const family = FAMILIES[seed % FAMILIES.length]!;
   const stops: Stop[] = [];
   let hero!: Hero;
+  /** Quantas vidas inteiras já lhe tiraram, ao todo. */
+  let hurt = 0;
   const play = (place: Place, at: number, floor: number, times: number): { seconds: number; deaths: number; won: boolean } => {
     const { zone, legend } = visit(place, floor, times, hero.level, at);
     return clear(zone, at, legend, place.cave?.(times));
@@ -48,7 +53,7 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
     /** Como o jogo a monta: a dificuldade também dá dons aos inimigos, e mais saque. */
     const enter = (recalled = 0, trail?: World['trail']): World => {
       const made = new World({ ...configFor(zone, hero), rules: { gifts: trial.gifts }, hand: handAt(at) }, recalled, trail);
-      made.trial = trial;
+      made.trial = trialAfter(difficulty, deaths);
       return made;
     };
     let world = enter();
@@ -75,6 +80,7 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
         deaths += down.deaths;
       }
       seconds += t;
+      hurt += world.stats.damageTaken / world.player.config.maxHealth;
       if (world.phase === 'won') break;
       deaths++;
       seconds += RETRY;
@@ -92,17 +98,17 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
         hero = atLevel(place.level, cls, random, family);
         hero.tier = Math.max(1, place.chapter);
         const go = play(place, reachedBy(place), 0, 0);
-        stops.push({ id: place.id, chapter: 0, level: place.level, hero: hero.level, seconds: go.seconds, deaths: go.deaths, detour: 0, stuck: !go.won, played: true, left: place.kind });
+        stops.push({ id: place.id, chapter: 0, level: place.level, hero: hero.level, seconds: go.seconds, deaths: go.deaths, detour: 0, stuck: !go.won, played: true, left: place.kind, hurt: 0 });
       }
       continue;
     }
     const from = story.findIndex((place) => place.chapter === chapter);
-    hero = atLevel(Math.max(1, story[from]!.level), cls, random, family);
-    if (chapter === 1) hero = stops.length ? lastHero! : hero;
+    hero = lastHero && (onward || chapter === 1) ? lastHero : atLevel(Math.max(1, story[from]!.level), cls, random, family);
     for (let at = from; at < story.length && story[at]!.chapter === chapter; at++) {
       const place = story[at]!;
       hero.tier = Math.max(hero.tier, place.chapter);
-      const stop: Stop = { id: place.id, chapter, level: place.level, hero: hero.level, seconds: 0, deaths: 0, detour: 0, stuck: false, played: true, left: '' };
+      const stop: Stop = { id: place.id, chapter, level: place.level, hero: hero.level, seconds: 0, deaths: 0, detour: 0, stuck: false, played: true, left: '', hurt: 0 };
+      hurt = 0;
       // Por amostra: as etapas parecidas umas com as outras contam-se sem se jogarem, mas o que dão, dão.
       if (sample > 1 && place.kind === 'story' && !place.boss && at > 1 && (at - from) % sample !== 1) {
         const world = new World(configFor(visit(place, 0, 0, hero.level, at).zone, hero));
@@ -133,6 +139,7 @@ function walk(chapters: number[], skill: string, seed: number, sample: number): 
           stop.deaths += back.deaths;
         }
       }
+      stop.hurt = +hurt.toFixed(1);
       stops.push(stop);
     }
     // O que sobrou do material deste capítulo, depois de vestido: é com isto que se reconstrói a cidade.
@@ -149,7 +156,7 @@ if (isMainThread) {
   const detail = process.argv.includes('--tudo');
   const sample = Number(process.argv.find((arg) => arg.startsWith('--amostra='))?.split('=')[1] ?? 1);
   const around = process.argv.includes('--a-volta');
-  const shares = around ? [[-1], [-2], [-3], [-4]] : [[0, 1, 8], [2, 7], [3, 6], [4, 5]];
+  const shares = around ? [[-1], [-2], [-3], [-4]] : onward ? [[0, 1, 2, 3, 4, 5, 6, 7, 8]] : [[0, 1, 8], [2, 7], [3, 6], [4, 5]];
   const all = (await Promise.all(shares.map((chapters) => new Promise<Stop[]>((resolve, reject) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: { chapters, skill, seed, sample }, argv: process.argv.slice(2) });
     worker.once('message', resolve);
@@ -172,7 +179,7 @@ if (isMainThread) {
     const sum = (pick: (s: Stop) => number) => stops.reduce((n, s) => n + pick(s), 0);
     return [chapter, {
       paragens: stops.length, 'minutos': +(sum((s) => s.seconds) / 60).toFixed(1), 'por paragem': +(sum((s) => s.seconds) / 60 / stops.length).toFixed(1), 'a treinar': +(sum((s) => s.detour) / 60).toFixed(1),
-      mortes: sum((s) => s.deaths), 'nível': `${stops[0]!.hero} → ${stops.at(-1)!.hero}`, pedido: `${stops[0]!.level} → ${stops.at(-1)!.level}`, presos: stops.filter((s) => s.stuck).map((s) => s.id).join(' '), 'metal fio vidro pó': stops.at(-1)!.left,
+      mortes: sum((s) => s.deaths), 'vidas perdidas': +sum((s) => s.hurt).toFixed(1), 'nível': `${stops[0]!.hero} → ${stops.at(-1)!.hero}`, pedido: `${stops[0]!.level} → ${stops.at(-1)!.level}`, presos: stops.filter((s) => s.stuck).map((s) => s.id).join(' '), 'metal fio vidro pó': stops.at(-1)!.left,
     }] as const;
   });
   console.table(Object.fromEntries(rows));

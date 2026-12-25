@@ -29,8 +29,14 @@ export function tasksOf(world: World): Task[] {
   const wanted = [...enemies.filter(({ alive }) => alive).map(({ spawn }) => spawn), ...waiting].find(({ champion, optional }) => champion && !optional);
   const guards = world.enemiesLeft > 0;
 
-  if (zone.hollow) main(wanted ? `Defeat ${lowered(wanted.champion!)}` : guards ? 'Clear the way out' : 'Climb back up');
-  else {
+  if (zone.hollow) {
+    // Daqui só se sai com tudo feito: diz-se o que falta.
+    if (wanted) main(`Defeat ${lowered(wanted.champion!)}`);
+    else if (guards || enemies.some(({ alive }) => alive)) main('Clear out everyone left');
+    const all = zone.chests?.length ?? 0;
+    if (all) main(all > 1 ? 'Open every chest' : 'Open the chest', [all - world.chests.length, all]);
+    if (world.finished) main('Leave whenever you’re ready');
+  } else {
     if (wanted) main(`Defeat ${lowered(wanted.champion!)}`);
     const { find, take, at } = onwards(zone);
     if (!state.exit) main(find);

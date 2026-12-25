@@ -43,7 +43,7 @@
   "drowned": {
     "name": "Drowned Sailor", "model": "drowned", "maxHealth": 150, "radius": 0.68, "height": 2.6, "patrolSpeed": 1.5, "chaseSpeed": 3.5, "turnSpeed": 6, "aggroRange": 10, "reactionTime": 0.35, "holdDistance": 3.8, "dyingTime": 1.2, "worth": 14,
     "attacks": [
-      {"id": "throw-chain", "kind": "shot", "minRange": 3.4, "maxRange": 9, "reach": 10.5, "windup": 0.9, "trackFraction": 0.7, "recover": 0.9, "cooldown": 5, "damage": 16, "speed": 15, "width": 0.9},
+      {"id": "throw-chain", "kind": "shot", "minRange": 3.4, "maxRange": 9, "reach": 10.5, "windup": 0.9, "trackFraction": 0.7, "recover": 0.9, "cooldown": 6, "damage": 12, "speed": 15, "width": 0.9},
       {"id": "swing-anchor", "kind": "cone", "minRange": 0, "maxRange": 2.7, "reach": 3.6, "windup": 0.9, "trackFraction": 0.45, "recover": 1, "cooldown": 0.5, "damage": 22, "angle": 160}
     ]
   },
@@ -129,7 +129,7 @@
   "deckhand": {
     "name": "Harbor Watch", "model": "harpooner", "maxHealth": 82, "radius": 0.58, "height": 2.4, "patrolSpeed": 1.6, "chaseSpeed": 4.2, "turnSpeed": 6.5, "aggroRange": 10, "reactionTime": 0.45, "holdDistance": 7.5, "dyingTime": 1.1, "worth": 12, "keepAway": 4,
     "attacks": [
-      {"id": "throw-harpoon", "kind": "shot", "minRange": 2.6, "maxRange": 12, "reach": 15.5, "width": 0.85, "speed": 25, "windup": 1.15, "trackFraction": 0.72, "recover": 0.9, "cooldown": 3, "damage": 21},
+      {"id": "throw-harpoon", "kind": "shot", "minRange": 2.6, "maxRange": 12, "reach": 14.5, "width": 0.7, "speed": 20, "windup": 1.2, "trackFraction": 0.55, "recover": 1, "cooldown": 3.8, "damage": 15},
       {"id": "swing-gaff", "kind": "cone", "minRange": 0, "maxRange": 2.2, "reach": 2.9, "angle": 120, "windup": 0.6, "trackFraction": 0.45, "recover": 0.8, "cooldown": 0.8, "damage": 14}
     ]
   },

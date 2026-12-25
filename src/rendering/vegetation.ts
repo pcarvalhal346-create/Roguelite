@@ -8,6 +8,7 @@ import { PALETTE } from '../assets/palette.ts';
 import { bushPlant, flowerCluster, grassTuft, type Plant, rockCluster, treePlant, type TreeKind } from '../assets/plants.ts';
 import type { ZoneConfig } from '../config/index.ts';
 import { clamp, distance, lerpVec, type Vec2, vec } from '../core/math.ts';
+import { torn } from '../worldgen/passage.ts';
 import { distanceToUnion } from '../world/collision.ts';
 import type { Contact, Land } from './land.ts';
 import type { LookSettings } from './looks.ts';
@@ -34,7 +35,7 @@ export function plantGroves(zone: ZoneConfig, look: LookSettings, random: Random
   const growths: Growth[] = [];
   zone.scenery.groves.forEach((grove, index) => {
     // Só uma Fratura tira a cor ao que tem à volta.
-    const near = !zone.way && distance(grove, zone.exit) < 12.5;
+    const near = torn(zone) && distance(grove, zone.exit) < 12.5;
     for (let i = 0; i < 40; i++) {
       const angle = random() * Math.PI * 2;
       const d = Math.sqrt(random()) * (grove.radius - 0.2);

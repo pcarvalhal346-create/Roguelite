@@ -5,7 +5,7 @@ import { workOf } from './works.ts';
 import oaths from '../data/promises.json' with { type: 'json' };
 import hours from '../data/hours.json' with { type: 'json' };
 import {
-  type Affix, type Cost, craftCost, FAMILIES, type Family, type Good, type Item, makeItem, MAX_UPGRADE, mendCost, modsOf, RARITIES, recallCost, rewriteCost, rewriting, type Order, perkOf, powerOf, ratingOf, reforgeCost,
+  type Affix, type Cost, craftCost, FAMILIES, type Family, type Good, type Item, makeItem, MATERIALS, MAX_UPGRADE, mendCost, modsOf, RARITIES, recallCost, rewriteCost, rewriting, type Order, perkOf, powerOf, ratingOf, reforgeCost,
   rollRarity, salvageOf, SETS, type SetStep, type Slot, TOP_TIER, upgradeCost,
 } from './items.ts';
 import { addMods, type Form, type Mods, type Outfit, outfit, type Perk } from './stats.ts';
@@ -63,7 +63,7 @@ export const tierAt = (level: number): number => Math.min(TOP_TIER, 1 + Math.flo
 /** Quanto o nível da zona multiplica a vida e o dano dos inimigos. */
 export const threatAt = (level: number): { health: number; damage: number } => ({
   health: data.threat.health ** (level - 1),
-  damage: data.threat.damage ** (level - 1),
+  damage: data.threat.damage ** (level - 1) * (1 + data.threat.rise * Math.min(1, (level - 1) / data.threat.by)),
 });
 
 const growth = (level: number) => 1 + data.xp.growth * (level - 1);
@@ -77,9 +77,14 @@ export function xpToNext(level: number): number {
 
 /** Quanto vale um inimigo. Abaixo do nível de Lucius rende cada vez menos: não compensa ficar para trás a moer. Acima, rende mais: quem se atrasa apanha a história. */
 export function xpFor(worth: number, zoneLevel: number, heroLevel: number, rank: 'elite' | 'champion' | null = null): number {
+  return Math.max(1, Math.round(worth * growth(zoneLevel) * (rank ? data[rank].xp : 1) * freshness(zoneLevel, heroLevel)));
+}
+
+/** Que parte ainda se aprende num sítio deste nível. Vale para tudo o que lá se faz: senão, quem explora tudo adianta-se à história e já nada lhe faz frente. */
+export function freshness(zoneLevel: number, heroLevel: number): number {
   const ahead = heroLevel - zoneLevel;
-  const stale = ahead < 0 ? 1 - data.xp.behind * Math.max(-5, ahead) : Math.max(0.1, Math.min(1, 1 - 0.18 * (ahead - 2)));
-  return Math.max(1, Math.round(worth * growth(zoneLevel) * (rank ? data[rank].xp : 1) * stale));
+  const { behind, grace, stale } = data.xp;
+  return ahead < 0 ? 1 - behind * Math.max(-5, ahead) : Math.max(0.1, Math.min(1, 1 - stale * (ahead - grace)));
 }
 
 /** Devolve quantos níveis subiu. */
@@ -127,7 +132,20 @@ export function unweave(hero: Hero): boolean {
 const has = (hero: Hero, name: string, tier: number): number => (name === 'dust' || name === 'spare' ? hero[name] : (hero.stock[`${name}${tier}`] ?? 0));
 
 export const amount = (hero: Hero, good: Good, tier: number): number => has(hero, good, tier);
-export const affords = (hero: Hero, cost: Cost, tier = 1): boolean => Object.entries(cost).every(([name, n]) => has(hero, name, tier) >= n);
+
+/** O que se paga de facto: o material que falta cobre-se com pó, que assim nunca fica parado. */
+export function billFor(hero: Hero, cost: Cost, tier = 1): Cost {
+  const bill = { ...cost };
+  for (const name of MATERIALS) {
+    const short = (cost[name] ?? 0) - has(hero, name, tier);
+    if (short <= 0) continue;
+    bill[name] = cost[name]! - short;
+    bill.dust = (bill.dust ?? 0) + short * data.barter * tier;
+  }
+  return bill;
+}
+
+export const affords = (hero: Hero, cost: Cost, tier = 1): boolean => Object.entries(billFor(hero, cost, tier)).every(([name, n]) => has(hero, name, tier) >= n);
 
 export function earn(hero: Hero, gain: Cost, tier = 1, times = 1): void {
   for (const [name, n] of Object.entries(gain)) {
@@ -138,7 +156,7 @@ export function earn(hero: Hero, gain: Cost, tier = 1, times = 1): void {
 
 export function pay(hero: Hero, cost: Cost, tier = 1): boolean {
   if (!affords(hero, cost, tier)) return false;
-  earn(hero, cost, tier, -1);
+  earn(hero, billFor(hero, cost, tier), tier, -1);
   return true;
 }
 

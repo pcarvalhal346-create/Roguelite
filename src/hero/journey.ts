@@ -4,7 +4,7 @@ import favors from '../data/favors.json' with { type: 'json' };
 import happenings from '../data/happenings.json' with { type: 'json' };
 import type { World } from '../world/world.ts';
 import type { Form } from './stats.ts';
-import { earn, familyCount, gainXp, type Hero, luckOf, modsFor, scrap, stow, tierAt, xpFor, xpToNext } from './hero.ts';
+import { earn, familyCount, freshness, gainXp, type Hero, luckOf, modsFor, scrap, stow, tierAt, xpFor, xpToNext } from './hero.ts';
 import { type Cost, FAMILIES, type Family, type Item, legendsFor, makeItem, type Material, MATERIALS, RARITIES, rollRarity, salvageOf, type Slot, SLOTS } from './items.ts';
 
 /** O que se acabou de ganhar, e onde. As peças vêm uma a uma, quando se apanham do chão. */
@@ -107,7 +107,7 @@ export class Journey {
     });
     // Quem agradece dá sempre uma peça das boas. Quem vem para Evenfall traz só a companhia; quem descansa deixa o que tinha de melhor.
     world.events.on('errandKept', ({ errand: { id }, at, parting, extra }) => {
-      this.learn(xpToNext(level) * data.xp.errand);
+      this.learn(xpToNext(level) * data.xp.errand * freshness(level, this.hero.level));
       if (id && parting) this.hero.guests[id] = { home: parting === 'home', at: `${world.zone.id}/${world.zone.seed}` };
       const { dust, materials } = loot.errand;
       const { items, rarity } = parting === 'gone' ? favors.gone : parting === 'home' && world.zone.errand!.parting ? favors.home : loot.errand;
@@ -118,7 +118,7 @@ export class Journey {
     // Uma parte certa por chegar ao fim: a história também ensina. E nada do que caiu fica para trás.
     world.events.on('zoneCompleted', () => {
       world.collect();
-      this.learn(xpToNext(level) * (world.zone.hollow ? data.xp.hollow : data.xp.zone));
+      this.learn(xpToNext(level) * (world.zone.hollow ? data.xp.hollow : data.xp.zone) * freshness(level, this.hero.level));
     });
   }
 

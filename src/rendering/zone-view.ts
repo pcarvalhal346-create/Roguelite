@@ -15,7 +15,7 @@ import type { ZoneConfig } from '../config/index.ts';
 import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import { distanceToUnion } from '../world/collision.ts';
-import { beyond } from '../worldgen/passage.ts';
+import { beyond, torn } from '../worldgen/passage.ts';
 import { Cavern } from './cavern.ts';
 import { glowSprite, glowTexture } from './glow.ts';
 import { type Contact, Land } from './land.ts';
@@ -101,7 +101,8 @@ export class ZoneView {
     this.#land.uniforms.uLantern.value.set(look.lampLight);
     this.#vegetation = new Vegetation(zone, look, this.#land, growths, this.#random);
     const { rock, rockLight } = look.colors;
-    this.#monument = !zone.way ? new Monument(zone, this.#floating, this.#random)
+    this.#monument = torn(zone) ? new Monument(zone, this.#floating, this.#random)
+      : !zone.way ? { root: new Group(), open: 0, update() {}, reset() {} }
       : zone.way.kind === 'road' ? new Gateway(zone.way, zone.look, this.#random)
       : new Stairway(zone.way, { rock: look.cave?.tones.rock ?? rock, rockTop: look.cave?.tones.rockTop ?? rockLight });
     this.#back = zone.back ? new Gateway(zone.back, zone.look, this.#random, 1) : null;
@@ -234,7 +235,7 @@ export class ZoneView {
       }
     }
     // Para lá da saída continuam, a pairar, em direção ao relógio.
-    for (let k = 0; k < (this.look.cave || this.#zone.way ? 0 : 16); k++) {
+    for (let k = 0; k < (this.look.cave || !torn(this.#zone) ? 0 : 16); k++) {
       const t = 0.3 + (k / 16) * 0.9;
       const p = lerpVec(exit, scenery.clock, t);
       const side = (random() - 0.5) * 2.6;

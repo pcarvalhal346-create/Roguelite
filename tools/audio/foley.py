@@ -425,6 +425,11 @@ def arca(_): return mix((clip('props-box-open', .8), 1), (clip(f'{M}-lock-heavy'
 def recolhe(i): return mix((clip(f'{F}-wood-touch', [.9, .8][i]), .9), (clip(f'{I}-light-firm', .9), .7), (grains(.25, 30, 1500, 7000), .4, .02))
 @sound(-26)
 def pagina(_): return clip('props-page-turn', 1.15)
+# Os menus são um caderno: escolher é passar o dedo pelo papel, carregar é pousar uma carta. Nada aqui tem nota, que ao fim de cem toques cansa.
+@sound(-29, 3)
+def toque(i): return clip(f'{F}-paper-touch', [1.5, 1.7, 1.35][i], 250, 5200, length=.09)
+@sound(-24, 2)
+def pousa(i): return mix((clip(f'{F}-card-touch', [.62, .7][i], 90, 3600), 1), (clip(f'{F}-paper-touch', [1.2, 1.35][i], 250, 4500, length=.1), .45), (clip(f'{F}-fabric-touch', 1.4, 90, 1800, length=.08), .5))
 
 
 # ── Metal, pele e vidro a sério ─────────────────────────────────────────────
@@ -487,4 +492,6 @@ if __name__ == '__main__':
         x = band(x[:last], 28, 16000)
         fade = min(len(x), int(0.03 * RATE))
         x[-fade:] *= np.linspace(1, 0, fade)
-        save(name, level(x, volume), '64k')
+        x = level(x, volume)
+        # Um MP3 com meia dúzia de tramas nem todos os leitores o reconhecem: acaba em silêncio.
+        save(name, np.pad(x, (0, max(0, int(0.3 * RATE) - len(x)))), '64k')

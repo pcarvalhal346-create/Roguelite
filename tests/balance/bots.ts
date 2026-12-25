@@ -36,6 +36,10 @@ export interface Skill {
   explores?: boolean;
   /** Joga com o manípulo e a mira automática do telemóvel. */
   touch?: boolean;
+  /** Em vez de se afastar, encosta-se. */
+  brawls?: boolean;
+  /** Usa o Rewind também para bater, quando apanha muita gente ou um guardião. */
+  bursts?: boolean;
 }
 
 export const SKILLS: Record<string, Skill> = {
@@ -43,6 +47,8 @@ export const SKILLS: Record<string, Skill> = {
   'parado a disparar': { reaction: 0.3, lapse: 0, aimError: 0.3, attacks: true },
   'recua a disparar': { reaction: 0.3, lapse: 0, aimError: 0.4, kites: true, attacks: true },
   'principiante': { reaction: 0.45, lapse: 0.4, aimError: 0.6, dodgeAt: [0.1, 0.5], kites: true, attacks: true, rewindAt: 60 },
+  /** Alguém que nunca jogou nada assim, com o telemóvel na mão: usa tudo, mas tarde e às vezes. */
+  'novato': { reaction: 0.6, lapse: 0.5, aimError: 0, dodgeAt: [0.1, 0.5], kites: true, attacks: true, rewindAt: 70, casts: true, touch: true },
   'telemóvel': { reaction: 0.4, lapse: 0.3, aimError: 0, dodgeAt: [0.1, 0.4], kites: true, attacks: true, rewindAt: 45, casts: true, touch: true },
   'competente': { reaction: 0.3, lapse: 0.2, aimError: 0.35, dodgeAt: [0.08, 0.32], kites: true, sidesteps: true, attacks: true, rewindAt: 35, casts: true },
   'experiente': { reaction: 0.2, lapse: 0.06, aimError: 0.15, dodgeAt: [0.06, 0.2], kites: true, sidesteps: true, attacks: true, rewindAt: 25, casts: true },
@@ -268,6 +274,13 @@ export function createBot(skill: Skill, random: () => number): Bot {
       strayed = false;
     }
     wish = null;
+    // De uma gruta só se sai com tudo feito, e sai-se de onde se estiver.
+    if (!nearest && world.zone.hollow && world.cleared) {
+      const { goal } = world;
+      intent.open = world.atHand?.kind === 'leave' || world.atHand?.kind === 'chest';
+      if (goal && !intent.open) walk(goal);
+      return intent;
+    }
 
     if (!nearest || !skill.attacks) {
       // Uma luta à beira de um vão pode tê-lo deixado do lado de cá com o caminho já contado do lado de lá: volta ao último ponto a que chega.
@@ -319,6 +332,24 @@ export function createBot(skill: Skill, random: () => number): Bot {
       const lost = player.echo.health - player.health;
       if (lost >= skill.rewindAt || (lost > 10 && player.health < 30)) {
         intent.rewind = true;
+        return intent;
+      }
+    }
+
+    // Também se volta atrás para rebentar com quem lá ficou.
+    if (skill.bursts && player.rewindCooldown <= 0 && player.mana >= rewind.manaCost && player.echo) {
+      const { echo } = player;
+      const caught = world.enemies.filter((e) => e.solid && distance(e.pos, echo.pos) < rewind.radius);
+      if (caught.length >= 3 || caught.some(({ config }) => config.boss)) {
+        intent.rewind = true;
+        return intent;
+      }
+    }
+    // Quem pode cobrar quando quiser cobra quando já chega para os levar.
+    if (skill.casts && player.abilities.debt.call && player.skills.has('debt')) {
+      const marked = world.enemies.filter((e) => e.alive && e.debt);
+      if (marked.length && marked.filter((e) => world.reckon(e).taken || (e.config.boss && e.debt!.owed >= e.config.maxHealth * player.abilities.debt.mostOfBoss * 0.98)).length >= marked.length / 2) {
+        intent.skill = { id: 'debt', at: me };
         return intent;
       }
     }
@@ -381,6 +412,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
     const gap = distance(me, nearest.pos);
     // Quem ainda não nos viu pode estar atrás de uma pedra: chega-se mais.
     if (gap > 9.5 || (!nearest.engaged && gap > 3)) walk(nearest.pos);
+    else if (skill.brawls) walk(gap > nearest.config.radius + 1.3 ? nearest.pos : me);
     else if (skill.kites && gap < 6 && !settled) {
       // Recua a contornar o centro da sala, para não acabar encostado à borda.
       const away = normalize(sub(me, nearest.pos));

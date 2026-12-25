@@ -927,6 +927,6 @@ export class GameView {
       if (kind === 'wind') for (const { at, left } of this.#world.errands.springs) if (left > 0) fx.sigil(at, { radius: 3, life: 1.6, rim: PALETTE.gold, core: PALETTE.time, draw: 0.35, spin: 1.6 });
     });
     events.on('taleEnded', ({ tale: { kind, at }, worth }) => kind === 'leak' && magic.shut(at, worth));
-    events.on('zoneCleared', () => fx.sigil(this.#world.zone.exit, { radius: this.#world.zone.way ? 2.6 : 4, life: 1.8, rim: PALETTE.gold, core: this.#world.zone.way ? PALETTE.time : PALETTE.violet, draw: 0.4, spin: 2 }));
+    events.on('zoneCleared', () => !this.#world.zone.hollow && fx.sigil(this.#world.zone.exit, { radius: this.#world.zone.way ? 2.6 : 4, life: 1.8, rim: PALETTE.gold, core: this.#world.zone.way ? PALETTE.time : PALETTE.violet, draw: 0.4, spin: 2 }));
   }
 }

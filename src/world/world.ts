@@ -212,6 +212,7 @@ export type Reach =
   | { kind: 'chest'; at: Vec2; chest: ChestConfig }
   | { kind: 'cave'; at: Vec2; cave: CaveConfig }
   | { kind: 'climb'; at: Vec2 }
+  | { kind: 'leave'; at: Vec2 }
   | { kind: 'dial'; at: Vec2; index: number }
   | { kind: 'boon'; at: Vec2; index: number; boon: BoonConfig }
   | { kind: 'errand'; at: Vec2; errand: ErrandConfig }
@@ -245,6 +246,8 @@ const GATHER_PACE = 1.2;
 const CHEST_REACH = 2.1;
 /** A que distância se chega à boca de uma gruta, a um relógio de sol e a quem pede alguma coisa. */
 const STEP_REACH = 1.9;
+/** Quanto demora a aparecer a saída depois de se ter mexido noutra coisa. */
+const HAND_REST = 1.2;
 /** O saque no chão: quanto demora a pousar, a que distância se apanha, e a que distância cai. */
 const DROP = { land: 0.55, reach: 1.5, spread: [0.9, 2.2] } as const;
 /** Quanto dura uma ampulheta virada, e o que cada uma vale. */
@@ -274,6 +277,8 @@ const STRIDE = { out: 0.5, in: 0.55, sill: 0.6 };
 /** A que distância se passa um portão de volta, e quanto é preciso afastar-se antes de o poder passar outra vez. */
 const THRESHOLD = 1.8;
 const AWAY = 0.8;
+/** Com alguém à briga a menos disto, não se sai para trás: quem recua a disparar não quer mudar de mapa. */
+const PRESSED = 12;
 /** A que distância de um guardião começa a conversa. */
 const MEETING = 11.5;
 export const RETURN = { radius: 3.6, fuse: 0.7, share: 1 };
@@ -340,6 +345,10 @@ export class World {
   readonly #ready = { way: true, back: false };
   /** O mapa de onde se veio ainda lá está, tal como ficou. */
   open = false;
+  /** Aqui sai-se a pedir, quando já não há nada a fazer: é o fundo de uma masmorra. */
+  leavable = false;
+  /** Quem carregou duas vezes para abrir uma arca não se foi embora sem querer. */
+  #handBusy = 0;
   /** Emboscadas por pisar, e sinos cujo grupo ainda está de pé. */
   ambushes: AmbushConfig[];
   ringing: AmbushConfig[] = [];
@@ -503,18 +512,30 @@ export class World {
     return this.enemiesLeft === 0 && this.memories.length === 0 && this.keepsakes.length === 0;
   }
 
+  /** Já não há nada a fazer aqui: ninguém de pé, e nenhuma arca por abrir. */
+  get finished(): boolean {
+    return this.cleared && this.chests.length === 0 && !this.enemies.some(({ alive }) => alive);
+  }
+
   /** Para onde seguir agora: a próxima memória, se o caminho estiver livre, a saída, ou quem falta. */
   get goal(): Vec2 | null {
     if (this.phase !== 'playing' || this.last) return null;
     const memory = this.memories[0];
     if (memory && !this.guarded((group) => group <= memory.after)) return memory.at;
-    if (this.cleared) return this.zone.exit;
+    if (this.cleared) return this.zone.hollow ? this.#leftover : this.zone.exit;
     if (this.zone.wide) return this.#lead;
     const thing = this.keepsakes.find(({ after }) => !this.guarded((group) => group === after));
     if (thing) return thing.at;
     if (this.#quiet < LOST_AFTER) return null;
     const left = [...this.enemies.filter((e) => e.alive && !e.optional).map(({ pos, group }) => ({ at: pos, group })), ...this.ambushes].filter(({ group }) => !memory || group <= memory.after);
     return left.reduce<Vec2 | null>((best, { at }) => (!best || distance(at, this.player.pos) < distance(best, this.player.pos) ? at : best), null);
+  }
+
+  /** O que ainda prende Lucius a uma gruta: a arca ou o inimigo mais perto. */
+  get #leftover(): Vec2 | null {
+    const { pos } = this.player;
+    const all = [...this.enemies.filter(({ alive }) => alive).map((enemy) => enemy.pos), ...this.chests.map(({ at }) => at)];
+    return all.reduce<Vec2 | null>((best, at) => (!best || distance(at, pos) < distance(best, pos) ? at : best), null);
   }
 
   /** Num mapa aberto só se aponta para o que já se viu. Quem se perde recebe uma pista. */
@@ -1415,6 +1436,8 @@ export class World {
     if (dial >= 0) return { kind: 'dial', at: zone.dials![dial]!, index: dial };
     const glass = zone.boons?.findIndex(({ at }, i) => !state.boons.includes(i) && within(at, STEP_REACH + 0.3)) ?? -1;
     if (glass >= 0) return { kind: 'boon', at: zone.boons![glass]!.at, index: glass, boon: zone.boons![glass]! };
+    // Acabou-se uma masmorra: sai-se de onde se estiver, sem ter de andar até lado nenhum.
+    if (this.leavable && this.finished && this.stats.time >= this.#handBusy) return { kind: 'leave', at: pos };
     if (zone.hollow && within(zone.playerStart, STEP_REACH)) return { kind: 'climb', at: zone.playerStart };
     return null;
   }
@@ -1424,7 +1447,12 @@ export class World {
     if (!reach) return;
     if (reach.kind === 'chest') return this.#openChest(reach.chest);
     const { chart: { state } } = this;
+    this.#handBusy = this.stats.time + HAND_REST;
     this.player.halt();
+    if (reach.kind === 'leave') {
+      this.collect();
+      return this.complete();
+    }
     if (reach.kind !== 'climb') this.player.facing = angleOf(sub(reach.at, this.player.pos));
     if (reach.kind === 'cave') this.events.emit('caveEntered', { cave: reach.cave });
     if (reach.kind === 'climb') this.events.emit('climbedOut', undefined);
@@ -1487,6 +1515,7 @@ export class World {
 
   #openChest(chest: ChestConfig): void {
     if (!this.unguarded(chest)) return;
+    this.#handBusy = this.stats.time + HAND_REST;
     this.chests.splice(this.chests.indexOf(chest), 1);
     this.player.halt();
     this.player.facing = angleOf(sub(chest.at, this.player.pos));
@@ -1503,7 +1532,7 @@ export class World {
   }
 
   #checkExit(): void {
-    if (this.phase !== 'playing' || this.zone.haven || this.last || !this.player.alive || this.player.rewinding || this.#stride) return;
+    if (this.phase !== 'playing' || this.zone.haven || this.zone.hollow || this.last || !this.player.alive || this.player.rewinding || this.#stride) return;
     const { zone: { exit, way, back }, player: { pos } } = this;
     const [on, off] = [distance(pos, exit), back ? distance(pos, back.at) : Infinity];
     if (on > exit.radius + AWAY) this.#ready.way = true;
@@ -1512,8 +1541,12 @@ export class World {
       if (way?.kind === 'road') this.#leave(way, 'way');
       else this.#pass('way');
     }
-    // De ao pé de um guardião não se sai a andar.
-    else if (back && this.open && this.#ready.back && off <= THRESHOLD && !(this.boss?.alive && this.boss.engaged)) this.#leave(back, 'back');
+    else if (back && this.open && this.#ready.back && off <= THRESHOLD && !this.#pressed) this.#leave(back, 'back');
+  }
+
+  /** A meio de uma luta. De ao pé de um guardião não se sai a andar, esteja ele onde estiver. */
+  get #pressed(): boolean {
+    return this.enemies.some((enemy) => enemy.alive && enemy.engaged && (enemy.config.boss || distance(enemy.pos, this.player.pos) < PRESSED));
   }
 
   /** Começa a andar para fora do mapa. Já ninguém lhe toca. */

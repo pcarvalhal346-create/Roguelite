@@ -7,7 +7,7 @@ import { el, replay } from './dom.ts';
 import type { Projector } from './world-labels.ts';
 
 /** Altura a que fica o aviso, por cima de cada coisa. */
-const ABOVE: Record<Reach['kind'], number> = { chest: 1.75, cave: 3.1, climb: 2.6, dial: 2, boon: 2.3, errand: 2.7, shortcut: 2.6, tale: 2.9, clue: 1.6, spring: 2.2 };
+const ABOVE: Record<Reach['kind'], number> = { chest: 1.75, cave: 3.1, climb: 2.6, leave: 0, dial: 2, boon: 2.3, errand: 2.7, shortcut: 2.6, tale: 2.9, clue: 1.6, spring: 2.2 };
 
 /** O que cada ampulheta dá a quem a vira. */
 export const GLASSES: Record<BoonKind, readonly [name: string, gives: string]> = {
@@ -26,11 +26,12 @@ function taleWording({ kind, curse }: HappeningConfig): readonly [act: string, w
 }
 
 /** O que se faz com o que está à mão, e o que é. */
-function wording(reach: Reach, world: World): readonly [act: string, what?: string] {
+function wording(reach: Reach, world: World, touch: boolean): readonly [act: string, what?: string] {
   switch (reach.kind) {
     case 'chest': return ['Open'];
     case 'cave': return ['Go Down', reach.cave.name];
     case 'climb': return ['Climb Out'];
+    case 'leave': return [`${touch ? 'Tap' : 'Click'} Here to Leave the Dungeon`];
     case 'dial': return ['Read the Shadow'];
     case 'boon': return ['Turn the Glass', GLASSES[reach.boon.kind].join(': ')];
     case 'tale': return taleWording(reach.tale);
@@ -64,14 +65,17 @@ export class Prompt {
     this.root.append(this.#use, this.#locked);
   }
 
-  update(world: World): void {
+  update(world: World, touch: boolean): void {
     const reach = world.atHand;
-    const [act, what = ''] = reach ? wording(reach, world) : [''];
+    const [act, what = ''] = reach ? wording(reach, world, touch) : [''];
     const free = reach?.kind !== 'chest' || world.unguarded(reach.chest);
-    const shown = reach ? `${act} ${what} ${free} ${reach.at.x}` : '';
+    // Sair não é uma coisa que esteja num sítio: fica ao fundo do ecrã.
+    const leaving = reach?.kind === 'leave';
+    const shown = reach ? `${act} ${what} ${free} ${leaving ? '' : reach.at.x}` : '';
     if (shown !== this.#shown) {
       this.#shown = shown;
       this.root.classList.toggle('on', reach !== null);
+      this.root.classList.toggle('leaving', leaving);
       if (reach) {
         this.#act.textContent = act;
         this.#what.textContent = what;
@@ -80,7 +84,8 @@ export class Prompt {
         replay(this.root, 'fresh');
       }
     }
-    if (!reach) return;
+    if (leaving) this.root.style.transform = '';
+    if (!reach || leaving) return;
     const { x, y } = this.#projector.worldToScreen(reach.at, ABOVE[reach.kind]);
     this.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }

@@ -104,6 +104,8 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | O Rewind entrou antes das outras habilidades, com um eco visível | É a habilidade que melhor conta quem Lucius é, e o eco torna-a previsível |
 | O jogo chama-se *Count to Four*; por dentro, as chaves da gravação continuam a dizer `lucius` | É a frase da Maren, e é o fim da história. Mudar as chaves apagava o que já está guardado |
 | O Rewind não devolve mana | Senão pagava-se a si próprio |
+| Nos menus a música continua e o mundo cala-se (`#stages`, em `src/audio/mixer.ts`) | Pedido: o silêncio total parecia uma avaria. O Web Audio só adormece com o som desligado ou a página escondida |
+| Escolher e carregar, nos menus, soa a dedo no papel e a carta pousada, sem nota nenhuma | O tom sintetizado de antes soava a aparelho. O que se ouve cem vezes não pode ter altura |
 | Andar não faz barulho | Tinha passos de pedra, erva e ferro, e ao fim de uns minutos irritavam: o que se ouve a toda a hora tapa o que avisa |
 | Num telemóvel ao alto o equipamento mostra ou Lucius, ou a peça | A peça abre-se no lugar dele, com o botão grande, e a mala fica sempre em baixo, inteira. Com as três coisas ao mesmo tempo a mala tinha 45 píxeis |
 | Uma peça melhor veste-se no próprio aviso de saque, com um toque (`plainlyBetter`, em `src/hero/hero.ts`) | Abrir o caderno a cada peça partia o ritmo. Só se propõe o que é melhor sem discussão: nada rachado, nada que tire um lendário nem um degrau de um conjunto |
@@ -153,6 +155,8 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Decisão | Porquê |
 |---|---|
 | O mesmo gerador faz os caminhos a direito e os mapas abertos (`layOut` e `sprawl`) | As etapas de corrida e de passeio precisam de uma estrada; as outras, de escolhas |
+| Uma gruta não tem saída: quando não sobra ninguém nem nenhuma arca (`finished`, em `world.ts`), aparece um botão para sair, onde quer que se esteja | Pedido: voltar atrás à procura de uma porta não é jogar. Durante 1,2 s depois de abrir uma arca o botão não responde, para ninguém sair sem querer |
+| Ao pé do portão por onde se entrou não há nada para apanhar (`UNTOUCHED`) | Quem ia buscar um veio encostado ao portão mudava de mapa sem querer, e o caminho automático ficava a saltar entre os dois |
 | Um desenho que não cabe deita-se fora e tenta-se outro, até 160 vezes, sempre pela mesma ordem | A mesma semente dá sempre o mesmo mapa, e nunca há um mapa partido |
 | Mapas ligados por portões e escadas (`src/worldgen/passage.ts`, `linkOf` em `atlas.ts`) | Uma Fratura por paragem cansava. O estado de cada mapa atravessado fica guardado, para se poder voltar |
 | Quando só falta andar por um mapa já vazio, o tempo dobra-se: abre-se uma passagem para quem fez um pedido, ou para a saída que já se conhece (`src/world/folds.ts`) | Medido: as maiores esperas de quase todos os mapas eram estas caminhadas, de 20 a 50 s. Abaixo de 38 m não se abre, quem quiser continua a ir a pé, e pela mesma passagem volta-se atrás buscar o que ficou |
@@ -169,6 +173,8 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 
 | Decisão | Porquê |
 |---|---|
+| Quando a história acaba, grava-se logo em Evenfall (`#settle`, em `game.ts`), antes do ecrã final | Quem fechava o jogo no ecrã da vitória voltava à última luta |
+| O pó do tempo cobre os materiais que faltam, a 40 por tier (`billFor`, em `hero.ts`) | Numa campanha inteira sobravam mais de 160 mil, sem servirem para nada |
 | Uma noite é uma receita feita da semente, da profundidade e das escolhas (`hourFrom`) | Guarda-se em meia dúzia de números e joga-se igual em qualquer lado |
 | As regras tortas usam o mesmo `Rules` das masmorras; quatro pares não se podem juntar | Não há um segundo sistema, nem combinações impossíveis |
 | O calendário sorteia a partir da data do computador | Sem servidor não há como impedir batota, e não há com quem competir: os recordes são só de quem joga |

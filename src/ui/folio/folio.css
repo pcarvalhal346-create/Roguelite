@@ -186,6 +186,8 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .cost b { font: 700 19px/1 var(--carved); }
 .cost small { color: var(--soft); font-size: 15px; }
 .cost .short b { color: var(--bad); }
+.cost .lent b { color: var(--soft); }
+.cost .cover { flex-basis: 100%; color: var(--soft); font-size: 15px; font-style: italic; }
 
 /* A grelha */
 .weave { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(12px, 3vw, 48px); min-height: 0; }

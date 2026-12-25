@@ -2,7 +2,7 @@ import type { Place } from '../../campaign/atlas.ts';
 import type { Hour } from '../../campaign/hours.ts';
 import type { SkillId } from '../../config/index.ts';
 import type { Progress } from '../../progress.ts';
-import { amount, familyCount, type Hero } from '../../hero/hero.ts';
+import { affords, amount, billFor, familyCount, type Hero } from '../../hero/hero.ts';
 import { type Cost, type Family, flavorOf, flawOf, type Good, type Item, type Material, modsOf, perkOf, powerOf, SETS } from '../../hero/items.ts';
 import { addMods, type Form, type Mods, PERKS, type Stat, STATS } from '../../hero/stats.ts';
 import data from '../../data/items.json' with { type: 'json' };
@@ -127,14 +127,17 @@ export function setLines(hero: Hero, item: Item): HTMLElement[] {
 
 export const materialName = (name: string): string => (name === 'dust' ? 'Time Dust' : name === 'spare' ? 'Spare Seconds' : data.materials[name as Material].name);
 
-/** O que custa e o que há. O que falta fica a vermelho. */
+/** O que custa e o que há. O que falta fica a vermelho, a não ser que o pó chegue para o cobrir. */
 export function costList(hero: Hero, cost: Cost, tier: number): HTMLElement {
-  return el('ul', 'cost', ...Object.entries(cost).map(([name, need]) => {
+  const bill = billFor(hero, cost, tier);
+  const covered = bill.dust !== cost.dust && affords(hero, cost, tier);
+  const asked = covered ? { ...cost, dust: bill.dust! } : cost;
+  return el('ul', 'cost', ...Object.entries(asked).map(([name, need]) => {
     const have = amount(hero, name as Good, tier);
-    const line = el('li', have >= need ? '' : 'short', art(name as Good), el('b', '', String(need)), el('small', '', `of ${have}`));
+    const line = el('li', have >= need ? '' : covered ? 'lent' : 'short', art(name as Good), el('b', '', String(need)), el('small', '', `of ${have}`));
     line.title = materialName(name);
     return line;
-  }));
+  }), ...(covered ? [el('li', 'cover', `${bill.dust! - (cost.dust ?? 0)} Time Dust covers what’s missing.`)] : []));
 }
 
 /** Botão de ação do Folio. Apagado continua a poder ser focado, para se ler porquê. */

@@ -302,6 +302,9 @@
 .prompt button:active { translate: -50% 2px; }
 .prompt p { padding: 8px 14px; background: rgb(17 13 38 / 0.82); font: 500 17px/1 var(--carved); color: var(--ash); }
 .prompt [hidden] { display: none; }
+.prompt.leaving { left: 50%; top: auto; bottom: calc(var(--bottom) + 116px); }
+.prompt.leaving button { border: 2px solid var(--brass); min-height: 54px; padding: 0 26px 0 16px; background: rgb(33 25 74 / 0.95); font-size: 23px; }
+.prompt.leaving .words { justify-items: center; }
 .prompt.fresh > * { animation: unfold 0.24s var(--glide); }
 .touch .prompt kbd { display: none; } .touch .prompt button { min-height: 52px; padding: 0 28px; font-size: 24px; }
 .bubble { position: absolute; bottom: 0; left: 0; translate: -50% 0; width: max-content; max-width: min(330px, 74vw); padding: 11px 17px 13px; background: rgb(17 13 38 / 0.93); border-bottom: 2px solid var(--brass); clip-path: polygon(0 0, 100% 0, 100% 100%, calc(50% + 9px) 100%, 50% calc(100% + 9px), calc(50% - 9px) 100%, 0 100%); }

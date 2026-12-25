@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { linkOf, placeOf, priorOf, story, visit } from '../../src/campaign/atlas.ts';
 import { gameConfig, type ZoneConfig } from '../../src/config/index.ts';
-import { angleDelta, distance, fromAngle, scale, sub, vec } from '../../src/core/math.ts';
+import { add, angleDelta, distance, fromAngle, scale, sub, vec } from '../../src/core/math.ts';
 import { keepMap, keptAt, newProgress, restored } from '../../src/progress.ts';
 import { distanceToUnion } from '../../src/world/collision.ts';
 import { World } from '../../src/world/world.ts';
-import { insideOf } from '../../src/worldgen/passage.ts';
+import { insideOf, UNTOUCHED } from '../../src/worldgen/passage.ts';
 import { count, intent, run } from './helpers.ts';
 
 const at = (id: string) => placeOf(id)!;
@@ -54,6 +54,36 @@ test('chega-se a andar, e só se volta a sair depois de se afastar', () => {
   run(world, 4, intent({ moveTo: zone.back!.at, steering: true }));
   assert.deepEqual(seen, { leaving: 1, crossed: 1, zoneCompleted: 0 }, 'voltar atrás não acaba o sítio');
   assert.equal(world.phase, 'won');
+});
+
+test('ao pé do portão de volta não há nada para apanhar', () => {
+  for (const place of story) {
+    for (const times of [0, 1, 2]) {
+      const { back, gather = [], chests = [], birds = [], dials = [], boons = [], caves = [] } = visit(place, 0, times, 20, story.indexOf(place)).zone;
+      if (!back) continue;
+      for (const at of [...gather, ...chests, ...birds, ...boons, ...caves].map((thing) => thing.at).concat(dials)) assert.ok(distance(at, back.at) > UNTOUCHED, `${place.id}/${times}: apanhar isto leva ao mapa de antes`);
+    }
+  }
+});
+
+test('quem recua a lutar junto à entrada não muda de mapa sem querer', () => {
+  const zone = visit(at('ii-3'), 0, 0, 10).zone;
+  const inside = insideOf(zone.back!);
+  const world = new World({ ...gameConfig, zone: { ...zone, enemies: [{ type: 'warrior', at: inside, patrol: [], group: 0 }], ambushes: [], happenings: [], errand: undefined as never } });
+  world.open = true;
+  const seen = count(world, 'leaving');
+  const [foe] = world.enemies;
+  world.enter('back');
+  run(world, 0.7);
+  Object.assign(world.player.pos, add(zone.back!.at, scale(fromAngle(zone.back!.facing), -4)));
+  foe!.state = 'chase';
+  run(world, 2, intent({ moveTo: zone.back!.at, steering: true }));
+  assert.ok(foe!.engaged && distance(world.player.pos, zone.back!.at) < 1.8, 'está em cima do portão, com alguém atrás dele');
+  assert.equal(seen.leaving, 0);
+  foe!.health = 0;
+  foe!.state = 'dead' as never;
+  run(world, 1, intent({ moveTo: zone.back!.at, steering: true }));
+  assert.equal(seen.leaving, 1, 'acabada a luta, já se sai');
 });
 
 test('sem mapa guardado, o portão de volta não deixa passar', () => {

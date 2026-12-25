@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALL_BIRDS, birdText, detours, evenfall, paradoxes, type Place, places, story, twisted } from '../../src/campaign/atlas.ts';
+import { ALL_BIRDS, birdText, detours, evenfall, paradoxes, type Place, places, story, twisted, visit } from '../../src/campaign/atlas.ts';
+import { bestiary } from '../../src/config/index.ts';
 import { passable } from './zones.ts';
 
 const FLOORS = 7;
@@ -73,5 +74,16 @@ test('os inimigos de cada capítulo vão chegando aos poucos, e cada capítulo t
     });
     assert.ok(debuts.some(Boolean), `o capítulo ${chapter} não traz ninguém`);
     if (chapter > 1 && chapter < 8) assert.ok(debuts.slice(2).filter(Boolean).length >= 2, `o capítulo ${chapter} mostra tudo à entrada: ${debuts}`);
+  }
+});
+
+test('nenhum mapa é só gente que dispara de longe', () => {
+  const shoots = (type: string) => (bestiary[type]!.holdDistance ?? 0) >= 7;
+  for (const place of story) {
+    const { enemies } = visit(place, 0, 0, place.level, story.indexOf(place)).zone;
+    const plain = enemies.filter(({ type }) => !bestiary[type]!.boss);
+    if (plain.length < 12 || plain.every(({ type }) => shoots(type))) continue;
+    const far = plain.filter(({ type }) => shoots(type)).length;
+    assert.ok(far <= plain.length * 0.6, `${place.id}: ${far} em ${plain.length} disparam de longe`);
   }
 });

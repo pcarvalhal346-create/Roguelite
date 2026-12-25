@@ -680,7 +680,7 @@ export interface ZoneConfig {
 }
 
 /** Uma estrada para o mapa ao lado, ou uma escada para o andar de baixo ou para a luz. */
-export type PassageKind = 'road' | 'stairs' | 'up';
+export type PassageKind = 'road' | 'stairs';
 export interface PassageConfig {
   kind: PassageKind;
   /** O nome do sítio para onde vai. */
