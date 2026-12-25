@@ -1,5 +1,5 @@
 import { baseLucius } from '../../config/index.ts';
-import { affords, amount, BAG_SIZE, draft, equip, itemOf, mend, outfitOf, reforge, rewrite, salvage, unequip, upgrade } from '../../hero/hero.ts';
+import { affords, amount, BAG_SIZE, better, draft, equip, itemOf, mend, outfitOf, reforge, rewrite, salvage, unequip, upgrade } from '../../hero/hero.ts';
 import { type Affix, affixValue, type Good, type Item, type Material, MATERIALS, MAX_UPGRADE, mendCost, nameOf, RARITIES, ratingOf, reforgeCost, rewriteCost, salvageOf, SLOTS, upgradeCost } from '../../hero/items.ts';
 import { CLASSES, classOf } from '../../hero/weave.ts';
 import data from '../../data/items.json' with { type: 'json' };
@@ -123,9 +123,8 @@ export class Gear implements Tab {
     const { hero } = this.#desk;
     const items = [...hero.bag].sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || ratingOf(b) - ratingOf(a));
     const rows = items.map((item) => {
-      const worn = hero.worn[item.slot];
       const button = this.#pick(item, 'piece', plate(item, 'coat'), nameOf(item));
-      if (!worn || ratingOf(item) > ratingOf(worn)) button.append(el('i', 'better', '▲'));
+      if (better(hero, item)) button.append(el('i', 'better', '▲'));
       return button;
     });
     const heaps = this.#heaps().map(({ good, tier }) => {

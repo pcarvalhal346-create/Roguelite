@@ -620,6 +620,15 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .find { display: flex; align-items: center; gap: 9px; font-size: 18px; animation: found 4.5s ease-out forwards; }
 .find .plate { width: 44px; } .find > .icon { width: 24px; height: 24px; color: var(--brass-light); }
 .find b { font: 700 20px/1 var(--carved); color: var(--metal, var(--ivory)); font-variant-numeric: lining-nums; }
+/* Uma peça melhor espera um pouco mais, e veste-se ali mesmo. */
+.find:is(.offered, .worn-now) { width: max-content; padding: 3px 4px 3px 5px; border-radius: 5px; background: rgb(11 9 25 / 0.72); }
+.find.offered { animation-duration: 10s; } .find.offered button { margin-left: auto; }
+.find.worn-now { animation: worn-now 2.2s ease-out forwards; }
+.find small { color: #9fe0a8; font: 700 16px/1 var(--carved); }
+.find button { display: flex; align-items: center; gap: 7px; min-height: 40px; margin: 0; padding: 0 14px; border: 2px solid #171022; border-radius: 4px; pointer-events: auto; cursor: inherit; color: #1d1322; font: 700 18px/1 var(--carved); text-shadow: 0 1px 0 rgb(255 255 255 / 0.4); background: linear-gradient(#ffd98a, #c98a2e); box-shadow: inset 0 0 0 1.5px #ffe9b8, 0 3px 8px rgb(11 9 25 / 0.5); }
+.find button kbd { height: 20px; min-width: 22px; font-size: 13px; text-shadow: none; }
+#game:not(.playing) .find button { pointer-events: none; }
+@keyframes worn-now { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes found { 0% { opacity: 0; transform: translateX(-24px); } 6%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .folio-button { position: absolute; right: var(--right); bottom: calc(var(--bottom) + 2px); width: 62px; height: 62px; display: grid; place-items: center; pointer-events: auto; color: var(--brass-light); background: none; border: 0; padding: 0; cursor: inherit; outline: none; }
 .folio-button::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgb(11 9 25 / 0.66); border: 1.5px solid #c08f47; }
@@ -632,6 +641,8 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .touch .folio-button kbd { display: none; }
 .touch .folio-button::before { inset: 7px; } .touch .folio-button .icon { width: 24px; height: 24px; }
 .touch .finds { bottom: auto; top: calc(var(--top) + 84px); left: var(--left); }
+/* Por cima da camada dos dedos, senão o toque nunca chega ao botão. */
+.touch .finds { z-index: 2; } .touch .find button { min-height: 44px; } .touch .find.offered b { max-width: 42vw; text-wrap: balance; } .touch .find button kbd { display: none; }
 .touch .find { font-size: 16px; } .touch .find .plate { width: 34px; } .touch .find b { font-size: 17px; }
 @media (orientation: portrait) { .touch .guards { inset-block-start: calc(var(--top) + 80px); } .touch .finds { top: calc(var(--top) + 118px); } }
 

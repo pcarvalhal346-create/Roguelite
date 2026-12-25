@@ -202,6 +202,14 @@ export class Player {
     this.dodgeLeft = this.#dodgeBuffer = this.#skillBuffer = this.slowLeft = 0;
   }
 
+  /** Aparece noutro sítio do mapa. O que ficou para trás já não serve para voltar. */
+  leap(to: Vec2): void {
+    copy(this.pos, to);
+    this.halt();
+    this.#past = [];
+    this.echo = null;
+  }
+
   /** Tira tempo a todas as recargas. */
   hasten(seconds: number): void {
     this.rewindCooldown = Math.max(0, this.rewindCooldown - seconds);

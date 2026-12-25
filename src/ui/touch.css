@@ -72,6 +72,9 @@
   .touch .indices { width: 170px; }
   .touch .boss { inset: calc(var(--top) + 92px) 8vw auto; }
   .touch .boss h3 { font-size: 21px; }
+  .touch .banner { top: max(24%, calc(var(--top) + 212px)); }
+  /* Com peças por vestir ali em cima, os títulos passam para baixo de Lucius. */
+  .touch .hud:has(.find.offered) .banner { top: 54%; }
   .touch .boss.on ~ .banner { top: max(24%, calc(var(--top) + 184px)); }
   .touch .boss.on ~ .finds { top: calc(var(--top) + 176px); }
   .touch .pad .dial, .touch .stick { margin-bottom: 14px; }

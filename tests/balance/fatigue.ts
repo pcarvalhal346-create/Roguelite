@@ -1,5 +1,5 @@
 /**
- * Onde é que o jogo cansa: `npm run fatigue [jogador] [semente] [--cada=3] [--guardioes] [--habilidades]`.
+ * Onde é que o jogo cansa: `npm run fatigue [jogador] [semente] [--cada=3] [--guardioes] [--habilidades] [--so=i-2,iv-1]`.
  * Joga sítios da história com um Lucius a par e mede o que não se vê na duração: quanto se anda sem nada acontecer,
  * quanto disso é voltar por onde já se passou, quantas lutas seguidas são iguais, e quanto tempo levam a cair os inimigos.
  */
@@ -107,7 +107,8 @@ function tell(place: Place, skill: string, seed: number): Tale {
 if (isMainThread) {
   const [skill = 'competente', seed = '1'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
   const every = Number(process.argv.find((arg) => arg.startsWith('--cada='))?.split('=')[1] ?? 3);
-  const some = story.filter((place, i) => place.kind === 'story' && (place.boss || (i % every === 0 && !process.argv.includes('--guardioes')))).map(({ id }) => id);
+  const named = process.argv.find((arg) => arg.startsWith('--so='))?.split('=')[1]!.split(',');
+  const some = named ?? story.filter((place, i) => place.kind === 'story' && (place.boss || (i % every === 0 && !process.argv.includes('--guardioes')))).map(({ id }) => id);
   const tales = (await Promise.all([0, 1, 2].map((k) => new Promise<Tale[]>((resolve, reject) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: { ids: some.filter((_, i) => i % 3 === k), skill, seed: Number(seed) }, argv: process.argv.slice(2) });
     worker.once('message', resolve);

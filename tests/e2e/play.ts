@@ -253,6 +253,22 @@ async function gearPage(width: number, height: number, touch = true): Promise<vo
   await press('[data-key="tab-workshop"]');
   await reach('.bench .deed.main', 'Craft');
   await page.keyboard.press('Escape');
+  // Uma peça melhor apanhada do chão veste-se logo ali, sem parar o jogo.
+  await page.evaluate(() => {
+    const { world, hero } = (window as any).lucius;
+    world.enemies.length = 0;
+    const at = world.player.pos;
+    world.drops.push({ item: { id: hero.nextId++, slot: 'amulet', kind: 'scholar', tier: 1, rarity: 2, plus: 0, affixes: [] }, from: at, at, age: 9 });
+  });
+  await page.locator('.find.offered button').waitFor();
+  await page.waitForTimeout(700);
+  if (touch) {
+    const box = await page.locator('.find.offered button').boundingBox();
+    assert.ok(box.height >= 40 && box.x >= 0 && box.x + box.width <= width, 'o botão de vestir cabe e tem tamanho de dedo');
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  } else await page.keyboard.press('g');
+  await page.waitForFunction(() => (window as any).lucius.hero.worn.amulet?.kind === 'scholar');
+  assert.equal((await state(page)).mode, 'playing', 'o jogo não parou');
   await page.evaluate(() => {
     const { world } = (window as any).lucius;
     world.events.emit('traded', { tale: { kind: 'caravan', at: world.player.pos } });
@@ -263,6 +279,51 @@ async function gearPage(width: number, height: number, touch = true): Promise<vo
   await page.close();
   assert.deepEqual(problems, []);
   console.log(`✓ equipamento em ${width}×${height}: a mala vê-se, uma peça veste-se com dois toques, e os botões das outras páginas estão à mão`);
+}
+
+/** Cumpre um pedido longe de quem o fez, e vai lá e volta pela passagem, com o polegar. */
+async function foldedWay(width: number, height: number): Promise<void> {
+  const { page, problems } = await open(width, height, true);
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'iv-1', story: 30, trail: null });
+    (document.querySelector('.skip') as HTMLElement | null)?.click();
+  });
+  await page.waitForFunction(() => (window as any).lucius.mode === 'playing');
+  await page.evaluate(() => {
+    const { world, view } = (window as any).lucius;
+    world.enemies.length = world.waiting.length = 0;
+    const { errand } = world.zone;
+    for (const pos of [world.player.pos, world.player.prevPos]) Object.assign(pos, errand.target);
+    world.chart.state.errand = 'asked';
+    world.errands.fulfil();
+    view.camera.snapTo(world.player.pos);
+  });
+  const away = () => page.evaluate(() => {
+    const { world: { player: { pos }, zone: { errand: { at } } } } = (window as any).lucius;
+    return Math.hypot(pos.x - at.x, pos.z - at.z);
+  });
+  const tap = async (label: string) => {
+    const button = page.locator('.prompt button', { hasText: label }).first();
+    await button.waitFor();
+    await page.waitForTimeout(400);
+    const box = await button.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width && box.height >= 40, `“${label}” cabe no ecrã`);
+    await page.screenshot({ path: `${SHOTS}/passagem-${label.replace(/\W/g, '')}-${width}x${height}.png` });
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  assert.ok((await away()) > 38, 'quem pediu está longe');
+  await tap('Step Through');
+  await page.waitForFunction(() => (window as any).lucius.world.atHand?.kind === 'errand');
+  assert.ok((await away()) < 3, 'sai ao pé de quem pediu');
+  await tap('It’s Done');
+  await page.waitForFunction(() => (window as any).lucius.world.chart.state.errand === 'kept');
+  await tap('Step Through');
+  await page.waitForFunction(() => (window as any).lucius.world.errands.shortcut === null);
+  assert.ok((await away()) > 38, 'e volta para onde estava');
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ passagem em ${width}×${height}: entrega-se um pedido longe, e volta-se, com três toques`);
 }
 
 /** Passa depressa por uma cutscene, sem a desenhar. */
@@ -716,6 +777,7 @@ const GROUPS: Record<string, (() => Promise<void>)[]> = {
   depois: [() => later(1024, 576), () => later(667, 375, true)],
   cenas: [scenes, soundSwitch],
   quieto: [stillness],
+  passagem: [() => foldedWay(402, 770), () => foldedWay(844, 330)],
   sons: [soundLevels],
   ...Object.fromEntries(ROUTE.flatMap((name) => [
     [`partida-${name}`, [() => fullRun(name, 'experiente', 3, 640, 360)]],

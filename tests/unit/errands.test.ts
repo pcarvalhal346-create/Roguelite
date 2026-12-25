@@ -65,6 +65,51 @@ test('um rasto lê-se pista a pista, com o eco à frente, e quem pediu está no 
   assert.ok(distance(errand!.meets!, errand!.stops![2]!) < 2.6);
 });
 
+test('quem cumpre um pedido longe de quem o fez tem uma passagem para lá, e outra para voltar', () => {
+  const zone = found('find', ({ errand }) => distance(errand!.at, errand!.target) > 45);
+  const { world, go, use } = meet(zone);
+  const { state } = world.chart;
+  use();
+  assert.equal(world.errands.shortcut, null, 'antes de se cumprir não há nada');
+  go(zone.errand!.target);
+  assert.ok(state.deed);
+  const [far, near] = world.errands.shortcut!;
+  assert.ok(distance(far, zone.errand!.target) < 6 && distance(near, zone.errand!.at) < 4);
+  for (const end of [far, near]) assert.ok(world.terrain.isFree(end, 0.6));
+  go(far);
+  assert.equal(world.atHand?.kind, 'shortcut');
+  use();
+  assert.ok(distance(world.player.pos, zone.errand!.at) < 4);
+  assert.equal(world.player.echo, null, 'e o Rewind não o leva outra vez para o outro lado');
+  world.step(STEP, intent());
+  assert.equal(world.atHand?.kind, 'errand', 'sai já ao pé de quem está à espera');
+  use();
+  assert.equal(state.errand, 'kept');
+  assert.ok(world.errands.shortcut, 'por ela ainda se volta');
+  go(near);
+  use();
+  assert.ok(distance(world.player.pos, far) < 1);
+  assert.equal(world.errands.shortcut, null, 'e depois fecha-se');
+});
+
+test('a passagem não se abre ao lado de quem pediu, e fecha-se a quem voltou a pé', () => {
+  const zone = found('find', ({ errand }) => distance(errand!.at, errand!.target) > 45);
+  const beside = { ...zone, errand: { ...zone.errand!, target: { x: zone.errand!.at.x + 3, z: zone.errand!.at.z } } };
+  const near = meet(beside);
+  near.use();
+  near.go(beside.errand.target);
+  assert.ok(near.world.chart.state.deed);
+  assert.equal(near.world.errands.shortcut, null);
+  const walked = meet(zone);
+  walked.use();
+  walked.go(zone.errand!.target);
+  assert.ok(walked.world.errands.shortcut);
+  walked.go(zone.errand!.at);
+  walked.use();
+  assert.equal(walked.world.chart.state.errand, 'kept');
+  assert.equal(walked.world.errands.shortcut, null);
+});
+
 test('o eco espera por quem se atrasa', () => {
   const { world, use, wait } = meet(found('trail', (zone) => distance(zone.errand!.at, zone.errand!.stops![0]!) > 18));
   use();

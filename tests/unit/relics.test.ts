@@ -5,7 +5,7 @@ import { distance, vec } from '../../src/core/math.ts';
 import { createRandom } from '../../src/core/random.ts';
 import items from '../../src/data/items.json' with { type: 'json' };
 import data from '../../src/data/relics.json' with { type: 'json' };
-import { newHero, perksOf, modsFor, scrap, stow, type Hero, equip } from '../../src/hero/hero.ts';
+import { better, newHero, perksOf, modsFor, plainlyBetter, scrap, stow, type Hero, equip } from '../../src/hero/hero.ts';
 import { ALL_LEGENDS, type Family, FAMILIES, type Item, legendOf, legendsFor, makeItem, nameOf, perkOf, SETS, SLOTS } from '../../src/hero/items.ts';
 import { type Find, Journey } from '../../src/hero/journey.ts';
 import { PERKS } from '../../src/hero/stats.ts';
@@ -279,4 +279,23 @@ test('com meio conjunto vestido, o que cai puxa para o resto', () => {
   const share = pieces.filter(({ kind }) => kind === 'wanderer').length / pieces.length;
   assert.ok(share > 0.48 && share < 0.75, String(share));
   assert.ok(configFor(world.zone, hero));
+});
+
+test('vestir logo ao apanhar: só se oferece o que é melhor sem ter de pensar', () => {
+  const hero = newHero();
+  let id = 500;
+  const piece = (slot: Item['slot'], kind: Item['kind'], rarity: number, more: Partial<Item> = {}): Item => ({ id: id++, slot, kind, tier: 1, rarity, plus: 0, affixes: [], ...more });
+  assert.equal(plainlyBetter(hero, piece('ring', 'scholar', 0)), true, 'num lugar vazio, qualquer uma serve');
+  hero.worn.ring = piece('ring', 'scholar', 1);
+  assert.equal(plainlyBetter(hero, piece('ring', 'scholar', 0)), false);
+  assert.equal(plainlyBetter(hero, piece('ring', 'wanderer', 2)), true);
+  assert.equal(plainlyBetter(hero, piece('ring', 'wanderer', 3, { crack: { stat: 'health', roll: 0.5 } as never })), false, 'uma rachada tem um preço, e lê-se antes');
+  // Duas do mesmo conjunto já valem alguma coisa: trocar uma desfazia-o.
+  hero.worn.coat = piece('coat', 'scholar', 1);
+  const stranger = piece('ring', 'wanderer', 2);
+  assert.equal(better(hero, stranger), true);
+  assert.equal(plainlyBetter(hero, stranger), false);
+  assert.equal(plainlyBetter(hero, piece('ring', 'scholar', 2)), true);
+  hero.worn.hood = piece('hood', 'sentinel', 4);
+  assert.equal(plainlyBetter(hero, piece('hood', 'sentinel', 3, { tier: 4 })), false, 'uma lendária não se larga a correr');
 });

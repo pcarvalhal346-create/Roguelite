@@ -165,6 +165,7 @@ export function pinsOf(world: World): Pin[] {
   for (const { at } of keepsakes) if (seen(at)) pins.push({ mark: 'thing', at, far: true });
   const { errands } = world;
   if (errands.config && state.errand !== 'kept' && (state.errand === 'new' ? seen(errands.where) : state.deed)) pins.push({ mark: 'errand', at: errands.where, far: state.deed });
+  for (const at of errands.shortcut ?? []) pins.push({ mark: 'door', at });
   if (errands.guide) pins.push({ mark: 'clue', at: errands.guide.pos, far: true });
   // Do que ninguém mencionou, o mapa também não fala.
   if (state.errand !== 'new') for (const { at, left, secret } of errands.springs) if (secret ? left > 0 : !state.deed && seen(at)) pins.push({ mark: left > 0 ? 'running' : 'spring', at });

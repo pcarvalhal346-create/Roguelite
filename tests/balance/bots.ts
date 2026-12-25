@@ -120,6 +120,8 @@ function treasures({ happenings, errands, chests, nodes, birds, memories, keepsa
   if (errands.winding && errands.running.count) return errands.springs.filter(({ left, secret, at }) => !secret && left === 0 && distance(at, player.pos) < CURIOSITY && paths.reaches(at)).map((spring) => ({ what: spring as object, at: spring.at }));
   return [
     ...(errand && (state.errand === 'new' || (state.errand === 'asked' && state.deed)) ? [{ what: errand as object, at: errands.where }] : []),
+    // Quem vê uma passagem aberta para onde quer ir não vai a pé.
+    ...(errands.shortcut && (state.errand === 'asked' ? distance(errands.shortcut[0], player.pos) < distance(errands.where, player.pos) : state.crossed) ? [{ what: errands.shortcut[state.errand === 'asked' ? 0 : 1] as object, at: errands.shortcut[state.errand === 'asked' ? 0 : 1] }] : []),
     ...(errands.trailing ? [{ what: errand!.clues![state.step] as object, at: errand!.stops![state.step]! }] : []),
     ...(state.errand === 'new' ? [] : errands.springs.filter(({ left, secret }) => left === 0 && (secret || !state.deed)).map((spring) => ({ what: spring as object, at: spring.at }))),
     ...(errand?.kind === 'find' && !state.deed ? [{ what: errand.target as object, at: errand.target }] : []),

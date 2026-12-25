@@ -30,7 +30,7 @@ import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { FoeFx } from './foe-fx.ts';
 import { GiftView } from './gift-view.ts';
 import { Coffer, Deposit } from './finds.ts';
-import { Campfire, CaveMouth, CursedClock, Hourglass, LeakView, Plate, Plea, Rope, Sundial } from './landmarks.ts';
+import { Campfire, CaveMouth, CursedClock, FoldView, Hourglass, LeakView, Plate, Plea, Rope, Sundial } from './landmarks.ts';
 import happenings from '../data/happenings.json' with { type: 'json' };
 import { Loot } from './loot.ts';
 import { Shrine } from './shrine.ts';
@@ -90,6 +90,8 @@ export class GameView {
   #plea: PleaView | null = null;
   /** O que está a acontecer no mapa, pela ordem da zona, e as fogueiras. */
   #tales: (CursedClock | LeakView | Plea | null)[] = [];
+  /** As duas pontas de uma passagem aberta. */
+  readonly #folds: { at: Vec2; view: FoldView }[] = [];
   #fires: Campfire[] = [];
   #traders: { view: CharacterView; at: Vec2; index: number }[] = [];
   readonly #loot = new Map<Drop, Loot>();
@@ -312,6 +314,7 @@ export class GameView {
       this.#traders.push({ view, at, index });
       return new Plea(at, this.#heightOf(view));
     });
+    for (const { view } of this.#folds.splice(0)) view.dispose();
     this.#plea?.dispose();
     this.#plea = null;
     if (zone.errand) {
@@ -320,6 +323,22 @@ export class GameView {
     }
     for (const thing of this.#loot.values()) thing.dispose();
     this.#loot.clear();
+  }
+
+  /** Abre e fecha as pontas da passagem, conforme o mundo as tem. */
+  #fold(dt: number): void {
+    const ends = this.#world.errands.shortcut ?? ([] as readonly Vec2[]);
+    for (const at of ends) {
+      if (this.#folds.some((fold) => fold.at === at)) continue;
+      const view = new FoldView(at);
+      this.#folds.push({ at, view });
+      this.#scene.add(view.root);
+    }
+    for (const fold of [...this.#folds]) {
+      if (!fold.view.update(this.#time, dt, ends.includes(fold.at))) continue;
+      fold.view.dispose();
+      this.#folds.splice(this.#folds.indexOf(fold), 1);
+    }
   }
 
   #heightOf({ rig }: CharacterView): number {
@@ -336,6 +355,7 @@ export class GameView {
     this.#dials.forEach((dial, i) => dial.update(this.#time, dt, state.dials.includes(i)));
     [...this.#glasses.values()].forEach((glass, i) => glass.update(this.#time, dt, state.boons.includes(i), boon && state.boons.at(-1) === i ? boon.left / BOON.seconds : 0));
     this.#plea?.update(this.#time, dt, alpha, this.#player.position, this.camera.visibleRadius + OFFSCREEN);
+    this.#fold(dt);
     const { happenings: tales } = this.#world;
     for (const fire of this.#fires) fire.update(this.#time);
     this.#tales.forEach((tale, i) => {
@@ -893,6 +913,11 @@ export class GameView {
       if (kind === 'altar' || kind === 'leak') this.camera.shake(shake.kill * 1.5);
     });
     events.on('guideRose', ({ at }) => magic.ring(at, 1.6));
+    events.on('shortcutTaken', ({ to }) => {
+      this.camera.snapTo(to);
+      this.#echo.unwind(0);
+      magic.ring(to, 2);
+    });
     events.on('clueRead', () => magic.reap(player.pos, 0xbfe6ff));
     events.on('springWound', ({ spring }) => {
       this.#plea?.wound(this.#world.errands.springs.indexOf(spring));

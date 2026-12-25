@@ -168,6 +168,8 @@ export interface GameEvents {
   errandKept: { errand: ErrandConfig; at: Vec2; parting: Parting | null; extra: boolean };
   /** Alguém espera que se decida o que vai ser dele; ver `Errands.settle`. */
   partingReached: { errand: ErrandConfig };
+  /** Passou pela passagem que se abre quando o que lhe pediram fica longe de quem pediu. */
+  shortcutTaken: { from: Vec2; to: Vec2; back: boolean };
   guideRose: { at: Vec2 };
   clueRead: { clue: readonly [name: string, text: string]; index: number; last: boolean };
   springWound: { spring: Spring; count: number };
@@ -211,6 +213,8 @@ export type Reach =
   | { kind: 'dial'; at: Vec2; index: number }
   | { kind: 'boon'; at: Vec2; index: number; boon: BoonConfig }
   | { kind: 'errand'; at: Vec2; errand: ErrandConfig }
+  /** `back`: a ponta que fica ao pé de quem pediu. */
+  | { kind: 'shortcut'; at: Vec2; back: boolean; errand: ErrandConfig }
   | { kind: 'clue'; at: Vec2; clue: readonly [name: string, text: string] }
   | { kind: 'spring'; at: Vec2; index: number; spring: Spring }
   | { kind: 'tale'; at: Vec2; index: number; tale: HappeningConfig };
@@ -1422,6 +1426,7 @@ export class World {
       this.events.emit('boonTaken', { boon: reach.boon });
     }
     if (reach.kind === 'errand') this.errands.listen();
+    if (reach.kind === 'shortcut') this.errands.cross(reach.back);
     if (reach.kind === 'clue') this.errands.read();
     if (reach.kind === 'spring') this.errands.wind(reach.index);
     if (reach.kind === 'tale') this.happenings.begin(reach.index);

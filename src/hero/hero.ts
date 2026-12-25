@@ -189,6 +189,22 @@ export function scrap(hero: Hero, item: Item): boolean {
   return worn !== undefined && item.rarity < hero.sift && ratingOf(item) <= ratingOf(worn);
 }
 
+/** Melhor do que a que ele tem vestida, ou o lugar está vazio. */
+export function better(hero: Hero, item: Item): boolean {
+  const worn = hero.worn[item.slot];
+  return !worn || ratingOf(item) > ratingOf(worn);
+}
+
+/** Melhor sem ter de pensar. Largar uma lendária, desfazer um conjunto ou vestir uma peça rachada é uma escolha: faz-se no caderno, com calma. */
+export function plainlyBetter(hero: Hero, item: Item): boolean {
+  if (item.crack || !better(hero, item)) return false;
+  const worn = hero.worn[item.slot];
+  if (!worn) return true;
+  if (worn.rarity > item.rarity && worn.rarity === RARITIES.length - 1) return false;
+  const after = { ...hero, worn: { ...hero.worn, [item.slot]: item } };
+  return setSteps(after).length >= setSteps(hero).length;
+}
+
 function takeOut(hero: Hero, id: number): Item | null {
   const at = hero.bag.findIndex((item) => item.id === id);
   return at < 0 ? null : hero.bag.splice(at, 1)[0]!;

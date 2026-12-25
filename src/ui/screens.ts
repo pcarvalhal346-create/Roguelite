@@ -57,6 +57,7 @@ const COMMANDS: Command[] = [
   { name: 'Rewind', text: 'Return to your hologram and burst on arrival.', keys: ['E'], touch: 'rewind' },
   { name: 'The Cold Hand', text: 'Fill it by fighting, then take it. Again to let go.', keys: ['T'], touch: 'grasp', hand: true },
   { name: 'Folio', text: 'Gear, skills, workshop, map, and town.', keys: ['I'], touch: 'satchel' },
+  { name: 'Map', text: 'The whole area, and what’s left to see.', keys: ['Tab'] },
   { name: 'Pause', text: 'Time stops. Literally.', keys: ['Esc'] },
   { name: 'Sound', text: 'Turn it on or off at any time.', keys: ['M'] },
 ];
@@ -424,7 +425,8 @@ export class Screens {
         ...(copies ? [option('Save File', () => this.#copies(() => this.#options(back, copies), copies))] : []),
         option('Credits', () => this.#credits(() => this.#options(back, copies))), option('Back', back),
       ],
-      wheel: { pitch: Math.min(58, innerHeight * 0.135), at: 0.55 },
+      // Num telemóvel em pé a lista cabe toda entre o título e a ajuda.
+      wheel: innerWidth < 600 ? innerHeight < 620 ? { pitch: (innerHeight - 124) / 9.6, at: 0.42 } : { pitch: Math.min(58, (innerHeight - 170) / 9.6), at: 0.51 } : { pitch: Math.min(58, innerHeight * 0.135), at: 0.55 },
       around: [heading('Settings'), help],
       hints: [[['↑', '↓'], 'Select'], [['←', '→'], 'Change'], [['Esc'], 'Back']],
       back,

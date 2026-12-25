@@ -52,6 +52,7 @@ npm run dev        # abre o endereço indicado, normalmente http://localhost:517
 | I · C · K · O · N · B · J | Botão da bolsa | Caderno: equipamento, rede, habilidades, oficina, mapa, cidade e diário |
 | F | Botão ao pé da coisa | Abrir, descer, falar, dar corda: o que estiver à mão |
 | Tab, ou clicar no mapa pequeno | Tocar no mapa pequeno | A zona inteira: onde se está, o que já se viu, e a preto o que falta explorar. O jogo espera |
+| G | Botão *Equip* no aviso de saque | Vestir logo uma peça melhor, sem abrir o caderno |
 | F · G | Botões na conversa | Em Evenfall: ver o que oferecem, ouvir o que pedem |
 | Esc | Botão de pausa | Pausa; numa cutscene, saltar |
 | M | — | Ligar e desligar o som |
@@ -85,7 +86,7 @@ O que há depois do fim não tem duração: uma noite leva de 2 a 7 minutos, e h
 | `npm run journey -- competente 1 --amostra=6` | Um perfil joga a campanha e sai o tempo, as mortes e os níveis por capítulo. `--a-volta` joga só os desvios e as promessas |
 | `node tests/balance/hours.ts competente fundo=1,10` | As noites, por profundidade e género |
 | `node tests/balance/arts.ts` | As doze habilidades, umas contra as outras |
-| `npm run test:e2e` | Joga a build num Chromium verdadeiro. `menus`, `habilidades`, `equipamento`, `noites`, `depois`, `cenas`, `quieto`, `sons`, `partida-<sítio>` ou `toque-<sítio>` corre só esse grupo. Precisa do Playwright (ver `tests/e2e/play.ts`) |
+| `npm run test:e2e` | Joga a build num Chromium verdadeiro. `menus`, `habilidades`, `equipamento`, `noites`, `depois`, `cenas`, `quieto`, `passagem`, `sons`, `partida-<sítio>` ou `toque-<sítio>` corre só esse grupo. Precisa do Playwright (ver `tests/e2e/play.ts`) |
 
 ## Afinar o jogo
 

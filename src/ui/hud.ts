@@ -3,7 +3,7 @@ import { SLOT_KEYS } from '../hero/arts.ts';
 import { type Hero, MAX_LEVEL, nextCost, pointsLeft } from '../hero/hero.ts';
 import { LIFETIME, yearsLeft } from '../hero/years.ts';
 import { CLASSES, classOf } from '../hero/weave.ts';
-import { type Good, nameOf, RARITIES } from '../hero/items.ts';
+import { type Good, type Item, nameOf, RARITIES } from '../hero/items.ts';
 import type { Find } from '../hero/journey.ts';
 import { COLD_VOICE } from '../story/cold-voice.ts';
 import { ChartView } from './chart.ts';
@@ -96,6 +96,12 @@ class BossBar {
   }
 }
 
+interface Offer {
+  item: Item;
+  line: HTMLElement;
+  act: HTMLElement;
+}
+
 /** Folga entre a borda do ecrã e o ponteiro que indica a saída. */
 const EDGE = 74;
 
@@ -125,6 +131,10 @@ export class Hud {
   /** Quem ele é, ao alto: a cara, o nível à volta dela, a vida e a mana. */
   readonly #who = el('div', 'who-am-i', el('div', 'portrait', this.#face, engrave('-50 -50 100 100', 'years-round', '<circle r="45.500" class="groove"/><circle r="45.500" class="grown" pathLength="1" transform="rotate(90)"/><circle r="49" class="hoop"/><circle r="41.500" class="hoop"/>'), this.#level), el('div', 'name', el('b', '', 'Lucius'), this.#title));
   readonly #finds = el('div', 'finds');
+  /** As peças apanhadas que ele pode vestir já. */
+  readonly #offers: Offer[] = [];
+  /** Veste a peça. Devolve se ainda a tinha. */
+  onWear: (item: Item) => boolean = () => false;
   readonly #satchel = el('button', 'folio-button', art('satchel'), el('kbd', '', 'I'));
   onSatchel: () => void = () => {};
   readonly #paper = el('div', 'paper');
@@ -188,6 +198,8 @@ export class Hud {
     // Num mapa aberto o que falta está escrito ao pé do mapa.
     this.#guards.replaceChildren(...(this.#rooms.length && !world.zone.wide ? [indices(this.#rooms.length)] : []));
     this.chart.attach(world);
+    this.#finds.replaceChildren();
+    this.#offers.length = 0;
     this.#paper.classList.remove('on');
     this.hushed();
     this.#boss.attach(world.boss);
@@ -231,10 +243,11 @@ export class Hud {
     this.#satchel.classList.toggle('fresh', on);
   }
 
-  /** O que se acabou de apanhar. As peças veem-se; o material soma-se numa linha só. */
-  found({ items, gain }: Find): void {
+  /** O que se acabou de apanhar. As peças veem-se; o material soma-se numa linha só. `offered`: a que vale a pena vestir já. */
+  found({ items, gain }: Find, offered: readonly Item[] = []): void {
     for (const item of items) {
       const line = el('div', `find ${RARITIES[item.rarity]!.id}`, plate(item, artOf(item)), el('b', '', nameOf(item)));
+      if (offered.includes(item)) this.#offer(line, item);
       this.#toast(line);
     }
     for (const [name, amount] of Object.entries(gain)) {
@@ -288,10 +301,55 @@ export class Hud {
     this.#whisper.classList.remove('on');
   }
 
+  /** Uma peça melhor veste-se logo ali, sem abrir o caderno. Por cada lugar do corpo só há uma à escolha. */
+  #offer(line: HTMLElement, item: Item): void {
+    this.#withdraw(this.#offers.find(({ item: { slot } }) => slot === item.slot));
+    const act = el('button', '', 'Equip', el('kbd', '', 'G'));
+    act.type = 'button';
+    act.tabIndex = -1;
+    act.setAttribute('aria-label', `Equip ${nameOf(item)}`);
+    const offer = { item, line, act };
+    // Ao tocar, como nas arcas: ninguém para de jogar para isto.
+    act.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.wear(offer);
+    });
+    line.classList.add('offered');
+    line.append(act);
+    line.addEventListener('animationend', (e) => e.target === line && this.#withdraw(offer));
+    this.#offers.push(offer);
+  }
+
+  #withdraw(offer: Offer | undefined): void {
+    if (!offer) return;
+    this.#offers.splice(this.#offers.indexOf(offer), 1);
+    offer.act.remove();
+  }
+
+  /** Quem abre o caderno escolhe lá. */
+  withdraw(): void {
+    while (this.#offers.length > 0) this.#withdraw(this.#offers[0]);
+  }
+
+  /** Veste uma das peças oferecidas; sem dizer qual, a última. */
+  wear(offer = this.#offers.at(-1)): void {
+    if (!offer || !this.#offers.includes(offer)) return;
+    this.#withdraw(offer);
+    const worn = this.onWear(offer.item);
+    offer.line.classList.remove('offered');
+    if (worn) offer.line.append(el('small', '', 'Equipped'));
+    offer.line.classList.add('worn-now');
+  }
+
   #toast(line: HTMLElement): void {
-    line.addEventListener('animationend', () => line.remove());
+    line.addEventListener('animationend', (e) => e.target === line && line.remove());
     this.#finds.append(line);
-    while (this.#finds.childElementCount > 5) this.#finds.firstElementChild!.remove();
+    // Quando são muitas, saem primeiro as que não esperam por resposta.
+    while (this.#finds.childElementCount > 5) {
+      const out = this.#finds.querySelector('.find:not(.offered)') ?? this.#finds.firstElementChild!;
+      this.#withdraw(this.#offers.find(({ line }) => line === out));
+      out.remove();
+    }
   }
 
   update(world: World, dt: number): void {

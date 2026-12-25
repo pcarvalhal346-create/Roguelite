@@ -230,9 +230,11 @@
   :is(.lent, .award) .choices { grid-auto-flow: row; grid-auto-columns: minmax(0, 1fr); }
 }
 @media (orientation: portrait) and (max-width: 599px) {
+  .commands .heading { left: var(--column); right: auto; }
   .touch .turn-hint { display: flex; align-items: center; gap: 12px; }
   .turn-hint .icon { flex: none; width: 32px; height: 32px; color: var(--brass); }
 }
+@media (max-width: 599px) and (max-height: 619px) { .options .heading { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .page > *, .stop, .crown-hand, .wheel, .wheel-hand, .wheel-face { animation: none; transition: none; }
 }

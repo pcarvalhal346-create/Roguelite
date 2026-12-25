@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BoxGeometry, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, ShaderMaterial, type Sprite, TorusGeometry,
+  AdditiveBlending, BoxGeometry, type BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, OctahedronGeometry, PlaneGeometry, ShaderMaterial, type Sprite, TorusGeometry,
 } from 'three';
 import { arcOutline, bevelBox, bevelPrism, lathe, part, taperedTube, type Triple } from '../assets/geometry.ts';
 import { PALETTE } from '../assets/palette.ts';
@@ -391,6 +391,57 @@ export class Campfire extends Landmark {
     });
     this.#glow.material.opacity = 0.38 + breath;
     this.#pool.material.opacity = 0.24 + breath * 0.6;
+  }
+}
+
+/** O tempo dobrado entre dois sítios: um aro de relógio em pé, com o outro lado a girar lá dentro. */
+export class FoldView extends Landmark {
+  readonly #hoop: Group;
+  readonly #glass: ShaderMaterial;
+  readonly #glow: Sprite;
+  #there = 0;
+
+  constructor(at: Vec2) {
+    super(at, Math.PI / 4);
+    this.#hoop = this.build([
+      part(new TorusGeometry(1.02, 0.075, 8, 48), PALETTE.gold, BRASS),
+      ...Array.from({ length: 12 }, (_, i) => part(new BoxGeometry(0.07, i % 3 ? 0.14 : 0.26, 0.09), PALETTE.goldBright, { metal: 0.9, at: [Math.sin((i / 12) * TURN) * 1.12, Math.cos((i / 12) * TURN) * 1.12, 0], rotate: [0, 0, (-i / 12) * TURN] })),
+    ], 0.02);
+    this.#glass = new ShaderMaterial({
+      transparent: true, depthWrite: false, side: DoubleSide,
+      uniforms: { uTime: { value: 0 }, uOpen: { value: 0 }, uDeep: { value: new Color(0x1b1650) }, uTone: { value: new Color(PALETTE.time) }, uGold: { value: new Color(PALETTE.goldBright) } },
+      vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform float uTime, uOpen; uniform vec3 uDeep, uTone, uGold; varying vec2 vP;
+        void main() {
+          float r = clamp(length(vP), 0.0, 1.0);
+          float turn = atan(vP.y, vP.x);
+          float arms = 0.5 + 0.5 * sin(turn * 3.0 + r * 9.0 - uTime * 2.2);
+          float rim = smoothstep(0.55, 1.0, r);
+          vec3 light = uDeep + uTone * (0.22 + 0.75 * arms * arms * r + 0.9 * rim * rim) + uGold * 0.5 * smoothstep(0.34, 0.0, r);
+          gl_FragColor = vec4(light, uOpen * 0.94);
+        }`,
+    });
+    const glass = new Mesh(new CircleGeometry(0.98, 40), this.#glass);
+    this.#hoop.add(glass);
+    // Inclinado para trás, para de cima se ver uma porta e não uma poça.
+    this.#hoop.rotation.x = -0.62;
+    this.#glow = this.glow(PALETTE.time, 4.2, 0, 1.25);
+    this.waste.push(glass.geometry, this.#glass);
+    this.root.add(this.#hoop, this.#glow);
+  }
+
+  /** Enquanto `open`, está lá. Devolve se já se fechou de todo. */
+  update(time: number, dt: number, open: boolean): boolean {
+    this.#there += ((open ? 1 : 0) - this.#there) * damp(open ? 4 : 7, dt);
+    const { uTime, uOpen } = this.#glass.uniforms;
+    uTime!.value = time;
+    uOpen!.value = this.#there;
+    this.#hoop.position.y = 1.4 + 0.06 * Math.sin(time * 1.7);
+    this.#hoop.rotation.z = (1 - this.#there) * 2.4;
+    this.#hoop.scale.setScalar(Math.max(0.001, this.#there));
+    this.#glow.material.opacity = 0.34 * this.#there;
+    return !open && this.#there < 0.02;
   }
 }
 

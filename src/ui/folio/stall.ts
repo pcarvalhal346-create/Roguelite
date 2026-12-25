@@ -1,6 +1,6 @@
 import { type Ware } from '../../hero/stall.ts';
-import { nameOf, RARITIES, ratingOf } from '../../hero/items.ts';
-import { affords } from '../../hero/hero.ts';
+import { nameOf, RARITIES } from '../../hero/items.ts';
+import { affords, better } from '../../hero/hero.ts';
 import { el } from '../dom.ts';
 import { icon } from '../icons.ts';
 import { plate, ROMAN } from './art.ts';
@@ -28,13 +28,12 @@ export class Stall implements Tab {
     const shelf = wares.map(({ item, price, sealed }, i) => {
       const gone = sold.includes(i);
       const rarity = RARITIES[item.rarity]!;
-      const worn = hero.worn[item.slot];
       const face = sealed && !gone ? icon('satchel') : plate(item, 'coat');
       const button = el('button', `ware ${sealed && !gone ? 'sealed' : rarity.id}${gone ? ' gone' : ''}`, face, el('b', '', sealed && !gone ? 'Sealed Box' : nameOf(item)), el('small', '', gone ? 'Sold' : `${price} dust`));
       button.type = 'button';
       button.dataset.key = `ware-${i}`;
       button.setAttribute('aria-pressed', String(i === this.#chosen));
-      if (!sealed && !gone && (!worn || ratingOf(item) > ratingOf(worn))) button.append(el('i', 'better', '▲'));
+      if (!sealed && !gone && better(hero, item)) button.append(el('i', 'better', '▲'));
       button.addEventListener('click', () => {
         this.#chosen = i;
         desk.changed('select');

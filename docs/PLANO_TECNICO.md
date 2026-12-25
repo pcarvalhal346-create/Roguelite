@@ -106,6 +106,7 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | O Rewind não devolve mana | Senão pagava-se a si próprio |
 | Andar não faz barulho | Tinha passos de pedra, erva e ferro, e ao fim de uns minutos irritavam: o que se ouve a toda a hora tapa o que avisa |
 | Num telemóvel ao alto o equipamento mostra ou Lucius, ou a peça | A peça abre-se no lugar dele, com o botão grande, e a mala fica sempre em baixo, inteira. Com as três coisas ao mesmo tempo a mala tinha 45 píxeis |
+| Uma peça melhor veste-se no próprio aviso de saque, com um toque (`plainlyBetter`, em `src/hero/hero.ts`) | Abrir o caderno a cada peça partia o ritmo. Só se propõe o que é melhor sem discussão: nada rachado, nada que tire um lendário nem um degrau de um conjunto |
 | Nos shaders, `pow` leva sempre `max(0.0, …)` | Na borda de uma placa o `vUv` passa um nada de 1; num iPhone a potência de um negativo dava um píxel estragado, e o brilho espalhava-o num retângulo branco |
 | Um fio liga Lucius ao holograma pelo caminho que ele fez (`src/rendering/vfx/thread.ts`) | Vê-se por onde se volta, e os traços de segundo em segundo ensinam os três segundos sem uma palavra |
 | O terreno sabe que peças há à volta de cada ponto (`Nearby`, em `src/world/collision.ts`) | Um mapa tem centenas de peças e cada inimigo pergunta por elas dezenas de vezes por passo. Com respostas iguais às de antes, a simulação custa metade |
@@ -150,6 +151,7 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | O mesmo gerador faz os caminhos a direito e os mapas abertos (`layOut` e `sprawl`) | As etapas de corrida e de passeio precisam de uma estrada; as outras, de escolhas |
 | Um desenho que não cabe deita-se fora e tenta-se outro, até 160 vezes, sempre pela mesma ordem | A mesma semente dá sempre o mesmo mapa, e nunca há um mapa partido |
 | Mapas ligados por portões e escadas (`src/worldgen/passage.ts`, `linkOf` em `atlas.ts`) | Uma Fratura por paragem cansava. O estado de cada mapa atravessado fica guardado, para se poder voltar |
+| Quem cumpre um pedido longe de quem o fez tem ao lado uma passagem para lá, e outra para voltar (`shortcut`, em `src/world/errands.ts`) | Medido na Fundição: eram 180 m a pé por um mapa já vazio, só para dizer que estava feito. A maior espera desceu de 51 para 16 s. Abaixo de 38 m vai-se a pé, e um rasto acaba já ao pé de quem pediu |
 | O nevoeiro guarda pontos por onde se passou, e não uma imagem (`src/world/chart.ts`) | Cabe na gravação e desenha-se em qualquer tamanho |
 | O mapa grande mostra a forma da zona toda, a preto onde não se foi, e para o jogo enquanto está aberto (`src/ui/chart.ts`) | Pedido: saber onde se está e o que falta. Vê-se que há caminho, mas não o que lá está: a Fratura, as grutas e os baús continuam por descobrir |
 | O botão do mapa fica por cima da camada dos dedos (`z-index` em `chart.css`), e o teste de telemóvel toca-lhe | Esteve por baixo, e no telemóvel o mapa não abria. Quem estiver em `.hud` e for para tocar precisa do mesmo |
@@ -198,7 +200,7 @@ Ficaram de fora consumíveis, criaturas invocadas, gemas e combinações de equi
 2. **Equilíbrio** (`npm run balance`): perfis de jogador com tempo de reação, erro de pontaria e distrações. Procura-se que jogar melhor sofra menos dano e que nenhuma tática passiva seja fiável.
 3. **Partida completa** (`npm run test:e2e`): a build final jogada no Chromium com eventos de rato, teclado e toque, sem erros na consola. Cada parte corre sozinha pelo nome; `depois` parte de uma gravação já acabada e passa pelo calendário, pelo diário e por contar outra vez.
 
-4. **Cansaço** (`npm run fatigue`): quanto do tempo é luta, caminho repetido ou nada, e qual é a maior espera de cada paragem.
+4. **Cansaço** (`npm run fatigue`): quanto do tempo é luta, caminho repetido ou nada, e qual é a maior espera de cada paragem. `--so=iv-1,v-8` mede só essas.
 
 Problemas que estes testes apanharam e que agora têm teste próprio: guardas presos contra a borda do vazio; cliques de movimento lidos da posição errada do cursor; espadas a atravessar o chão; os nomes do saque a empurrarem-se para sempre junto à borda do ecrã.
 

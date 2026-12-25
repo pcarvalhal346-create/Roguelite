@@ -20,7 +20,7 @@
 @keyframes written { from { opacity: 0; transform: translateX(26px); color: #fff; } 40% { opacity: 1; transform: none; color: #fff; } }
 
 /* Grande: a mesma folha do caderno, com a zona inteira. O jogo espera por baixo. */
-.chart-sheet { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(var(--top) + 6px) max(var(--right), 3vw) calc(var(--bottom) + 6px) max(var(--left), 3vw); opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0.18s; background: radial-gradient(ellipse 90% 90% at 50% 40%, rgb(27 22 56 / 0.72), rgb(11 9 25 / 0.9) 78%); color: #3d2e40; }
+.chart-sheet { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: calc(var(--top) + 6px) max(var(--right), 3vw) calc(var(--bottom) + 6px) max(var(--left), 3vw); opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0.18s; background: radial-gradient(ellipse 90% 90% at 50% 40%, rgb(27 22 56 / 0.72), rgb(11 9 25 / 0.9) 78%); color: #3d2e40; }
 .chart-sheet.on { opacity: 1; visibility: visible; }
 .chart-sheet section {
   display: grid; grid-template: 'head head' auto 'map key' minmax(0, 1fr) / minmax(0, 1fr) 232px; gap: 12px 20px; width: min(1180px, 100%); height: min(760px, 100%); padding: 16px 24px 22px; border-radius: 3px;

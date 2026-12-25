@@ -9,8 +9,8 @@ import { baseLucius, configFor, type ErrandConfig, gameConfig, type SkillId, TRI
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
-import { forfeit, type Hero, newHaul, outfitOf, pocket, scrap } from './hero/hero.ts';
-import { crackChance, ratingOf } from './hero/items.ts';
+import { better, equip, forfeit, type Hero, newHaul, outfitOf, plainlyBetter, pocket, scrap } from './hero/hero.ts';
+import { crackChance } from './hero/items.ts';
 import { Journey, type Spoils } from './hero/journey.ts';
 import happenings from './data/happenings.json' with { type: 'json' };
 import hourly from './data/hours.json' with { type: 'json' };
@@ -148,11 +148,19 @@ export class Game {
       else this.#screens.back() || this.#togglePause();
     };
     this.#hud.onSatchel = () => this.#openFolio();
+    this.#hud.onWear = (item) => {
+      if (this.#mode !== 'playing' || !equip(this.hero, item.id)) return false;
+      this.#sound.menu('equip');
+      this.#hud.fresh = false;
+      this.#retune();
+      this.#save();
+      return true;
+    };
     this.#hud.onSay = (who) => this.#sound.speak(who);
     this.#folio.onClose = () => this.#closeFolio();
     this.#folio.onPortrait = (at) => (this.view.camera.portrait = at);
     this.#folio.onRehearse = (show) => this.#rehearse(show);
-    this.#labels.verdict = (item) => (scrap(this.hero, item) ? 'scrap' : !this.hero.worn[item.slot] || ratingOf(item) > ratingOf(this.hero.worn[item.slot]!) ? 'better' : 'worse');
+    this.#labels.verdict = (item) => (scrap(this.hero, item) ? 'scrap' : better(this.hero, item) ? 'better' : 'worse');
     this.#folio.onSound = (name) => this.#sound.menu(name === 'denied' ? 'select' : name);
     this.#folio.onChange = () => {
       this.#retune();
@@ -218,6 +226,7 @@ export class Game {
       }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyM') this.#toggleSound();
+      if (e.code === 'KeyG' && this.#mode === 'playing') this.#hud.wear();
       const page = FOLIO_KEYS[e.code];
       if (!page) return;
       if (this.#hud.chart.open) this.#toggleMap();
@@ -281,6 +290,7 @@ export class Game {
     if (this.#mode !== 'playing' && !this.#folio.open) return;
     if (this.#mode === 'playing') this.#setMode('paused');
     this.#hud.fresh = false;
+    this.#hud.withdraw();
     this.#folio.show({ progress: this.#progress, settled: !this.world.inCombat && this.#place.kind !== 'dungeon' && !this.#hour, calm: !this.world.inCombat, ...(stall ? { stall } : {}) }, page, null, who);
   }
 
@@ -918,7 +928,7 @@ export class Game {
     journey.onFind = (find) => {
       const { run } = this.#progress;
       if (run) pocket(run.haul, find.items, find.gain, find.tier);
-      this.#hud.found(find);
+      this.#hud.found(find, find.items.filter((item) => plainlyBetter(this.hero, item)));
       const best = Math.max(-1, ...find.items.map(({ rarity }) => rarity));
       if (best >= 0) this.#hud.fresh = true;
       this.#sound.cue('loot');
@@ -969,8 +979,10 @@ export class Game {
     events.on('errandAsked', ({ errand: { who, ask } }) => this.#hud.talk(who, ask));
     events.on('errandDone', ({ errand: { kind, who, track } }) => {
       this.#sound.cue(kind === 'wind' ? 'chimeCall' : 'littleBell');
+      if (this.world.errands.shortcut) this.#hud.whisper({ text: 'Time folded. There’s a short way back.' });
       if (kind === 'wind') this.#hud.announce('All at Once', `Go back to ${who.replace(/^(The|An?) /, (article) => article.toLowerCase())}.`, track);
     });
+    events.on('shortcutTaken', () => this.#sound.cue('dodge'));
     events.on('clueRead', ({ clue: [name, text], index }) => {
       this.#sound.cue('page');
       this.#hud.paper(text, index + 1, zone.errand!.stops!.length, name);
