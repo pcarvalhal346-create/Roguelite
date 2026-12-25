@@ -4,7 +4,7 @@ import { releaseGrasp, releaseRewind, skip, useSkill } from '../combat/skills.ts
 import type { AbilitiesConfig, GameConfig, Loadout, PlayerConfig, ProjectileAbility, SkillId, Traits } from '../config/index.ts';
 import { RECALLED } from '../hero/arts.ts';
 import {
-  add, angleOf, clamp, copy, damp, distance, dot, fromAngle, length, lerp, lerpVec, normalize, scale, sub, type Vec2, vec,
+  add, angleOf, clamp, copy, damp, distance, dot, fromAngle, length, lerp, lerpAngle, lerpVec, normalize, scale, sub, type Vec2, vec,
 } from '../core/math.ts';
 import { Course, type FlowField } from '../world/navigation.ts';
 import type { World } from '../world/world.ts';
@@ -322,6 +322,11 @@ export class Player {
     if (no) return void world.events.emit('mountDenied', { why: no });
     mount.calling = 0;
     world.events.emit('mountCalled', { at: copy(vec(), this.pos) });
+  }
+
+  /** Vira-se para o que está a fazer com as mãos. */
+  lookAt(at: Vec2, dt: number): void {
+    this.facing = lerpAngle(this.facing, angleOf(sub(at, this.pos)), damp(12, dt));
   }
 
   /** Desce de Tock, por querer ou à força. */

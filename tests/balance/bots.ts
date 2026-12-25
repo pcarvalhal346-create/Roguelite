@@ -135,7 +135,7 @@ function treasures(world: World, tired: WeakSet<object>, wished?: object): { wha
     ...happenings.all.filter(({ kind }, i) => (kind === 'altar' || kind === 'leak') && !happenings.begun(i)).map((tale) => ({ what: tale as object, at: tale.at })),
     ...(state.hollow ? [] : caves.map((cave) => ({ what: cave as object, at: cave.at }))),
     ...chests.map((chest) => ({ what: chest as object, at: chest.at })),
-    ...nodes.filter(({ progress }) => progress < 1).map((node) => ({ what: node.config as object, at: node.config.at })),
+    ...nodes.filter(({ progress, grazer }) => progress < 1 && !grazer).map((node) => ({ what: node.config as object, at: node.config.at })),
     ...keepsakes.map((thing) => ({ what: thing as object, at: thing.at })),
     ...birds.map((bird) => ({ what: bird as object, at: bird.at })),
     ...memories.slice(0, 1).map((memory) => ({ what: memory as object, at: memory.at })),

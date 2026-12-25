@@ -177,6 +177,9 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Os nomes do que está no chão afastam-se com uma folga (`src/ui/stacking.ts`) | Sem ela, várias peças junto à borda do ecrã podiam empurrar-se para sempre e parar o jogo |
 | Tock vive em `Player.mount`, e não é uma entidade do mundo | Ninguém lhe bate nem ele bate em ninguém: chega saber se está a ser chamado ou montado. O que se vê (vir a galope, saltar, desfazer-se) é só da `MountView` |
 | Montado não se guarda passado para o Rewind | A essa velocidade o holograma ficava a trinta metros, e voltar era um teletransporte. O passado recomeça ao descer |
+| Um bicho é um sítio de recolha que anda (`GatherNode.grazer`, em `src/world/harvest.ts`) | A barra, a ferramenta, o ganho e a gravação são os mesmos; só o sítio se mexe |
+| A ferramenta é uma malha à parte, na mão, e só existe depois do primeiro golpe (`src/assets/tools.ts`) | A arma vive na malha do corpo. Encolhe-se o osso dela, e a ferramenta toma-lhe a direção |
+| Metade do vidro a céu aberto é árvore, decidido pela posição (`sourceAt`) | Sem gastar sorte do gerador: nenhum mapa já desenhado mudou |
 | Um esqueleto só para bichos de quatro patas (`assets/beast.ts`) | Medidas de pernas, pescoço e cauda, e o mesmo trote e galope. Cada bicho traz as suas peças |
 
 ## Decisões do pós-campanha

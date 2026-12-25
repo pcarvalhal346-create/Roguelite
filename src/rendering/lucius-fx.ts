@@ -2,7 +2,8 @@ import type { SkinnedMesh } from 'three';
 import { capturePose, type PoseSnapshot } from '../assets/character-model.ts';
 import { PALETTE } from '../assets/palette.ts';
 import type { Guise } from '../assets/unbound.ts';
-import { add, distance, fromAngle, scale, sub, type Vec2 } from '../core/math.ts';
+import { add, distance, fromAngle, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
+import type { Source } from '../world/harvest.ts';
 import type { Effects } from './effects.ts';
 import { RARITY_LIGHT } from './loot.ts';
 
@@ -470,6 +471,36 @@ export class LuciusFx {
     this.#fx.streak(at, () => this.#where(), 1.4, { core: WHITE, edge: BLUE, thread: GOLD, width: 0.7 }, 0.55);
     particles.emit({ at: at3(me, CHEST), shape: 'spark', count: 70, color: WHITE, fade: BLUE, force: 1.7, size: [0.09, 0.18], life: [0.4, 0.8], gather: [1.4, 5], flat: 0.7, swirl: 2.6, delay: [0, 0.9] });
     particles.emit({ at: at3(me, CHEST), shape: 'shard', count: 36, color: GOLD, fade: VIOLET, force: 1.4, size: [0.08, 0.17], life: [0.5, 0.9], gather: [1.2, 4], flat: 0.8, swirl: -2, delay: [0.1, 1] });
+  }
+
+  /** Mais um golpe da ferramenta: salta o que lá havia. `woolly`: não parte nada, só voa. */
+  chip(at: Vec2, color: number, source: Source): void {
+    const { particles } = this.#fx;
+    const soft = source === 'bloom' || source === 'woolback';
+    const height = source === 'tree' ? 0.95 : 0.6;
+    if (soft) {
+      particles.emit({ at: at3(at, height), shape: 'glow', count: 9, color: WHITE, fade: color, force: 0.75, size: [0.16, 0.34], grow: 0.6, life: [0.5, 1.1], radius: 0.4, speed: [0.8, 2.6], drag: 3, gravity: -0.5, swirl: 1.2 });
+      return;
+    }
+    particles.emit({ at: at3(at, height), shape: 'shard', count: 12, color, fade: WHITE, force: 1.25, size: [0.07, 0.17], life: [0.35, 0.75], radius: 0.25, speed: [2.5, 6.5], drag: 1.6, gravity: 9 });
+    particles.emit({ at: at3(at, height), shape: 'spark', count: 9, color: WHITE, fade: PALE_GOLD, force: 1.6, size: [0.06, 0.12], life: [0.14, 0.32], radius: 0.12, speed: [4, 9], drag: 4 });
+    particles.emit({ at: at3(at, 0.35), shape: 'smoke', count: 2, color: 0xd9cfe0, fade: 0x9a90b0, force: 0.25, size: [0.35, 0.7], grow: 1.8, life: [0.4, 0.8], radius: 0.3, speed: [0.3, 1], drag: 2 });
+    this.#fx.light(at, height, color, 2.4, 4, 0.18);
+  }
+
+  /** Uma árvore de vidro a bater no chão. */
+  timber(at: Vec2, from: Vec2): void {
+    const { particles } = this.#fx;
+    const way = normalize(sub(at, from), vec(0, 1));
+    this.#fx.during(0.6, () => {}, () => {
+      for (const far of [1.2, 2.1, 2.9]) {
+        const x = at.x + way.x * far;
+        const z = at.z + way.z * far;
+        particles.emit({ at: { x, y: 0.4, z }, shape: 'shard', count: 16, color: 0x9ad8ff, fade: WHITE, force: 1.3, size: [0.09, 0.24], life: [0.5, 1.2], radius: 0.6, speed: [1.5, 5.5], drag: 1.8, gravity: 7 });
+        particles.emit({ at: { x, y: 0.2, z }, shape: 'smoke', count: 3, color: 0xe2dcec, fade: 0xa9a2bd, force: 0.3, size: [0.6, 1.2], grow: 2, life: [0.6, 1.1], radius: 0.6, speed: [0.5, 1.6], drag: 2 });
+      }
+      this.#fx.ripple(add(at, scale(way, 2)), 0.8, 4, 0.016, 0.5);
+    });
   }
 
   /** O que se recolheu desfaz-se e vem ter com ele. */

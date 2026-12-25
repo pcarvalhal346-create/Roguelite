@@ -1,4 +1,4 @@
-import type { Capsule, ObstacleConfig, SideConfig, ZoneConfig } from '../config/types.ts';
+import type { Capsule, GrazerConfig, ObstacleConfig, SideConfig, ZoneConfig } from '../config/types.ts';
 import { add, distance, fromAngle, scale, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import { distanceToCapsule, distanceToUnion } from '../world/collision.ts';
@@ -15,7 +15,11 @@ const LAKE = { hour: 9.2, at: 50, radius: 15 };
 /** A largura do campo ao longo do mostrador, hora a hora a partir do meio-dia: aperta-se entre a muralha e o lago. */
 const WIDTHS = [10, 9.4, 8.6, 9.6, 8.8, 9.2, 10.4, 9, 7.6, 5.8, 7.4, 9.6];
 const FAR = [34, 32, 30.5, 32, 31, 32, 33, 31.5, 29.5, 27.6, 29.5, 33];
-const NODES = 9;
+const NODES = 15;
+/** O que lá cresce, por ordem: o vidro dá em árvores. */
+const GROWS = [['metal', 'vein'], ['glass', 'tree'], ['cloth', 'bloom'], ['glass', 'tree'], ['glass', 'shard']] as const;
+/** Os rebanhos: a que hora do campo, a que distância da cidade, e quantos são. */
+const HERDS = [['woolback', 1.5, 34, 4], ['woolback', 7.6, 34, 3], ['brasshorn', 4, 35, 3], ['brasshorn', 10.9, 33, 3]] as const;
 
 const tidy = ({ x, z }: Vec2): Vec2 => vec(Math.round(x * 100) / 100, Math.round(z * 100) / 100);
 /** Um ponto do mostrador que é este mapa: a que horas, e a quantos metros do centro. Visto de cima, o meio-dia é para longe. */
@@ -67,9 +71,19 @@ export function green(roads: readonly { hour: number; place: string; name: strin
   for (let i = 0; i < 600 && gather.length < NODES; i++) {
     const hour = random() * 12;
     const at = tidy(atHour(hour, 24 + random() * 20));
-    if (distanceToUnion(at, ground) > -1.3 || bodies.some((body) => distanceToCapsule(at, body) < 2.4) || gather.some((node) => distance(node.at, at) < 9)) continue;
+    if (distanceToUnion(at, ground) > -1.3 || bodies.some((body) => distanceToCapsule(at, body) < 2.4) || gather.some((node) => distance(node.at, at) < 7)) continue;
     if ([...sides, { at: door }].some((gate) => distance(gate.at, at) < 5) || paths.some((path) => path.slice(1).some((p, k) => distanceToCapsule(at, { a: path[k]!, b: p, radius: 0 }) < 1.8))) continue;
-    gather.push({ kind: (['metal', 'cloth', 'glass'] as const)[gather.length % 3]!, at });
+    const [kind, from] = GROWS[gather.length % GROWS.length]!;
+    gather.push({ kind, from, at });
+  }
+  const grazers: GrazerConfig[] = [];
+  for (const [species, hour, by, many] of HERDS) {
+    for (let tries = 0, k = 0; k < many && tries < 60; tries++) {
+      const at = tidy(add(atHour(hour, by), scale(fromAngle(random() * Math.PI * 2), 1 + random() * 3.4)));
+      if (distanceToUnion(at, ground) > -1.4 || bodies.some((body) => distanceToCapsule(at, body) < 1) || gather.some((node) => distance(node.at, at) < 1.6) || grazers.some((other) => distance(other.at, at) < 1.7)) continue;
+      grazers.push({ species, at });
+      k++;
+    }
   }
   const start = atHour(6, DOOR + 3.4);
   const lake = { ...tidy(atHour(LAKE.hour, LAKE.at)), radius: LAKE.radius };
@@ -77,7 +91,7 @@ export function green(roads: readonly { hour: number; place: string; name: strin
     id: 'long-green', chapter: '', name: 'The Long Green', look: 'green', objective: 'Every road starts here.',
     skills: ['debt', 'stasis', 'collapse'], memories: [], story: {}, seed: 1200 + grown, level: 1, maxAttackers: 0, free: true,
     playerStart: tidy(start), exit: { ...tidy(atHour(6, DOOR + 1.6)), radius: 1.6 }, way: { kind: 'road', to: 'Evenfall', at: tidy(door), facing: UPWARDS, reach: 2.4 }, sides,
-    road: [tidy(atHour(6, 33)), tidy(atHour(6, 27)), tidy(door)], paths, ground, obstacles, enemies: [], gather,
+    road: [tidy(atHour(6, 33)), tidy(atHour(6, 27)), tidy(door)], paths, ground, obstacles, enemies: [], gather, grazers,
     wide: ring.filter((_, i) => i % 2 === 0).map(({ at, radius }, i) => ({ at: tidy(at), radius, links: [{ to: (i + 1) % 12 }, { to: (i + 11) % 12 }] })),
     scenery: {
       groves: [[11, 45, 3.2], [11.7, 47, 3], [0.5, 46.5, 3.2], [1.55, 44, 2.8], [2.5, 43.5, 3], [3.5, 45, 2.6], [10.2, 41, 2.8], [7.4, 44, 2.6], [4.5, 43, 2.4]].map(([hour, by, radius]) => ({ ...tidy(atHour(hour!, by!)), radius: radius! })),

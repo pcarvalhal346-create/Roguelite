@@ -1,3 +1,5 @@
+import type { Trade } from '../world/harvest.ts';
+import { Tool } from './tools.ts';
 import { type Bone, Matrix4, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../core/math.ts';
 import { Cape } from './cape.ts';
@@ -36,6 +38,19 @@ const HAUL: Record<string, [Triple, number]> = {
   astrolabe: [[0.5, 0, -0.44], -0.4],
 };
 /** Cotovelos para fora e para baixo. */
+/**
+ * Um golpe de cada ofício: armado (`wound`) e a acertar (`hit`). A mão mede-se do peito, no espaço do corpo; `body`
+ * é quanto o tronco dobra e quanto roda. `second`: onde a esquerda agarra o cabo; 0, não agarra.
+ */
+interface Stroke { hand: Triple; tip: Triple; edge: Triple; body: readonly [number, number] }
+const WORK: Record<Trade, { wound: Stroke; hit: Stroke; second: number; kneel?: boolean }> = {
+  mine: { wound: { hand: [-0.12, 0.3, 0.12], tip: [-0.1, 0.75, -0.6], edge: [0, 0.6, 0.8], body: [-0.12, 0.1] }, hit: { hand: [-0.04, -0.2, 0.42], tip: [0.02, 0.05, 1], edge: [0, -1, 0.05], body: [0.62, 0] }, second: -0.33 },
+  chop: { wound: { hand: [-0.34, 0.06, 0.1], tip: [-0.75, 0.6, -0.25], edge: [0.35, 0, 0.9], body: [0.02, -0.75] }, hit: { hand: [0.02, -0.14, 0.42], tip: [0.12, -0.06, 1], edge: [1, -0.1, -0.1], body: [0.24, 0.42] }, second: -0.34 },
+  reap: { wound: { hand: [-0.36, -0.3, 0.24], tip: [-0.85, 0.05, 0.5], edge: [0.5, 0, 0.85], body: [0.62, -0.4] }, hit: { hand: [0.08, -0.36, 0.42], tip: [0.55, -0.1, 0.8], edge: [0.8, 0, -0.55], body: [0.78, 0.3] }, second: 0 },
+  shear: { wound: { hand: [-0.14, -0.3, 0.36], tip: [0.05, 0, 1], edge: [0.8, 0.6, 0], body: [0.3, -0.12] }, hit: { hand: [-0.02, -0.34, 0.5], tip: [0.2, -0.12, 1], edge: [0.8, -0.6, 0], body: [0.36, 0.08] }, second: 0, kneel: true },
+};
+/** 1 armado, 0 no instante em que acerta: sobe com calma e desce depressa. */
+const woundUp = (progress: number): number => (progress < 0.58 ? smoothstep(progress / 0.58) : 1 - ((progress - 0.58) / 0.42) ** 2.6);
 const ELBOW: Triple = [0.62, -0.75, -0.3];
 const [TIP, EDGE, FLAT] = [new Vector3(), new Vector3(), new Vector3()];
 const [HAND, AXLE] = [new Vector3(), new Vector3()];
@@ -74,6 +89,8 @@ export class LuciusRig implements CharacterRig {
   /** Quanto a mão esquerda já agarrou o punho. */
   #grip = 0;
   #mood = 0;
+  /** Só existe depois de ele trabalhar uma vez. */
+  #tool: Tool | null = null;
 
   /** De mão dada, é outro corpo com os mesmos gestos. */
   readonly #guise: Guise | undefined;
@@ -139,6 +156,7 @@ export class LuciusRig implements CharacterRig {
   dispose(): void {
     this.model.dispose();
     this.#cape.dispose();
+    this.#tool?.dispose();
   }
 
   update(pose: CharacterPose, dt: number): void {
@@ -164,6 +182,7 @@ export class LuciusRig implements CharacterRig {
     else if (pose.action === 'offer') this.#animateOffer(dt);
     else if (pose.action === 'reach') this.#animateReach(dt);
     else if (pose.action === 'ride') this.#animateRide(pose, dt);
+    else if (pose.action === 'work') this.#animateWork(pose, dt);
     else this.#animateMove(pose, dt);
     const moving = pose.action === 'move' ? pose.speed : 0;
     const planted = plantFeet((name) => this.#b[name]!, LEGS, 1 - 0.45 * this.#run) + this.#float(moving);
@@ -180,7 +199,7 @@ export class LuciusRig implements CharacterRig {
       head.rotation.y = -(chest.rotation.y + hips.rotation.y) * 0.8 + Math.sin(this.#time * 0.6) * 0.08 * (1 - pose.speed);
       head.rotation.z = -(hips.rotation.z + spine.rotation.z + chest.rotation.z) * 0.7;
     }
-    this.#hold(pose, dt);
+    this.#wield(pose, dt);
     this.#express(pose.mood ?? 0, dt);
     skirt.rotation.x = 0.06 + (0.12 + 0.24 * this.#run) * pose.speed * pose.forward + 0.05 * Math.sin(this.#stride * 2) * pose.speed;
     // A aba da frente vai com a coxa que sobe, e ondula um nada.
@@ -243,6 +262,37 @@ export class LuciusRig implements CharacterRig {
     HAND.set(0, -stroke.second, 0).applyMatrix4(hand.matrixWorld);
     grasp(this.#b.armL!, this.#b.foreL!, HAND, ELBOW, this.#grip);
     this.#b.armL!.updateMatrixWorld();
+  }
+
+  /** A trabalhar, a arma dá lugar à ferramenta. */
+  #wield(pose: CharacterPose, dt: number): void {
+    const trade = pose.action === 'work' ? (pose.attackId as Trade) : null;
+    if (trade && !this.#tool) (this.#tool = new Tool()).root.position.copy(this.#b.weapon!.position);
+    const tool = this.#tool;
+    const out = tool?.hold(trade, dt) ?? 0;
+    for (const bone of ['weapon', 'offhand'] as const) this.#b[bone]?.scale.setScalar(Math.max(0.001, 1 - out * 1.05));
+    if (!tool || !trade) return this.#hold(pose, dt);
+    if (!tool.root.parent) this.#b.foreR!.add(tool.root);
+    const { wound, hit, second } = WORK[trade];
+    const back = woundUp(pose.progress);
+    const mix = (a: Triple, b: Triple, into: Vector3): Vector3 => into.set(lerp(b[0], a[0], back), lerp(b[1], a[1], back), lerp(b[2], a[2], back));
+    this.#b.hips!.updateMatrixWorld();
+    this.root.getWorldQuaternion(BODY);
+    const [armL, foreL, armR, foreR, chest] = ['armL', 'foreL', 'armR', 'foreR', 'chest'].map((name) => this.#b[name]!) as [Bone, Bone, Bone, Bone, Bone];
+    mix(wound.hand, hit.hand, HAND).multiplyScalar(this.root.scale.x).applyQuaternion(BODY).add(AXLE.setFromMatrixPosition(chest.matrixWorld));
+    grasp(armR, foreR, HAND, [-ELBOW[0], ELBOW[1], ELBOW[2]], damp(40, dt));
+    armR.updateMatrixWorld();
+    mix(wound.tip, hit.tip, TIP);
+    mix(wound.edge, hit.edge, EDGE);
+    this.#point('weapon', 40, dt);
+    tool.root.quaternion.copy(this.#b.weapon!.quaternion);
+    // A esquerda ajuda no cabo; com a foice e a tesoura segura o que se corta.
+    if (second < 0) {
+      tool.root.updateWorldMatrix(true, false);
+      HAND.set(0, second, 0).applyMatrix4(tool.root.matrixWorld);
+    } else HAND.set(0.16, -0.42, 0.5).multiplyScalar(this.root.scale.x).applyQuaternion(BODY).add(AXLE.setFromMatrixPosition(chest.matrixWorld));
+    grasp(armL, foreL, HAND, ELBOW, damp(40, dt));
+    armL.updateMatrixWorld();
   }
 
   /** Leva uma mão ao sítio dela no golpe. */
@@ -446,6 +496,22 @@ export class LuciusRig implements CharacterRig {
       [[-0.62 - 0.3 * gallop + pitch * 1.2, 0, 0.1], -0.92],
       [[0.42 + 0.12 * gallop, 0, -0.4], -0.42],
     ], [[[low, 0, 0.5], 1.2 + 0.18 * gallop], [[low, 0, -0.5], 1.2 + 0.18 * gallop]]);
+  }
+
+  /** De pés afastados, a dar com o corpo todo. Os braços ficam por conta da ferramenta. */
+  #animateWork({ attackId, progress }: CharacterPose, dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    const { wound, hit, kneel } = WORK[attackId as Trade];
+    const back = woundUp(progress);
+    const [bend, turn] = [lerp(hit.body[0], wound.body[0], back), lerp(hit.body[1], wound.body[1], back)];
+    reach(hips, bend * 0.4, turn * 0.35, 0, 26, dt);
+    reach(spine, bend * 0.6, turn * 0.25, 0, 26, dt);
+    reach(chest, bend * 0.2, turn * 0.5, 0, 26, dt);
+    reach(head, -bend * 0.5 + 0.12, -turn * 0.7, 0, 16, dt);
+    const legs: [Triple, number][] = kneel
+      ? [[[-1.5 - bend * 0.4, 0.08, 0.1], 1.52], [[-0.02 - bend * 0.4, 0, -0.08], 1.62]]
+      : [[[-0.5 - bend * 0.4, 0.1, 0.16], 0.55], [[0.34 - bend * 0.4, -0.1, -0.16], 0.36]];
+    this.#limbs(18, dt, [null, null], legs);
   }
 
   /** Um passo rasante, inclinado para a frente, com os braços para trás. */

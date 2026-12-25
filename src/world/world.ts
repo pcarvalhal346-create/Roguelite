@@ -5,7 +5,7 @@ import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, harvest, stepFields } from '../combat/skills.ts';
 import { TRIALS } from '../config/index.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, Capsule, CaveConfig, ChestConfig, ErrandConfig, GameConfig, Gate, GatherConfig, HappeningConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, PassageConfig, ProjectileAbility, ProjectileConfig, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, CaveConfig, ChestConfig, ErrandConfig, GameConfig, Gate, HappeningConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, PassageConfig, ProjectileAbility, ProjectileConfig, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import notes from '../data/notes.json' with { type: 'json' };
 import type { Item } from '../hero/items.ts';
@@ -13,6 +13,7 @@ import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
 import { angleDelta, normalize, add, angleOf, copy, distance, fromAngle, length, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { type ActiveAttack, Enemy } from '../entities/enemy.ts';
+import { Grazer } from '../entities/grazer.ts';
 import type { NoRide } from '../entities/mount.ts';
 import { Player, type PlayerIntent } from '../entities/player.ts';
 import { arrowFrom, Projectile } from '../entities/projectile.ts';
@@ -22,6 +23,7 @@ import { chestBody, closestOnSegment, Terrain } from './collision.ts';
 import { Errands, type Parting, type Spring } from './errands.ts';
 import { type Fold, Folds } from './folds.ts';
 import { Happenings } from './happenings.ts';
+import { type GatherNode, settled, sourceAt, SOURCES, SWING, type Trade } from './harvest.ts';
 import { Roadside, type Sight, type Trap } from './roadside.ts';
 import { LastSeconds } from './last-seconds.ts';
 import { Strains } from './strains.ts';
@@ -129,6 +131,8 @@ export interface GameEvents {
   bossTurned: { enemy: Enemy };
   /** Parou ao pé de um veio e está a tirar material. */
   gatherStarted: { node: GatherNode };
+  /** Mais um golpe num sítio de recolha. */
+  worked: { node: GatherNode; swing: number };
   gathered: { node: GatherNode };
   chestOpened: { chest: ChestConfig };
   /** Lucius pisou uma emboscada, ou tocou um sino. */
@@ -198,13 +202,6 @@ export interface GameEvents {
 }
 
 /** Um veio por recolher. `progress` vai de 0 a 1. */
-export interface GatherNode {
-  config: GatherConfig;
-  progress: number;
-  /** O que lá está enquanto não se recolhe. */
-  body: Capsule;
-}
-
 /** Uma peça caída no chão, à espera de quem a apanhe. */
 export interface Drop {
   item: Item;
@@ -245,11 +242,11 @@ export interface RunStats {
 /** A que distância Lucius toca numa memória, em metros. */
 const MEMORY_REACH = 2.1;
 
-/** Recolher: a que distância, quanto demora, e a que velocidade ainda conta como parado. */
+/** Recolher: a que distância, a que velocidade ainda conta como parado, e quanto espera depois de um golpe de arma. */
 const GATHER_REACH = 1.9;
 const NODE_RADIUS = 0.55;
-const GATHER_TIME = 0.9;
 const GATHER_PACE = 1.2;
+const HANDS_FULL = 0.55;
 const CHEST_REACH = 2.1;
 /** A que distância se chega à boca de uma gruta, a um relógio de sol e a quem pede alguma coisa. */
 const STEP_REACH = 1.9;
@@ -406,6 +403,13 @@ export class World {
   /** Quantos pensamentos já teve, e se houve combate desde o último. */
   #thoughts = 0;
   #stirred = false;
+  /** O que Lucius está a recolher neste instante, e quanto mais depressa trabalha quem já tem prática. */
+  work: GatherNode | null = null;
+  knack: (trade: Trade) => number = () => 1;
+  /** Segundos até poder voltar a pegar numa ferramenta. */
+  #handsFull = 0;
+  /** O que já lá estava ao pé quando montou: não é por isso que desce. */
+  #passing: GatherNode | null = null;
   /** Onde se recomeça se correr mal: na última sala que ficou em paz. */
   trail: Trail | null;
   readonly #config: GameConfig;
@@ -418,12 +422,22 @@ export class World {
     this.#config = config;
     this.trail = trail;
     this.zone = config.zone;
-    this.nodes = (config.zone.gather ?? []).map((node, i) => ({ config: node, progress: trail?.nodes.includes(i) ? 1 : 0, body: { a: node.at, b: node.at, radius: NODE_RADIUS } }));
+    const reaped = (i: number): number => (trail?.nodes.includes(i) ? 1 : 0);
+    const planted = config.zone.gather ?? [];
+    this.nodes = [
+      ...planted.map((node, i): GatherNode => ({ config: node, source: sourceAt(node, config.zone.below === true), progress: reaped(i), body: { a: node.at, b: node.at, radius: NODE_RADIUS }, grazer: null })),
+      // Um bicho é um sítio de recolha que anda.
+      ...(config.zone.grazers ?? []).map(({ species, at }, i): GatherNode => {
+        const done = reaped(planted.length + i);
+        const grazer = new Grazer(species, at, config.zone.seed * 17 + i * 101, done === 1);
+        return { config: { at: grazer.pos, kind: SOURCES[species].kind }, source: species, progress: done, body: { a: grazer.pos, b: grazer.pos, radius: 0 }, grazer };
+      }),
+    ];
     this.last = config.zone.hand ? new LastSeconds(config.zone.hand) : null;
     this.terrain = new Terrain(
       config.zone.ground,
       config.zone.obstacles.map((o) => ({ a: o.a, b: o.b ?? o.a, radius: o.radius })),
-      [...(config.zone.chests ?? []).map(({ at }) => chestBody(at)), ...this.nodes.filter(({ progress }) => progress < 1).map(({ body }) => body)],
+      [...(config.zone.chests ?? []).map(({ at }) => chestBody(at)), ...this.nodes.filter(({ progress, grazer }) => progress < 1 && !grazer).map(({ body }) => body)],
     );
     const found = config.zone.memories.slice(0, recalled);
     const last = found.at(-1);
@@ -465,6 +479,8 @@ export class World {
     this.roadside = new Roadside(this);
     this.errands = new Errands(this);
     this.folds = new Folds(this);
+    for (const act of ['playerCast', 'skillUsed', 'playerDodged'] as const) this.events.on(act, () => (this.#handsFull = HANDS_FULL));
+    this.events.on('mounted', () => (this.#passing = this.#nodeAtHand()));
   }
 
   get enemiesLeft(): number {
@@ -1415,14 +1431,41 @@ export class World {
   /** Recolhe-se parado e fora de combate. Quem se afasta recomeça. */
   #gather(dt: number): void {
     const { player } = this;
-    const node = this.nodes.find(({ config, progress }) => progress < 1 && distance(config.at, player.pos) < GATHER_REACH);
-    for (const other of this.nodes) if (other !== node && other.progress < 1) other.progress = 0;
-    if (!node || !player.alive || this.inCombat || length(player.velocity) > GATHER_PACE) return;
-    if (node.progress === 0) this.events.emit('gatherStarted', { node });
-    node.progress = Math.min(1, node.progress + dt / GATHER_TIME);
+    const near = this.#nodeAtHand();
+    if (this.#passing !== near) this.#passing = null;
+    this.#handsFull = Math.max(0, this.#handsFull - dt);
+    const free = player.alive && !this.inCombat && this.#handsFull <= 0 && player.mount.calling === null && length(player.velocity) <= GATHER_PACE;
+    const node = free && near && !(player.mount.riding && this.#passing === near) ? near : null;
+    if (node !== this.work) {
+      // O golpe a meio perde-se; os que já deu ficam dados.
+      if (this.work && this.work.progress < 1) this.work.progress = settled(this.work);
+      this.work = node;
+      if (node) this.events.emit('gatherStarted', { node });
+    }
+    for (const { grazer } of this.nodes) grazer?.step(this.enemyTime(dt), this, grazer === node?.grazer);
+    if (!node) return;
+    player.unseat(this);
+    player.lookAt(node.config.at, dt);
+    const { trade, swings } = SOURCES[node.source];
+    const before = Math.round(settled(node) * swings);
+    node.progress = Math.min(1, node.progress + (dt * this.knack(trade)) / (SWING * swings));
+    const after = Math.round(settled(node) * swings);
+    if (after > before) this.events.emit('worked', { node, swing: after });
     if (node.progress < 1) return;
-    this.terrain.remove(node.body);
+    this.work = null;
+    if (node.grazer) node.grazer.tame = true;
+    else this.terrain.remove(node.body);
     this.events.emit('gathered', { node });
+  }
+
+  /** O sítio de recolha mais perto da mão de Lucius. */
+  #nodeAtHand(): GatherNode | null {
+    let [best, reach]: [GatherNode | null, number] = [null, GATHER_REACH];
+    for (const node of this.nodes) {
+      const gap = node.progress < 1 ? distance(node.config.at, this.player.pos) : Infinity;
+      if (gap < reach) [best, reach] = [node, gap];
+    }
+    return best;
   }
 
   /** Já ninguém guarda esta arca. */
@@ -1603,6 +1646,11 @@ export class World {
     player.facing = gate.facing + Math.PI;
     this.#ready[by] = false;
     this.#stride = { heading: fromAngle(gate.facing + Math.PI), left: STRIDE.in, by: null };
+  }
+
+  /** Está a atravessar um portão: por um instante, ninguém o comanda. */
+  get walkingIn(): boolean {
+    return this.#stride !== null;
   }
 
   /** Enquanto atravessa, anda sozinho. */

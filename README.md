@@ -26,7 +26,7 @@ RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, 
 - **29 inimigos e 17 guardiões**, com caras novas em cada capítulo e golpes próprios.
 - **Três dificuldades**, que se trocam a qualquer momento nas definições. Só mudam os inimigos: a história e o final são os mesmos.
 - **A mão fria:** a partir do fim do capítulo V, uma transformação que muda o corpo, as habilidades e as cores do mundo, e que tem um preço.
-- **Progressão:** 40 níveis, uma rede de 66 nós com três caminhos para o mesmo Chronomancer, quatro armas, oito tiers, cinco raridades, recolha e fabrico.
+- **Progressão:** 40 níveis, uma rede de 66 nós com três caminhos para o mesmo Chronomancer, quatro armas, oito tiers, cinco raridades, recolha com ferramentas (minério, árvores, fio, tosquia), quatro ofícios que se aprendem a fazer, e fabrico.
 - **Evenfall:** uma cidade que volta casa a casa, com 32 promessas aos residentes, 24 obras para a reconstruir, e gente encontrada pelo caminho que se pode mandar para lá.
 - **Depois do fim:** as *Unwritten Hours* (seis géneros de noite, vinte profundidades, regras que se juntam), os *Years* (mestria depois do nível 40), o quadro de pedidos da praça, guardiões à solta, o calendário com a página do dia e a da semana, e *Tell It Again*, a história outra vez, mais difícil, numa gravação à parte.
 - **Diário** com inimigos, guardiões, lendárias, coisas encontradas e 33 feitos, que dão nomes e cores para a capa. Nenhum torna Lucius mais forte.

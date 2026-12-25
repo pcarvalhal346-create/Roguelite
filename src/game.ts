@@ -1,3 +1,4 @@
+import { FIRST, NAMED, SOURCES } from './world/harvest.ts';
 import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
 import { across, ALL_BIRDS, arrival, birdText, chapters, common, evenfall, handAt, linkOf, oathOf, type Place, placeOf, priorOf, regions, residents, story, twisted, unwritten } from './campaign/atlas.ts';
@@ -256,6 +257,8 @@ export class Game {
   /** O veado já se apresentou nesta sessão, e Lucius já se lembrou de para quem o fez. */
   #presented = false;
   #recognized = false;
+  /** Quantas ovelhas já chamou pelo nome. */
+  #named = 0;
   #fedAt = 0;
 
   get mode(): Mode {
@@ -1023,6 +1026,8 @@ export class Game {
       this.view.gain(find.at, best);
       this.#save();
     };
+    journey.onTrade = (trade, level) => this.#hud.learnt(trade, level);
+    this.#hud.work.practice = (trade) => this.hero.trades[trade] ?? 0;
     journey.onLevel = (levels) => {
       this.#grown += levels;
       this.#retune();
@@ -1043,7 +1048,12 @@ export class Game {
     });
     const { events } = this.world;
     events.on('enemyDied', () => this.#hud.showHero(this.hero));
-    events.on('gatherStarted', () => this.#sound.cue('gatherNode'));
+    events.on('gathered', ({ node: { source } }) => {
+      this.#sound.cue('gatherNode');
+      const { trade } = SOURCES[source];
+      if ((this.hero.trades[trade] ?? 0) <= 1) this.#hud.whisper({ text: FIRST[trade] });
+      else if (source === 'woolback' && chaptersDone(this.#progress.story) >= 5 && this.#named < NAMED.length) this.#hud.whisper({ text: NAMED[this.#named++]! });
+    });
     events.on('chestOpened', () => this.#sound.cue('chest'));
     events.on('dropFell', ({ drop: { item } }) => item.rarity >= 2 && this.#sound.cue('relic'));
     this.#wander();

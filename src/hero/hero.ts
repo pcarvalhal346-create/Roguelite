@@ -1,4 +1,5 @@
 import data from '../data/hero.json' with { type: 'json' };
+import type { Trade } from '../world/harvest.ts';
 import { type Arts, newArts, shaped } from './arts.ts';
 import { companyOf, type Guest } from './guests.ts';
 import { workOf } from './works.ts';
@@ -45,6 +46,8 @@ export interface Hero {
   spare: number;
   /** O que viveu depois do último nível. */
   years: Years;
+  /** Quantas vezes fez cada trabalho de recolha: quem pratica trabalha mais depressa. */
+  trades: Partial<Record<Trade, number>>;
 }
 
 export const MAX_LEVEL = data.maxLevel;
@@ -52,7 +55,7 @@ export const MAX_LEVEL = data.maxLevel;
 export const BAG_SIZE = 40;
 
 export function newHero(): Hero {
-  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], arts: newArts(), worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, guests: {}, stall: { seed: 0, sold: [] }, sift: 1, borrowed: [], spare: 0, years: newYears() };
+  const hero: Hero = { level: 1, xp: 0, gifts: 0, weave: [], arts: newArts(), worn: {}, bag: [], stock: {}, dust: 0, tier: 1, nextId: 1, heirlooms: [], works: {}, guests: {}, stall: { seed: 0, sold: [] }, sift: 1, borrowed: [], spare: 0, years: newYears(), trades: {} };
   hero.worn.weapon = { id: hero.nextId++, slot: 'weapon', kind: data.startingGear as Form, tier: 1, rarity: 0, plus: 0, affixes: [] };
   return hero;
 }

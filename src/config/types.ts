@@ -647,6 +647,7 @@ export interface ZoneConfig {
   /** Nível dos inimigos e do que se encontra. Sem isto, 1. */
   level?: number;
   gather?: GatherConfig[];
+  grazers?: GrazerConfig[];
   chests?: ChestConfig[];
   ambushes?: AmbushConfig[];
   omen?: OmenConfig;
@@ -724,7 +725,16 @@ export interface Traits {
 /** Um sítio onde se recolhe material, parando ao pé. */
 export interface GatherConfig {
   at: Vec2;
+  /** A matéria que dá. */
   kind: string;
+  /** De onde vem, se não for de onde é costume: ver `harvest.ts`. */
+  from?: 'vein' | 'shard' | 'tree' | 'bloom' | 'woolback' | 'brasshorn';
+}
+
+/** Um bicho que se tosquia. */
+export interface GrazerConfig {
+  species: 'woolback' | 'brasshorn';
+  at: Vec2;
 }
 
 /** Uma coisa de alguém. `after`: o grupo que a guarda; 0, ninguém. */

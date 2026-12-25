@@ -123,6 +123,7 @@ O que se conta fora das cenas principais, e que as cenas não podem contradizer.
   - **Tick** acenou a Wren com um berlinde naquela noite.
   - **Maren** está zangada, e tem razão. Acaba a deixar ir os pássaros, com Lucius ao lado.
   - O relógio de Lucius anda três segundos atrasado porque foi Wren que o arranjou.
+  - Wren dava nomes às ovelhas do campo: Button, Mister Thursday. Lucius só se lembra deles depois do capítulo V.
   - Wren queria um veado que não fugisse dela. **Tock**, o de relojoaria, foi Lucius que lho fez; continua a vir quando o chamam.
 - **Obras.** Vinte e quatro, três por casa. Quando a cidade fica inteira, ninguém lança foguetes: há pássaros.
 

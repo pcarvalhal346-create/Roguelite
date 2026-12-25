@@ -23,6 +23,11 @@ export interface BeastFrame {
   cadence: number;
 }
 
+/** Quem dá alguma coisa ao ser tosquiado: 0 inteiro, 1 já sem nada. */
+export interface Shearable extends BeastRig {
+  shear(gone: number): void;
+}
+
 export const FEET = ['FL', 'FR', 'BL', 'BR'] as const;
 type Foot = (typeof FEET)[number];
 const legOf = (frame: BeastFrame, foot: Foot): BeastLeg => (foot[0] === 'F' ? frame.front : frame.back);

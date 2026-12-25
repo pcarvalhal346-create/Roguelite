@@ -196,15 +196,15 @@ test('mudar de equipamento a meio mantém a proporção da vida', () => {
   assert.equal(world.player.health, 150);
 });
 
-test('recolher: só parado e com calma, e afastar-se desfaz o que estava a meio', () => {
+test('recolher: só parado e com calma, e afastar-se perde só o golpe a meio', () => {
   const world = arena({ zone: { gather: [{ at: vec(1, 0), kind: 'metal' }] } });
   const seen = count(world, 'gatherStarted', 'gathered');
-  run(world, 0.5);
-  assert.ok(world.nodes[0]!.progress > 0.4);
+  run(world, 0.3);
+  assert.ok(world.nodes[0]!.progress > 0.1);
   run(world, 1, intent({ heading: vec(-1, 0) }));
   assert.equal(world.nodes[0]!.progress, 0);
   Object.assign(world.player.pos, vec(0, 0));
-  run(world, 1.5);
+  run(world, 1.9);
   assert.deepEqual(seen, { gatherStarted: 2, gathered: 1 });
 });
 
@@ -246,7 +246,7 @@ test('arcas e veios têm corpo: contornam-se, e os tiros passam por cima', () =>
   // Aberta, continua lá; um veio recolhido desaparece.
   assert.equal(world.terrain.isFree(vec(0, 6), 0.3), false);
   Object.assign(world.player.pos, vec(0, 4.6));
-  run(world, 1.5);
+  run(world, 2);
   assert.equal(world.nodes[0]!.progress, 1);
   assert.equal(world.terrain.isFree(vec(0, 6), 0.3), true);
 });

@@ -1,3 +1,6 @@
+import { type Trade, TRADES } from '../world/harvest.ts';
+import { icon } from './icons.ts';
+import { WorkBar } from './work-bar.ts';
 import type { Whisper } from '../config/index.ts';
 import { SLOT_KEYS } from '../hero/arts.ts';
 import { type Hero, MAX_LEVEL, nextCost, pointsLeft } from '../hero/hero.ts';
@@ -118,6 +121,7 @@ export class Hud {
   readonly #skills = SLOT_KEYS.map((key) => new Dial('debt', 'skill', el('kbd', '', key)));
   readonly #guards = el('div', 'guards');
   readonly #boss = new BossBar();
+  readonly work = new WorkBar();
   readonly #banner = el('div', 'banner');
   /** Avisos à espera de vez. */
   readonly #next: [title: string, line: string, above: string][] = [];
@@ -180,6 +184,7 @@ export class Hud {
       this.#guards,
       this.#rush,
       this.#boss.root,
+      this.work.root,
       this.#banner,
       this.#compass,
       this.#who,
@@ -258,6 +263,11 @@ export class Hud {
       Object.assign(line.dataset, { of: name, sum: String(sum) });
       this.#toast(line);
     }
+  }
+
+  /** Ficou melhor num ofício: diz-se onde se diz o que se apanhou. */
+  learnt(trade: Trade, level: number): void {
+    this.#toast(el('div', 'find trade', icon(trade), el('b', '', `${TRADES[trade].name} ${level}`), 'You work faster'));
   }
 
   /** Um pássaro desdobrado: o que ela lá escreveu. */
@@ -366,6 +376,7 @@ export class Hud {
     showRewind(this.#rewind, world);
     showGrasp(this.#grasp, world);
     showRide(this.#ride, world);
+    this.work.update(world, (at, height) => this.#projector.worldToScreen(at, height));
     this.root.classList.toggle('handed', player.cold.known);
     this.#guise(player.cold.held);
     this.#skills.forEach((dial, slot) => showSkill(dial, world, slot));

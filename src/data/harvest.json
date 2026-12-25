@@ -1,0 +1,29 @@
+{
+  "trades": {
+    "mine": {"name": "Mining", "doing": "Mining", "tool": "Pickaxe"},
+    "chop": {"name": "Woodcutting", "doing": "Chopping", "tool": "Axe"},
+    "reap": {"name": "Reaping", "doing": "Reaping", "tool": "Sickle"},
+    "shear": {"name": "Shearing", "doing": "Shearing", "tool": "Shears"}
+  },
+  "sources": {
+    "vein": {"name": "Clockwork Vein", "kind": "metal", "trade": "mine", "swings": 3},
+    "shard": {"name": "Stillglass", "kind": "glass", "trade": "mine", "swings": 3},
+    "tree": {"name": "Glasswood", "kind": "glass", "trade": "chop", "swings": 4},
+    "bloom": {"name": "Threadbloom", "kind": "cloth", "trade": "reap", "swings": 3},
+    "woolback": {"name": "Woolback", "kind": "cloth", "trade": "shear", "swings": 3},
+    "brasshorn": {"name": "Brasshorn", "kind": "metal", "trade": "shear", "swings": 3}
+  },
+  "first": {
+    "mine": "Somebody left a clock in the ground. It’s been growing.",
+    "chop": "Glass leaves. They ring a little when I hit the trunk.",
+    "reap": "It comes out of the ground already wound.",
+    "shear": "Hold still. I’m not here to hurt you."
+  },
+  "named": ["Wren named every one of these. This one’s Button.", "This is Mister Thursday. He bit her once. She forgave him.", "She used to tell them the time. She said they liked to know."],
+  "swing": 0.55,
+  "level": {"most": 10, "step": 3, "pace": 0.07, "luck": 0.06},
+  "species": {
+    "woolback": {"radius": 0.55, "wary": 3.6, "stroll": 0.8, "flee": 4.4, "breath": 2, "rest": 7, "roam": 5},
+    "brasshorn": {"radius": 0.5, "wary": 8, "stroll": 1.2, "flee": 9, "breath": 4.5, "rest": 9, "roam": 8}
+  }
+}

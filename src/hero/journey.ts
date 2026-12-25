@@ -1,7 +1,8 @@
-import type { Vec2 } from '../core/math.ts';
+import { copy, type Vec2, vec } from '../core/math.ts';
 import data from '../data/hero.json' with { type: 'json' };
 import favors from '../data/favors.json' with { type: 'json' };
 import happenings from '../data/happenings.json' with { type: 'json' };
+import { bountyOf, levelOf, paceOf, type Source, SOURCES, type Trade } from '../world/harvest.ts';
 import type { World } from '../world/world.ts';
 import type { Form } from './stats.ts';
 import { earn, familyCount, freshness, gainXp, type Hero, luckOf, modsFor, scrap, stow, tierAt, xpFor, xpToNext } from './hero.ts';
@@ -40,6 +41,8 @@ export class Journey {
   readonly hero: Hero;
   onFind: (find: Find) => void = () => {};
   onLevel: (levels: number) => void = () => {};
+  /** Ficou melhor num ofício. */
+  onTrade: (trade: Trade, level: number) => void = () => {};
   /** Depois do último nível, passou mais um ano. */
   onYear: (years: number) => void = () => {};
   readonly #random: () => number;
@@ -86,13 +89,18 @@ export class Journey {
       const { items, rarity, materials } = loot.chest[worth]!;
       this.#find(at, tier, { items, rarity, dust: 5 * tier * (worth + 1), materials });
     });
-    world.events.on('gathered', ({ node: { config } }) => {
+    world.knack = (trade) => paceOf(levelOf(this.hero.trades[trade]));
+    world.events.on('gathered', ({ node: { config, source } }) => {
       const [low, high] = loot.gather as [number, number];
-      const amount = (low + this.#random() * (high - low + 1)) * (1 + (modsFor(this.hero).yield ?? 0) / 100);
+      const amount = (low + this.#random() * (high - low + 1)) * (1 + (modsFor(this.hero).yield ?? 0) / 100) * (this.#random() < bountyOf(this.#skill(source)) ? 2 : 1);
       const gain: Cost = { [config.kind as Material]: Math.floor(amount) };
       earn(this.hero, gain, tier);
       this.learn(xpFor(2.5, level, this.hero.level));
-      this.onFind({ at: config.at, tier, items: [], gain });
+      this.onFind({ at: copy(vec(), config.at), tier, items: [], gain });
+      const { trade } = SOURCES[source];
+      const known = this.#skill(source);
+      this.hero.trades[trade] = (this.hero.trades[trade] ?? 0) + 1;
+      if (this.#skill(source) > known) this.onTrade(trade, known + 1);
     });
     world.events.on('chestOpened', ({ chest }) => {
       const { items, rarity, materials } = loot.chest[chest.worth]!;
@@ -120,6 +128,11 @@ export class Journey {
       world.collect();
       this.learn(xpToNext(level) * (world.zone.hollow ? data.xp.hollow : data.xp.zone) * freshness(level, this.hero.level));
     });
+  }
+
+  /** A prática que tem no ofício que este sítio pede. */
+  #skill(source: Source): number {
+    return levelOf(this.hero.trades[SOURCES[source].trade]);
   }
 
   learn(amount: number): void {

@@ -161,6 +161,21 @@ Dentro de um capítulo passa-se de um mapa para o outro **a pé**, por um portã
 
 Nada disto é preciso para seguir a história, e nada abranda quem não quer parar. Cada etapa tem a sua hora, o seu tempo e a sua luz.
 
+**Recolher.** Quem para ao pé de um sítio de recolha pega na ferramenta certa e dá golpes que se veem; aos pés dele aparece o nome, o ofício e uma barra com um traço por golpe. Sair a meio perde só o golpe que ia no ar. Lutar, chamar Tock ou andar larga a ferramenta.
+
+| Sítio | Ferramenta | Dá |
+|---|---|---|
+| Clockwork Vein, um relógio enterrado na pedra | Picareta | Metal |
+| Stillglass, cristais | Picareta | Glass |
+| Glasswood, uma árvore de folhas de vidro (tomba, e fica o cepo) | Machado | Glass |
+| Threadbloom, uma planta que dá novelos | Foice | Thread |
+| Woolback, uma ovelha | Tesoura | Thread |
+| Brasshorn, um veado de hastes de latão, que voltam a nascer | Tesoura | Metal |
+
+As matérias continuam a ser três: o que muda é o que se faz para as ter. Cada ofício aprende-se a fazer (Mining, Woodcutting, Reaping, Shearing, até ao nível 10): cada nível dá 7% de pressa e 6% de sorte de trazer o dobro.
+
+**Os bichos não se matam.** Fogem de quem corre para eles, mais ainda de quem vai montado, e não ligam a quem está parado. As ovelhas cansam-se em dois segundos; os veados são mais rápidos do que Lucius: persegue-se com paciência, ou montado, ou para-se-lhes o tempo com Stasis. Tosquiados, perdem o medo. Depois do capítulo V, Lucius lembra-se dos nomes que Wren lhes dava. O campo volta a encher-se sempre que se acaba um sítio qualquer.
+
 **Tock, o veado de relojoaria.** Conhece-se assim que Evenfall abre, e chama-se com um botão. Vem a galope de trás de Lucius em 0,9 s, a andar devagar entretanto, e leva-o a quase o dobro da velocidade (×1,95; a passada larga a pé dá ×1,32). É para ir longe, não para lutar: um golpe dado ou levado, a esquiva, uma habilidade ou o Rewind apeiam-no, e o gesto sai no mesmo instante. Só vem onde há céu: em Evenfall, no campo e nos mapas abertos; em grutas, masmorras, à frente de guardiões, a contrarrelógio e nas noites depois do fim vai-se a pé. Quem atravessa de um mapa para o outro montado, montado chega. Lucius não sabe porque é que o veado o conhece; depois do capítulo V lembra-se: *"She wanted a deer that wouldn’t run away from her. So I built one."*
 
 ## 7. Progressão

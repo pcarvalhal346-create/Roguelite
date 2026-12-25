@@ -474,6 +474,44 @@ async function rideOut(width: number, height: number, touch: boolean): Promise<v
   console.log(`✓ Tock em ${width}×${height}: vem, leva-o de um mapa ao outro, e apeia-o ao primeiro golpe`);
 }
 
+/** Recolher: a barra diz o que é, enche a cada golpe, e o que se ganhou aparece. Uma ovelha foge, para com o Stasis, e tosquia-se. */
+async function gathering(width: number, height: number, touch: boolean): Promise<void> {
+  const { page, problems } = await open(width, height, touch);
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'long-green', story: 40, trail: null, rides: 1, cleared: { 'i-1': 1, 'long-green': 1 }, hero: { ...game.hero, level: 20, trades: {} } });
+  });
+  await page.waitForFunction(() => { (document.querySelector('.skip') as HTMLElement | null)?.click(); return (window as any).lucius.mode === 'playing' && !(window as any).lucius.world.walkingIn; });
+  const beside = (source: string) => page.evaluate((from: string) => {
+    const { world, view } = (window as any).lucius;
+    const node = world.nodes.find((one: any) => one.source === from && one.progress < 1);
+    for (const pos of [world.player.pos, world.player.prevPos]) Object.assign(pos, { x: node.config.at.x - 0.9, z: node.config.at.z + 0.9 });
+    world.player.halt();
+    view.camera.snapTo(world.player.pos);
+  }, source);
+  const held = (material: string) => page.evaluate((of: string) => Object.entries((window as any).lucius.hero.stock).reduce((sum, [key, n]) => sum + (key.startsWith(of) ? Number(n) : 0), 0), material);
+  for (const [source, name, material] of [['tree', 'Glasswood', 'glass'], ['vein', 'Clockwork Vein', 'metal'], ['bloom', 'Threadbloom', 'cloth']] as const) {
+    const before = await held(material);
+    await beside(source);
+    const bar = page.locator('.work-bar.on');
+    await bar.waitFor();
+    assert.equal(await bar.locator('b').textContent(), name);
+    const box = (await bar.boundingBox())!;
+    assert.ok(box.x >= 0 && box.x + box.width <= width && box.y > 0 && box.y + box.height <= height, `a barra sai do ecrã: ${JSON.stringify(box)}`);
+    await page.screenshot({ path: `${SHOTS}/recolha-${source}-${width}x${height}.png` });
+    await page.waitForFunction(() => !(window as any).lucius.world.work);
+    assert.ok((await held(material)) >= before + 2, `${name} não deu nada`);
+  }
+  // Uma ovelha parada no tempo deixa-se tosquiar.
+  await beside('woolback');
+  await page.waitForFunction(() => (window as any).lucius.world.work?.grazer);
+  await page.waitForFunction(() => (window as any).lucius.world.nodes.some((one: any) => one.grazer?.tame && one.progress === 1));
+  assert.deepEqual(await page.evaluate(() => (window as any).lucius.hero.trades), { chop: 1, mine: 1, reap: 1, shear: 1 });
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ recolha em ${width}×${height}: machado, picareta, foice e tesoura, com a barra à vista`);
+}
+
 /** O mapa do mundo: vê-se inteiro, aproxima-se uma região, escolhe-se um sítio, e vai-se. */
 async function worldMap(width: number, height: number, touch: boolean): Promise<void> {
   const { page, problems } = await open(width, height, touch);
@@ -1075,6 +1113,7 @@ const GROUPS: Record<string, (() => Promise<void>)[]> = {
   passagem: [() => foldedWay(402, 770), () => foldedWay(844, 330)],
   gruta: [() => caveWay(402, 770, true), () => caveWay(844, 330, true), () => caveWay(1024, 576, false)],
   estradas: [() => openRoads(640, 360)],
+  recolha: [() => gathering(402, 770, true), () => gathering(844, 330, true), () => gathering(640, 360, false)],
   montada: [() => rideOut(402, 770, true), () => rideOut(844, 330, true), () => rideOut(640, 360, false)],
   mundo: [() => worldMap(402, 770, true), () => worldMap(844, 330, true), () => worldMap(1024, 576, false)],
   sons: [soundLevels],

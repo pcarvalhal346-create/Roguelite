@@ -1,41 +1,16 @@
-import { AdditiveBlending, BoxGeometry, type BufferGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, OctahedronGeometry, RingGeometry, type Sprite } from 'three';
-import { arcOutline, bevelBox, bevelPrism, lathe, merge, part, withOutlineNormals } from '../assets/geometry.ts';
+import { AdditiveBlending, BoxGeometry, type BufferGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry, type Sprite } from 'three';
+import { arcOutline, bevelBox, bevelPrism, merge, part, withOutlineNormals } from '../assets/geometry.ts';
 import { outlineMaterial, toonMaterial } from '../assets/materials.ts';
 import { PALETTE } from '../assets/palette.ts';
-import { gear } from '../assets/props.ts';
-import type { ChestConfig, GatherConfig } from '../config/index.ts';
-import { clamp, damp } from '../core/math.ts';
+import type { ChestConfig } from '../config/index.ts';
+import { clamp, damp, normalize, sub, type Vec2, vec } from '../core/math.ts';
 import { CHEST_YAW } from '../world/collision.ts';
+import type { GatherNode } from '../world/harvest.ts';
 import { glowSprite } from './glow.ts';
 import { inTheAir } from './mist.ts';
+import { GROWTHS } from './node-models.ts';
 
 const TURN = Math.PI * 2;
-/** Uma cor por matéria, todas do lado do tempo: laranja é só perigo. */
-const HUES: Record<string, number> = { metal: PALETTE.gold, cloth: PALETTE.violet, glass: PALETTE.time };
-
-/** O que fica no chão à espera: um relógio partido, um tear de fio solto ou um veio de vidro. */
-const MODELS: Record<string, () => BufferGeometry[]> = {
-  metal: () => [
-    ...gear(0.62, 0.16, 11, PALETTE.brass, { metal: 1, at: [0, 0, 0] }).map((g) => g.rotateX(-0.5).translate(-0.12, 0.42, 0)),
-    ...gear(0.36, 0.13, 8, PALETTE.goldBright, { metal: 1 }).map((g) => g.rotateX(-1.25).rotateY(0.9).translate(0.52, 0.16, 0.32)),
-    ...gear(0.27, 0.12, 7, PALETTE.gold, { metal: 1 }).map((g) => g.rotateY(-0.8).translate(-0.62, 0.22, 0.36)),
-    part(bevelBox(0.9, 0.3, 0.7, 0.07), PALETTE.rock, { at: [0.05, 0.08, -0.1], top: PALETTE.rockLight }),
-  ],
-  cloth: () => [
-    part(new CylinderGeometry(0.42, 0.46, 0.12, 12), PALETTE.timber, { at: [0, 0.07, 0] }),
-    part(new CylinderGeometry(0.4, 0.4, 0.1, 12), PALETTE.barkLight, { at: [0, 0.98, 0] }),
-    part(lathe([[0.3, 0.12], [0.36, 0.3], [0.33, 0.55], [0.37, 0.75], [0.3, 0.94]], 14), PALETTE.violet, { top: 0xc9b4ff, glow: 0.25 }),
-    ...[0.24, 0.42, 0.6, 0.78].map((y) => part(new CylinderGeometry(0.385, 0.385, 0.045, 14, 1, true), 0xe6dcff, { at: [0, y, 0], rotate: [0.12, y * 3, 0.1], glow: 0.35 })),
-    part(new CylinderGeometry(0.2, 0.2, 0.42, 10), 0xb79cff, { at: [0.62, 0.2, 0.28], rotate: [Math.PI / 2, 0, 0.7], glow: 0.2 }),
-    part(new CylinderGeometry(0.25, 0.25, 0.06, 10), PALETTE.barkLight, { at: [0.75, 0.2, 0.43], rotate: [Math.PI / 2, 0, 0.7] }),
-  ],
-  glass: () => [
-    ...([[0, 0.55, 0, 0.36, 0], [0.38, 0.34, 0.12, 0.22, -0.5], [-0.34, 0.36, 0.1, 0.25, 0.45], [0.08, 0.26, 0.42, 0.18, 0.2], [-0.1, 0.3, -0.36, 0.2, -0.25]] as const).map(([x, y, z, size, lean]) =>
-      part(new OctahedronGeometry(size).scale(0.62, 2, 0.62), PALETTE.time, { at: [x, y, z], rotate: [lean * 0.6, x * 3, -lean], top: PALETTE.timeBright, glow: 0.38, flat: true })),
-    part(bevelBox(1, 0.2, 0.8, 0.07), PALETTE.rockDark, { at: [0, 0.05, 0], top: PALETTE.rock }),
-  ],
-};
-
 const solid = (pieces: BufferGeometry[], width = 0.026): { group: Group; waste: { dispose(): void }[] } => {
   const geometry = withOutlineNormals(merge(pieces));
   const [paint, line] = [inTheAir(toonMaterial({ rimStrength: 0.6 })), inTheAir(outlineMaterial(width))];
@@ -46,44 +21,81 @@ const solid = (pieces: BufferGeometry[], width = 0.026): { group: Group; waste: 
   return { group, waste: [geometry, paint, line] };
 };
 
-/** Um sítio de recolha. Enquanto Lucius para ao pé, fecha-se um aro à volta dele. */
+/** Quanto demora a tombar uma árvore, e a desfazer-se o que caiu. */
+const FALLS = 0.62;
+const FADES = 0.3;
+
+/**
+ * Um sítio de recolha. Cada golpe sacode-o; ao último, uma árvore tomba para longe de Lucius, e o resto parte-se.
+ * Fica lá a marca de que já ali se esteve. Um bicho não tem corpo aqui: só o aro, que anda atrás dele.
+ */
 export class Deposit {
   readonly root = new Group();
   readonly hue: number;
-  readonly #body: Group;
+  readonly #at: Vec2;
+  readonly #tall: boolean;
+  readonly #whole: Group | null;
+  readonly #rest: Group | null;
   readonly #glow: Sprite;
   readonly #ring: Mesh<RingGeometry, MeshBasicMaterial>;
   readonly #track: Mesh<RingGeometry, MeshBasicMaterial>;
   readonly #waste: { dispose(): void }[];
-  #left = 1;
+  /** Segundos desde que se acabou; `null` enquanto está de pé. */
+  #gone: number | null = null;
+  #shock = 0;
+  #away = vec(0, 1);
 
-  constructor({ at, kind }: GatherConfig, index: number) {
-    this.hue = HUES[kind] ?? PALETTE.time;
-    const { group, waste } = solid(MODELS[kind]!());
-    this.#body = group;
-    group.rotation.y = index * 2.4;
+  constructor({ config: { at, kind }, source, progress }: GatherNode, index: number) {
+    const growth = GROWTHS[source];
+    this.hue = growth?.hue ?? (kind === 'cloth' ? PALETTE.violet : PALETTE.gold);
+    this.#at = at;
+    this.#tall = source === 'tree';
+    const parts = growth ? [solid(growth.whole()), solid(growth.rest(), 0.018)] : [];
+    [this.#whole, this.#rest] = [parts[0]?.group ?? null, parts[1]?.group ?? null];
+    for (const { group } of parts) {
+      group.rotation.order = 'ZXY';
+      group.rotation.y = index * 2.4;
+    }
     this.#glow = glowSprite(this.hue, 2.6, 0.32);
-    this.#glow.position.y = 0.7;
+    this.#glow.position.y = this.#tall ? 1.6 : 0.7;
     const flat = (color: number, opacity: number) => new MeshBasicMaterial({ color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false });
     this.#ring = new Mesh(new RingGeometry(1.02, 1.16, 64).rotateX(-Math.PI / 2), flat(this.hue, 0.95));
     this.#track = new Mesh(new RingGeometry(1.07, 1.1, 64).rotateX(-Math.PI / 2), flat(this.hue, 0.3));
     this.#ring.position.y = 0.09;
     this.#track.position.y = 0.08;
     this.#ring.rotation.y = this.#track.rotation.y = Math.PI / 4;
-    this.#waste = [...waste, this.#glow.material, this.#ring.geometry, this.#ring.material, this.#track.geometry, this.#track.material];
+    this.#waste = [...parts.flatMap(({ waste }) => waste), this.#glow.material, this.#ring.geometry, this.#ring.material, this.#track.geometry, this.#track.material];
     this.root.position.set(at.x, 0, at.z);
-    this.root.add(group, this.#glow, this.#ring, this.#track);
+    this.root.add(...parts.map(({ group }) => group), this.#glow, this.#ring, this.#track);
+    if (progress >= 1) this.#gone = Infinity;
+  }
+
+  /** Levou um golpe vindo de `from`. */
+  knock(from: Vec2): void {
+    this.#shock = 1;
+    this.#away = normalize(sub(this.#at, from), this.#away);
   }
 
   update(time: number, dt: number, progress: number): void {
-    if (progress >= 1) this.#left = Math.max(0, this.#left - dt * 3.5);
-    this.root.visible = this.#left > 0;
-    if (!this.root.visible) return;
+    if (progress >= 1 && this.#gone === null) this.#gone = 0;
+    if (this.#gone !== null) this.#gone += dt;
+    const { x, z } = this.#at;
+    this.root.position.set(x, 0, z);
     const busy = progress > 0 && progress < 1;
-    // Cada pancada sacode-o: vê-se que está a ceder.
-    const knock = busy ? Math.abs(Math.sin(progress * Math.PI * 4)) : 0;
-    this.#body.scale.set(this.#left * (1 + knock * 0.05), this.#left * (1 - knock * 0.09), this.#left * (1 + knock * 0.05));
-    this.#glow.material.opacity = (0.24 + 0.1 * Math.sin(time * 2.2 + this.root.position.x) + (busy ? 0.35 : 0)) * this.#left;
+    const fallen = this.#gone === null ? 0 : this.#tall ? clamp(this.#gone / FALLS, 0, 1) : 1;
+    const left = this.#gone === null ? 1 : clamp(1 - (this.#gone - (this.#tall ? FALLS : 0)) / FADES, 0, 1);
+    this.#shock *= 1 - damp(9, dt);
+    if (this.#whole) {
+      this.#whole.visible = left > 0;
+      // Estremece para longe do golpe, e cai no mesmo sentido.
+      const lean = 0.1 * this.#shock * Math.sin(this.#shock * 22) * (this.#tall ? 0.6 : 1) + 1.5 * fallen ** 2.6 * (this.#tall ? 1 : 0);
+      this.#whole.rotation.x = this.#away.z * lean;
+      this.#whole.rotation.z = -this.#away.x * lean;
+      this.#whole.scale.set(1 + 0.05 * this.#shock, Math.max(0.001, left) * (1 - 0.06 * this.#shock), 1 + 0.05 * this.#shock);
+    }
+    if (this.#rest) this.#rest.visible = this.#gone !== null;
+    this.#glow.visible = left > 0 && this.#whole !== null;
+    this.#glow.material.opacity = (0.2 + 0.08 * Math.sin(time * 2.2 + x) + (busy ? 0.3 : 0)) * left * (1 - fallen);
     this.#ring.visible = this.#track.visible = busy;
     // Triângulos do aro, desenhados até onde já se recolheu.
     this.#ring.geometry.setDrawRange(0, Math.floor(clamp(progress, 0, 1) * 64) * 6);

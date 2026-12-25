@@ -46,7 +46,9 @@ test('chega-se a andar, e só se volta a sair depois de se afastar', () => {
   const seen = count(world, 'leaving', 'crossed', 'zoneCompleted');
   world.enter('back');
   assert.ok(distance(world.player.pos, zone.back!.at) < 1);
+  assert.equal(world.walkingIn, true);
   run(world, 1, intent({ attack: true }));
+  assert.equal(world.walkingIn, false);
   assert.ok(distance(world.player.pos, insideOf(zone.back!)) < 1.4, 'entrou sozinho');
   assert.ok(Math.abs(angleDelta(Math.atan2(world.player.velocity.x, world.player.velocity.z) || zone.back!.facing + Math.PI, zone.back!.facing + Math.PI)) < 0.5 || Math.hypot(world.player.velocity.x, world.player.velocity.z) < 0.1);
   assert.deepEqual(seen, { leaving: 0, crossed: 0, zoneCompleted: 0 });

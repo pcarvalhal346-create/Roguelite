@@ -1,3 +1,4 @@
+import { type Trade, TRADES } from './world/harvest.ts';
 import { ALL_BIRDS, episodesOf, evenfall, places, type Place, placeOf, promises, type Site, story, unwritten, visit } from './campaign/atlas.ts';
 import { type Calendar, newCalendar, restoredCalendar } from './campaign/calendar.ts';
 import { type Board, looseAt, newBoard, pin, restoredBoard } from './campaign/notes.ts';
@@ -172,6 +173,7 @@ export function restored(raw: Saved): Progress | null {
   hero.years = restoredYears(saved.hero?.years);
   hero.spare = Math.max(0, Math.floor(Number(hero.spare)) || 0);
   if (!inside || !Array.isArray(hero.borrowed)) hero.borrowed = [];
+  hero.trades = Object.fromEntries((Object.keys(TRADES) as Trade[]).map((trade) => [trade, count(saved.hero?.trades?.[trade])]));
   const stats = sumStats(fresh.stats, { ...fresh.stats, ...saved.stats });
   const floor = place.kind === 'dungeon' || inside ? count(saved.floor, inside ? floorsOf(hours.now!) - 1 : 99) : 0;
   const memories = inside ? 0 : place.zone(floorAt(place, reached, floor)).memories.length;

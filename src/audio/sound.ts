@@ -3,6 +3,7 @@ import { clamp, distance, dot, sub, type Vec2, vec } from '../core/math.ts';
 import data from '../data/audio.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
 import type { Enemy } from '../entities/enemy.ts';
+import { SOURCES, type Trade } from '../world/harvest.ts';
 import type { World } from '../world/world.ts';
 import { type EffectName, Mixer, type PlayOptions } from './mixer.ts';
 import { Bank } from './bank.ts';
@@ -18,6 +19,8 @@ const yaw = (view.camera.yaw * Math.PI) / 180;
 /** Direita do ecrã no plano do chão, com a câmara rodada `yaw`. */
 const SCREEN_RIGHT = vec(Math.cos(yaw), -Math.sin(yaw));
 
+/** O som de cada ferramenta. */
+const WORKED: Record<Trade, EffectName> = { mine: 'workMine', chop: 'workChop', reap: 'workReap', shear: 'workShear' };
 const WINDUPS: Record<AttackConfig['kind'], EffectName> = { cone: 'slashWindup', charge: 'lungeWindup', shot: 'bowDraw', blink: 'blinkOut', chimes: 'chimeCall' };
 /** A voz de cada inimigo: `cast` em audio.json. */
 const CAST = data.cast as Record<string, Partial<Record<'hit' | 'alert' | 'windup' | 'rush' | 'death', string>>>;
@@ -122,6 +125,8 @@ export class Sound {
       events.on('mountCalled', () => this.#play('rideCall')),
       events.on('mounted', () => this.#play('rideOn')),
       events.on('dismounted', () => this.#play('rideOff')),
+      events.on('worked', ({ node: { source } }) => this.#play(WORKED[SOURCES[source].trade])),
+      events.on('gathered', ({ node: { source } }) => { if (source === 'tree') this.#play('timber'); }),
       events.on('mountDenied', () => this.#play('denied')),
       events.on('perfectDodge', () => {
         this.#safely(() => this.#mixer?.sink(perfect.slowDuration));

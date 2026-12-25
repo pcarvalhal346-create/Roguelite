@@ -4,7 +4,7 @@ import {
 import { glowOf } from '../assets/arms.ts';
 import { createCharacter } from '../assets/index.ts';
 import { keyOf, tailor, type Wardrobe } from '../assets/lucius-body.ts';
-import { add, angleOf, damp, distance, fromAngle, normalize, scale, sub, type Vec2 } from '../core/math.ts';
+import { add, angleOf, copy, damp, distance, fromAngle, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
 import type { AmbushConfig, BirdConfig, BoonConfig, ChestConfig, KeepsakeConfig, MemoryConfig, ResidentConfig, SkillId, ZoneConfig } from '../config/index.ts';
@@ -13,6 +13,9 @@ import type { Script } from '../story/script.ts';
 import { BOON, type Drop, RETURN, swingOf, type World } from '../world/world.ts';
 import { CameraRig } from './camera-rig.ts';
 import { Cutscene } from './cutscene.ts';
+import type { CharacterPose } from '../assets/rig.ts';
+import { type GatherNode, SOURCES, strokeAt } from '../world/harvest.ts';
+import { HerdView } from './herd-view.ts';
 import { MountView } from './mount-view.ts';
 import { CharacterView, enemyPose, playerPose } from './character-view.ts';
 import { EchoTrail } from './echo.ts';
@@ -45,6 +48,8 @@ import { ZoneView } from './zone-view.ts';
 const SUN_OFFSET = { x: -11, y: 18, z: 17 };
 /** Folga para lá do ecrã, em metros: dá tempo à capa de assentar antes de se ver. */
 const OFFSCREEN = 3;
+/** O tremor de cada golpe de ferramenta. */
+const CHOP = 0.05;
 /** Velocidade com que a cor do mundo muda quando ele abranda ou acaba. */
 const MOOD_SPEED = { slow: 14, back: 5, grey: 1.6, stop: 9 };
 
@@ -115,6 +120,7 @@ export class GameView {
   #company: { view: CharacterView; at: Vec2; facing: number } | null = null;
   #player!: CharacterView;
   readonly #mount: MountView;
+  readonly #herd: HerdView;
   #echo!: EchoTrail;
   /** Quem vai à frente, enquanto Lucius está de mão dada. */
   #vanguard: Vanguard | null = null;
@@ -156,6 +162,7 @@ export class GameView {
     this.#scene.add(this.#sun, this.#sun.target);
     this.#effects = new Effects(this.#actors);
     this.#mount = new MountView(this.#actors, this.#effects);
+    this.#herd = new HerdView(this.#actors);
     this.#magic = new LuciusFx(this.#effects, () => this.#player.rig.body, () => this.#player.position);
     this.#foes = new FoeFx(this.#effects);
     this.#gifts = new GiftView(this.#effects, this.#actors);
@@ -280,7 +287,8 @@ export class GameView {
     for (const thing of world.keepsakes) this.#keepsakes.set(thing, new Keepsake(thing));
     for (const ambush of world.ambushes) if (ambush.bell) this.#bells.set(ambush, new Belfry(ambush));
     for (const bird of world.birds) this.#birds.set(bird, new PaperBird(bird));
-    this.#deposits = world.nodes.map(({ config }, i) => new Deposit(config, i));
+    this.#deposits = world.nodes.map((node, i) => new Deposit(node, i));
+    this.#herd.attach(world.nodes);
     this.#landmarks();
     this.#coffers.clear();
     for (const chest of world.chests) this.#coffers.set(chest, new Coffer(chest));
@@ -290,6 +298,12 @@ export class GameView {
     this.#post.slow = this.#post.grey = this.#post.cold = 0;
     this.camera.snapTo(world.player.pos);
     this.#listen(world);
+  }
+
+  /** O que está a fazer com as mãos, se estiver a recolher alguma coisa. */
+  #toil(): Partial<CharacterPose> {
+    const { work } = this.#world;
+    return work ? { action: 'work', attackId: SOURCES[work.source].trade, progress: strokeAt(work) } : {};
   }
 
   /** Tudo o que está pousado na zona à espera de Lucius. */
@@ -512,7 +526,7 @@ export class GameView {
       this.#player.rig.update({ action: 'move', progress: 0, speed: 0, forward: 1 }, frameDt);
     } else this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
     const seat = this.#mount.update(player, this.#player, dt, scene !== null || this.camera.portrait !== null || !player.alive);
-    const pose = scene?.pose(playerPose(player)) ?? { ...playerPose(player), hand: this.#world.last?.holding ? 1 : 0, ...(seat ? { action: 'ride' as const, seat } : {}) };
+    const pose = scene?.pose(playerPose(player)) ?? { ...playerPose(player), hand: this.#world.last?.holding ? 1 : 0, ...(seat ? { action: 'ride' as const, seat } : {}), ...this.#toil() };
     if (!this.camera.portrait) this.#player.rig.update(pose, dt);
     if (!this.#player.visible && !scene && !player.rewinding && player.dodgeLeft < player.config.dodge.duration * (1 - UNSEEN)) this.#player.visible = true;
     if (player.alive && this.#player.visible) this.#magic.idle(dt, player.mana / player.config.maxMana);
@@ -562,6 +576,7 @@ export class GameView {
     this.#telegraphs.update(this.#world.enemies, this.#world.hazards, (e) => this.positionOf(e));
     const { goal } = this.#world;
     for (const [memory, shrine] of this.#shrines) shrine.update(this.#time, dt, goal === memory.at);
+    this.#herd.update(worldDt, alpha, this.#player.position, this.camera.visibleRadius + OFFSCREEN, scene !== null);
     this.#deposits.forEach((deposit, i) => deposit.update(this.#time, dt, this.#world.nodes[i]!.progress));
     for (const [chest, coffer] of this.#coffers) coffer.update(this.#time, dt, this.#world.unguarded(chest), !this.#world.chests.includes(chest));
     const { ambushes, ringing, birds } = this.#world;
@@ -899,7 +914,18 @@ export class GameView {
       magic.memory(memory.at);
       this.camera.shake(shake.stun);
     });
-    events.on('gathered', ({ node }) => magic.reap(node.config.at, this.#deposits[this.#world.nodes.indexOf(node)]!.hue));
+    const depositOf = (node: GatherNode): Deposit => this.#deposits[this.#world.nodes.indexOf(node)]!;
+    events.on('worked', ({ node }) => {
+      const deposit = depositOf(node);
+      deposit.knock(player.pos);
+      magic.chip(node.config.at, deposit.hue, node.source);
+      this.#herd.nudge(node, normalize(sub(node.config.at, player.pos)));
+      if (SOURCES[node.source].trade !== 'shear') this.camera.shake(CHOP);
+    });
+    events.on('gathered', ({ node }) => {
+      magic.reap(node.config.at, depositOf(node).hue);
+      if (node.source === 'tree') magic.timber(copy(vec(), node.config.at), copy(vec(), player.pos));
+    });
     events.on('chestOpened', ({ chest }) => {
       this.#player.rig.cast?.(true);
       this.camera.shake(shake.kill);
