@@ -224,6 +224,8 @@ export class ChartView {
   readonly #large = el('canvas');
   readonly #tasks = el('ul', 'tasks');
   readonly #title = el('h2');
+  /** A placa com o nome do sítio, presa por baixo do mapa. */
+  readonly #plate = el('span', 'plate');
   #land: Land | null = null;
   #world: World | null = null;
   #wait = 0;
@@ -238,7 +240,7 @@ export class ChartView {
     open.addEventListener('click', () => this.toggle());
     this.sheet.addEventListener('click', () => this.toggle(false));
     this.sheet.append(this.#title, this.#large);
-    this.root.append(open, el('kbd', '', 'Tab'), this.#tasks);
+    this.root.append(open, el('div', 'where', this.#plate, el('kbd', '', 'Tab')), this.#tasks);
   }
 
   get open(): boolean {
@@ -256,7 +258,7 @@ export class ChartView {
     this.#land = zone.haven || world.last ? null : new Land(zone);
     this.root.classList.toggle('on', this.#land !== null);
     this.root.classList.toggle('open', zone.wide !== undefined);
-    this.#title.textContent = zone.name;
+    this.#title.textContent = this.#plate.textContent = zone.name;
     this.#written = '';
     this.#tasks.replaceChildren();
     this.toggle(false);

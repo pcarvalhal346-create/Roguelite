@@ -40,12 +40,15 @@ A história conta-se em cenas curtas feitas com o próprio jogo, com poucas pala
 
 ## 3. Direção artística
 
-- Isométrico 3D com câmara ortográfica; low-poly estilizado; fantasia medieval; silhuetas reconhecíveis.
+- Isométrico 3D com câmara ortográfica; fantasia medieval pintada à mão: volumes simples, sombra macia, pinceladas na pedra e no pano, contorno fino da cor da própria peça e nunca preto.
+- **Quente em cima, frio em baixo.** Terra, pedra e folhas em ocre e castanho, pouco saturados; névoa azul-ardósia por baixo das ilhas. Cada capítulo guarda um só acento seu (o outono da floresta, a neve, o violeta do Paradoxo). O chão nunca é vermelho nem laranja vivo, para o perigo se ler.
+- **Personagens:** proporções de herói, rosto esculpido, roupa em camadas com debrum, cinto largo, ombreiras, punhos e botas pesadas. Os homens são largos; as mulheres são esguias, de cintura fina e pernas longas, sempre vestidas para o que fazem; as crianças são pequenas e de cabeça maior. O desenho é nosso: nenhuma personagem reproduz outra.
+- **Lucius:** magro, cabelo dourado com uma madeixa branca, um olho azul e outro amarelo, capa violeta, gola de pelo e um mostrador partido às costas.
 - **Linguagem de cor:** azul, violeta e dourado pertencem ao tempo e a Lucius. Vermelho-alaranjado pertence só ao perigo. Se está quente no chão, sai de lá.
 - **Motivo visual:** o mostrador de relógio partido. Aparece nas costas de Lucius, no HUD, nos impactos e na Fratura.
 - **O mundo:** o que resta da cidade são ilhas de chão suspensas numa névoa, com destroços parados a meio da queda.
 - **A cidade antes:** noite azul, janelas acesas e um relógio em cada casa. Só se vê nas cutscenes, para fazer falta.
-- **Interface:** gravura de relojoeiro em latão, esmalte e tinta. Os menus rodam num mostrador; vida e mana são dois ponteiros no mesmo eixo. Grenze para títulos, Alegreya Sans para texto.
+- **Interface:** folha de pergaminho em moldura de latão. No jogo, retrato com vida e mana no topo, as habilidades num friso ao fundo, e o mapa com uma placa a dizer onde se está. No caderno, cada peça é um quadrado com a cor da raridade, o tier e a quantidade. Grenze para títulos, Alegreya Sans para texto.
 - **Som:** o tempo e Lucius soam a cristal, sinos e relógio; o perigo soa a ferro, madeira e ondas ásperas.
 
 ## 4. Controlos
@@ -129,7 +132,7 @@ A transformação de Lucius. Aceita-a no fim do capítulo V, logo depois de se l
 
 ### Inimigos
 
-25 tipos, que entram por capítulos, e 17 guardiões com fases próprias. Cada tipo faz uma coisa que os outros não fazem, para que juntá-los seja um problema novo.
+29 tipos, que entram por capítulos (há sempre caras novas em cada um), e 17 guardiões com fases próprias. Cada tipo tem corpo, golpes, voz e nota no diário, e faz uma coisa que os outros não fazem, para que juntá-los seja um problema novo.
 
 Os mais velhos de cada grupo trazem **dons**, nove ao todo (escudo, pressa, regeneração, salto, invocação, aura, explosão…). Cada dom vê-se no corpo antes de se sentir, e da primeira vez Lucius diz para que serve.
 
@@ -143,7 +146,9 @@ A partir do nível 6 há placas de latão nas clareiras onde se luta. Quem as pi
 
 ## 6. Explorar
 
-Noventa das cem paragens são mapas abertos. O mapa começa vazio e desenha-se por onde Lucius passa; a Fratura que leva à etapa seguinte está escondida.
+Noventa das cem paragens são mapas abertos. O mapa começa vazio e desenha-se por onde Lucius passa; o caminho para a etapa seguinte está por descobrir.
+
+Dentro de um capítulo passa-se de um mapa para o outro **a pé**, por um portão ou uma escada, e pode voltar-se atrás: o que ficou feito, feito está. As Fraturas ficam para os guardiões, para o fim dos capítulos e para os momentos em que a história se rasga. Sem inimigos por perto, a passada de Lucius alarga-se.
 
 - **O que ajuda:** relógios de sol cuja sombra aponta para a Fratura; ampulhetas que se viram uma vez e dão uma bênção.
 - **O que se encontra:** grutas com guardião e arca no fundo, ladrões que fogem com o saque, relógios amaldiçoados, caravanas atacadas, acampamentos a dormir, fendas que é preciso aguentar.
@@ -188,7 +193,7 @@ Nada se perde por faltar um dia: a página do dia dá as mesmas coisas que uma n
 
 ## 10. Interface
 
-Vida e mana, experiência e nível, medalhões das habilidades, um mapa no canto, um caderno com equipamento, rede, habilidades, oficina, mapa, cidade e diário, conversas, pausa, definições, guardar e continuar. Consistente, legível, e sem ocupar ecrã de que o combate precisa.
+Retrato com vida, mana, experiência e nível; medalhões das habilidades; um mapa no canto com o nome do sítio; um caderno com equipamento, rede, habilidades, oficina, mapa, cidade e diário, conversas, pausa, definições, guardar e continuar. Consistente, legível, e sem ocupar ecrã de que o combate precisa.
 
 ## 11. Fora do âmbito
 

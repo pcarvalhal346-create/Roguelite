@@ -103,7 +103,7 @@ blueprint.add('chest', [part(new TorusGeometry(0.1, 0.012, 5, 14, 4.2), PALETTE.
 
 export class ErrantRig extends HumanoidRig {
   constructor() {
-    super(blueprint, { outline: 0.012, silhouette: 0xff9a66 }, 1.16, { drop: 0.02, thigh: 0.36, shin: 0.34, sole: 0.058 });
+    super(blueprint, { outline: 0.0085, silhouette: 0xff9a66 }, 1.16, { drop: 0.02, thigh: 0.36, shin: 0.34, sole: 0.058 });
   }
 
   protected animate(pose: CharacterPose, dt: number): number {

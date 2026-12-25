@@ -46,6 +46,10 @@ A simulação não conhece o Three.js nem o DOM. Recebe intenções, avança em 
 | Testes com o `node:test` do Node | O Node ≥ 22.18 executa TypeScript diretamente. Zero dependências de teste |
 | `erasableSyntaxOnly` no TypeScript | É o que permite correr o mesmo código no Node sem compilar |
 | Modelos provisórios em código atrás de `CharacterRig` | Trocar por GLB é escrever outro `CharacterRig`; a lógica não muda |
+| Um só corpo para o elenco inteiro (`src/assets/costume.ts`) | `dress()` recebe corpo, roupa e cores e devolve ossos e peças; `folk.ts` junta-lhe cabeça e mãos, `cast.ts` é só a lista. Melhorar o corpo melhora setenta personagens |
+| Torso e rosto esculpidos por fatias (`src/assets/sculpt.ts`) | Meia dúzia de secções com largura, frente e costas dão um corpo contínuo sem modelos importados |
+| Golpes de Lucius descritos pela lâmina (`src/assets/swing.ts`) | Diz-se por onde passa a arma; as mãos vão atrás dela por cinemática inversa de dois ossos, e a lâmina nunca escapa da mão |
+| Sombra e pincelada no material, não em texturas | `toonMaterial` e `inTheAir` pintam a partir de um só mosaico de ruído: nada para descarregar, e muda de cor com o ambiente |
 | Fontes dentro do projeto | O jogo tem de funcionar offline |
 | Única dependência de execução: `three` | Pedido do projeto |
 
@@ -135,6 +139,7 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 |---|---|
 | O mesmo gerador faz os caminhos a direito e os mapas abertos (`layOut` e `sprawl`) | As etapas de corrida e de passeio precisam de uma estrada; as outras, de escolhas |
 | Um desenho que não cabe deita-se fora e tenta-se outro, até 160 vezes, sempre pela mesma ordem | A mesma semente dá sempre o mesmo mapa, e nunca há um mapa partido |
+| Mapas ligados por portões e escadas (`src/worldgen/passage.ts`, `linkOf` em `atlas.ts`) | Uma Fratura por paragem cansava. O estado de cada mapa atravessado fica guardado, para se poder voltar |
 | O nevoeiro guarda pontos por onde se passou, e não uma imagem (`src/world/chart.ts`) | Cabe na gravação e desenha-se em qualquer tamanho |
 | A gravação de um mapa a meio traz uma marca do desenho (`stampOf`) | Se o mapa mudou entretanto, recomeça-se a etapa em vez de acordar dentro de uma parede |
 | As cenas e as placas juntam-se no fim, com sorte própria (`src/worldgen/adorn.ts`) | Acrescentar uma não muda o resto de nenhum mapa já desenhado |
@@ -179,6 +184,8 @@ Ficaram de fora consumíveis, criaturas invocadas, gemas e combinações de equi
 1. **Unitários** (`npm test`): regras de combate, IA, colisões, controlos, poses dos modelos e um teste com entradas ao acaso.
 2. **Equilíbrio** (`npm run balance`): perfis de jogador com tempo de reação, erro de pontaria e distrações. Procura-se que jogar melhor sofra menos dano e que nenhuma tática passiva seja fiável.
 3. **Partida completa** (`npm run test:e2e`): a build final jogada no Chromium com eventos de rato, teclado e toque, sem erros na consola. Cada parte corre sozinha pelo nome; `depois` parte de uma gravação já acabada e passa pelo calendário, pelo diário e por contar outra vez.
+
+4. **Cansaço** (`npm run fatigue`): quanto do tempo é luta, caminho repetido ou nada, e qual é a maior espera de cada paragem.
 
 Problemas que estes testes apanharam e que agora têm teste próprio: guardas presos contra a borda do vazio; cliques de movimento lidos da posição errada do cursor; espadas a atravessar o chão; os nomes do saque a empurrarem-se para sempre junto à borda do ecrã.
 

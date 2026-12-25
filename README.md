@@ -17,11 +17,12 @@ RPG de ação isométrico 3D para o browser, single-player e offline. Three.js, 
 ## O que tem
 
 - **Campanha** em oito capítulos e um prólogo, com 100 paragens de história, sete masmorras e oito guardiões.
-- **Mapas abertos** em 90 dessas paragens: nevoeiro no mapa, ramos e voltas, a Fratura escondida. Pelo meio há grutas, relógios de sol que apontam o caminho, ampulhetas com bênçãos, acontecimentos (ladrões, relógios amaldiçoados, caravanas, acampamentos, fendas), pedidos de quem ficou parado no tempo, quinze cenas que alguém deixou a meio, e placas no chão que rebentam com quem lá estiver.
+- **Mapas abertos** em 90 dessas paragens: nevoeiro no mapa, ramos e voltas, o caminho por descobrir. Dentro de cada capítulo passa-se de um para o outro a pé; as Fraturas ficam para os guardiões e para os momentos fortes. Pelo meio há grutas, relógios de sol que apontam o caminho, ampulhetas com bênçãos, acontecimentos (ladrões, relógios amaldiçoados, caravanas, acampamentos, fendas), pedidos de quem ficou parado no tempo, quinze cenas que alguém deixou a meio, e placas no chão que rebentam com quem lá estiver.
 - **Masmorras** debaixo de terra, em andares: paredes de rocha, escuridão, lanternas e cristais, eco e pingos de água. Cada uma tem as suas cores e o que lá nasce, e continua a descer depois do que a história pede.
 - **Desvios:** nove sítios fora da história, cada um com um guardião e uma peça lendária.
 - **Lucius:** ataque em cadência, Time Skip (que é a esquiva), Borrowed Time, Stasis, Time Collapse, e um Rewind com um holograma que o segue três segundos atrás. Uma segunda árvore dá doze habilidades de combate para os três lugares, cada uma com variantes e um ensaio ao lado antes de escolher.
 - **Saque no chão**, com feixe e nome por raridade: cinco raridades, três conjuntos e 25 peças lendárias com desenho e regra próprios. Os inimigos mais velhos trazem um de nove dons.
+- **29 inimigos e 17 guardiões**, com caras novas em cada capítulo e golpes próprios.
 - **Três dificuldades**, que se trocam a qualquer momento nas definições. Só mudam os inimigos: a história e o final são os mesmos.
 - **A mão fria:** a partir do fim do capítulo V, uma transformação que muda o corpo, as habilidades e as cores do mundo, e que tem um preço.
 - **Progressão:** 40 níveis, uma rede de 66 nós com três classes, quatro armas, oito tiers, cinco raridades, recolha e fabrico.

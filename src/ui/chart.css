@@ -3,7 +3,10 @@
 .chart.on { display: grid; }
 .chart-face { width: var(--face); height: var(--face); padding: 0; border: 0; border-radius: 50%; overflow: hidden; pointer-events: auto; cursor: inherit; background: radial-gradient(circle, rgb(23 17 52 / 0.72) 60%, rgb(11 9 25 / 0.86)); box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px #c08f47, 0 0 0 5.5px var(--ink), 0 5px 16px rgb(11 9 25 / 0.6); }
 .chart-face canvas { display: block; width: 100%; height: 100%; }
-.chart > kbd { position: absolute; top: calc(var(--face) - 15px); right: calc(var(--face) / 2); translate: 50% 0; height: 22px; font-size: 14px; }
+/* A placa do nome: a mesma folha do caderno, com a moldura de latão por cima da borda do mapa. */
+.chart .where { display: flex; align-items: center; gap: 6px; max-width: 250px; margin-top: -31px; padding: 4px 6px 5px 11px; border: 2px solid #c08f47; border-radius: 3px; outline: 1.5px solid var(--ink); background: linear-gradient(#f3e8cb, #dcc998); box-shadow: 0 4px 10px rgb(11 9 25 / 0.5); text-shadow: none; }
+.chart .plate { overflow: hidden; font: 700 17px/1.05 var(--carved); color: #241a3c; white-space: nowrap; text-overflow: ellipsis; }
+.chart .where kbd { flex: none; height: 20px; font-size: 13px; }
 .tasks { display: grid; gap: 5px; justify-items: end; margin: 0; padding: 0; list-style: none; text-align: right; }
 /* Lê-se por cima de qualquer árvore: uma sombra que se desfaz para dentro do ecrã. */
 .tasks li { padding: 3px 10px 4px 34px; margin-right: -10px; background: linear-gradient(90deg, transparent, rgb(11 9 25 / 0.66) 38%); font: 500 18px/1.15 var(--plain); color: var(--ivory); text-wrap: balance; }
@@ -48,7 +51,7 @@
 
 /* Telemóvel: o canto é do botão de pausa, e em baixo estão os polegares. */
 .touch .chart { --face: 100px; right: calc(var(--right) + 112px); width: 100px; }
-.touch .chart > kbd { display: none; }
+.touch .chart .where { margin-top: -21px; margin-right: calc(var(--face) / 2); translate: 50% 0; max-width: 128px; padding: 3px 7px 4px; } .touch .chart .where kbd { display: none; } .touch .chart .plate { font-size: 13px; white-space: normal; text-align: center; text-wrap: balance; line-height: 1; }
 .touch .tasks { position: fixed; left: var(--left); top: calc(var(--top) + 86px); justify-items: start; text-align: left; width: min(210px, 50vw); gap: 3px; }
 .touch .tasks li { font-size: 15px; } .touch .tasks li b { font-size: 15px; }
 .touch .chart-sheet { padding: calc(var(--top) + 12px) 24px calc(var(--bottom) + 12px); background: rgb(11 9 25 / 0.8); pointer-events: auto; }

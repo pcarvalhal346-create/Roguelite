@@ -56,7 +56,7 @@ const TRUNKS: Record<Frame, readonly Slice[]> = {
   ],
 };
 const SHOULDERS: Record<Frame, number> = { broad: 0.288, slim: 0.198, small: 0.204 };
-const ARM = [0.034, 0.08, 0.104, 0.113, 0.112, 0.105, 0.097, 0.088, 0.083, 0.085, 0.08, 0.073, 0.066];
+const ARM = [0.034, 0.074, 0.095, 0.104, 0.106, 0.102, 0.096, 0.088, 0.083, 0.085, 0.08, 0.073, 0.066];
 const LEG = [0.1, 0.119, 0.116, 0.107, 0.097, 0.09, 0.086];
 const LIMBS: Record<Frame, number> = { broad: 1, slim: 0.62, small: 0.78 };
 
@@ -241,19 +241,26 @@ export function dress(costume: Costume, held: { L: boolean; R: boolean }): Chara
     if (frame === 'broad') pieces.push(cord([behind(0.13 * w, 0.18), [0.15 * w, 0.262, 0], on(0.15 * w, 0.2, 0.016), on(0, 0.0, 0.018), on(-0.15 * w, -0.2, 0.014)], 0.026, worked, { line: 0.7 }, 0.32), part(new BoxGeometry(0.052, 0.052, 0.02), trim, { at: on(0.052 * w, 0.07, 0.026), rotate: [0, 0.15, 0.75], metal: 1, line: 0.6 }));
   } else if (upper === 'robe') {
     // Uma sobrecapa pelos ombros, a estola a cair até ao cinto, e o fecho.
-    const cowl: Slice[] = [[0.06, shoulder + 0.132 * thick, 0.182 * deep, 0.176 * deep], [0.15, shoulder + 0.118 * thick, 0.172 * deep, 0.168 * deep], [0.225, shoulder * 0.98, 0.146 * deep, 0.146 * deep], [0.285, 0.14, 0.112, 0.118], [0.33, 0.1, 0.092, 0.1]];
-    const hem = (y: number, grow: number): Slice => { const [wide, fore, back] = measure(cowl)(y); return [y, wide + grow, fore + grow, back + grow]; };
+    const [out, flat] = frame === 'broad' ? [shoulder + 0.05 + 0.12 * thick, 0.64] : [shoulder + 0.05 + 0.075 * thick, 0.62];
+    const mantle = [[out, 0.035], [out * 0.95, 0.12], [out * 0.66, 0.24], [0.11, 0.315]] as const;
+    const drop = { folds: 10, ripple: 0.016 * thick, sides: 30, deep: flat };
+    /** O pano à frente, a uma altura. */
+    const chestward = (y: number) => {
+      const k = mantle.findIndex(([, top]) => top >= y);
+      const [[r0, y0], [r1, y1]] = [mantle[k - 1]!, mantle[k]!];
+      return lerp(r0, r1, (y - y0) / (y1 - y0)) * flat;
+    };
     pieces.push(
-      dyed(part(loft(cowl, { sides: 26, rows: 7, square: 2.1 }), blendOf(dark, mid, 0.45)), [dark, mid, light], 0.08, 0.34, 11),
-      part(loft([hem(0.062, 0.0), hem(0.067, 0.008), hem(0.09, 0.008), hem(0.096, 0.0)], { rows: 4, sides: 26, square: 2.1 }), trim, { metal: 0.6, line: 0.6 }),
+      dyed(part(wrap(mantle, drop), blendOf(dark, mid, 0.45)), [dark, mid, light], 0.02, 0.34, 10),
+      part(wrap([[out, 0.02], [out + 0.007, 0.032], [out * 0.99, 0.062]], drop), trim, { metal: 0.6, line: 0.6 }),
       part(new TorusGeometry(0.098, 0.03, 8, 20), mid, { at: [0, 0.32, -0.002], rotate: [Math.PI / 2 - 0.12, 0, 0], scale: [1, 0.98, 1.1], top: light }),
       ...[1, -1].flatMap((side) => {
         const lane = ([[0.028, 0.12], [0.088, 0.12], [0.078, -0.2], [0.03, -0.2]] as const).map(([x, y]) => [side * x * w, y] as const);
         return [patch(lane, light, 0.006, { top: blendOf(light, 0xffffff, 0.2) }), ...[0.028, 0.084].map((x) => patch(stroke([[side * x * w, 0.12], [side * (x * 0.92 + 0.002) * w, -0.2]], [0.009, 0.009], 8), trim, 0.0085, { metal: 0.5 }))];
       }),
-      cord([[-0.1 * w, 0.215, 0.14 * deep], [0, 0.14, 0.184 * deep], [0.1 * w, 0.215, 0.14 * deep]], 0.0085, trim, { metal: 1 }),
-      part(new CylinderGeometry(0.036, 0.036, 0.022, 14), trim, { at: [0, 0.133, 0.186 * deep], rotate: [Math.PI / 2 - 0.15, 0, 0], metal: 1 }),
-      part(new IcosahedronGeometry(0.023, 1), glow, { at: [0, 0.134, 0.198 * deep], glow: 0.9 }),
+      cord([[-0.1 * w, 0.25, chestward(0.25)], [0, 0.185, chestward(0.185) + 0.012], [0.1 * w, 0.25, chestward(0.25)]], 0.0085, trim, { metal: 1 }),
+      part(new CylinderGeometry(0.036, 0.036, 0.022, 14), trim, { at: [0, 0.18, chestward(0.18) + 0.014], rotate: [Math.PI / 2 - 0.5, 0, 0], metal: 1 }),
+      part(new IcosahedronGeometry(0.023, 1), glow, { at: [0, 0.186, chestward(0.18) + 0.026], glow: 0.9 }),
     );
   } else if (upper === 'apron') {
     // Avental de couro ou de pano grosso, com o peitilho debruado e as correias a cruzar atrás.
@@ -341,8 +348,6 @@ export function dress(costume: Costume, held: { L: boolean; R: boolean }): Chara
       part(wrap(strip(-floor + 0.028, -floor + 0.085, 0.004), { folds: 11, ripple: 0.03, lift: 0.005, sides: 55 }), trim, { metal: 0.6, line: 0.7 }),
       part(wrap(strip(-floor + 0.1, 0.0, 0.03), { only: 0.42, sides: 8 }), trim, { metal: 0.5 }),
       dyed(part(wrap(strip(-floor + 0.13, 0.02, 0.036), { only: 0.355, sides: 8 }), light, { line: 0 }), [mid, light, blendOf(light, 0xffffff, 0.35)], -floor, 0.05),
-      // As pontas da faixa.
-      ...(upper === 'robe' ? [1, -1].map((side) => part(taperedTube([[side * 0.03, 0.0, r0 * 0.94 + 0.012], [side * 0.045, -0.16, slope(-0.16)[0] * 0.9 + 0.045], [side * 0.05, -0.36 - 0.05 * side, slope(-0.38)[0] * 0.9 + 0.05]], (t) => 0.015 + 0.008 * t, { segments: 6, sides: 6, squash: 0.35 }), blendOf(trim, dark, 0.45), { top: blendOf(trim, dark, 0.2), line: 0.6 })) : []),
     ]);
   } else if (upper === 'coat') {
     const long = lower === 'stilts' ? 0.86 : 0.64;
@@ -398,7 +403,7 @@ export function dress(costume: Costume, held: { L: boolean; R: boolean }): Chara
     if (costume.pauldrons === false) { /* ficam para quem chama */ } else if (upper === 'plates') model.add(`arm${side}`, pauldron(sign, 0.158 * (0.6 + 0.4 * w), 4, top, PALETTE.brass, 1));
     else if (upper === 'coat' && frame === 'broad') model.add(`arm${side}`, pauldron(sign, 0.136 * (0.55 + 0.45 * w), 2, [hide, blendOf(hide, worked, 0.45), worked], trim));
     else if (bare && sign > 0) model.add(`arm${side}`, pauldron(sign, 0.15 * (0.6 + 0.4 * w), 3, [hide, blendOf(hide, worked, 0.5), worked], trim));
-    else if (upper === 'smock') model.add(`arm${side}`, [dyed(part(new SphereGeometry(0.112 * thick * (frame === 'small' ? 1.06 : 1), 14, 10), mid, { at: [0, -0.024, 0], scale: [1, 1.06, 1] }), cloth, -0.12, 0.1)]);
+    else if (upper === 'smock') model.add(`arm${side}`, [dyed(part(new SphereGeometry(0.1 * thick * (frame === 'small' ? 1.06 : 1), 14, 10), mid, { at: [0, -0.024, 0], scale: [1, 1.06, 1] }), cloth, -0.12, 0.1)]);
 
     // Antebraços: manga larga de manto, punho de couro com debrum, ou manopla.
     const wrist = thick * (frame === 'slim' ? 1.06 : 1);

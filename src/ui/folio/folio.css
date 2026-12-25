@@ -402,6 +402,7 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .sign { display: block; flex: none; width: 20px; height: 20px; fill: currentColor; }
 
 .chapter-page { display: flex; flex-direction: column; }
+.atlas > :is(.chapter-page, .detail) { align-self: center; max-height: 100%; }
 .chapter-page .kind { margin: 0; }
 .chapter-page h3 { font-size: clamp(22px, 2.3vw, 32px); text-wrap: balance; }
 .chapter-page .flavor { margin: 5px 0 9px; }
