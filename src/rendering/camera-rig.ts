@@ -1,4 +1,5 @@
 import { type Camera, MathUtils, OrthographicCamera, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { BEHIND } from '../assets/materials.ts';
 import { add, clamp, copy, damp, length, scale, smoothstep, sub, type Vec2, vec } from '../core/math.ts';
 import view from '../data/view.json' with { type: 'json' };
 import type { CameraView } from '../story/script.ts';
@@ -62,6 +63,7 @@ export class CameraRig {
       MathUtils.degToRad(90 - pitch),
       MathUtils.degToRad(yaw),
     );
+    this.camera.layers.enable(BEHIND);
     this.camera.position.copy(this.#offset);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();

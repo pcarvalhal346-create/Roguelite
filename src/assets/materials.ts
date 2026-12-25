@@ -204,6 +204,9 @@ export function markInStencil(material: Material): void {
   material.stencilZPass = ReplaceStencilOp;
 }
 
+/** Camada das silhuetas. Só a câmara do jogo a vê: numa cena, quem está atrás de uma caixa está atrás de uma caixa. */
+export const BEHIND = 1;
+
 /** Vê-se só onde algo tapa a personagem, e nunca por cima dela própria. */
 export function silhouetteMaterial(color: number): Material {
   return new MeshBasicMaterial({

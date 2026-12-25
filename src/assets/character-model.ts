@@ -2,7 +2,7 @@ import {
   Bone, BufferAttribute, type BufferGeometry, Group, type Material, Matrix4, Skeleton, SkinnedMesh, Vector3,
 } from 'three';
 import { merge, type Triple, withOutlineNormals } from './geometry.ts';
-import { markInStencil, outlineMaterial, silhouetteMaterial, toonMaterial, type ToonMaterial } from './materials.ts';
+import { BEHIND, markInStencil, outlineMaterial, silhouetteMaterial, toonMaterial, type ToonMaterial } from './materials.ts';
 
 interface BoneSpec {
   parent: string | null;
@@ -124,6 +124,7 @@ export class CharacterModel {
     const hidden = silhouetteMaterial(silhouette);
     const shade = layer(hidden);
     shade.renderOrder = 1;
+    shade.layers.set(BEHIND);
     this.#extras.push(shade);
   }
 
