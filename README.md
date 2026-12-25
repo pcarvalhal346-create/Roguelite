@@ -51,7 +51,7 @@ npm run dev        # abre o endereço indicado, normalmente http://localhost:517
 | T | Botão da mão | Dar a mão, e largá-la (do capítulo VI em diante) |
 | I · C · K · O · N · B · J | Botão da bolsa | Caderno: equipamento, rede, habilidades, oficina, mapa, cidade e diário |
 | F | Botão ao pé da coisa | Abrir, descer, falar, dar corda: o que estiver à mão |
-| Tab | Tocar no mapa pequeno | Mapa grande do sítio onde se está |
+| Tab, ou clicar no mapa pequeno | Tocar no mapa pequeno | A zona inteira: onde se está, o que já se viu, e a preto o que falta explorar. O jogo espera |
 | F · G | Botões na conversa | Em Evenfall: ver o que oferecem, ouvir o que pedem |
 | Esc | Botão de pausa | Pausa; numa cutscene, saltar |
 | M | — | Ligar e desligar o som |

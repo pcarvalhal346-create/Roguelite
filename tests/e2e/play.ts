@@ -48,6 +48,22 @@ async function menus(): Promise<void> {
   await page.keyboard.press('Enter');
   assert.equal((await state(page)).mode, 'playing', 'Enter escolhe o que o ponteiro marca');
 
+  // Um clique no mapa pequeno abre a zona inteira: o jogo espera, e não sai tiro nenhum.
+  const { shots } = (await state(page)).stats;
+  const sheet = page.locator('.chart-sheet.on');
+  await page.locator('.chart-face').click();
+  await sheet.waitFor();
+  assert.equal((await state(page)).mode, 'paused', 'lê-se o mapa com o jogo parado');
+  assert.match(await page.locator('.chart-sheet .walked').innerText(), /^\d+% explored$/);
+  await page.screenshot({ path: `${SHOTS}/mapa.png` });
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'detached' });
+  await page.keyboard.press('Tab');
+  await sheet.waitFor();
+  await page.getByRole('button', { name: 'Close' }).click();
+  assert.equal((await state(page)).mode, 'playing', 'fechar o mapa volta ao jogo');
+  assert.equal((await state(page)).stats.shots, shots, 'mexer no mapa não ataca');
+
   // Um clique direito leva Lucius ao ponto do chão que está debaixo do cursor.
   const goal = { x: 3, z: 0.5 };
   const { x, y } = await page.evaluate((g: any) => (window as any).lucius.view.camera.worldToScreen(g, 0), goal);
@@ -112,6 +128,13 @@ async function phone(width: number, height: number): Promise<void> {
   await touch('touchStart', stick, [3, ...(await centre('rewind'))]);
   await page.waitForFunction(() => (window as any).lucius.world.player.rewindCooldown > 0, null, { timeout: 40000 });
   await touch('touchEnd');
+  // O mapa pequeno abre-se com o dedo, e a folha cabe no ecrã.
+  await page.locator('.chart-face').tap();
+  const folha = await page.locator('.chart-sheet.on section').boundingBox();
+  assert.ok(folha.x >= 0 && folha.y >= 0 && folha.x + folha.width <= width && folha.y + folha.height <= height, 'o mapa cabe no ecrã');
+  await page.screenshot({ path: `${SHOTS}/telemovel-mapa-${width}x${height}.png` });
+  await page.getByRole('button', { name: 'Close' }).tap();
+  assert.equal((await state(page)).mode, 'playing');
   await touch('touchStart', [4, ...(await centre('pause'))]);
   await touch('touchEnd');
   assert.equal((await state(page)).mode, 'paused');

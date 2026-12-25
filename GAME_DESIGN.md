@@ -61,7 +61,7 @@ A história conta-se em cenas curtas feitas com o próprio jogo, com poucas pala
 | Q · W · E · R | Habilidades |
 | T | Dar a mão, e largá-la |
 | I · C · K · O · N · B · J | Caderno: equipamento, rede, habilidades, oficina, mapa, cidade e diário |
-| Tab | Mapa grande do sítio onde se está |
+| Tab, ou clicar no mapa pequeno | A zona inteira, com o que falta explorar a preto. O jogo espera |
 | F | Mexer no que está à mão: arca, gruta, relógio, pessoa |
 | F · G | Falar com os residentes |
 | Esc | Pausa; numa cutscene, saltar |
@@ -146,7 +146,7 @@ A partir do nível 6 há placas de latão nas clareiras onde se luta. Quem as pi
 
 ## 6. Explorar
 
-Noventa das cem paragens são mapas abertos. O mapa começa vazio e desenha-se por onde Lucius passa; o caminho para a etapa seguinte está por descobrir.
+Noventa das cem paragens são mapas abertos. O mapa pequeno começa vazio e desenha-se por onde Lucius passa; o caminho para a etapa seguinte está por descobrir. Na folha grande vê-se a forma da zona toda: a claro o que se conhece, a preto o que falta, com a percentagem explorada e uma legenda. A Fratura, as grutas e os baús só lá aparecem depois de vistos.
 
 Dentro de um capítulo passa-se de um mapa para o outro **a pé**, por um portão ou uma escada, e pode voltar-se atrás: o que ficou feito, feito está. As Fraturas ficam para os guardiões, para o fim dos capítulos e para os momentos em que a história se rasga. Sem inimigos por perto, a passada de Lucius alarga-se.
 

@@ -5,8 +5,6 @@ import { tasksOf } from '../world/tasks.ts';
 import type { World } from '../world/world.ts';
 import { el } from './dom.ts';
 
-/** Resolução com que se guarda o desenho do chão, em píxeis por metro. */
-const FINE = 4;
 /** Metros de folga à volta do mapa. */
 const MARGIN = 6;
 /** Metros que cabem do centro à borda do mapa pequeno. */
@@ -22,6 +20,23 @@ const BRASS = '#e2ae58';
 const GOLD = '#ffe9b0';
 const TIME = '#8fd2ff';
 const IVORY = '#f6eedd';
+
+/** Com que tintas se desenha o chão, e com quantos píxeis por metro se guarda. */
+interface Paint {
+  fine: number;
+  edge: string;
+  floor: string;
+  middle: string;
+  road: string;
+  rock: string;
+}
+
+const LENS: Paint = { fine: 4, edge: BRASS, floor: '#3a3168', middle: '#4c4186', road: '#6f61b4', rock: '#251e4a' };
+/** Na folha grande o que se conhece é papel claro, para o que falta, a preto, saltar à vista. */
+const PAGE: Paint = { fine: 6, edge: '#7a5426', floor: '#cdb887', middle: '#e3d3a8', road: '#b18e55', rock: '#a08a64' };
+const DARK: Omit<Paint, 'fine'> = { edge: '#5b4a86', floor: INK, middle: INK, road: INK, rock: INK };
+/** Quanto se chega a folha a quem lhe toca. */
+const CLOSER = 2.4;
 
 /** O mapa vê-se como a câmara vê o chão: para cima é para longe. */
 const turned = ({ x, z }: Vec2): readonly [number, number] => [(x - z) * HALF, (x + z) * HALF];
@@ -96,12 +111,43 @@ const MARKS = {
   drop: (pen) => shape(pen, 'M0-4 4 0 0 4-4 0Z', IVORY),
 } satisfies Record<string, Mark>;
 
+const ARROW = 'M0-10 7 8 0 4-7 8Z';
+
+/** Um botão escuro por baixo de cada desenho: no papel claro, o latão não se via. */
+const disc = (pen: CanvasRenderingContext2D): void => {
+  pen.beginPath();
+  pen.arc(0, 0, 14, 0, Math.PI * 2);
+  pen.fillStyle = '#221a44';
+  pen.fill();
+  pen.lineWidth = 1.6;
+  pen.strokeStyle = BRASS;
+  pen.stroke();
+};
+
+/** Aqui está ele: uma onda que não para, para o olhar o encontrar logo. */
+const ripple = (pen: CanvasRenderingContext2D, time: number): void => {
+  for (const beat of [time * 0.7, time * 0.7 + 0.5]) {
+    const grown = beat % 1;
+    pen.beginPath();
+    pen.arc(0, 0, 10 + grown * 24, 0, Math.PI * 2);
+    pen.lineWidth = 3;
+    pen.strokeStyle = `rgb(47 111 216 / ${0.85 * (1 - grown)})`;
+    pen.stroke();
+  }
+};
+
 interface Pin {
   mark: keyof typeof MARKS;
   at: Vec2;
   /** Vê-se na borda do mapa pequeno quando está para lá dela. */
   far?: boolean;
 }
+
+/** O que se escreve ao lado de cada desenho, na folha grande. Pela ordem em que se lê. */
+const NAMES: Record<keyof typeof MARKS, string> = {
+  exit: 'The Fracture', door: 'Way through', errand: 'Someone needs you', clue: 'Follow this', thing: 'Something lost', cave: 'Cave', hollow: 'Cave, cleared', chest: 'Chest', bell: 'Silent bell',
+  dial: 'Sundial', boon: 'Hourglass', spring: 'Winding key', running: 'Winding key, running', altar: 'Altar', camp: 'Camp', caravan: 'Nell’s wagon', leak: 'Small Fracture', drop: 'Loot',
+};
 
 /** O que se sabe que lá está. */
 export function pinsOf(world: World): Pin[] {
@@ -134,6 +180,9 @@ export function pinsOf(world: World): Pin[] {
 
 /** O chão de uma zona, desenhado uma vez, e a parte dele por onde Lucius já andou. */
 class Land {
+  readonly #fine: number;
+  /** O chão todo, às escuras: a forma do que falta ver. */
+  readonly dark = el('canvas');
   readonly corner: readonly [number, number];
   readonly width: number;
   readonly height: number;
@@ -144,16 +193,21 @@ class Land {
   readonly #mist = el('canvas');
   #drawn = 0;
 
-  constructor(zone: ZoneConfig) {
+  constructor(zone: ZoneConfig, paint: Paint) {
+    this.#fine = paint.fine;
     const ends = zone.ground.flatMap(({ a, b, radius }) => [a, b].map((end) => [...turned(end), radius] as const));
     const low = (axis: 0 | 1) => Math.min(...ends.map((end) => end[axis] - end[2])) - MARGIN;
     const high = (axis: 0 | 1) => Math.max(...ends.map((end) => end[axis] + end[2])) + MARGIN;
     this.corner = [low(0), low(1)];
     this.width = high(0) - this.corner[0];
     this.height = high(1) - this.corner[1];
-    for (const canvas of [this.known, this.#ground, this.#mist]) [canvas.width, canvas.height] = [Math.ceil(this.width * FINE), Math.ceil(this.height * FINE)];
+    for (const canvas of [this.known, this.dark, this.#ground, this.#mist]) [canvas.width, canvas.height] = [Math.ceil(this.width * this.#fine), Math.ceil(this.height * this.#fine)];
+    this.#lay(this.#ground, zone, paint);
+    if (paint === PAGE) this.#lay(this.dark, zone, DARK);
+  }
 
-    const pen = this.#pen(this.#ground);
+  #lay(canvas: HTMLCanvasElement, zone: ZoneConfig, paint: Omit<Paint, 'fine'>): void {
+    const pen = this.#pen(canvas);
     pen.lineCap = 'round';
     const lay = (color: string, more: number) => {
       pen.strokeStyle = color;
@@ -166,10 +220,10 @@ class Land {
         pen.stroke();
       }
     };
-    lay(BRASS, 0.55);
-    lay('#3a3168', 0);
-    lay('#4c4186', -1.4);
-    pen.strokeStyle = '#6f61b4';
+    lay(paint.edge, 0.55);
+    lay(paint.floor, 0);
+    lay(paint.middle, -1.4);
+    pen.strokeStyle = paint.road;
     pen.lineWidth = 1.1;
     pen.lineJoin = 'round';
     for (const path of [zone.road, ...(zone.paths ?? [])]) {
@@ -177,7 +231,7 @@ class Land {
       path.forEach((point, i) => (i ? pen.lineTo(...turned(point)) : pen.moveTo(...turned(point))));
       pen.stroke();
     }
-    pen.fillStyle = '#251e4a';
+    pen.fillStyle = paint.rock;
     for (const { a, b = a, radius, model } of zone.obstacles) {
       if (['sundial', 'hourglass', 'mouth', 'cursed', 'fire', 'spring'].includes(model)) continue;
       const [[x0, y0], [x1, y1]] = [turned(a), turned(b)];
@@ -190,7 +244,7 @@ class Land {
 
   #pen(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
     const pen = canvas.getContext('2d')!;
-    pen.setTransform(FINE, 0, 0, FINE, -this.corner[0] * FINE, -this.corner[1] * FINE);
+    pen.setTransform(this.#fine, 0, 0, this.#fine, -this.corner[0] * this.#fine, -this.corner[1] * this.#fine);
     return pen;
   }
 
@@ -218,15 +272,24 @@ class Land {
 /** O mapa: pequeno ao canto, grande por cima do jogo, e por baixo o que há para fazer. */
 export class ChartView {
   readonly root = el('div', 'chart');
-  /** O mapa grande não tapa o jogo: continua-se a andar com ele aberto. */
+  /** A zona inteira, numa folha por cima do jogo, que espera enquanto se lê. */
   readonly sheet = el('div', 'chart-sheet');
+  /** Quem joga quer abrir ou fechar a folha. Quem para o jogo é que sabe se pode. */
+  onAsk: () => void = () => {};
   readonly #small = el('canvas');
   readonly #large = el('canvas');
   readonly #tasks = el('ul', 'tasks');
   readonly #title = el('h2');
   /** A placa com o nome do sítio, presa por baixo do mapa. */
   readonly #plate = el('span', 'plate');
+  readonly #share = el('p', 'walked');
+  readonly #key = el('ul', 'key');
   #land: Land | null = null;
+  /** O mesmo chão, para a folha grande. Só se desenha da primeira vez que se abre. */
+  #page: Land | null = null;
+  /** O sítio para onde se chegou a folha; sem isto, vê-se tudo. */
+  #near: readonly [number, number] | null = null;
+  #listed = '';
   #world: World | null = null;
   #wait = 0;
   #written = '';
@@ -237,9 +300,13 @@ export class ChartView {
     open.type = 'button';
     open.tabIndex = -1;
     open.setAttribute('aria-label', 'Open the map');
-    open.addEventListener('click', () => this.toggle());
-    this.sheet.addEventListener('click', () => this.toggle(false));
-    this.sheet.append(this.#title, this.#large);
+    open.addEventListener('click', () => this.onAsk());
+    const shut = el('button', 'shut', 'Close', el('kbd', '', 'Tab'));
+    shut.type = 'button';
+    shut.addEventListener('click', () => this.onAsk());
+    this.sheet.addEventListener('click', (e) => e.target === this.sheet && this.onAsk());
+    this.#large.addEventListener('click', (e) => this.#lean(e));
+    this.sheet.append(el('section', '', el('header', '', this.#title, this.#share, shut), this.#large, el('aside', '', this.#key, el('p', 'tip', 'Pick a spot to look closer. Again to step back.'))));
     this.root.append(open, el('div', 'where', this.#plate, el('kbd', '', 'Tab')), this.#tasks);
   }
 
@@ -247,21 +314,43 @@ export class ChartView {
     return this.sheet.classList.contains('on');
   }
 
-  toggle(on = !this.open): void {
-    this.sheet.classList.toggle('on', on && this.#land !== null);
+  /** Mostra ou arruma a folha grande. Diz se ficou à vista: há sítios sem mapa. */
+  show(on: boolean): boolean {
+    const [world, shown] = [this.#world, on && this.#land !== null];
+    this.sheet.classList.toggle('on', shown);
+    this.#wait = 0;
+    this.#near = null;
+    this.#listed = '';
+    if (!shown || !world) return false;
+    this.#page ??= new Land(world.zone, PAGE);
+    this.#page.lift(world.chart.state.seen);
+    const share = Math.floor(world.chart.share * 100);
+    this.#share.replaceChildren(el('b', '', `${share}%`), ' explored');
+    this.#share.style.setProperty('--share', String(share / 100));
+    return true;
+  }
+
+  /** Chega a folha ao sítio onde se tocou, ou volta a mostrar tudo. */
+  #lean({ offsetX, offsetY }: MouseEvent): void {
+    if (this.#near) this.#near = null;
+    else {
+      const { at, scale } = this.#fitted(this.#page!);
+      this.#near = [at[0] + (offsetX - this.#large.clientWidth / 2) / scale, at[1] + (offsetY - this.#large.clientHeight / 2) / scale];
+    }
     this.#wait = 0;
   }
 
   attach(world: World): void {
     const { zone } = world;
     this.#world = world;
-    this.#land = zone.haven || world.last ? null : new Land(zone);
+    this.#land = zone.haven || world.last ? null : new Land(zone, LENS);
+    this.#page = null;
     this.root.classList.toggle('on', this.#land !== null);
     this.root.classList.toggle('open', zone.wide !== undefined);
     this.#title.textContent = this.#plate.textContent = zone.name;
     this.#written = '';
     this.#tasks.replaceChildren();
-    this.toggle(false);
+    this.show(false);
   }
 
   update(dt: number): void {
@@ -271,19 +360,40 @@ export class ChartView {
     this.#wait = EVERY;
     land.lift(world.chart.state.seen);
     this.#draw(this.#small, world, land, null);
-    if (this.open) this.#draw(this.#large, world, land, this.#fitted(world, land));
+    if (this.open && this.#page) this.#draw(this.#large, world, this.#page, this.#fitted(this.#page));
     this.#write(world);
   }
 
-  /** O que se conhece, à medida da folha: ao princípio é pouco, e vê-se de perto. */
-  #fitted(world: World, land: Land): { at: readonly [number, number]; scale: number } {
-    const points = world.chart.state.seen.map(turned);
-    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
-    const side = (values: number[], corner: number, size: number) => [Math.max(corner, Math.min(...values) - SIGHT), Math.min(corner + size, Math.max(...values) + SIGHT)] as const;
-    const [x0, x1] = side(xs, land.corner[0], land.width);
-    const [y0, y1] = side(ys, land.corner[1], land.height);
-    const { clientWidth: width, clientHeight: height } = this.#large;
-    return { at: [(x0 + x1) / 2, (y0 + y1) / 2], scale: Math.min(width / (x1 - x0), height / (y1 - y0), 11) };
+  /** A zona toda, à medida da folha; ou de perto, à volta de onde se tocou. */
+  #fitted({ corner, width, height }: Land): { at: readonly [number, number]; scale: number } {
+    const scale = Math.min(this.#large.clientWidth / width, this.#large.clientHeight / height, 11);
+    return this.#near ? { at: this.#near, scale: scale * CLOSER } : { at: [corner[0] + width / 2, corner[1] + height / 2], scale };
+  }
+
+  /** A legenda: só o que está mesmo neste mapa. */
+  #list(pins: readonly Pin[], sought: boolean): void {
+    const present = new Set(pins.map(({ mark }) => mark));
+    const marks = (Object.keys(NAMES) as Pin['mark'][]).filter((mark) => present.has(mark));
+    const listed = [...marks, sought].join();
+    if (listed === this.#listed) return;
+    this.#listed = listed;
+    const line = (name: string, draw: Mark) => {
+      const face = el('canvas');
+      face.width = face.height = 64;
+      const pen = face.getContext('2d')!;
+      pen.setTransform(2, 0, 0, 2, 32, 32);
+      draw(pen, 0);
+      return el('li', '', face, name);
+    };
+    this.#key.replaceChildren(
+      line('You are here', (pen) => shape(pen, ARROW, '#fff', '#2f6fd8')),
+      el('li', 'dark', el('i'), 'Not explored yet'),
+      ...(sought ? [el('li', 'nearby', el('i'), 'Look around here')] : []),
+      ...marks.map((mark) => line(NAMES[mark], (pen, time) => {
+        disc(pen);
+        (MARKS[mark] as Mark)(pen, time);
+      })),
+    );
   }
 
   #draw(canvas: HTMLCanvasElement, world: World, land: Land, view: { at: readonly [number, number]; scale: number } | null): void {
@@ -298,16 +408,20 @@ export class ChartView {
     const pen = canvas.getContext('2d')!;
     pen.setTransform(ratio, 0, 0, ratio, (width / 2) * ratio, (height / 2) * ratio);
     pen.clearRect(-width / 2, -height / 2, width, height);
-    pen.drawImage(land.known, (land.corner[0] - at[0]) * scale, (land.corner[1] - at[1]) * scale, land.width * scale, land.height * scale);
+    for (const layer of view ? [land.dark, land.known] : [land.known]) pen.drawImage(layer, (land.corner[0] - at[0]) * scale, (land.corner[1] - at[1]) * scale, land.width * scale, land.height * scale);
 
     const place = (point: Vec2): [number, number] => {
       const [x, y] = turned(point);
       return [(x - at[0]) * scale, (y - at[1]) * scale];
     };
-    this.#about(pen, world, place, scale);
-    const size = view ? 1.15 : width < 130 ? 0.78 : 0.95;
+    this.#about(pen, world, place, scale, view !== null);
+    // Numa folha apertada os desenhos encolhem, para não se taparem uns aos outros.
+    const fit = Math.min(1, 0.5 + scale * 0.14);
+    const size = view ? 1.15 * fit : width < 130 ? 0.78 : 0.95;
     const rim = view ? Infinity : width / 2 - 11;
-    for (const { mark, at: spot, far } of pinsOf(world)) {
+    const pins = pinsOf(world);
+    if (view) this.#list(pins, world.errands.sought.length > 0);
+    for (const { mark, at: spot, far } of pins) {
       let [x, y] = place(spot);
       const away = Math.hypot(x, y);
       if (away > rim) {
@@ -317,6 +431,7 @@ export class ChartView {
       pen.save();
       pen.translate(x, y);
       pen.scale(size, size);
+      if (view) disc(pen);
       (MARKS[mark] as Mark)(pen, this.#time);
       pen.restore();
     }
@@ -324,15 +439,17 @@ export class ChartView {
     const [x, y] = place(player.pos);
     pen.save();
     pen.translate(x, y);
+    if (view) ripple(pen, this.#time);
     // Para onde ele olha, no mapa.
     pen.rotate(Math.atan2(Math.sin(player.facing) - Math.cos(player.facing), -(Math.sin(player.facing) + Math.cos(player.facing))));
-    pen.scale(size, size);
-    shape(pen, 'M0-10 7 8 0 4-7 8Z', '#fff', '#2f6fd8');
+    const tall = view ? 1.9 * fit : size;
+    pen.scale(tall, tall);
+    shape(pen, ARROW, '#fff', '#2f6fd8');
     pen.restore();
   }
 
   /** Por onde anda o que alguém pediu. */
-  #about(pen: CanvasRenderingContext2D, { errands: { sought } }: World, place: (point: Vec2) => [number, number], scale: number): void {
+  #about(pen: CanvasRenderingContext2D, { errands: { sought } }: World, place: (point: Vec2) => [number, number], scale: number, page: boolean): void {
     for (const target of sought) {
       // Sempre o mesmo desvio, para não se saber que é um desvio.
       const lean = target.x * 7.3 + target.z * 3.1;
@@ -341,8 +458,14 @@ export class ChartView {
       pen.arc(x, y, ABOUT * scale, 0, Math.PI * 2);
       pen.fillStyle = 'rgb(255 226 150 / 0.2)';
       pen.fill();
+      if (page) {
+        // No papel claro o ouro sozinho não se lia.
+        pen.lineWidth = 5;
+        pen.strokeStyle = '#6b3c0c';
+        pen.stroke();
+      }
       pen.setLineDash([5, 4]);
-      pen.lineWidth = 1.6;
+      pen.lineWidth = page ? 2.4 : 1.6;
       pen.strokeStyle = GOLD;
       pen.stroke();
       pen.setLineDash([]);

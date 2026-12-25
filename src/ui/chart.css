@@ -2,6 +2,7 @@
 .chart { position: absolute; top: calc(var(--top) + 2px); right: var(--right); --face: 172px; display: none; width: 250px; justify-items: end; gap: 12px; text-shadow: var(--shade); transition: opacity 0.4s; }
 .chart.on { display: grid; }
 .chart-face { width: var(--face); height: var(--face); padding: 0; border: 0; border-radius: 50%; overflow: hidden; pointer-events: auto; cursor: inherit; background: radial-gradient(circle, rgb(23 17 52 / 0.72) 60%, rgb(11 9 25 / 0.86)); box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px #c08f47, 0 0 0 5.5px var(--ink), 0 5px 16px rgb(11 9 25 / 0.6); }
+@media (hover: hover) { .chart-face:hover, .chart-face:focus-visible { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px #ffe3a1, 0 0 0 6.5px var(--ink), 0 0 22px 4px rgb(255 214 120 / 0.55); } }
 .chart-face canvas { display: block; width: 100%; height: 100%; }
 /* A placa do nome: a mesma folha do caderno, com a moldura de latão por cima da borda do mapa. */
 .chart .where { display: flex; align-items: center; gap: 6px; max-width: 250px; margin-top: -31px; padding: 4px 6px 5px 11px; border: 2px solid #c08f47; border-radius: 3px; outline: 1.5px solid var(--ink); background: linear-gradient(#f3e8cb, #dcc998); box-shadow: 0 4px 10px rgb(11 9 25 / 0.5); text-shadow: none; }
@@ -18,12 +19,35 @@
 .tasks .new { animation: written 1.6s var(--glide); }
 @keyframes written { from { opacity: 0; transform: translateX(26px); color: #fff; } 40% { opacity: 1; transform: none; color: #fff; } }
 
-/* Grande, por cima do jogo: anda-se com ele aberto. */
-.chart-sheet { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 4px; padding: calc(var(--top) + 26px) 200px calc(var(--bottom) + 118px); opacity: 0; visibility: hidden; transition: opacity 0.16s, visibility 0.16s; background: radial-gradient(ellipse at center, rgb(11 9 25 / 0.62) 30%, rgb(11 9 25 / 0.2) 75%); }
-.chart-sheet.on { opacity: 1; visibility: inherit; }
-.chart-sheet h2 { font: 700 34px/1 var(--carved); text-shadow: var(--shade); }
-.chart-sheet canvas { width: 100%; height: 100%; min-height: 0; opacity: 0.93; }
-.hud:has(.chart-sheet.on) :is(.banner, .compass, .paper) { visibility: hidden; }
+/* Grande: a mesma folha do caderno, com a zona inteira. O jogo espera por baixo. */
+.chart-sheet { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(var(--top) + 6px) max(var(--right), 3vw) calc(var(--bottom) + 6px) max(var(--left), 3vw); opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0.18s; background: radial-gradient(ellipse 90% 90% at 50% 40%, rgb(27 22 56 / 0.72), rgb(11 9 25 / 0.9) 78%); color: #3d2e40; }
+.chart-sheet.on { opacity: 1; visibility: visible; }
+.chart-sheet section {
+  display: grid; grid-template: 'head head' auto 'map key' minmax(0, 1fr) / minmax(0, 1fr) 232px; gap: 12px 20px; width: min(1180px, 100%); height: min(760px, 100%); padding: 16px 24px 22px; border-radius: 3px;
+  background:
+    radial-gradient(circle at 0 0, #6d4517 7px, #e8c887 7px 9.5px, transparent 10px), radial-gradient(circle at 100% 0, #6d4517 7px, #e8c887 7px 9.5px, transparent 10px),
+    radial-gradient(circle at 0 100%, #6d4517 7px, #e8c887 7px 9.5px, transparent 10px), radial-gradient(circle at 100% 100%, #6d4517 7px, #e8c887 7px 9.5px, transparent 10px),
+    var(--grain), radial-gradient(ellipse 100% 90% at 50% 30%, #f3e8cd, #e6d6b2 62%, #cfb98d);
+  box-shadow: 0 0 0 1.5px #1d1322, 0 0 0 6px #a9793a, 0 0 0 7.5px #1d1322, 0 14px 40px 6px rgb(8 5 18 / 0.7), inset 0 0 34px rgb(110 72 28 / 0.42);
+}
+.chart-sheet header { grid-area: head; display: flex; align-items: center; gap: 8px 26px; }
+.chart-sheet h2 { margin: 0; font: 700 34px/1 var(--carved); color: #23172f; }
+.chart-sheet .walked { --share: 0; position: relative; margin: 0; padding-bottom: 8px; min-width: 150px; font: 500 18px/1 var(--plain); }
+.chart-sheet .walked b { font: 700 22px/1 var(--carved); color: #23172f; font-variant-numeric: lining-nums; }
+.chart-sheet .walked::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #1f5aa8 calc(var(--share) * 100%), #b8a37c 0); }
+.chart-sheet .shut { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-left: auto; padding: 0 6px; border: 0; background: none; color: #7e450c; font: 700 20px/1 var(--carved); cursor: inherit; }
+.chart-sheet .shut kbd { color: var(--ivory); }
+.chart-sheet .shut:focus-visible { outline: 2px solid #8a4f12; outline-offset: 2px; }
+/* O vazio é névoa azul; o que falta explorar é preto; o que se conhece é papel claro. */
+.chart-sheet section > canvas { grid-area: map; width: 100%; height: 100%; min-height: 0; border-radius: 2px; background: radial-gradient(ellipse at 50% 45%, #737cae, #4b5187 60%, #363a68); box-shadow: 0 0 0 1.5px #1d1322, 0 0 0 4px #c08f47, 0 0 0 5.5px #1d1322, inset 0 0 40px rgb(11 9 25 / 0.5); }
+.chart-sheet aside { grid-area: key; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 0; }
+.chart-sheet .key { display: grid; align-content: start; gap: 5px; margin: 0; padding: 0; list-style: none; min-height: 0; overflow-y: auto; }
+.chart-sheet .key li { display: grid; grid-template-columns: 32px 1fr; align-items: center; gap: 10px; min-height: 32px; font: 500 18px/1.05 var(--plain); }
+.chart-sheet .key canvas { width: 32px; height: 32px; }
+.chart-sheet .key i { justify-self: center; width: 24px; height: 24px; border-radius: 50%; }
+.chart-sheet .key .dark i { background: var(--ink); box-shadow: 0 0 0 2px #5b4a86; }
+.chart-sheet .key .nearby i { border: 2px dashed #a8741f; background: rgb(255 214 120 / 0.55); }
+.chart-sheet .tip { margin: 0; font: 500 16px/1.2 var(--plain); color: #6e5b58; }
 
 /* A ampulheta que está a correr ------------------------------------------- */
 .boon { --share: 1; --tint: var(--time); position: absolute; left: calc(var(--left) + 14px); top: calc(var(--top) + 122px); display: none; grid-template: 'icon name' auto 'icon gives' auto 'bar bar' auto / 30px auto; column-gap: 12px; row-gap: 1px; align-items: center; text-shadow: var(--shade); }
@@ -50,12 +74,24 @@
 .prompt button:has(small:not(:empty)) { padding-block: 9px 10px; }
 
 /* Telemóvel: o canto é do botão de pausa, e em baixo estão os polegares. */
+/* Por cima da camada dos dedos, senão o toque nunca cá chega. */
+.touch .chart-face { position: relative; z-index: 2; }
 .touch .chart { --face: 100px; right: calc(var(--right) + 112px); width: 100px; grid-template-columns: 100%; }
 .touch .chart .where { justify-self: center; width: max-content; margin-top: -21px; max-width: 112px; padding: 3px 7px 4px; } .touch .chart .where kbd { display: none; } .touch .chart .plate { font-size: 13px; white-space: normal; text-align: center; text-wrap: balance; line-height: 1; }
 .touch .tasks { position: fixed; left: var(--left); top: calc(var(--top) + 86px); justify-items: start; text-align: left; width: min(210px, 50vw); gap: 3px; }
 .touch .tasks li { font-size: 15px; } .touch .tasks li b { font-size: 15px; }
-.touch .chart-sheet { padding: calc(var(--top) + 12px) 24px calc(var(--bottom) + 12px); background: rgb(11 9 25 / 0.8); pointer-events: auto; }
-.touch .chart-sheet h2 { font-size: 24px; }
+@media (max-height: 620px), (max-width: 900px) {
+  .chart-sheet section { grid-template-columns: minmax(0, 1fr) 178px; gap: 8px 14px; padding: 8px 16px 14px; }
+  .chart-sheet h2 { font-size: 25px; } .chart-sheet .walked { font-size: 16px; min-width: 120px; padding-bottom: 6px; } .chart-sheet .walked b { font-size: 19px; }
+  .chart-sheet .key { gap: 1px; } .chart-sheet .key li { grid-template-columns: 27px 1fr; gap: 8px; min-height: 28px; font-size: 16px; } .chart-sheet .key canvas { width: 27px; height: 27px; } .chart-sheet .key i { width: 20px; height: 20px; }
+  .chart-sheet .tip { font-size: 14px; }
+}
+@media (orientation: portrait) and (max-width: 900px) {
+  .chart-sheet section { grid-template: 'head' auto 'map' minmax(0, 1fr) 'key' auto / minmax(0, 1fr); padding-inline: 12px; }
+  .chart-sheet header { flex-wrap: wrap; } .chart-sheet h2 { flex: 1; } .chart-sheet .walked { order: 3; width: 100%; }
+  .chart-sheet .key { grid-template-columns: 1fr 1fr; max-height: 30vh; }
+}
+.touch .chart-sheet .shut kbd { display: none; }
 .touch .boon { left: 50%; translate: -50% 0; top: calc(var(--top) + 6px); grid-template: 'icon name' auto 'bar bar' auto / 22px auto; }
 .touch .boon small { display: none; } .touch .boon b { font-size: 17px; } .touch .boon svg { width: 20px; height: 25px; }
 .touch .drop-name span { font-size: 15px; } .touch .drop-name.legendary span { font-size: 18px; }

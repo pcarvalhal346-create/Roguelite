@@ -129,7 +129,7 @@ export interface Copies {
   /** O browser guarda mesmo o que se joga? */
   kept: boolean;
   /** Só há se houver alguma coisa para copiar. */
-  make?: (() => void) | undefined;
+  make?: (() => Promise<boolean>) | undefined;
   /** Devolve `false` se o ficheiro não servir. */
   load(): Promise<boolean>;
 }
@@ -444,10 +444,7 @@ export class Screens {
       kind: 'options',
       label: 'Save File',
       stops: [
-        ...(copies.make ? [option('Make a Copy', () => {
-          copies.make!();
-          again('Done. Look in your downloads.');
-        })] : []),
+        ...(copies.make ? [option('Make a Copy', () => void copies.make!().then((made) => again(made ? 'Done. Look in your downloads.' : 'No copy was made. Your progress is still here.')))] : []),
         option('Load a Copy', () => void copies.load().then((loaded) => loaded || again('That file isn’t a Count to Four save. Nothing changed.'))),
         option('Back', back),
       ],

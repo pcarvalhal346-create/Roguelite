@@ -179,7 +179,6 @@ export class Hud {
       this.#satchel,
       this.#glass,
       this.chart.root,
-      this.chart.sheet,
     );
   }
 

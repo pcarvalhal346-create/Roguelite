@@ -78,6 +78,10 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | O tempo a ver não conta para o recorde | Ninguém deve saltar a história para melhorar o tempo |
 | Em ecrãs estreitos a lente abre e a câmara não recua | Recuar metia-a dentro das casas |
 | A cidade constrói-se ao entrar na cena e deita-se fora no fim | O combate não paga por ela |
+| Quem está na praça são corpos do elenco, parados numa pose e fundidos numa malha só (`bystander`, em `src/assets/crowd.ts`), um por fotograma | Os bonecos antigos não tinham cara, e viam-se de perto. Assim a festa tem a gente que se vai conhecer depois, sem esqueletos para animar |
+| As silhuetas azuis de quem está atrás de uma parede vivem numa camada que só a câmara do jogo vê (`BEHIND`, em `materials.ts`) | Numa cena apareciam pintadas por cima das caixas |
+| Baús, ampulhetas e relógios de sol escondem-se numa cena que não seja `live` (`#laid`, em `game-view.ts`) | Calhavam à frente da câmara |
+| A capa desconta a mudança de duração entre fotogramas (`src/assets/cape.ts`) | Um fotograma demorado contava como velocidade, e a capa saltava |
 
 ## Decisões de design da Fase 1
 
@@ -143,6 +147,8 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Um desenho que não cabe deita-se fora e tenta-se outro, até 160 vezes, sempre pela mesma ordem | A mesma semente dá sempre o mesmo mapa, e nunca há um mapa partido |
 | Mapas ligados por portões e escadas (`src/worldgen/passage.ts`, `linkOf` em `atlas.ts`) | Uma Fratura por paragem cansava. O estado de cada mapa atravessado fica guardado, para se poder voltar |
 | O nevoeiro guarda pontos por onde se passou, e não uma imagem (`src/world/chart.ts`) | Cabe na gravação e desenha-se em qualquer tamanho |
+| O mapa grande mostra a forma da zona toda, a preto onde não se foi, e para o jogo enquanto está aberto (`src/ui/chart.ts`) | Pedido: saber onde se está e o que falta. Vê-se que há caminho, mas não o que lá está: a Fratura, as grutas e os baús continuam por descobrir |
+| O botão do mapa fica por cima da camada dos dedos (`z-index` em `chart.css`), e o teste de telemóvel toca-lhe | Esteve por baixo, e no telemóvel o mapa não abria. Quem estiver em `.hud` e for para tocar precisa do mesmo |
 | A gravação de um mapa a meio traz uma marca do desenho (`stampOf`) | Se o mapa mudou entretanto, recomeça-se a etapa em vez de acordar dentro de uma parede |
 | As cenas e as placas juntam-se no fim, com sorte própria (`src/worldgen/adorn.ts`) | Acrescentar uma não muda o resto de nenhum mapa já desenhado |
 | Uma placa magoa inimigos em percentagem da vida deles | Serve do nível 6 ao 60 sem mais números |
@@ -160,6 +166,7 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | As gravações têm versão e passos de migração (`STEPS` em `src/progress.ts`) | Uma gravação antiga abre sempre; antes de a mudar guarda-se uma cópia |
 | Se o browser não deixar guardar, a gravação vale só para essa visita, e o título diz isso (`src/core/storage.ts`) | Dentro de outra página, ou numa janela privada, também se pode jogar |
 | A gravação leva-se num ficheiro (`copyOfSaves` e `loadCopy`, em `src/progress.ts`) e volta pelo mesmo caminho que uma gravação antiga | São vinte horas, e um browser pode apagar o que guarda sem perguntar. Um ficheiro estragado não mexe em nada |
+| Quem mostra o jogo dentro de outra página pode dar-lhe `handOver(nome, conteúdo)` para guardar ficheiros (`src/ui/files.ts`) | Numa moldura fechada o browser recusa descarregar sem dizer nada, e o jogo dizia que a cópia estava feita |
 
 ### O que foi pedido e onde está
 

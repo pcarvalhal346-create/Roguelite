@@ -139,7 +139,7 @@ export class Game {
     };
     this.#talk.onErrand = (who) => this.#attend(who);
     this.#talk.isWhole = (who) => stageOf(this.#progress.hero, who) >= STAGES;
-    host.append(materials(), this.#labels.root, this.#talk.root, this.#prompt.root, this.#hud.root, this.#pad.root, this.#cinema.root, this.#screens.root, this.#folio.root);
+    host.append(materials(), this.#labels.root, this.#talk.root, this.#prompt.root, this.#hud.root, this.#pad.root, this.#hud.chart.sheet, this.#cinema.root, this.#screens.root, this.#folio.root);
 
     this.#controls = new Controls(canvas, this.#pad.root);
     this.#controls.onPause = () => {
@@ -210,16 +210,18 @@ export class Game {
       render: (alpha, dt) => this.#render(alpha, dt),
     });
     this.#screens.onSound = (name) => this.#sound.menu(name);
+    this.#hud.chart.onAsk = () => this.#toggleMap();
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Tab' && this.#mode === 'playing') {
+      if (e.code === 'Tab' && (this.#mode === 'playing' || this.#hud.chart.open)) {
         e.preventDefault();
-        if (!e.repeat) this.#hud.chart.toggle();
+        if (!e.repeat) this.#toggleMap();
         return;
       }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyM') this.#toggleSound();
       const page = FOLIO_KEYS[e.code];
       if (!page) return;
+      if (this.#hud.chart.open) this.#toggleMap();
       if (this.#folio.open && this.#folio.page === page) this.#closeFolio();
       else if (this.#folio.open || this.#mode === 'playing') this.#openFolio(page);
     });
@@ -779,9 +781,9 @@ export class Game {
       record: bestTime(),
       copies: {
         kept: keeps(),
-        make: saves.length ? () => {
+        make: saves.length ? async () => {
           const copy = copyOfSaves();
-          if (copy) hand(copy.name, copy.text);
+          return copy !== null && hand(copy.name, copy.text);
         } : undefined,
         load: async () => {
           const loaded = loadCopy(await ask('.json,application/json'));
@@ -1157,6 +1159,7 @@ export class Game {
       if (this.view.cutscene?.finished) this.#endStory();
     }
     this.#hud.update(this.world, this.#mode === 'paused' ? 0 : frameDt);
+    if (this.#hud.chart.open) this.#hud.chart.update(frameDt);
     if (playing) this.#pad.update(this.world, this.#controls.touch);
     this.#labels.update(this.world, dt);
     this.#talk.update();
@@ -1176,7 +1179,18 @@ export class Game {
     this.#host.classList.toggle('playing', mode === 'playing');
   }
 
+  /** A zona inteira numa folha. O jogo espera: ninguém é atacado a ler um mapa. */
+  #toggleMap(): void {
+    const { chart } = this.#hud;
+    const open = !chart.open && this.#mode === 'playing' && chart.show(true);
+    if (!open && !chart.open) return;
+    if (!open) chart.show(false);
+    this.#sound.menu(open ? 'page' : 'click');
+    this.#setMode(open ? 'paused' : 'playing');
+  }
+
   #togglePause(): void {
+    if (this.#hud.chart.open) return this.#toggleMap();
     if (this.#mode === 'playing') this.#pause();
     else if (this.#mode === 'paused' && !this.#screens.firm) this.#resume();
   }

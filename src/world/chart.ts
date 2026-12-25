@@ -1,5 +1,6 @@
 import type { ZoneConfig } from '../config/types.ts';
 import { copy, distance, type Vec2, vec } from '../core/math.ts';
+import { distanceToUnion } from './collision.ts';
 
 /** O que já se sabe de um mapa. Cabe numa gravação, e quem cai não o esquece. */
 export interface ChartState {
@@ -40,12 +41,20 @@ const INSIDE = 1;
 
 export const stampOf = ({ id, seed, ground, enemies, exit }: ZoneConfig): string => `${id}/${seed}/${ground.length}/${enemies.length}/${exit.x}/${exit.z}`;
 
+/** Medem-se os mapas aos quadrados, com tantos metros de lado. */
+const SQUARE = 3;
+/** Os últimos cantos não têm nada, e ninguém os vai pisar um a um. */
+const ENOUGH = 0.97;
+
 export class Chart {
   readonly state: ChartState;
   /** Segundos desde que se descobriu alguma coisa. */
   stale = 0;
   readonly #zone: ZoneConfig;
   readonly #last = vec(Infinity, Infinity);
+  /** O chão que falta ver, aos quadrados. Só se mede quando alguém abre o mapa. */
+  #squares: Vec2[] | null = null;
+  #all = 0;
 
   constructor(zone: ZoneConfig, state?: ChartState) {
     this.#zone = zone;
@@ -77,6 +86,23 @@ export class Chart {
   /** Já se viu este sítio? */
   sees(at: Vec2): boolean {
     return this.state.seen.some((point) => distance(point, at) < SIGHT);
+  }
+
+  /** Quanto do chão já se viu, de 0 a 1. */
+  get share(): number {
+    if (!this.#squares) {
+      const { ground } = this.#zone;
+      const ends = ground.flatMap(({ a, b, radius }) => [a, b].map(({ x, z }) => ({ x, z, radius })));
+      const side = (axis: 'x' | 'z') => [Math.min(...ends.map((end) => end[axis] - end.radius)), Math.max(...ends.map((end) => end[axis] + end.radius))] as const;
+      const [[x0, x1], [z0, z1]] = [side('x'), side('z')];
+      this.#squares = [];
+      for (let x = x0; x <= x1; x += SQUARE) for (let z = z0; z <= z1; z += SQUARE) if (distanceToUnion(vec(x, z), ground) <= 0) this.#squares.push(vec(x, z));
+      this.#all = this.#squares.length;
+    }
+    // O que já se viu não torna a esconder-se.
+    this.#squares = this.#squares.filter((at) => !this.sees(at));
+    const share = 1 - this.#squares.length / Math.max(1, this.#all);
+    return share >= ENOUGH ? 1 : share;
   }
 
   /** A clareira onde este ponto está, ou a mais próxima. */
