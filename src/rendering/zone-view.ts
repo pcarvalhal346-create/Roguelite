@@ -101,13 +101,15 @@ export class ZoneView {
     this.#land.uniforms.uLantern.value.set(look.lampLight);
     this.#vegetation = new Vegetation(zone, look, this.#land, growths, this.#random);
     const { rock, rockLight } = look.colors;
+    const bank = this.#land.relief ? 0.3 : 1;
     this.#monument = torn(zone) ? new Monument(zone, this.#floating, this.#random)
       : !zone.way ? { root: new Group(), open: 0, update() {}, reset() {} }
-      : zone.way.kind === 'road' ? new Gateway(zone.way, zone.look, this.#random)
+      : zone.way.kind === 'road' ? new Gateway(zone.way, zone.look, this.#random, 0, bank)
       : new Stairway(zone.way, { rock: look.cave?.tones.rock ?? rock, rockTop: look.cave?.tones.rockTop ?? rockLight });
-    this.#back = zone.back ? new Gateway(zone.back, zone.look, this.#random, 1) : null;
+    this.#back = zone.back ? new Gateway(zone.back, zone.look, this.#random, 1, bank) : null;
     if (this.#back) this.present.add(this.#back.root);
     this.present.add(this.#land.mesh, this.#vegetation.root, this.#monument.root);
+    if (this.#land.relief) this.present.add(this.#land.relief.root);
     this.root.add(this.#mist.root, this.present, this.#motes.mesh);
     if (this.#leaves) this.present.add(this.#leaves.mesh);
     if (this.#rain) this.present.add(this.#rain.mesh);
@@ -187,7 +189,9 @@ export class ZoneView {
 
   /** O que se pisa: uma rua, um trilho ou um adro, e o mostrador no meio. */
   #addFloor(): void {
-    const { road, paths = [], exit, scenery, ground } = this.#zone;
+    const { road, paths = [], exit, scenery, ground, wide } = this.#zone;
+    // No campo as estradas são de terra batida: só ficou uma ou outra laje.
+    const field = this.#land.relief && wide;
     const { floor, slabs: stones, slabShade } = this.look;
     const random = this.#random;
     const kinds = Array.from({ length: SLAB_KINDS }, () => ({ matrices: [] as Matrix4[], tints: [] as Color[] }));
@@ -201,7 +205,7 @@ export class ZoneView {
     const free = (p: Vec2) => distanceToUnion(p, ground) <= -0.35 && distance(p, scenery.dial) >= scenery.dial.radius + 0.45;
 
     // Lajes da rua, mais soltas nas margens; num trilho, e nos caminhos por onde já ninguém passa, ficaram só algumas.
-    for (const [way, lost] of [[road, floor === 'trail' ? 0.55 : 0.06] as const, ...paths.map((path) => [path, floor === 'trail' ? 0.72 : 0.36] as const)]) {
+    for (const [way, lost] of [[road, field ? 0.8 : floor === 'trail' ? 0.55 : 0.06] as const, ...paths.map((path) => [path, field ? 0.9 : floor === 'trail' ? 0.72 : 0.36] as const)]) {
       const curve = new CatmullRomCurve3(way.map((p) => new Vector3(p.x, 0, p.z)), false, 'centripetal');
       const rows = Math.floor(curve.getLength() / ROW);
       for (let row = 0; row < rows; row++) {
@@ -357,14 +361,16 @@ export class ZoneView {
   #addRuins(): void {
     if (!this.#zone.scenery.ruins.length) return;
     const { colors, roofs } = this.look;
+    const { relief } = this.#land;
     const ground: Ground = { turf: colors.grassDeep, turfTop: colors.grassMid, rock: colors.rockDark, rockTop: colors.rockLight, roof: roofs[0], roofTop: roofs[1] };
     this.#addSolid(
-      this.#zone.scenery.ruins.map((r) => {
+      this.#zone.scenery.ruins.filter((r) => !relief || relief.roomAt(r) > 2.4).map((r) => {
         const model = RUIN_MODELS[r.model];
         if (!model) throw new Error(`Ruína sem modelo: "${r.model}"`);
-        const tilt = MathUtils.degToRad(r.tilt) * 0.6;
+        // No vazio flutuam tortas; em terra firme estão pousadas, um pouco enterradas.
+        const tilt = MathUtils.degToRad(r.tilt) * (relief ? 0.2 : 0.6);
         const turn = new Quaternion().setFromEuler(new Euler(tilt, MathUtils.degToRad(r.yaw), tilt * 0.6));
-        return model(this.#random, ground).applyMatrix4(new Matrix4().compose(new Vector3(r.x, r.y, r.z), turn, new Vector3(r.scale, r.scale, r.scale)));
+        return model(this.#random, ground).applyMatrix4(new Matrix4().compose(new Vector3(r.x, relief ? relief.heightAt(r) - 0.1 : r.y, r.z), turn, new Vector3(r.scale, r.scale, r.scale)));
       }),
       true,
     );

@@ -64,6 +64,11 @@ export interface Recipe {
   air?: Hour;
 }
 
+/** Ambientes sem terra à volta: aqui o chão são ilhas. */
+const ADRIFT: ReadonlySet<string> = new Set(['street', 'paradox']);
+/** Em terra firme um mapa é um campo aberto, onde se anda para qualquer lado. Os vãos que se saltam, as grutas e os sítios que pairam continuam a ser clareiras. */
+export const isField = ({ look, gaps, below, wide }: Pick<Recipe, 'look' | 'gaps' | 'below' | 'wide'>): boolean => wide !== undefined && !gaps && !below && !ADRIFT.has(look);
+
 /** As horas e o tempo por que os mapas passam, à vez. A primeira é o ambiente tal como foi desenhado. */
 export const HOURS = ['', 'dawn', 'rain', 'dusk', 'bloom', 'night', 'fog'] as const;
 export type Hour = (typeof HOURS)[number];

@@ -72,7 +72,7 @@ export class Workshop implements Tab {
       }, this.#model(slot, slot === 'weapon' ? 'hand' : FAMILIES.includes(this.#kind as Family) ? this.#kind : 'scholar'), el('span', '', data.slots[slot].name)));
     const kinds = this.#slot === 'weapon'
       ? FORMS.map((form) => this.#option(`kind-${form}`, form === this.#kind, () => (this.#kind = form), this.#model('weapon', form), el('span', '', data.forms[form].name), el('small', '', data.forms[form].text)))
-      : FAMILIES.map((family) => this.#option(`kind-${family}`, family === this.#kind, () => (this.#kind = family), this.#model(this.#slot, family), el('span', '', data.families[family].name), el('small', '', `For the ${CLASSES[data.families[family].cls as keyof typeof CLASSES].name}`)));
+      : FAMILIES.map((family) => this.#option(`kind-${family}`, family === this.#kind, () => (this.#kind = family), this.#model(this.#slot, family), el('span', '', data.families[family].name), el('small', '', `Path of the ${CLASSES[data.families[family].cls as keyof typeof CLASSES].name}`)));
     const tiers = ROMAN.slice(0, TOP_TIER).map((numeral, i) => {
       const button = this.#option(`tier-${i}`, i + 1 === this.#tier, () => (this.#tier = i + 1), numeral);
       button.disabled = i + 1 > hero.tier;

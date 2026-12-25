@@ -164,6 +164,9 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | O mapa grande mostra a forma da zona toda, a preto onde não se foi, e para o jogo enquanto está aberto (`src/ui/chart.ts`) | Pedido: saber onde se está e o que falta. Vê-se que há caminho, mas não o que lá está: a Fratura, as grutas e os baús continuam por descobrir |
 | O botão do mapa fica por cima da camada dos dedos (`z-index` em `chart.css`), e o teste de telemóvel toca-lhe | Esteve por baixo, e no telemóvel o mapa não abria. Quem estiver em `.hud` e for para tocar precisa do mesmo |
 | A gravação de um mapa a meio traz uma marca do desenho (`stampOf`) | Se o mapa mudou entretanto, recomeça-se a etapa em vez de acordar dentro de uma parede |
+| A terra à volta do que se pisa é um relevo à parte (`src/rendering/relief.ts`), feito a partir do mapa | Cada ponto só sobe até onde a câmara ainda vê por cima dele: há serras a sério e nenhuma tapa nada, sem ninguém as colocar à mão |
+| Em terra firme um mapa aberto é um campo (`isField`, em `recipe.ts`, e `FIELD`, em `sprawl.ts`): as clareiras tocam-se | Medido em quatro mapas: a lutar 70% do tempo em vez de 63%, sem nada a acontecer 6% em vez de 13%, com as mesmas mortes. Pesa menos a desenhar do que as ilhas |
+| Numa cena filmada, o que está entre a câmara e quem é filmado deixa de se desenhar (`cleared`, em `relief.ts`) | As cenas foram escritas antes de haver serras, e nenhuma teve de mudar |
 | As cenas e as placas juntam-se no fim, com sorte própria (`src/worldgen/adorn.ts`) | Acrescentar uma não muda o resto de nenhum mapa já desenhado |
 | Uma placa magoa inimigos em percentagem da vida deles | Serve do nível 6 ao 60 sem mais números |
 | Cada guardião procura caminho numa grelha da largura dele (`#vast`, em `src/world/world.ts`) | Usava a dos inimigos comuns: metia-se entre um caldeirão e a beira e lá ficava. Oito em dezassete prendiam-se, e uma luta de dois minutos durava doze |

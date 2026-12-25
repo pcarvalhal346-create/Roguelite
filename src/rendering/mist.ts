@@ -125,7 +125,7 @@ const BANKS = 15;
  * Um banco de névoa ao fundo de uma estrada: não se vê onde ela vai dar. Os farrapos viram-se para a câmara e são
  * cada vez mais espessos com a distância.
  */
-export function createBank(reach: number, random: () => number): { mesh: Mesh; update(open: number): void } {
+export function createBank(reach: number, random: () => number, thick = 1): { mesh: Mesh; update(open: number): void } {
   const material = new ShaderMaterial({
     uniforms: { ...uniforms, uThick: { value: 1 } },
     vertexShader: /* glsl */ `
@@ -170,7 +170,7 @@ export function createBank(reach: number, random: () => number): { mesh: Mesh; u
   return {
     mesh,
     update(open) {
-      material.uniforms.uThick!.value = 1.35 - 0.45 * open;
+      material.uniforms.uThick!.value = (1.35 - 0.45 * open) * thick;
     },
   };
 }

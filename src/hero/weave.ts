@@ -17,7 +17,9 @@ export interface WeaveNode {
   mods?: Mods;
 }
 
+/** Os três caminhos de um Chronomancer. Lucius é sempre isso, e mais nada: só muda por onde vai. */
 export const CLASSES = data.classes;
+export const CALLING = 'Chronomancer';
 export const NODES = data.nodes as WeaveNode[];
 const BY_ID = new Map(NODES.map((node) => [node.id, node]));
 export const nodeOf = (id: string): WeaveNode | undefined => BY_ID.get(id);

@@ -5,14 +5,15 @@ import { type CaveKind, cavePlant } from '../assets/cavern.ts';
 import { outlineMaterial, swayWithWind, toonMaterial } from '../assets/materials.ts';
 import { sampleNoise } from '../assets/noise.ts';
 import { PALETTE } from '../assets/palette.ts';
-import { bushPlant, flowerCluster, grassTuft, type Plant, rockCluster, treePlant, type TreeKind } from '../assets/plants.ts';
+import { bushPlant, coverPlant, FOLIAGE, flowerCluster, grassTuft, type Plant, rockCluster, treePlant, type TreeKind } from '../assets/plants.ts';
 import type { ZoneConfig } from '../config/index.ts';
-import { clamp, distance, lerpVec, type Vec2, vec } from '../core/math.ts';
+import { clamp, distance, lerpVec, smoothstep, type Vec2, vec } from '../core/math.ts';
 import { torn } from '../worldgen/passage.ts';
 import { distanceToUnion } from '../world/collision.ts';
 import type { Contact, Land } from './land.ts';
 import type { LookSettings } from './looks.ts';
 import { inTheAir } from './mist.ts';
+import { cleared, type Relief, WATER } from './relief.ts';
 
 type Random = () => number;
 
@@ -22,6 +23,8 @@ interface Growth extends Vec2 {
   size: number;
   spin: number;
   grove: number;
+  /** Altura do chão onde nasce, quando não é a do que se pisa. */
+  y?: number;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -52,6 +55,40 @@ export function plantGroves(zone: ZoneConfig, look: LookSettings, random: Random
   });
   if (!look.cave) fringe(zone, look, growths, random);
   return growths;
+}
+
+/** Lado de um quarteirão de mata, e quantas árvores se tentam por cada cem metros quadrados. */
+const STAND = 19;
+const THICK = 3.1;
+/** Uma árvore com contorno e sombra custa: ao longe, na névoa, há menos. */
+const DEEP = 24;
+/** Altura de uma árvore, por cada unidade de tamanho. */
+const CROWN = 3.6;
+
+/** As matas das serras e dos vales à volta: em manchas, só onde não tapam nada. */
+function outback(relief: Relief, land: Land, look: LookSettings, random: Random): Growth[] {
+  const { x, z, width, depth } = relief.area;
+  const found: Growth[] = [];
+  const near = new Map<string, Growth[]>();
+  const cell = (p: Vec2, i = 0, j = 0) => `${Math.floor(p.x / 3) + i},${Math.floor(p.z / 3) + j}`;
+  for (let i = 0, count = (width * depth * THICK) / 100; i < count; i++) {
+    const p = vec(x + random() * width, z + random() * depth);
+    const off = land.edgeAt(p);
+    if (off < 1.3 || off > DEEP || random() < off / 40) continue;
+    const y = relief.heightAt(p);
+    const wood = sampleNoise(1, p.x * 0.019 + 0.7, p.z * 0.019);
+    const tree = random() < 0.72 && relief.roomAt(p) > CROWN * look.treeSize[1];
+    if (y < WATER + 0.55 || relief.slopeAt(p) > 0.62 || random() > smoothstep((wood - 0.34) / 0.22) || (!tree && relief.roomAt(p) < 1.1)) continue;
+    const apart = tree ? 2.1 : 1.2;
+    if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => near.get(cell(p, a, b))?.some((q) => distance(p, q) < (q.tree ? apart : 1.1))))) continue;
+    let roll = random();
+    const [kind] = look.trees.find(([, share]) => (roll -= share) < 0) ?? look.trees[0]!;
+    const [small, large] = look.treeSize;
+    const one = { ...p, y: y - 0.12, kind, tree, size: tree ? small + random() * (large - small) : 0.7 + random() * 0.7, spin: random() * 6, grove: 5000 + Math.floor((p.x - x) / STAND) * 64 + Math.floor((p.z - z) / STAND) };
+    near.set(cell(p), [...(near.get(cell(p)) ?? []), one]);
+    found.push(one);
+  }
+  return found;
 }
 
 /** Metros entre dois arbustos da orla, em média. */
@@ -87,6 +124,9 @@ function instances(geometry: BufferGeometry, material: Material, matrices: reado
   return mesh;
 }
 
+/** Quanta relva alta há aqui: 0 no prado liso, 1 no meio de uma ilha dela. */
+const meadow = ({ x, z }: Vec2): number => smoothstep((sampleNoise(0, x * 0.047 + 0.4, z * 0.047) * 0.7 + sampleNoise(1, x * 0.12, z * 0.12) * 0.3 - 0.52) / 0.1);
+
 const placed = ({ x, z }: Vec2, spin: number, size: number, y = 0): Matrix4 =>
   new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, spin), new Vector3(size, size, size));
 
@@ -118,7 +158,9 @@ export class Vegetation {
     this.#random = random;
     this.#addTrees(growths);
     if (look.cave) return;
+    if (land.relief) this.#addTrees(outback(land.relief, land, look, random), true);
     this.#addGrass();
+    if (land.relief) this.#addCover();
     this.#addFlowers();
     this.#addRocks();
   }
@@ -128,10 +170,12 @@ export class Vegetation {
     for (const mesh of this.#grass) mesh.count = Math.ceil(mesh.instanceMatrix.count * value);
   }
 
-  #addTrees(growths: readonly Growth[]): void {
+  /** `out`: as que ficam na terra que não se pisa. Numa cena não podem tapar a câmara. */
+  #addTrees(growths: readonly Growth[], out = false): void {
     const { cave } = this.#look;
-    const leaf = cave ? inTheAir(toonMaterial(), { painted: true, grounded: true }) : inTheAir(toonMaterial({ leafy: true, rimStrength: 0.3, ...TREES }), { grounded: true });
-    const line = cave ? inTheAir(outlineMaterial(0.024)) : swayWithWind(inTheAir(outlineMaterial(0.022)), TREES.sway, TREES.swayFrom);
+    const clear = out ? cleared : <M>(material: M) => material;
+    const leaf = clear(cave ? inTheAir(toonMaterial(), { painted: true, grounded: true }) : inTheAir(toonMaterial({ leafy: true, rimStrength: 0.3, ...TREES }), { grounded: !out }));
+    const line = clear(cave ? inTheAir(outlineMaterial(0.024)) : swayWithWind(inTheAir(outlineMaterial(0.022)), TREES.sway, TREES.swayFrom));
     const models = new Map<string, Plant>();
     const batches = new Map<string, Growth[]>();
     for (const growth of growths) {
@@ -144,7 +188,7 @@ export class Vegetation {
     }
     for (const [key, batch] of batches) {
       const { solid, full } = models.get(key.split('|')[0]!)!;
-      const matrices = batch.map((g) => placed(g, g.spin, g.size));
+      const matrices = batch.map((g) => placed(g, g.spin, g.size, g.y));
       this.root.add(instances(full, leaf, matrices, true), instances(solid, line, matrices, false));
     }
   }
@@ -170,12 +214,15 @@ export class Vegetation {
 
   #addGrass(): void {
     const random = this.#random;
+    const field = this.#land.relief !== null;
     const dial = this.#zone.scenery.dial;
     const spots = this.#scatter(12853 * this.#look.grass, (p, edge) => {
       if (this.#land.bareAt(p) < 0.12 || distance(p, dial) < dial.radius + 0.15) return 0;
       // Tufos em manchas, cerrados junto às margens; o meio fica aberto, que é onde se luta.
       const clump = clamp((sampleNoise(0, p.x * 0.055 + 0.4, p.z * 0.055) - 0.4) * 4.5, 0, 1);
       const margin = clamp(1.25 - edge / 1.7, 0, 1);
+      // Num campo a relva alta junta-se em ilhas bem marcadas, e entre elas o prado é liso.
+      if (field) return Math.max(0.03 + meadow(p) * 0.8, margin * 0.75);
       return Math.max(0.1 + clump * 0.75, margin);
     });
     // Pestana de relva mesmo na borda.
@@ -202,9 +249,29 @@ export class Vegetation {
     );
     const tuft = grassTuft(random);
     for (const patch of inPatches(spots, PATCH)) {
-      const matrices = patch.map((p) => placed(p, random() * 6, 0.75 + sampleNoise(1, p.x * 0.07, p.z * 0.07) * 0.7 + random() * 0.3));
+      const matrices = patch.map((p) => placed(p, random() * 6, 0.75 + sampleNoise(1, p.x * 0.07, p.z * 0.07) * 0.7 + random() * 0.3 + (field ? meadow(p) * 0.45 : 0)));
       const mesh = instances(tuft, material, matrices, false);
       this.#grass.push(mesh);
+      this.root.add(mesh);
+    }
+  }
+
+  /** Mato de folha larga, em ilhas: ao pé das árvores, das encostas e pelo meio do campo. */
+  #addCover(): void {
+    const random = this.#random;
+    const { colors, trees } = this.#look;
+    const [from, to] = [new Color(colors.grassMid), new Color(colors.grassTip)];
+    const second = new Color(FOLIAGE[trees[0]![0]].high);
+    const spots = this.#scatter(620, (p, edge) => {
+      if (this.#land.bareAt(p) < 0.7 || edge < 0.3) return 0;
+      const bed = sampleNoise(1, p.x * 0.041 + 0.23, p.z * 0.041 + 0.61);
+      return smoothstep((bed - 0.63) / 0.07) * (edge < 3 ? 0.62 : 0.4);
+    });
+    const material = inTheAir(toonMaterial({ leafy: true, rimStrength: 0.1, sway: 0.1, swayFrom: 0.05 }), { painted: true });
+    const shape = coverPlant(random);
+    for (const patch of inPatches(spots, FLOWER_PATCH)) {
+      const mesh = instances(shape, material, patch.map((p) => placed(p, random() * 6, 0.85 + random() * 0.75)), false);
+      patch.forEach((p, i) => mesh.setColorAt(i, from.clone().lerp(second, sampleNoise(0, p.x * 0.02, p.z * 0.02) > 0.52 ? 0.55 : 0.1).lerp(to, 0.12 + random() * 0.3)));
       this.root.add(mesh);
     }
   }
@@ -233,6 +300,7 @@ export class Vegetation {
   }
 
   #addFlowers(): void {
+    const field = this.#land.relief !== null;
     const material = inTheAir(toonMaterial({ leafy: true, rimStrength: 0, sway: 0.25, swayFrom: 0.05 }));
     const kinds = [
       { geometry: flowerCluster(PALETTE.time, 0xfff2c0, this.#random), seed: 0.1 },
@@ -243,8 +311,8 @@ export class Vegetation {
       const spots = this.#scatter(1134 * this.#look.flowers, (p, edge) => {
         if (this.#land.bareAt(p) < 0.3 || edge < 0.2 || distance(p, this.#zone.scenery.dial) < this.#zone.scenery.dial.radius + 0.4) return 0;
         // Cada cor tem os seus canteiros, quase sempre nas margens.
-        const bed = sampleNoise(1, p.x * 0.05 + seed, p.z * 0.05 + seed) > 0.68;
-        return bed ? clamp(1.1 - edge / 3.5, 0.08, 0.7) : 0.003;
+        const bed = sampleNoise(1, p.x * 0.05 + seed, p.z * 0.05 + seed) > (field ? 0.74 : 0.68);
+        return bed ? clamp(1.1 - edge / 3.5, 0.08, 0.7) * (field ? 0.5 : 1) : field ? 0.0006 : 0.003;
       });
       for (const patch of inPatches(spots, FLOWER_PATCH)) {
         this.root.add(instances(geometry, material, patch.map((p) => placed(p, this.#random() * 6, 0.8 + this.#random() * 0.5)), false));

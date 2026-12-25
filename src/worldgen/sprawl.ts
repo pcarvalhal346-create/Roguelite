@@ -1,7 +1,7 @@
 import type { Capsule } from '../config/types.ts';
-import { add, angleDelta, angleOf, distance, scale, sub, type Vec2, vec } from '../core/math.ts';
-import { distanceToUnion } from '../world/collision.ts';
-import type { Recipe } from './recipe.ts';
+import { add, angleDelta, angleOf, distance, lerpVec, scale, sub, type Vec2, vec } from '../core/math.ts';
+import { distanceToCapsule, distanceToUnion } from '../world/collision.ts';
+import { isField, type Recipe } from './recipe.ts';
 import { APART, between, edgeAlong, edgeOf, GAP, gapBetween, INTO, type Kind, pick, type Plan, type Random, type Room, SIZES, toward, UPWARDS } from './rooms.ts';
 
 /** A forma de um mapa aberto: uma teia de clareiras, um anel à volta do vazio, uma praça com braços, ou dois caminhos que se cruzam. */
@@ -25,6 +25,11 @@ const AFAR = [46, 4] as const;
 /** O relógio partido fica atrás da saída, em cima do vazio: precisa deste espaço. */
 const CLOCK = { behind: 5.4, room: 5.6 };
 const EXIT_INSET = 2.4;
+/**
+ * Um campo: a que distância ficam os meios de duas clareiras vizinhas, e a largura do que as liga. Como se tocam quase
+ * todas, o que sobra pelo meio são lagos e penedos.
+ */
+const FIELD = { apart: [16.5, 20.5], least: 15.4, size: [8.2, 10.4], neck: [5.4, 7.6], reach: 25, shut: 0.24, lake: 13.5, lane: 15 } as const;
 /** A praça de um guardião. */
 const ARENA = 13;
 
@@ -53,6 +58,7 @@ export function sprawl(recipe: Recipe, random: Random): Plan | null {
   const corridors: Capsule[] = [];
 
   const clear = (shape: Capsule, but: readonly Capsule[] = []) => [...rooms.map((r) => r.shape), ...corridors].every((other) => but.includes(other) || gapBetween(shape, other) > APART);
+  const field = isField(recipe);
   const add_ = (shape: Capsule, centre: Vec2, heading: number): number => rooms.push({ kind: 'fight', shape, centre, heading, group: 0, doors: [], links: [], deep: 0 }) - 1;
   const corridorBetween = (a: Room, b: Room, angle: number): Capsule =>
     ({ a: toward(a.centre, angle, edgeOf(a, angle) - INTO), b: toward(b.centre, angle + Math.PI, edgeOf(b, angle + Math.PI) - INTO), radius: between(random, PASSAGE.radius) });
@@ -107,7 +113,43 @@ export function sprawl(recipe: Recipe, random: Random): Plan | null {
     return random() < 0.5 && open.includes(rooms.length - 1) ? rooms.length - 1 : pick(random, open);
   };
 
-  if (form === 'ring') {
+  /** Mais um pedaço de campo ao pé de outro, à distância certa de todos. */
+  const settle = (from: number, angle: number, size: readonly [number, number] = FIELD.size): boolean => {
+    const centre = toward(rooms[from]!.centre, angle, between(random, FIELD.apart) + Math.max(0, size[0] - FIELD.size[0]) + Math.max(0, rooms[from]!.shape.radius - FIELD.size[1]));
+    const wide = (room: Room) => FIELD.least + Math.max(0, room.shape.radius - FIELD.size[1]) + Math.max(0, size[0] - FIELD.size[0]);
+    if (distanceToCapsule(centre, lane) < FIELD.lane || rooms.some((room) => distance(room.centre, centre) < wide(room)) || (form === 'ring' && distance(centre, middle) < FIELD.lake)) return false;
+    const shape = shapeOf(size, angle);
+    add_({ a: add(shape.a, centre), b: add(shape.b, centre), radius: shape.radius }, centre, angle);
+    bonds.push([from, rooms.length - 1]);
+    return true;
+  };
+  const bonds: [number, number][] = [];
+  // Por onde se entra a pé, do lado de cá do ecrã: a estrada que lá vem dar fica livre.
+  const entry = UPWARDS + Math.PI + (random() - 0.5) * 1.6;
+  const lane: Capsule = { a: toward(vec(), entry, 6), b: toward(vec(), entry, 26), radius: 0 };
+  let middle = vec();
+  if (field) {
+    const heading = entry + Math.PI + (random() - 0.5) * 1.6;
+    add_({ a: vec(), b: vec(), radius: between(random, [6.6, 7.6]) }, vec(), heading);
+    // À volta de um lago, ao comprido num vale, à roda de um terreiro, ou para onde calhar.
+    middle = toward(vec(), heading, FIELD.lake + 4);
+    if (form === 'hub') for (let i = 0; rooms.length < 2; i++) if (i > TRIES || !settle(0, heading, [13, 14.5])) return null;
+    for (let i = 0; rooms.length < total; i++) {
+      if (i > TRIES * total) return null;
+      const from = form === 'strand' ? Math.max(0, rooms.length - 1 - Math.floor(random() ** 2 * 6)) : Math.floor(random() * rooms.length);
+      settle(from, form === 'strand' ? heading + (random() - 0.5) * 3 : anywhere());
+    }
+    const bound = (i: number, j: number) => bonds.some(([a, b]) => (a === i && b === j) || (a === j && b === i));
+    for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) {
+      const [a, b] = [rooms[i]!.centre, rooms[j]!.centre];
+      const gap = distance(a, b);
+      const between_ = lerpVec(a, b, 0.5);
+      // Vizinhas são as que não têm outra pelo meio.
+      const next = gap < FIELD.reach + Math.max(0, rooms[i]!.shape.radius + rooms[j]!.shape.radius - 2 * FIELD.size[1]) && rooms.every((room, k) => k === i || k === j || distance(room.centre, between_) > gap / 2);
+      if (!bound(i, j) && (!next || random() < FIELD.shut || (form === 'ring' && distance(between_, middle) < FIELD.lake - 3))) continue;
+      join(i, j, { a: toward(a, angleOf(sub(b, a)), 2), b: toward(b, angleOf(sub(a, b)), 2), radius: between(random, FIELD.neck) });
+    }
+  } else if (form === 'ring') {
     const around = Math.max(5, Math.min(8, Math.round(total * 0.55)));
     const radius = (around * 23.5) / TURN;
     const tilt = random() * TURN;
@@ -146,7 +188,7 @@ export function sprawl(recipe: Recipe, random: Random): Plan | null {
   const linked = (i: number, j: number) => rooms[i]!.links.some(({ to }) => to === j);
   const pairs = rooms.flatMap((a, i) => rooms.slice(i + 1).map((b, k) => ({ i, j: i + 1 + k, gap: gapBetween(a.shape, b.shape) })))
     .filter(({ i, j, gap }) => i > 0 && gap > SHORTCUT[0] && gap < SHORTCUT[1] && !linked(i, j)).sort((a, b) => a.gap - b.gap);
-  let shortcuts = form === 'ring' ? 1 : form === 'web' ? 3 : 2;
+  let shortcuts = field ? 0 : form === 'ring' ? 1 : form === 'web' ? 3 : 2;
   // Onde há vãos, um atalho a pé tirava-lhes o sentido.
   const cut = rooms.some(({ links }) => links.some(({ leap }) => leap));
   const side = cut ? sidesOf(rooms) : rooms.map(() => 0);
@@ -168,7 +210,7 @@ export function sprawl(recipe: Recipe, random: Random): Plan | null {
   const deepest = Math.max(...far);
   rooms.forEach((room, i) => (room.deep = far[i]! / deepest));
   rooms[0]!.kind = 'start';
-  const settled = settleLast(rooms, corridors, random, cut ? side : null, recipe.boss !== undefined);
+  const settled = settleLast(rooms, corridors, random, cut ? side : null, recipe.boss !== undefined, field);
   if (settled < 0 || !settleRest(rooms, kinds, settled, ground)) return null;
 
   // Os grupos contam-se do mais perto para o mais longe: é por essa ordem que se guardam as arcas e se abrem as pistas.
@@ -184,18 +226,22 @@ export function sprawl(recipe: Recipe, random: Random): Plan | null {
       const nook = { a: at, b: at, radius: between(random, [3.4, 5.6]) };
       const others = [...rooms.filter((r) => r !== room).map((r) => r.shape), ...corridors.filter((c) => !room.doors.includes(c)), ...nooks];
       const leaps = room.links.flatMap(({ leap }) => leap ?? []);
-      if (others.every((other) => gapBetween(nook, other) > APART) && leaps.every((brink) => distance(brink, at) > nook.radius + GAP + 1)
+      const loose = field ? distanceToUnion(at, others) > -0.6 && nooks.every((other) => distance(other.a, at) > 9) : others.every((other) => gapBetween(nook, other) > APART);
+      if (loose && leaps.every((brink) => distance(brink, at) > nook.radius + GAP + 1)
         && distance(at, toward(rooms[settled]!.centre, rooms[settled]!.heading, rooms[settled]!.shape.radius + 4)) > 13) nooks.push(nook);
     }
   }
 
   const last = rooms[settled]!;
   const way = pathTo(rooms, settled);
+  // Num campo não há estradas para todo o lado: só para onde vive ou se esconde alguém.
+  const worn = new Set(rooms.flatMap((room, i) => (['rest', 'meet', 'cave', 'tale', 'den'].includes(room.kind) ? pathTo(rooms, i).flatMap((p, k, all) => (k ? [`${all[k - 1]!.x},${all[k - 1]!.z}|${p.x},${p.z}`] : [])) : [])));
+  const trodden = (a: Vec2, b: Vec2): boolean => !field || worn.has(`${a.x},${a.z}|${b.x},${b.z}`) || worn.has(`${b.x},${b.z}|${a.x},${a.z}`);
   const first = way[1] ?? last.centre;
   return {
     rooms, corridors, nooks,
     road: [toward(rooms[0]!.centre, angleOf(sub(rooms[0]!.centre, first)), 3), ...way, toward(last.centre, last.heading, last.shape.radius - EXIT_INSET)],
-    paths: rooms.flatMap((room, i) => room.links.filter(({ to, leap }) => to > i && !leap).map(({ to }) => [room.centre, rooms[to]!.centre])).filter(([a, b]) => !way.some((p, k) => (p === a && way[k + 1] === b) || (p === b && way[k + 1] === a))),
+    paths: rooms.flatMap((room, i) => room.links.filter(({ to, leap }) => to > i && !leap).map(({ to }) => [room.centre, rooms[to]!.centre])).filter(([a, b]) => trodden(a!, b!) && !way.some((p, k) => (p === a && way[k + 1] === b) || (p === b && way[k + 1] === a))),
   };
 }
 
@@ -247,7 +293,7 @@ function pathTo(rooms: readonly Room[], goal: number): Vec2[] {
 }
 
 /** Escolhe onde fica a Fratura: longe, e com céu atrás para o relógio partido. Devolve em que clareira, ou -1. */
-function settleLast(rooms: Room[], corridors: readonly Capsule[], random: Random, side: readonly number[] | null, boss: boolean): number {
+function settleLast(rooms: Room[], corridors: readonly Capsule[], random: Random, side: readonly number[] | null, boss: boolean, field: boolean): number {
   const hops = hopsFrom(rooms);
   const afar = Math.min(AFAR[0], rooms.length * AFAR[1]);
   const choices = rooms.map((_, i) => i)
@@ -259,7 +305,7 @@ function settleLast(rooms: Room[], corridors: readonly Capsule[], random: Random
     const radius = boss ? ARENA : between(random, SIZES.last);
     const shape = { a: room.centre, b: room.centre, radius };
     // Os vãos medem-se da borda: uma clareira com um não pode crescer.
-    if (room.links.some(({ leap }) => leap) || others.some((other) => gapBetween(shape, other) < APART - 1.4)) continue;
+    if (room.links.some(({ leap }) => leap) || (!field && others.some((other) => gapBetween(shape, other) < APART - 1.4))) continue;
     const ground = [shape, ...others, ...room.doors];
     // Vira-se sempre para o fundo do ecrã: de frente para a câmara, o relógio tapava a praça.
     const heading = Array.from({ length: 15 }, (_, k) => UPWARDS + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.14).find((angle) =>

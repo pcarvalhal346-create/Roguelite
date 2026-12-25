@@ -13,6 +13,10 @@ const MARGIN = 0.3;
 type Shape = ConeAttack | ChargeAttack | ShotAttack;
 const drawn = (config: ActiveAttack['config']): config is Shape => config.kind === 'cone' || config.kind === 'charge' || config.kind === 'shot';
 
+/** A cor do perigo, a mesma para todos os avisos; cada ambiente pode puxá-la para onde se leia melhor. */
+const DANGER = { value: new Color(PALETTE.danger) };
+export const tintDanger = (color: number = PALETTE.danger): void => void DANGER.value.set(color);
+
 /**
  * Área de perigo no chão. O contorno mostra onde o golpe acerta; o enchimento mostra quando.
  * As medidas são as do ataque: o que se vê é o que magoa.
@@ -32,7 +36,7 @@ class Telegraph {
         uProgress: { value: 0 },
         uLocked: { value: 0 },
         uFade: { value: 1 },
-        uColor: { value: new Color(PALETTE.danger) },
+        uColor: DANGER,
         uHot: { value: new Color(PALETTE.dangerBright) },
       },
       vertexShader: /* glsl */ `
@@ -109,7 +113,7 @@ class Countdown {
     this.mesh = new Mesh(disc, new ShaderMaterial({
       uniforms: {
         uProgress: { value: 0 }, uFade: { value: 0 }, uRadius: { value: radius },
-        uColor: { value: new Color(PALETTE.danger) }, uHot: { value: new Color(PALETTE.dangerBright) },
+        uColor: DANGER, uHot: { value: new Color(PALETTE.dangerBright) },
       },
       vertexShader: /* glsl */ `
         varying vec2 vP;

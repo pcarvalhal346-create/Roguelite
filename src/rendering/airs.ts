@@ -21,10 +21,10 @@ interface Air {
 
 const AIRS: Record<Exclude<Hour, ''>, Air> = {
   dawn: { mist: [0xb8b4d4, 0.3], ground: [0xe8c8a8, 0.08, 1.06], sun: [0xffd8b4, 0.98], sky: [0xd4d0f4, 0.45, 1.06], tree: 'rose', flowers: 1.5 },
-  dusk: { mist: [0x2c2a68, 0.5], ground: [0x5c4c88, 0.17, 0.86], sun: [0xffbe90, 1.1], sky: [0x98a0ec, 0.45, 0.84], tree: 'violet' },
+  dusk: { mist: [0x2c2a68, 0.5], ground: [0x5c4c88, 0.12, 0.92], sun: [0xffbe90, 1.1], sky: [0x98a0ec, 0.45, 0.84], tree: 'violet' },
   night: { mist: [0x0a1434, 0.62], ground: [0x24447c, 0.3, 0.8], sun: [0xbdd2ff, 0.84], sky: [0x7f98ff, 0.55, 0.72], tree: 'silver', flowers: 0.6 },
   fog: { mist: [0xaab6ca, 0.5], ground: [0xb8bcc0, 0.2, 1], sun: [0xe9edf6, 0.62], sky: [0xd4dcf0, 0.55, 1.28], tree: 'silver', grass: 0.8, flowers: 0.5 },
-  rain: { mist: [0x3a5670, 0.52], ground: [0x3c5c78, 0.18, 0.9], sun: [0xcfe2f4, 0.68], sky: [0x98c0dc, 0.5, 1.12], tree: 'teal', flowers: 0.7, rain: true },
+  rain: { mist: [0x3a5670, 0.52], ground: [0x3c5c78, 0.1, 0.94], sun: [0xcfe2f4, 0.68], sky: [0x98c0dc, 0.5, 1.12], tree: 'teal', flowers: 0.7, rain: true },
   bloom: { mist: [0x7cb8b4, 0.2], ground: [0x9cbc60, 0.18, 1.1], sun: [0xfff2c8, 1.08], sky: [0xc8f0ff, 0.3, 1.05], tree: 'green', grass: 1.2, flowers: 2.8 },
 };
 

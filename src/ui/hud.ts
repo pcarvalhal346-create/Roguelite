@@ -2,7 +2,7 @@ import type { Whisper } from '../config/index.ts';
 import { SLOT_KEYS } from '../hero/arts.ts';
 import { type Hero, MAX_LEVEL, nextCost, pointsLeft } from '../hero/hero.ts';
 import { LIFETIME, yearsLeft } from '../hero/years.ts';
-import { CLASSES, classOf } from '../hero/weave.ts';
+import { CALLING } from '../hero/weave.ts';
 import { type Good, type Item, nameOf, RARITIES } from '../hero/items.ts';
 import type { Find } from '../hero/journey.ts';
 import { COLD_VOICE } from '../story/cold-voice.ts';
@@ -230,8 +230,7 @@ export class Hud {
     const { lived } = hero.years;
     const old = hero.level >= MAX_LEVEL && lived > 0;
     this.#level.textContent = String(old ? lived : hero.level);
-    const cls = classOf(hero.weave);
-    this.#title.textContent = `${cls ? CLASSES[cls].name : 'Time Mage'}${old ? `, ${lived === 1 ? 'a year' : `${lived} years`} on` : ''}`;
+    this.#title.textContent = `${CALLING}${old ? `, ${lived === 1 ? 'a year' : `${lived} years`} on` : ''}`;
     this.#who.style.setProperty('--share', (lived >= LIFETIME ? 1 : hero.xp / nextCost(hero)).toFixed(3));
     const points = pointsLeft(hero) + yearsLeft(hero.years);
     this.#satchel.querySelector('.badge')?.remove();

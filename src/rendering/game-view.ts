@@ -24,7 +24,7 @@ import { CHEST, LuciusFx } from './lucius-fx.ts';
 import { Memory } from './memory.ts';
 import { SkillView } from './skill-view.ts';
 import { BOLT_HEIGHT, ProjectileLayer } from './projectile-view.ts';
-import { TelegraphLayer } from './telegraphs.ts';
+import { TelegraphLayer, tintDanger } from './telegraphs.ts';
 import { PostProcess, RIPPLES } from './post.ts';
 import { AdaptiveQuality, type QualityChoice } from './quality.ts';
 import { FoeFx } from './foe-fx.ts';
@@ -37,10 +37,11 @@ import { Shrine } from './shrine.ts';
 import { PleaView } from './plea-view.ts';
 import { Belfry, Keepsake, PaperBird } from './tokens.ts';
 import { applyLook } from './looks.ts';
+import { filmUniforms } from './relief.ts';
 import { ZoneView } from './zone-view.ts';
 
 /** Luz baixa, da frente-esquerda do ecrã: ilumina o lado das personagens que a câmara vê. */
-const SUN_OFFSET = { x: -5, y: 24, z: 19 };
+const SUN_OFFSET = { x: -11, y: 18, z: 17 };
 /** Folga para lá do ecrã, em metros: dá tempo à capa de assentar antes de se ver. */
 const OFFSCREEN = 3;
 /** Velocidade com que a cor do mundo muda quando ele abranda ou acaba. */
@@ -212,7 +213,8 @@ export class GameView {
     this.#zone = new ZoneView(zone);
     this.#zone.density = view.quality[this.quality.level].grass;
     this.#scene.add(this.#zone.root);
-    const { sun, sky, colors } = this.#zone.look;
+    const { sun, sky, colors, danger } = this.#zone.look;
+    tintDanger(danger);
     this.#sun.color.set(sun.color);
     this.#sun.intensity = sun.strength * this.#light;
     this.#sky.color.set(sky.above);
@@ -569,6 +571,9 @@ export class GameView {
     this.camera.update(this.#player.position, aim, dt, scene ? 0 : player.stride);
     const focus = scene?.focus ?? this.#player.position;
     this.#zone.sky = this.camera.low;
+    // Uma serra entre quem filma e quem é filmado deixa de se desenhar.
+    const { x, y, z } = this.camera.active.position;
+    filmUniforms.uClearing.value = this.camera.low ? Math.hypot(x - focus.x, y - 1, z - focus.z) * 0.92 : 0;
     this.#zone.update(this.#time, dt, focus, scene?.opened ?? this.#world.cleared, this.#world.open);
     this.#followWithSun(focus);
     this.#setMood(frameDt, stopped);

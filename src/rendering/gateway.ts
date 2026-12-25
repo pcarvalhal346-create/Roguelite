@@ -35,8 +35,8 @@ export class Gateway implements Exit {
   #open: number;
   readonly #start: number;
 
-  /** `start`: um portão por onde se acabou de chegar já está aberto. */
-  constructor({ at, facing, reach }: PassageConfig, look: string, random: () => number, start = 0) {
+  /** `start`: um portão por onde se acabou de chegar já está aberto. `thick`: quanta névoa há ao fundo da estrada. */
+  constructor({ at, facing, reach }: PassageConfig, look: string, random: () => number, start = 0, thick = 1) {
     this.#open = this.#start = start;
     this.root.position.set(at.x, 0, at.z);
     this.root.rotation.y = facing;
@@ -63,7 +63,7 @@ export class Gateway implements Exit {
     lock.add(face);
     lock.position.set(GATE.half - 0.24, 0.98, -0.13);
     this.#leaves[0]!.add(lock);
-    this.#bank = createBank(reach, random);
+    this.#bank = createBank(reach, random, thick);
     this.root.add(this.#bank.mesh);
     this.#show(0);
   }

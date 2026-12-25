@@ -1,7 +1,7 @@
 import { baseLucius } from '../../config/index.ts';
 import { affords, amount, BAG_SIZE, better, draft, equip, itemOf, mend, outfitOf, reforge, rewrite, salvage, unequip, upgrade } from '../../hero/hero.ts';
 import { type Affix, affixValue, type Good, type Item, type Material, MATERIALS, MAX_UPGRADE, mendCost, nameOf, RARITIES, ratingOf, reforgeCost, rewriteCost, salvageOf, SLOTS, upgradeCost } from '../../hero/items.ts';
-import { CLASSES, classOf } from '../../hero/weave.ts';
+import { CALLING, CLASSES, classOf } from '../../hero/weave.ts';
 import data from '../../data/items.json' with { type: 'json' };
 import { el } from '../dom.ts';
 import { crown } from '../engraving.ts';
@@ -108,7 +108,7 @@ export class Gear implements Tab {
     const blow = projectile.damage * (count + cut.share) * (1 + traits.crit * (traits.critPower - 1));
     return el(
       'div', 'figures',
-      el('h2', '', cls ? CLASSES[cls].name : 'Time Mage'),
+      el('h2', '', CALLING, cls ? el('small', '', `Path of the ${CLASSES[cls].name}`) : ''),
       el(
         'dl', '',
         figure('Health', String(player.maxHealth)),

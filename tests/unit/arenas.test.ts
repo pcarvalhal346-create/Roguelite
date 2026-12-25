@@ -32,7 +32,11 @@ test('nenhum guardião fica preso na sala dele: de qualquer sítio chega a Luciu
     };
     for (let k = 0; k < TRIES; k++) {
       const [here, there] = [somewhere(0.6), somewhere(boss.girth + 0.1)];
-      if (!here || !there || !world.fieldTo(here).reaches(there)) continue;
+      if (!here || !there) continue;
+      const field = world.fieldTo(here);
+      if (!field.reaches(there)) continue;
+      // Num campo pode haver um lago pelo meio: dá-se tempo para a volta, e mais quatro segundos.
+      const patience = Math.max(PATIENCE, 4 + field.lengthFrom(there) / (boss.config.chaseSpeed * 0.9));
       tried++;
       for (const pos of [player.pos, player.prevPos]) copy(pos, here);
       for (const pos of [boss.pos, boss.prevPos]) copy(pos, there);
@@ -41,13 +45,13 @@ test('nenhum guardião fica preso na sala dele: de qualquer sítio chega a Luciu
       boss.course.forget();
       const met = () => (boss.config.keepAway === undefined ? distance(boss.pos, here) < boss.girth + 1.6 : terrain.isLineClear(boss.pos, here, 0.2));
       let time = 0;
-      for (; time < PATIENCE && !met(); time += STEP) {
+      for (; time < patience && !met(); time += STEP) {
         player.health = player.config.maxHealth;
         // Aqui só interessa andar.
         for (const { id } of boss.config.attacks) boss.cooldowns.set(id, 9);
         world.step(STEP, intent());
       }
-      assert.ok(time < PATIENCE, `${place.id}: de (${there.x.toFixed(1)}, ${there.z.toFixed(1)}) para (${here.x.toFixed(1)}, ${here.z.toFixed(1)}) ficou em (${boss.pos.x.toFixed(1)}, ${boss.pos.z.toFixed(1)})`);
+      assert.ok(time < patience, `${place.id}: de (${there.x.toFixed(1)}, ${there.z.toFixed(1)}) para (${here.x.toFixed(1)}, ${here.z.toFixed(1)}) ficou em (${boss.pos.x.toFixed(1)}, ${boss.pos.z.toFixed(1)})`);
     }
   }
   assert.ok(tried > 150, `só ${tried} experiências`);

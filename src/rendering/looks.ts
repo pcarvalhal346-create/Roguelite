@@ -3,6 +3,7 @@ import { PALETTE } from '../assets/palette.ts';
 import type { CaveKind, CaveTones } from '../assets/cavern.ts';
 import type { TreeKind } from '../assets/plants.ts';
 import type { Hour } from '../worldgen/recipe.ts';
+import type { Earth } from './relief.ts';
 import { inAir } from './airs.ts';
 
 /** O ambiente de uma zona: tudo o que faz um sítio parecer outro sem mexer nas regras. */
@@ -33,6 +34,8 @@ export interface Look {
 
 export interface LookSettings {
   colors: Look;
+  /** A terra que há à volta do que se pisa. Sem isto, o sítio paira no vazio. */
+  earth?: Earth;
   sun: { color: number; strength: number };
   sky: { above: number; below: number; strength: number };
   /** Que árvores nascem, com que frequência, e quais junto à saída. */
@@ -51,6 +54,8 @@ export interface LookSettings {
   lamp: 'lamp' | 'mushroom';
   lampLight: number;
   motes: readonly [number, number];
+  /** Cor dos avisos de golpe, onde a de sempre se perdia no chão. */
+  danger?: number;
   /** O que se foi juntando no chão: duas cores, quanto, e se são folhas ou bocados de papel e pedra. */
   litter: readonly [one: number, other: number, amount: number, shape: 'leaf' | 'scrap'];
   /** Folhas paradas no ar, à espera de que o tempo volte. */
@@ -98,15 +103,16 @@ const street: LookSettings = {
 /** Um fim de tarde de outono que nunca chegou a anoitecer. */
 const woods: LookSettings = {
   colors: {
-    mistDeep: 0x1c3048, mistLight: 0x62849c, mistWarm: 0xb8c2ca,
+    mistDeep: 0x3c4a86, mistLight: 0x8494c8, mistWarm: 0xc8bede,
     horizon: 0x1c4a63, skyLow: 0x4f9a9c, skyMid: 0x1d4668, skyTop: 0x0b1a33, cloud: 0xe0b988,
-    grassDeep: 0x3d5440, grassMid: 0x6a7540, grassLight: 0xa39250, grassTip: 0xdcb868,
-    dirt: 0x745a48, dirtLight: 0x9c8060, pebble: 0xb8aa98, faded: 0x57659a, fadedLight: 0x8aa0cc,
-    rockDark: 0x3f465a, rock: 0x6e6d72, rockLight: 0xb2a68e,
+    grassDeep: 0x4a6a34, grassMid: 0x6f8f3e, grassLight: 0xa4b450, grassTip: 0xd8dc78,
+    dirt: 0x8a6648, dirtLight: 0xb48c62, pebble: 0xc4b49c, faded: 0x57659a, fadedLight: 0x8aa0cc,
+    rockDark: 0x4a4a68, rock: 0x7c7680, rockLight: 0xbcae9c,
   },
-  sun: { color: 0xffd9a0, strength: 2.7 },
+  earth: { rise: 6.4, low: 0.46, water: { deep: 0x2c5a94, shallow: 0x5a9cb8, foam: 0xe8f2f0 } },
+  sun: { color: 0xffe0a4, strength: 3.3 },
   sky: { above: 0x8fd0e6, below: 0x4a4c62, strength: 1.45 },
-  trees: [['elder', 0.42], ['amber', 0.36], ['dusk', 0.22]],
+  trees: [['elder', 0.3], ['green', 0.26], ['amber', 0.24], ['pine', 0.2]],
   nearExit: [['silver', 0.6], ['violet', 0.4]],
   treeSize: [0.95, 1.5],
   grass: 1.15,
@@ -125,15 +131,16 @@ const woods: LookSettings = {
 /** Meia-noite, sempre. */
 const court: LookSettings = {
   colors: {
-    mistDeep: 0x0d1430, mistLight: 0x2a3a6c, mistWarm: 0x55669c,
+    mistDeep: 0x1c2452, mistLight: 0x4c5a9c, mistWarm: 0x8088c4,
     horizon: 0x232a6a, skyLow: 0x4c56b8, skyMid: 0x1a1f58, skyTop: 0x080a22, cloud: 0x6d6fd6,
-    grassDeep: 0x28404c, grassMid: 0x46625c, grassLight: 0x7e8a6a, grassTip: 0xb8bc92,
+    grassDeep: 0x2e4a52, grassMid: 0x4a6c62, grassLight: 0x829472, grassTip: 0xbcc49c,
     dirt: 0x64585c, dirtLight: 0x887a72, pebble: 0xb4aaa0, faded: 0x4c4a7c, fadedLight: 0x7f7cb0,
-    rockDark: 0x343a5c, rock: 0x5e6078, rockLight: 0xa09c9e,
+    rockDark: 0x363c62, rock: 0x626484, rockLight: 0xa4a0aa,
   },
-  sun: { color: 0xf4ead8, strength: 2.7 },
+  earth: { rise: 6.8, low: 0.44, water: { deep: 0x1c2f66, shallow: 0x3e5c94, foam: 0xc4d0ec } },
+  sun: { color: 0xf4ead8, strength: 2.8 },
   sky: { above: 0x9aa0e0, below: 0x403e62, strength: 1.15 },
-  trees: [['silver', 0.55], ['dusk', 0.45]],
+  trees: [['silver', 0.45], ['pine', 0.35], ['dusk', 0.2]],
   nearExit: [['silver', 0.5], ['violet', 0.5]],
   treeSize: [0.9, 1.35],
   grass: 0.5,
@@ -151,15 +158,16 @@ const court: LookSettings = {
 /** A biblioteca onde a noite cheira a papel. */
 const sanctuary: LookSettings = {
   colors: {
-    mistDeep: 0x1c2148, mistLight: 0x566298, mistWarm: 0xaab0d6,
+    mistDeep: 0x3c3a84, mistLight: 0x8a84cc, mistWarm: 0xc4b8ec,
     horizon: 0x332c6e, skyLow: 0x8a78c8, skyMid: 0x37307a, skyTop: 0x141032, cloud: 0xb6a4ea,
-    grassDeep: 0x4c566c, grassMid: 0x7c7a74, grassLight: 0xb0a284, grassTip: 0xe4d8b4,
-    dirt: 0x72615a, dirtLight: 0x9e8a76, pebble: 0xd0c4b4, faded: 0x5a5496, fadedLight: 0x928cc8,
-    rockDark: 0x3e3e64, rock: 0x6e6886, rockLight: 0xb8acac,
+    grassDeep: 0x3a6e66, grassMid: 0x5f9880, grassLight: 0x98c08c, grassTip: 0xe0ecb4,
+    dirt: 0x86706e, dirtLight: 0xb09a8c, pebble: 0xd0c4b4, faded: 0x5a5496, fadedLight: 0x928cc8,
+    rockDark: 0x44527c, rock: 0x6c84a4, rockLight: 0xb0c4cc,
   },
-  sun: { color: 0xffeacc, strength: 2.85 },
+  earth: { rise: 8, low: 0.42, water: { deep: 0x3458a0, shallow: 0x6fa8c8, foam: 0xf0f4ff } },
+  sun: { color: 0xffecc8, strength: 3.1 },
   sky: { above: 0xaaa4f0, below: 0x524a6c, strength: 1.4 },
-  trees: [['silver', 0.6], ['violet', 0.4]],
+  trees: [['pine', 0.42], ['silver', 0.34], ['violet', 0.24]],
   nearExit: [['violet', 0.7], ['silver', 0.3]],
   treeSize: [0.8, 1.2],
   grass: 0.55,
@@ -178,15 +186,16 @@ const sanctuary: LookSettings = {
 /** Uma onda que nunca chegou a cair. */
 const harbor: LookSettings = {
   colors: {
-    mistDeep: 0x0c3046, mistLight: 0x3c8498, mistWarm: 0xa8d6d2,
+    mistDeep: 0x1c5478, mistLight: 0x64a8c0, mistWarm: 0xb8dcdc,
     horizon: 0x15506a, skyLow: 0x58b0b4, skyMid: 0x1b5272, skyTop: 0x081c34, cloud: 0xb0e2dc,
-    grassDeep: 0x305a56, grassMid: 0x5e7d62, grassLight: 0x9ea274, grassTip: 0xdcd69c,
-    dirt: 0x7a6856, dirtLight: 0xae9a76, pebble: 0xc4bca8, faded: 0x3f6a90, fadedLight: 0x7fb2c8,
-    rockDark: 0x2c4656, rock: 0x5e7274, rockLight: 0xaeb29c,
+    grassDeep: 0x2f7052, grassMid: 0x55965a, grassLight: 0x9cbc68, grassTip: 0xe0e490,
+    dirt: 0xa08a66, dirtLight: 0xd6be8c, pebble: 0xe4d8b8, faded: 0x3f6a90, fadedLight: 0x7fb2c8,
+    rockDark: 0x3a5a72, rock: 0x748c94, rockLight: 0xc4c8b4,
   },
-  sun: { color: 0xfff2d4, strength: 2.75 },
+  earth: { rise: 5.4, low: 0.6, water: { deep: 0x146e9c, shallow: 0x4cc0c0, foam: 0xf4fff8 } },
+  sun: { color: 0xfff0c8, strength: 3.3 },
   sky: { above: 0x92e0e6, below: 0x3e5064, strength: 1.5 },
-  trees: [['sea', 0.7], ['teal', 0.3]],
+  trees: [['palm', 0.46], ['green', 0.3], ['sea', 0.24]],
   nearExit: [['silver', 0.5], ['sea', 0.5]],
   treeSize: [0.75, 1.15],
   grass: 0.7,
@@ -204,15 +213,16 @@ const harbor: LookSettings = {
 /** O calor de uma fundição que gasta dias em vez de carvão. */
 const foundry: LookSettings = {
   colors: {
-    mistDeep: 0x262a42, mistLight: 0x64688a, mistWarm: 0xc0a8a0,
+    mistDeep: 0x583a70, mistLight: 0xb07ca4, mistWarm: 0xf0bca4,
     horizon: 0x4a2440, skyLow: 0xa86460, skyMid: 0x44264e, skyTop: 0x170e24, cloud: 0xc88a78,
-    grassDeep: 0x524850, grassMid: 0x78645a, grassLight: 0xa48a68, grassTip: 0xdcb882,
-    dirt: 0x6a544c, dirtLight: 0x967862, pebble: 0xb0a294, faded: 0x6e568c, fadedLight: 0xa488b8,
-    rockDark: 0x3a3448, rock: 0x645a62, rockLight: 0xac9884,
+    grassDeep: 0xa47c50, grassMid: 0xcba56c, grassLight: 0xe4c994, grassTip: 0xfaecb8,
+    dirt: 0x9a6a50, dirtLight: 0xc29472, pebble: 0xd8b08c, faded: 0x7a5a94, fadedLight: 0xae90bc,
+    rockDark: 0x6a3e4c, rock: 0xa4644e, rockLight: 0xe0a478,
   },
-  sun: { color: 0xffdcb8, strength: 3.2 },
+  earth: { rise: 7.6, low: 0.36, water: { deep: 0x3c6a94, shallow: 0x74aaa8, foam: 0xf6ecd8 } },
+  sun: { color: 0xffecd0, strength: 3.1 },
   sky: { above: 0xd8b4d4, below: 0x5e4c5c, strength: 1.65 },
-  trees: [['rust', 0.75], ['dusk', 0.25]],
+  trees: [['acacia', 0.62], ['rust', 0.24], ['palm', 0.14]],
   nearExit: [['violet', 0.5], ['rust', 0.5]],
   treeSize: [0.7, 1.1],
   grass: 0.4,
@@ -225,20 +235,23 @@ const foundry: LookSettings = {
   lamp: 'lamp',
   lampLight: 0xffd08a,
   motes: [0xe8c8a0, 0xb8a0d8],
+  // Em chão dourado o perigo passa a carmim: laranja sobre ocre não se lia.
+  danger: 0xe01038,
 };
 
 /** Neve que ficou a meio da queda. */
 const winter: LookSettings = {
   colors: {
-    mistDeep: 0x23406e, mistLight: 0x7098c4, mistWarm: 0xd4dcee,
+    mistDeep: 0x46569c, mistLight: 0x98a4dc, mistWarm: 0xdcd8f2,
     horizon: 0x4a70a2, skyLow: 0xb8cce8, skyMid: 0x5478ae, skyTop: 0x1e3668, cloud: 0xf4f0fa,
-    grassDeep: 0x7c94b2, grassMid: 0xb2c2d2, grassLight: 0xeaecea, grassTip: 0xffffff,
-    dirt: 0x7a6e74, dirtLight: 0xa39586, pebble: 0xd0ccc4, faded: 0x6a86b8, fadedLight: 0xa8c0e0,
-    rockDark: 0x40567a, rock: 0x74869c, rockLight: 0xe2e6e8,
+    grassDeep: 0x9cb0dc, grassMid: 0xccd8ee, grassLight: 0xf6f8fc, grassTip: 0xffffff,
+    dirt: 0x8a7c86, dirtLight: 0xb4a69c, pebble: 0xd0ccc4, faded: 0x6a86b8, fadedLight: 0xa8c0e0,
+    rockDark: 0x46568a, rock: 0x7486ac, rockLight: 0xd0dcec,
   },
-  sun: { color: 0xfff0e0, strength: 2.45 },
+  earth: { rise: 7.6, low: 0.44, water: { deep: 0x5a84c4, shallow: 0xa4cae8, foam: 0xffffff, still: true } },
+  sun: { color: 0xffeedc, strength: 2.75 },
   sky: { above: 0xb8d4f8, below: 0x6a78a8, strength: 1.35 },
-  trees: [['frost', 0.8], ['rose', 0.2]],
+  trees: [['snowpine', 0.68], ['frost', 0.24], ['rose', 0.08]],
   nearExit: [['rose', 0.6], ['frost', 0.4]],
   treeSize: [0.9, 1.4],
   grass: 0.35,
@@ -257,15 +270,16 @@ const winter: LookSettings = {
 /** Uma noite de feira que repete sempre a mesma hora. */
 const carnival: LookSettings = {
   colors: {
-    mistDeep: 0x1c1c4a, mistLight: 0x524c94, mistWarm: 0xb498c4,
+    mistDeep: 0x3a2478, mistLight: 0x8a60c0, mistWarm: 0xe0a4dc,
     horizon: 0x4a2478, skyLow: 0xb868b0, skyMid: 0x442070, skyTop: 0x160a30, cloud: 0xf0a8c0,
-    grassDeep: 0x46485a, grassMid: 0x766c5a, grassLight: 0xb09a68, grassTip: 0xf0d48c,
-    dirt: 0x7a5c4e, dirtLight: 0xaa8868, pebble: 0xc8b4a4, faded: 0x6a4a9c, fadedLight: 0xa880cc,
-    rockDark: 0x3e305a, rock: 0x6c5872, rockLight: 0xb8a09a,
+    grassDeep: 0x5a4490, grassMid: 0x8464ae, grassLight: 0xc094c4, grassTip: 0xffd4e4,
+    dirt: 0x8a6478, dirtLight: 0xbc969a, pebble: 0xc8b4a4, faded: 0x6a4a9c, fadedLight: 0xa880cc,
+    rockDark: 0x40306c, rock: 0x6e5890, rockLight: 0xb89cc0,
   },
-  sun: { color: 0xffd8d0, strength: 2.7 },
+  earth: { rise: 6.6, low: 0.46, water: { deep: 0x3a2c92, shallow: 0x7a68d0, foam: 0xffe0f8 } },
+  sun: { color: 0xffdcd8, strength: 3.0 },
   sky: { above: 0xc0a0f0, below: 0x54406a, strength: 1.45 },
-  trees: [['paper', 0.45], ['violet', 0.3], ['rose', 0.25]],
+  trees: [['cherry', 0.5], ['violet', 0.32], ['paper', 0.18]],
   nearExit: [['paper', 0.6], ['violet', 0.4]],
   treeSize: [0.8, 1.2],
   grass: 0.7,
@@ -314,13 +328,20 @@ const evening: LookSettings = {
   floor: 'court',
   colors: {
     ...street.colors,
-    mistDeep: 0x34386e, mistLight: 0x7c7cb0, mistWarm: 0xf4c4a0,
+    mistDeep: 0x54488c, mistLight: 0x9c8cc8, mistWarm: 0xf4c8b8,
     horizon: 0x7a4a8c, skyLow: 0xf0a088, skyMid: 0x6a4a9c, skyTop: 0x241c54, cloud: 0xffd0a8,
-    grassDeep: 0x3c6450, grassMid: 0x6e8a4c, grassLight: 0xb4b45c, grassTip: 0xf0dc8a,
+    grassDeep: 0x4c7040, grassMid: 0x76964a, grassLight: 0xb0be5c, grassTip: 0xecde88,
+    dirt: 0x8c6a50,
+    dirtLight: 0xba946c,
+    pebble: 0xd0bea4,
+    rockDark: 0x504c74,
+    rock: 0x867e8c,
+    rockLight: 0xc8b8a4,
   },
-  sun: { color: 0xffd8a0, strength: 3 },
+  earth: { rise: 5.8, low: 0.46, water: { deep: 0x34609c, shallow: 0x74a4bc, foam: 0xfff0e0 } },
+  sun: { color: 0xffd8a0, strength: 3.3 },
   sky: { above: 0xc0b4ff, below: 0x6c5466, strength: 1.5 },
-  trees: [['green', 0.6], ['gold', 0.4]],
+  trees: [['green', 0.42], ['gold', 0.34], ['cherry', 0.24]],
   nearExit: [['gold', 0.6], ['green', 0.4]],
   flowers: 1.6,
   motes: [PALETTE.gold, 0xffe8c0],

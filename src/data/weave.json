@@ -1,8 +1,8 @@
 {
   "classes": {
-    "chronomancer": {"name": "Chronomancer", "text": "Shards, speed, and the exact instant."},
-    "keeper": {"name": "Keeper", "text": "Endure, recover, and come back."},
-    "weaver": {"name": "Paradox Weaver", "text": "Skills, tricks, and borrowed time."}
+    "chronomancer": {"name": "Instant", "text": "Shards, speed, and the exact instant."},
+    "keeper": {"name": "Vigil", "text": "Endure, recover, and come back."},
+    "weaver": {"name": "Paradox", "text": "Skills, tricks, and borrowed time."}
   },
   "arcs": [2, 4, 5],
   "nodes": [

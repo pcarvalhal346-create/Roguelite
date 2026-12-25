@@ -16,7 +16,7 @@ interface Foliage {
   light: number;
 }
 
-const FOLIAGE = {
+export const FOLIAGE = {
   green: { low: 0x24544c, high: 0x64914a, light: 0xc2c860 },
   teal: { low: 0x1e4a5c, high: 0x42837a, light: 0x98c694 },
   gold: { low: 0x74563a, high: 0xce9a3e, light: 0xffdc80 },
@@ -35,6 +35,14 @@ const FOLIAGE = {
   /** Papel recortado, de feira. */
   paper: { low: 0x6a4a8a, high: 0xe0b060, light: 0xfff0c0 },
   sea: { low: 0x1a4a62, high: 0x3f96a0, light: 0xa6e6d6 },
+  /** Pinheiros: os das serras, e os que têm neve em cima. */
+  pine: { low: 0x1e4650, high: 0x3f7a58, light: 0x9cbc66 },
+  snowpine: { low: 0x2c4c78, high: 0x6c92b4, light: 0xffffff },
+  /** Palmeiras da costa, e acácias da estepe. */
+  palm: { low: 0x2c6440, high: 0x6aa648, light: 0xd6e070 },
+  acacia: { low: 0x5c5230, high: 0x9a9a42, light: 0xe4d070 },
+  /** Cerejeiras que nunca largaram a flor. */
+  cherry: { low: 0x80406c, high: 0xe084ac, light: 0xffd8e4 },
 } satisfies Record<string, Foliage>;
 
 /** Triângulos soltos com normal e cor próprias. Fazer cada folha com `part` seria lento. */
@@ -170,9 +178,90 @@ function elderPlant(kind: TreeKind, random: Random): Plant {
   return { solid: withOutlineNormals(merge([wood, crown.solid])), full: indexed(merge([wood, crown.full])) };
 }
 
+/** Pinheiro: saias de ramos umas por cima das outras, recortadas em estrela. */
+function pinePlant(kind: TreeKind, random: Random): Plant {
+  const { low, high, light } = FOLIAGE[kind];
+  const [dark, mid, tip] = [new Color(low), new Color(high), new Color(light)];
+  const leaves = new LeafBuilder();
+  const tiers = 5;
+  const points = 9;
+  for (let t = 0; t < tiers; t++) {
+    const up = t / (tiers - 1);
+    const [base, tall, wide] = [0.62 + t * 0.62, 1.12 - 0.2 * up, 1.24 - 0.92 * up ** 0.9];
+    const turn = random() * 6;
+    const lean = [(random() - 0.5) * 0.08, (random() - 0.5) * 0.08] as const;
+    const apex = new Vector3(lean[0], base + tall, lean[1]);
+    const ring = Array.from({ length: points * 2 }, (_, i) => {
+      const a = turn + (i / (points * 2)) * Math.PI * 2;
+      const out = wide * (i % 2 ? 0.72 : 1) * (0.92 + random() * 0.16);
+      return new Vector3(Math.cos(a) * out, base - (i % 2 ? -0.1 : 0.12) - random() * 0.05, Math.sin(a) * out);
+    });
+    const under = new Vector3(0, base + 0.16, 0);
+    ring.forEach((p, i) => {
+      const next = ring[(i + 1) % ring.length]!;
+      const middle = p.clone().add(next).multiplyScalar(0.5);
+      const normal = middle.clone().setY(0).normalize().setY(0.72).normalize();
+      // Cada ramo tem um lado aceso e outro na sombra.
+      const [edge, crest] = [mid.clone().lerp(tip, i % 2 ? 0.16 : 0.5), mid.clone().lerp(tip, 0.1 + 0.3 * up)];
+      leaves.triangle(p, next, apex, normal, edge, crest.lerp(dark, 0.12));
+      leaves.triangle(next, p, under, new Vector3(normal.x, -0.5, normal.z).normalize(), dark, dark);
+    });
+  }
+  const crown = leaves.build();
+  const wood = part(taperedTube([[0, -0.1, 0], [0.02, 0.5, 0.01], [0, 1.2, 0]], (t) => 0.17 - 0.07 * t, { segments: 3, sides: 6 }), PALETTE.bark, { top: PALETTE.barkLight });
+  return { solid: withOutlineNormals(merge([wood, crown])), full: indexed(merge([wood, crown])) };
+}
+
+/** Palmeira: um tronco curvo aos anéis, e folhas compridas que caem. */
+function palmPlant(kind: TreeKind, random: Random): Plant {
+  const { low, high, light } = FOLIAGE[kind];
+  const [dark, mid, tip] = [new Color(low), new Color(high), new Color(light)];
+  const top: Triple = [0.7, 3.1, 0.1];
+  const wood = [
+    part(taperedTube([[0, -0.1, 0], [0.12, 1, 0.02], [0.36, 2.1, 0.06], top], (t) => 0.2 - 0.09 * t, { segments: 9, sides: 7 }), 0x8a6a4c, { top: 0xb8926a }),
+    ...[0, 1, 2].map((i) => part(new IcosahedronGeometry(0.13, 0), 0x6a4630, { at: [top[0] + Math.cos(i * 2.1) * 0.16, top[1] - 0.14, top[2] + Math.sin(i * 2.1) * 0.16] })),
+  ];
+  const leaves = new LeafBuilder();
+  const fronds = 9;
+  for (let f = 0; f < fronds; f++) {
+    const a = (f / fronds) * Math.PI * 2 + random() * 0.4;
+    const [reach, drop] = [1.35 + random() * 0.4, 0.75 + random() * 0.5];
+    const [ox, oz] = [Math.cos(a), Math.sin(a)];
+    const spine = (t: number) => new Vector3(top[0] + ox * reach * t, top[1] + 0.55 * Math.sin(t * 2.2) - drop * t * t, top[2] + oz * reach * t);
+    const side = new Vector3(-oz, 0, ox);
+    const joints = 6;
+    for (let k = 0; k < joints; k++) {
+      const [from, to] = [spine(k / joints), spine((k + 1) / joints)];
+      const wide = 0.4 * Math.sin(((k + 0.7) / joints) * Math.PI * 0.92) + 0.04;
+      const shade = mid.clone().lerp(tip, (k / joints) * 0.6);
+      for (const s of [-1, 1]) {
+        // Cada metade da folha cai para o seu lado, rasgada nas pontas.
+        const out = to.clone().addScaledVector(side, s * wide).setY(to.y - wide * 0.55);
+        leaves.triangle(from, to, out, new Vector3(side.x * s * 0.5, 0.85, side.z * s * 0.5).normalize(), s > 0 ? shade : shade.clone().lerp(dark, 0.42), shade);
+      }
+    }
+  }
+  const crown = leaves.build();
+  return { solid: withOutlineNormals(merge(wood)), full: indexed(merge([...wood, crown])) };
+}
+
+/** Acácia: tronco que se abre cedo, e a copa espalmada em pratos. */
+function acaciaPlant(kind: TreeKind, random: Random): Plant {
+  const puffs: Puff[] = [[0.2, 2.35, 0, 0.72], [1.15, 2.05, 0.25, 0.62], [-0.85, 2.15, 0.3, 0.64], [0.35, 2.15, -0.95, 0.58], [0.1, 1.98, 0.95, 0.56], [1.75, 1.86, 0.1, 0.38], [-1.45, 1.95, -0.1, 0.4]];
+  const crown = canopy(puffs, FOLIAGE[kind], 130, 0.27, random);
+  // Achata-se tudo à volta do meio da copa: o que era bola passa a prato.
+  for (const geometry of new Set([crown.solid, crown.full])) geometry.translate(0, -2.1, 0).scale(1, 0.5, 1).translate(0, 2.25, 0);
+  const branches = puffs.slice(1, 5).map(([x, y, z]): Triple => [x * 0.85, y - 0.06, z * 0.85]);
+  const wood = trunk(1.9, 0.2, branches, random, 0.95);
+  return { solid: withOutlineNormals(merge([wood, crown.solid])), full: indexed(merge([wood, crown.full])) };
+}
+
 /** Copa larga em guarda-sol, ou alta em chama. */
 export function treePlant(kind: TreeKind, random: Random): Plant {
   if (kind === 'elder') return elderPlant(kind, random);
+  if (kind === 'pine' || kind === 'snowpine') return pinePlant(kind, random);
+  if (kind === 'palm') return palmPlant(kind, random);
+  if (kind === 'acacia') return acaciaPlant(kind, random);
   const tall = kind === 'teal' || kind === 'gold' || kind === 'dusk' || kind === 'silver';
   const height = tall ? 1.9 : 1.75;
   const lean = tall ? 0.16 : -0.22;
@@ -205,6 +294,32 @@ export function grassTuft(random: Random, blades = 6): BufferGeometry {
     const end = root.clone().add(new Vector3(Math.cos(a) * 0.15, height, Math.sin(a) * 0.15));
     leaves.triangle(root.clone().add(wide), root.clone().sub(wide), knee, up, base, middle);
     leaves.triangle(knee.clone().addScaledVector(wide, 0.7), knee.clone().addScaledVector(wide, -0.7), end, up, middle, tip);
+  }
+  return leaves.build();
+}
+
+/** Mato rasteiro de folha larga: rosetas baixas, cada folha dobrada ao meio. Cinzento: a cor é de cada cópia. */
+export function coverPlant(random: Random): BufferGeometry {
+  const leaves = new LeafBuilder();
+  const [dark, mid, tip] = [new Color(0.42, 0.44, 0.5), new Color(0.82, 0.84, 0.8), new Color(1.12, 1.12, 0.98)];
+  for (let r = 0; r < 4; r++) {
+    const turn = (r / 4) * Math.PI * 2 + random() * 0.9;
+    const heart = new Vector3(Math.cos(turn) * 0.36 * (r ? 1 : 0.2), 0.03, Math.sin(turn) * 0.36 * (r ? 1 : 0.2));
+    const [count, spin] = [6, random() * 6];
+    for (let i = 0; i < count; i++) {
+      const a = spin + (i / count) * Math.PI * 2 + (random() - 0.5) * 0.4;
+      const [reach, lift] = [0.3 + random() * 0.12, 0.17 + random() * 0.12];
+      const [out, side] = [new Vector3(Math.cos(a), 0, Math.sin(a)), new Vector3(-Math.sin(a), 0, Math.cos(a))];
+      const belly = heart.clone().addScaledVector(out, reach * 0.55).setY(lift);
+      const point = heart.clone().addScaledVector(out, reach).setY(lift * 0.62);
+      for (const s of [-1, 1]) {
+        const wing = belly.clone().addScaledVector(side, s * 0.1).setY(lift + 0.035);
+        const normal = new Vector3(out.x * 0.3 - side.x * s * 0.35, 1, out.z * 0.3 - side.z * s * 0.35).normalize();
+        const shade = s > 0 ? tip : mid;
+        leaves.triangle(heart, belly, wing, normal, dark, shade);
+        leaves.triangle(belly, point, wing, normal, mid, shade);
+      }
+    }
   }
   return leaves.build();
 }
