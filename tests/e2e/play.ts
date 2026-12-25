@@ -391,6 +391,95 @@ async function foldedWay(width: number, height: number): Promise<void> {
   console.log(`✓ passagem em ${width}×${height}: entrega-se um pedido longe, e volta-se, com três toques`);
 }
 
+/** O mundo é um só: sai-se de Evenfall a pé, atravessa-se o campo, entra-se numa região, e volta-se pela mesma estrada. */
+async function openRoads(width: number, height: number): Promise<void> {
+  const { page, problems } = await open(width, height);
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'evenfall', story: 40, trail: null, cleared: { 'i-1': 1 }, hero: { ...game.hero, level: 20 } });
+    (document.querySelector('.skip') as HTMLElement | null)?.click();
+  });
+  const walk = async (by: string, to: string): Promise<void> => {
+    await page.waitForFunction(() => (window as any).lucius.mode === 'playing' && !(window as any).lucius.world.walkingIn);
+    await page.waitForTimeout(600);
+    // Põe-se a seis metros do portão, e o resto anda-se.
+    const gate = await page.evaluate((name: string) => {
+      const { world, view } = (window as any).lucius;
+      world.enemies.length = world.waiting.length = 0;
+      const { zone, player } = world;
+      const side = name === 'back' ? zone.back : name === 'way' ? zone.way : zone.sides.find((one: any) => one.place === name);
+      const inside = { x: side.at.x - Math.sin(side.facing) * 5, z: side.at.z - Math.cos(side.facing) * 5 };
+      for (const pos of [player.pos, player.prevPos]) Object.assign(pos, inside);
+      view.camera.snapTo(player.pos);
+      return side.at;
+    }, by);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/estrada-${to}.png` });
+    const { x, y } = await page.evaluate((g: any) => (window as any).lucius.view.camera.worldToScreen(g, 0), gate);
+    await page.mouse.click(x, y, { button: 'right' });
+    await page.waitForFunction((id: string) => (window as any).lucius.progress.place === id, to, { timeout: 40000 });
+  };
+  const beside = (name: string) => page.evaluate((by: string) => {
+    const { zone, player: { pos } } = (window as any).lucius.world;
+    const { at } = by === 'back' ? zone.back : by === 'way' ? zone.way : zone.sides.find((one: any) => one.place === by);
+    return Math.hypot(pos.x - at.x, pos.z - at.z);
+  }, name);
+  await walk('long-green', 'long-green');
+  assert.ok((await beside('way')) < 6, 'chega-se ao campo pela porta da cidade');
+  await walk('i-1', 'i-1');
+  assert.ok((await beside('back')) < 6, 'entra-se na região pela estrada do campo');
+  await walk('back', 'long-green');
+  assert.ok((await beside('i-1')) < 6, 'volta-se ao campo pela mesma estrada');
+  await walk('way', 'evenfall');
+  assert.ok((await beside('long-green')) < 6, 'entra-se em casa pela porta da cidade');
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log('✓ o mundo é um só: Evenfall, o campo, uma região, e tudo de volta a pé');
+}
+
+/** O mapa do mundo: vê-se inteiro, aproxima-se uma região, escolhe-se um sítio, e vai-se. */
+async function worldMap(width: number, height: number, touch: boolean): Promise<void> {
+  const { page, problems } = await open(width, height, touch);
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'iii-4', story: 30, trail: null, cleared: {}, hero: { ...game.hero, level: 14 } });
+    (document.querySelector('.skip') as HTMLElement | null)?.click();
+  });
+  await page.waitForFunction(() => (window as any).lucius.mode === 'playing');
+  await page.evaluate(() => ((window as any).lucius.world.enemies.length = 0));
+  const press = (selector: string) => page.locator(selector).first()[touch ? 'tap' : 'click']();
+  if (touch) {
+    await press('.folio-button');
+    await press('[data-key="tab-atlas"]');
+  } else await page.keyboard.press('n');
+  const map = page.locator('.world');
+  await map.waitFor();
+  const frame = await map.boundingBox();
+  assert.ok(frame.x >= 0 && frame.x + frame.width <= width && frame.width >= Math.min(width * 0.36, 300), `o mapa vê-se bem: ${frame.width}`);
+  for (const mark of await page.locator('.world .hour').all()) {
+    const box = await mark.boundingBox();
+    assert.ok(box.x >= frame.x && box.y >= frame.y && box.x + box.width <= frame.x + frame.width && box.y + box.height <= frame.y + frame.height, 'uma hora fora do mapa');
+  }
+  assert.equal(await page.locator('[data-key="hour-4"]').isDisabled(), true, 'ainda lá não chegou');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/mundo-${width}x${height}.png` });
+  await press('[data-key="hour-2"]');
+  await page.waitForTimeout(700);
+  await press('[data-key="at-ii-4"]');
+  assert.equal(await page.locator('.atlas .detail h3').innerText(), story.find(({ id }) => id === 'ii-4')!.name);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/mundo-regiao-${width}x${height}.png` });
+  await press('[data-key="whole"]');
+  await page.waitForTimeout(700);
+  await press('[data-key="home"]');
+  await press('[data-key="spot-long-green"]');
+  await page.getByRole('button', { name: 'Go for a Walk' })[touch ? 'tap' : 'click']();
+  await page.waitForFunction(() => (window as any).lucius.progress.place === 'long-green' && (window as any).lucius.mode === 'playing', null, { timeout: 40000 });
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ mapa do mundo em ${width}×${height}: inteiro, uma região de perto, um sítio, e vai-se`);
+}
+
 /** De uma gruta sai-se por um botão em baixo, e ele só aparece quando já não há lá nada por fazer. */
 async function caveWay(width: number, height: number, touch: boolean): Promise<void> {
   const { page, problems } = await open(width, height, touch);
@@ -948,6 +1037,8 @@ const GROUPS: Record<string, (() => Promise<void>)[]> = {
   dedos: [thumbRoom],
   passagem: [() => foldedWay(402, 770), () => foldedWay(844, 330)],
   gruta: [() => caveWay(402, 770, true), () => caveWay(844, 330, true), () => caveWay(1024, 576, false)],
+  estradas: [() => openRoads(640, 360)],
+  mundo: [() => worldMap(402, 770, true), () => worldMap(844, 330, true), () => worldMap(1024, 576, false)],
   sons: [soundLevels],
   ...Object.fromEntries(ROUTE.flatMap((name) => [
     [`partida-${name}`, [() => fullRun(name, 'experiente', 3, 640, 360)]],

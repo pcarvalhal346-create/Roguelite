@@ -115,10 +115,15 @@ export function sumStats(a: RunStats, b: RunStats, sign = 1): RunStats {
 /** O que se gastou nesta história, sem contar com as outras. */
 export const spentHere = ({ stats, before }: Pick<Progress, 'stats' | 'before'>): RunStats => sumStats(stats, before, -1);
 
+/** Em Evenfall e no campo à volta, o andar é quantos capítulos já se acabaram: o que voltou à cidade vê-se dos dois lados. */
+const floorAt = ({ kind }: Place, reached: number, floor: number): number => (kind === 'haven' || kind === 'field' ? chaptersDone(reached) : floor);
+/** Quantas vezes já se lá foi. O campo torna a crescer sempre que se acaba um sítio qualquer. */
+export const visitsTo = (place: Place, cleared: Progress['cleared']): number => (place.kind === 'field' ? Object.values(cleared).reduce((sum, n) => sum + n, 0) : cleared[place.id] ?? 0);
+
 /** O sítio onde se está, ou se vai estar, tal como é hoje e nesta história. Numa noite por acabar, ver `hourZone`. */
 export function siteOf({ floor, story: reached, cleared, hero, board, hours, telling, trail, above }: Pick<Progress, 'floor' | 'story' | 'cleared' | 'hero' | 'board' | 'hours' | 'telling'> & Partial<Pick<Progress, 'trail' | 'above'>>, place: Place, below: boolean): Site {
-  const times = (above ?? trail)?.times ?? cleared[place.id] ?? 0;
-  const site = visit(place, place.kind === 'haven' ? chaptersDone(reached) : floor, times, hero.level, reached, below, hero.guests, looseAt(board, place.id, hours.depth));
+  const times = (above ?? trail)?.times ?? visitsTo(place, cleared);
+  const site = visit(place, floorAt(place, reached, floor), times, hero.level, reached, below, hero.guests, looseAt(board, place.id, hours.depth));
   return retold(site, place, telling, times);
 }
 
@@ -128,6 +133,8 @@ export function keptAt(progress: Progress, place: Place | null): Trail | null {
   return trail && fits(trail, siteOf({ ...progress, floor: 0, trail, above: null }, place, false).zone) ? trail : null;
 }
 
+/** De que sítios se guarda como ficaram. */
+export const staysPut = (place: Place | undefined): boolean => place?.kind === 'story' || place?.kind === 'field';
 /** Quantos mapas se guardam: chegam para um capítulo inteiro. */
 const KEPT = 14;
 /** Guarda um mapa tal como está. Os mais antigos caem no fim da lista. */
@@ -165,7 +172,7 @@ export function restored(raw: Saved): Progress | null {
   if (!inside || !Array.isArray(hero.borrowed)) hero.borrowed = [];
   const stats = sumStats(fresh.stats, { ...fresh.stats, ...saved.stats });
   const floor = place.kind === 'dungeon' || inside ? count(saved.floor, inside ? floorsOf(hours.now!) - 1 : 99) : 0;
-  const memories = inside ? 0 : place.zone(place.kind === 'haven' ? chaptersDone(reached) : floor).memories.length;
+  const memories = inside ? 0 : place.zone(floorAt(place, reached, floor)).memories.length;
   // Um rasto só serve no mapa onde foi feito.
   const telling = count(saved.telling);
   const cleared = Object.fromEntries(Object.entries(saved.cleared ?? {}).filter(([id, n]) => placeOf(id) && count(n) > 0).map(([id, n]) => [id, count(n)]));
@@ -177,7 +184,7 @@ export function restored(raw: Saved): Progress | null {
   const progress: Progress = {
     version: saved.version!, place: place.id, floor, recalled: count(saved.recalled, memories), trail, above, story: reached,
     // Se o mapa entretanto mudou, `keptAt` dá por isso quando lá se quiser voltar.
-    road: Object.fromEntries(Object.entries(saved.road ?? {}).filter(([id, kept]) => placeOf(id)?.kind === 'story' && Array.isArray(kept?.groups) && Number.isFinite(kept.at?.x) && kept.chart)),
+    road: Object.fromEntries(Object.entries(saved.road ?? {}).filter(([id, kept]) => staysPut(placeOf(id)) && Array.isArray(kept?.groups) && Number.isFinite(kept.at?.x) && kept.chart)),
     cleared,
     birds: ALL_BIRDS.filter((id) => saved.birds?.includes(id)),
     promises: Object.fromEntries(Object.entries(saved.promises ?? {}).flatMap(([who, n]) => (episodesOf(who).length && count(n) > 0 ? [[who, count(n, episodesOf(who).length * 3)]] : []))),

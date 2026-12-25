@@ -574,7 +574,7 @@ export class GameView {
     // Uma serra entre quem filma e quem é filmado deixa de se desenhar.
     const { x, y, z } = this.camera.active.position;
     filmUniforms.uClearing.value = this.camera.low ? Math.hypot(x - focus.x, y - 1, z - focus.z) * 0.92 : 0;
-    this.#zone.update(this.#time, dt, focus, scene?.opened ?? this.#world.cleared, this.#world.open);
+    this.#zone.update(this.#time, dt, focus, scene?.opened ?? this.#world.passable, this.#world.open, this.#world.roads);
     this.#followWithSun(focus);
     this.#setMood(frameDt, stopped);
     this.#bend();

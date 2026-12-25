@@ -62,6 +62,11 @@ const MARKS = {
     shape(pen, 'M0-11 5-2 2 1 5 3-1 12-5 2-1-1-4-4Z', '#dff4ff');
     pen.shadowBlur = 0;
   },
+  /** Uma placa: a estrada para outra região. */
+  road: (pen) => {
+    shape(pen, 'M-1.5-2H1.5V9H-1.5Z', '#d9cda8');
+    shape(pen, 'M-8-9H4L9-5.5 4-2H-8Z', GOLD);
+  },
   door: (pen) => shape(pen, 'M-6 8V-2A6 6 0 0 1 6-2V8Z', GOLD),
   cave: (pen) => {
     shape(pen, 'M-9 7C-9-9 9-9 9 7Z', '#8d7fc4');
@@ -145,7 +150,7 @@ interface Pin {
 
 /** O que se escreve ao lado de cada desenho, na folha grande. Pela ordem em que se lê. */
 const NAMES: Record<keyof typeof MARKS, string> = {
-  exit: 'The Fracture', door: 'Way through', errand: 'Someone needs you', clue: 'Follow this', thing: 'Something lost', cave: 'Cave', hollow: 'Cave, cleared', chest: 'Chest', bell: 'Silent bell',
+  exit: 'The Fracture', door: 'Way through', road: 'Road to another place', errand: 'Someone needs you', clue: 'Follow this', thing: 'Something lost', cave: 'Cave', hollow: 'Cave, cleared', chest: 'Chest', bell: 'Silent bell',
   dial: 'Sundial', boon: 'Hourglass', spring: 'Winding key', running: 'Winding key, running', altar: 'Altar', camp: 'Camp', caravan: 'Nell’s wagon', leak: 'Small Fracture', drop: 'Loot',
 };
 
@@ -176,6 +181,7 @@ export function pinsOf(world: World): Pin[] {
   if (state.exit && !zone.hollow) pins.push({ mark: zone.way || zone.keepsakes ? 'door' : 'exit', at: zone.way?.at ?? zone.exit, far: true });
   // Por onde se volta atrás, só enquanto há para onde voltar.
   if (zone.back && world.open) pins.push({ mark: 'door', at: zone.back.at });
+  for (const { at, place } of zone.sides ?? []) if (world.roads.has(place) && seen(at)) pins.push({ mark: 'road', at });
   return pins;
 }
 

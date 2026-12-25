@@ -128,6 +128,29 @@ const woods: LookSettings = {
   leaves: [0xf0a83c, 0xffd36a, 0xd98a4a, 0xbfd06a],
 };
 
+/** O campo à volta de casa, numa tarde de verão: o único sítio onde o tempo anda como deve ser. */
+const green: LookSettings = {
+  ...woods,
+  colors: {
+    ...woods.colors,
+    mistDeep: 0x4a62a4, mistLight: 0x98a8d8, mistWarm: 0xe0cce4,
+    horizon: 0x3c6a94, skyLow: 0xa4c4dc, skyMid: 0x4a78ac, skyTop: 0x1c3468, cloud: 0xfff0dc,
+    grassDeep: 0x46783a, grassMid: 0x6ea044, grassLight: 0xa8c456, grassTip: 0xe4e688,
+    dirt: 0x9a7650, dirtLight: 0xc8a26e, pebble: 0xd8c8a8,
+    rockDark: 0x54527c, rock: 0x8c8494, rockLight: 0xd0c0a8,
+  },
+  earth: { rise: 7, low: 0.45, water: { deep: 0x2a68a4, shallow: 0x66b0c4, foam: 0xf4fff8 } },
+  sun: { color: 0xffe8b8, strength: 3.4 },
+  sky: { above: 0xa8d4f4, below: 0x565468, strength: 1.5 },
+  trees: [['green', 0.44], ['pine', 0.24], ['gold', 0.2], ['cherry', 0.12]],
+  nearExit: [['green', 0.6], ['cherry', 0.4]],
+  flowers: 1.5,
+  litter: [0xc8b468, 0x9ab058, 0.4, 'leaf'],
+  lamp: 'lamp',
+  lampLight: PALETTE.gold,
+  leaves: [0xfff0c8, 0xffd0e0],
+};
+
 /** Meia-noite, sempre. */
 const court: LookSettings = {
   colors: {
@@ -347,7 +370,7 @@ const evening: LookSettings = {
   motes: [PALETTE.gold, 0xffe8c0],
 };
 
-const LOOKS: Record<string, LookSettings> = { street, woods, court, sanctuary, harbor, foundry, winter, carnival, paradox, evening };
+const LOOKS: Record<string, LookSettings> = { street, woods, green, court, sanctuary, harbor, foundry, winter, carnival, paradox, evening };
 
 /** Cada masmorra: três tons de rocha, o que lá brilha e o que lá nasce. */
 interface Depth {

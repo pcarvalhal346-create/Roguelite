@@ -148,6 +148,8 @@ A partir do nível 6 há placas de latão nas clareiras onde se luta. Quem as pi
 
 Noventa das cem paragens são mapas abertos. **Em terra firme são campos:** anda-se para qualquer lado, e o que se atravessa no caminho são lagos e penedos, não o vazio. As estradas são trilhos de terra que levam a quem lá vive. O mapa pequeno começa vazio e desenha-se por onde Lucius passa; o caminho para a etapa seguinte está por descobrir. Na folha grande vê-se a forma da zona toda: a claro o que se conhece, a preto o que falta, com a percentagem explorada e uma legenda. A Fratura, as grutas e os baús só lá aparecem depois de vistos.
 
+**O mundo é um só, e o mostrador é o mapa dele.** Evenfall está no meio, com a muralha à vista. À volta dela fica *The Long Green*, um campo sem inimigos com um lago, e de lá sai uma estrada para cada uma das seis primeiras regiões, cada uma na sua hora. Os desvios têm um trilho no mapa de onde partem, e onde uma região acaba há um portão para a seguinte: vai-se de qualquer sítio a qualquer outro a andar. Quem já acabou um mapa atravessa-o sem ter de o limpar outra vez; só não se sai a meio de uma luta. Ao Paradoxo e à última noite só se chega por uma Fratura. O que se apanhou no campo torna a crescer quando se faz caminho.
+
 Dentro de um capítulo passa-se de um mapa para o outro **a pé**, por um portão ou uma escada, e pode voltar-se atrás: o que ficou feito, feito está. As Fraturas ficam para os guardiões, para o fim dos capítulos e para os momentos em que a história se rasga. Sem inimigos por perto, a passada de Lucius alarga-se.
 
 - **O que ajuda:** relógios de sol cuja sombra aponta para a Fratura; ampulhetas que se viram uma vez e dão uma bênção.
@@ -194,6 +196,8 @@ A história acaba. O que fica por fazer tem uma razão para existir: **de cada v
 Nada se perde por faltar um dia: a página do dia dá as mesmas coisas que uma noite qualquer, mais um carimbo.
 
 ## 10. Interface
+
+**O mapa do mundo** vê-se de cima, pintado: um continente com as cores de cada região, serras, matas, o que se reconhece ao longe em cada uma, as estradas já andadas a cheio e as outras a tracejado. O que falta conhecer está debaixo de névoa. Toca-se numa hora para aproximar a região, e num ponto da estrada para o escolher; um alfinete azul diz onde se está. As janelas da cidade acendem-se com as casas reconstruídas. As horas do fim ficam no mar.
 
 Retrato com vida, mana, experiência e nível; medalhões das habilidades; um mapa no canto com o nome do sítio; um caderno com equipamento, rede, habilidades, oficina, mapa, cidade e diário, conversas, pausa, definições, guardar e continuar. Consistente, legível, e sem ocupar ecrã de que o combate precisa.
 

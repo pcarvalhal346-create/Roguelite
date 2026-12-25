@@ -61,7 +61,8 @@ export class Chart {
 
   constructor(zone: ZoneConfig, state?: ChartState) {
     this.#zone = zone;
-    const blank: ChartState = { map: stampOf(zone), seen: [], clearings: [], exit: false, dials: [], boons: [], errand: 'new', deed: false, step: 0, fourth: false, folds: [], hollow: false, begun: [], ended: [], sold: [] };
+    // O campo à volta de casa conhece-o ele de cor.
+    const blank: ChartState = { map: stampOf(zone), seen: zone.free ? [...(zone.wide ?? []).map(({ at }) => at), ...(zone.sides ?? []).map(({ at }) => at)] : [], clearings: [], exit: zone.free ?? false, dials: [], boons: [], errand: 'new', deed: false, step: 0, fourth: false, folds: [], hollow: false, begun: [], ended: [], sold: [] };
     // Continua a ser a mesma que está na gravação, com o que ela ainda não tinha.
     this.state = state ? Object.assign(state, { ...blank, ...state }) : blank;
   }

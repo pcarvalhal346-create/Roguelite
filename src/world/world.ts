@@ -5,7 +5,7 @@ import { type Hazard, placeHazard, stepHazards } from '../combat/hazards.ts';
 import { imminentBlows } from '../combat/imminence.ts';
 import { type Field, harvest, stepFields } from '../combat/skills.ts';
 import { TRIALS } from '../config/index.ts';
-import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, Capsule, CaveConfig, ChestConfig, ErrandConfig, GameConfig, GatherConfig, HappeningConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, PassageConfig, ProjectileAbility, ProjectileConfig, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
+import type { AmbushConfig, AttackConfig, BirdConfig, BoonConfig, BoonKind, Capsule, CaveConfig, ChestConfig, ErrandConfig, GameConfig, Gate, GatherConfig, HappeningConfig, KeepsakeConfig, MemoryConfig, CutConfig, EnemyConfig, PassageConfig, ProjectileAbility, ProjectileConfig, ResidentConfig, Rules, SkillId, SpawnConfig, Trial, Whisper, ZoneConfig } from '../config/index.ts';
 import hero from '../data/hero.json' with { type: 'json' };
 import notes from '../data/notes.json' with { type: 'json' };
 import type { Item } from '../hero/items.ts';
@@ -24,6 +24,7 @@ import { Happenings } from './happenings.ts';
 import { Roadside, type Sight, type Trap } from './roadside.ts';
 import { LastSeconds } from './last-seconds.ts';
 import { Strains } from './strains.ts';
+import { gateOf } from '../worldgen/passage.ts';
 import { BEND, BROAD, FlowField, GIRTH, NavGrid } from './navigation.ts';
 
 export interface GameEvents {
@@ -160,8 +161,8 @@ export interface GameEvents {
   caveEntered: { cave: CaveConfig };
   climbedOut: void;
   /** Está a sair a pé, para um mapa ao lado ou para casa; e já passou. */
-  leaving: { by: 'way' | 'back' };
-  crossed: { by: 'way' | 'back' };
+  leaving: { by: Gate };
+  crossed: { by: Gate };
   /** Alguém preso no tempo pediu-lhe uma coisa; já está feita; e agradeceu. */
   errandAsked: { errand: ErrandConfig };
   errandDone: { errand: ErrandConfig };
@@ -340,11 +341,17 @@ export class World {
   near: ResidentConfig | null = null;
   #atGate = false;
   /** A andar sozinho, para dentro ou para fora do mapa. */
-  #stride: { heading: Vec2; left: number; by: 'way' | 'back' | null } | null = null;
+  #stride: { heading: Vec2; left: number; by: Gate | null } | null = null;
   /** Os portões por onde se pode passar: quem acabou de chegar por um tem de se afastar primeiro. */
-  readonly #ready = { way: true, back: false };
-  /** O mapa de onde se veio ainda lá está, tal como ficou. */
+  readonly #ready: Record<Gate, boolean> = { way: true, back: false };
+  /** Pode-se voltar ao mapa de onde se veio. */
   open = false;
+  /** Para que sítios já dão os portões do lado. */
+  roads: ReadonlySet<string> = new Set();
+  /** No campo à volta da cidade: para que região vai a história. */
+  bound: string | null = null;
+  /** Quem já aqui passou uma vez atravessa o mapa sem ter de o limpar. */
+  roam = false;
   /** Aqui sai-se a pedir, quando já não há nada a fazer: é o fundo de uma masmorra. */
   leavable = false;
   /** Quem carregou duas vezes para abrir uma arca não se foi embora sem querer. */
@@ -520,6 +527,7 @@ export class World {
   /** Para onde seguir agora: a próxima memória, se o caminho estiver livre, a saída, ou quem falta. */
   get goal(): Vec2 | null {
     if (this.phase !== 'playing' || this.last) return null;
+    if (this.zone.free) return gateOf(this.zone, this.bound ?? 'back')?.at ?? null;
     const memory = this.memories[0];
     if (memory && !this.guarded((group) => group <= memory.after)) return memory.at;
     if (this.cleared) return this.zone.hollow ? this.#leftover : this.zone.exit;
@@ -1532,16 +1540,26 @@ export class World {
   }
 
   #checkExit(): void {
-    if (this.phase !== 'playing' || this.zone.haven || this.zone.hollow || this.last || !this.player.alive || this.player.rewinding || this.#stride) return;
-    const { zone: { exit, way, back }, player: { pos } } = this;
-    const [on, off] = [distance(pos, exit), back ? distance(pos, back.at) : Infinity];
+    if (this.phase !== 'playing' || this.zone.hollow || this.last || !this.player.alive || this.player.rewinding || this.#stride) return;
+    const { zone: { exit, way, back, sides = [], haven }, player: { pos } } = this;
+    const on = distance(pos, exit);
     if (on > exit.radius + AWAY) this.#ready.way = true;
-    if (off > THRESHOLD + AWAY) this.#ready.back = true;
-    if (on <= exit.radius && this.#ready.way && this.cleared) {
+    // Em casa o portão do fundo abre o atlas: ver `#visit`.
+    if (!haven && on <= exit.radius && this.#ready.way && this.passable) {
       if (way?.kind === 'road') this.#leave(way, 'way');
       else this.#pass('way');
+      return;
     }
-    else if (back && this.open && this.#ready.back && off <= THRESHOLD && !this.#pressed) this.#leave(back, 'back');
+    for (const [by, gate, open] of [...(back ? [['back', back, this.open] as const] : []), ...sides.map((side) => [side.place, side, this.roads.has(side.place)] as const)]) {
+      const off = distance(pos, gate.at);
+      if (off > THRESHOLD + AWAY) this.#ready[by] = true;
+      else if (open && this.#ready[by] && off <= THRESHOLD && !this.#pressed) return this.#leave(gate, by);
+    }
+  }
+
+  /** A saída está aberta: já não há quem a guarde, ou é de quem por aqui já passou. */
+  get passable(): boolean {
+    return this.cleared || (this.roam && !this.#pressed);
   }
 
   /** A meio de uma luta. De ao pé de um guardião não se sai a andar, esteja ele onde estiver. */
@@ -1550,21 +1568,21 @@ export class World {
   }
 
   /** Começa a andar para fora do mapa. Já ninguém lhe toca. */
-  #leave({ facing }: PassageConfig, by: 'way' | 'back'): void {
+  #leave({ facing }: PassageConfig, by: Gate): void {
     this.#stride = { heading: fromAngle(facing), left: STRIDE.out, by };
     this.events.emit('leaving', { by });
   }
 
   /** Já saiu. A primeira vez acaba o sítio; quem lá voltou só o atravessa. */
-  #pass(by: 'way' | 'back'): void {
-    if (by === 'way' && !this.trail?.passed) return this.complete();
+  #pass(by: Gate): void {
+    if (by === 'way' && !this.trail?.passed && !this.zone.free && this.cleared) return this.complete();
     this.phase = 'won';
     this.events.emit('crossed', { by });
   }
 
   /** Chega a pé, por um dos portões: entra a andar, e só depois é de quem joga. */
-  enter(by: 'way' | 'back'): void {
-    const gate = this.zone[by];
+  enter(by: Gate): void {
+    const gate = gateOf(this.zone, by);
     if (!gate) return;
     const { player } = this;
     copy(player.pos, add(gate.at, scale(fromAngle(gate.facing), -STRIDE.sill)));

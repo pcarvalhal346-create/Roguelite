@@ -382,8 +382,37 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .stall .detail { align-self: center; max-height: 100%; }
 .stall .work { margin-bottom: 12px; }
 
-/* O mapa: um relógio com os capítulos nas horas */
-.atlas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr) minmax(0, 0.98fr); gap: clamp(14px, 3vw, 52px); min-height: 0; }
+/* O mundo visto de cima */
+.world { position: relative; align-self: center; justify-self: center; width: min(100%, calc((100vh - 150px) * 1.17)); aspect-ratio: 124 / 106; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 2px #6b4414, 0 0 0 4px #d9a950, 0 0 0 5px #6b4414, 0 4px 14px rgb(40 20 10 / 0.35); }
+.world .sheet { position: absolute; inset: 0; transition: transform 0.55s var(--glide); }
+.world .land { position: absolute; inset: 0; width: 100%; height: 100%; }
+.world .pins { position: absolute; inset: 0; }
+.folio .world .pins > * { position: absolute; margin: 0; transform: translate(-50%, -50%) scale(calc(1 / var(--zoom, 1))); }
+.folio .world .hour {
+  width: 34px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: #fbf1da; box-shadow: 0 0 0 1.5px #6b4414, 0 0 0 3.5px #d9a950, 0 0 0 4.5px #4a2c10, 0 3px 6px rgb(20 10 40 / 0.45);
+  font: 700 17px/1 var(--carved); color: #3c2415; font-variant-numeric: lining-nums; transition: background 0.2s;
+}
+.world .hour::before { content: ''; position: absolute; inset: -9px; }
+.folio .world .hour:disabled { background: #a79fbe; color: #5c5478; box-shadow: 0 0 0 1.5px #6d6590; }
+.folio .world .hour.now { background: #bfe4ff; }
+.folio .world .hour:not(:disabled):hover { background: #fff; }
+.folio .world .hour.chosen { background: #2f4fb4; color: #fff3cf; }
+.folio .world .hour.ninth { background: #4a1f98; color: #f4e6ff; } .folio .world .hour.ninth.chosen { background: #7a3ad8; }
+.folio .world .home { padding: 5px 11px 6px; margin-top: 11.5%; border-radius: 4px; background: #fbf1da; box-shadow: 0 0 0 1.5px #6b4414, 0 2px 5px rgb(20 10 40 / 0.4); font: 600 16px/1 var(--carved); color: #3c2415; }
+.world .home::before { content: ''; position: absolute; left: -14px; right: -14px; bottom: 0; height: 80px; }
+.folio .world .home:disabled { display: none; }
+.folio .world .home.chosen { background: #2f4fb4; color: #fff3cf; }
+.folio .world .stop { z-index: 1; width: 27px; height: 27px; border-radius: 50%; display: grid; place-items: center; }
+/* O guardião é maior, mas nunca tapa os vizinhos. */
+.folio .world .stop.boss { z-index: 0; width: 60px; height: 60px; }
+.folio .world .stop.chosen { box-shadow: inset 0 0 0 3px #2f4fb4, inset 0 0 0 5px #fff3cf; z-index: 4; }
+.world .stop.chosen::after { content: attr(aria-label); position: absolute; left: 50%; bottom: calc(100% + 3px); translate: -50%; padding: 4px 8px 5px; white-space: nowrap; border-radius: 3px; background: #2f4fb4; box-shadow: 0 0 0 1.5px #fff3cf, 0 2px 5px rgb(20 10 40 / 0.4); font: 600 15px/1 var(--carved); color: #fff3cf; pointer-events: none; }
+.folio .world .here { z-index: 3; width: 16px; height: 16px; pointer-events: none; background: #3a8cff; border-radius: 50% 50% 50% 0; rotate: -45deg; margin: -17px 0 0 0; box-shadow: 0 0 0 2.5px #fff, 0 0 0 4px #1c2c66; animation: here 1.6s ease-in-out infinite alternate; }
+@keyframes here { to { translate: 0 -5px; } }
+.folio .whole { position: absolute; left: 8px; top: 8px; min-height: 40px; padding: 0 13px; border-radius: 4px; background: #fbf1da; box-shadow: 0 0 0 1.5px #6b4414, 0 2px 5px rgb(20 10 40 / 0.4); font: 600 16px/1 var(--carved); color: #3c2415; }
+.world:not(.near) .whole { display: none; }
+
+.atlas { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 0.95fr); gap: clamp(14px, 3vw, 52px); min-height: 0; }
 .atlas > * { min-width: 0; min-height: 0; }
 .clock { position: relative; align-self: center; justify-self: center; width: min(100%, calc(100vh - 170px)); aspect-ratio: 1; }
 .clock .hours { position: absolute; inset: 0; overflow: visible; }
@@ -481,7 +510,8 @@ button:is(.place, .piece):hover { scale: 1.06; }
 
 @media (max-height: 479px) {
   .about > .deed.main { position: sticky; bottom: 0; z-index: 1; }
-  .atlas { gap: 14px; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.1fr) minmax(0, 1fr); }
+  .atlas { gap: 14px; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.05fr) minmax(0, 0.95fr); }
+  .world { width: min(100%, calc((100vh - 66px) * 1.17)); }
   .clock { width: min(100%, calc(100vh - 66px)); }
   .chapter-page h3 { font-size: 20px; } .chapter-page .kind { display: none; } .folio .chapter-page .flavor { margin: 2px 0 4px; font-size: 14.5px; line-height: 1.15; }
   .folio .spot { font-size: 17px; min-height: 40px; } .spot small { font-size: 14px; }
@@ -590,6 +620,7 @@ button:is(.place, .piece):hover { scale: 1.06; }
   .belt { gap: 5px; } .slot.dial { --size: min(10.4vw, 48px); }
   .arts .about { align-self: stretch; display: flex; flex-direction: column; } .arts .about > .deed.main { position: sticky; bottom: 0; align-self: stretch; flex: none; padding: 0 8px; } .arts .about h3 { font-size: 25px; } .arts .kind { display: none; } .arts .numbers { order: 1; } .arts .text { font-size: 17px; margin: 0; } .numbers { margin: 6px 0; padding: 5px 0; }
   .atlas { grid-template-columns: none; grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.9fr); gap: 8px; }
+  .world { width: min(100%, 43vh); } .folio .world .hour { width: 29px; font-size: 15px; } .folio .world .home { font-size: 14px; padding: 4px 8px 5px; }
   .clock { width: min(58vw, 30vh); }
   .town { grid-template-rows: auto minmax(0, 1fr); } .town .clock { width: min(62vw, 30vh); }
   .town .leaf { display: block; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #9a6f35 transparent; } .town .leaf > * { overflow: visible; max-height: none; } .town .leaf > .detail { margin-top: 14px; padding-top: 12px; border-top: 1.5px solid var(--hair); }

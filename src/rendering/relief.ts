@@ -113,6 +113,13 @@ export class Relief {
       height[i] = off[i]! < -0.2 ? -0.4 : Math.min(most, wanted * ramp + own * (0.5 + 0.09 * Math.abs(wanted)) * smoothstep(d / 2) - 0.3 * (1 - smoothstep(d / 0.8)));
     }
 
+    const { town } = zone.scenery;
+    if (town) for (let i = 0; i < count; i++) {
+      // Dentro da muralha o chão é dela.
+      const near = smoothstep((town.radius + 2.6 - distance(town, at(Math.floor(i / stride), i % stride))) / 2);
+      height[i] = height[i]! + (0.3 - height[i]!) * near;
+    }
+
     this.#map = this.#bake();
     const uniforms = { ...shared, uRelief: { value: this.#map }, uReliefRect: { value: new Vector4(x0, z0, columns * CELL, rows * CELL) } };
     const land = new Mesh(this.#build(), paintRelief(uniforms));
@@ -224,6 +231,7 @@ export class Relief {
 function boundsOf({ scenery, exit, way, wide = [], caves = [], obstacles, hollow }: ZoneConfig): Bound[] {
   const torn = !way && !hollow;
   return [
+    ...(scenery.lake ? [{ ...scenery.lake, way: -1 as const }] : []),
     ...(torn ? [{ ...scenery.clock, radius: scenery.clock.radius + 5, way: -1 as const }, { x: exit.x, z: exit.z, radius: 5, way: -1 as const }] : []),
     ...wide.flatMap(({ links }, i) => links.filter(({ to, leap }) => leap && to > i).map(({ leap }) => ({ x: (leap![0].x + leap![1].x) / 2, z: (leap![0].z + leap![1].z) / 2, radius: 5, way: -1 as const }))),
     ...(caves.length ? obstacles.filter(({ model }) => model === 'mouth').map(({ a }) => ({ x: a.x - 3, z: a.z - 3, radius: 5, way: 1 as const })) : []),

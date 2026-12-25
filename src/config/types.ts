@@ -558,6 +558,10 @@ export interface MemoryConfig {
 
 /** Só visual: nada disto conta para as colisões, por isso fica fora do chão pisável. */
 export interface SceneryConfig {
+  /** Evenfall vista de fora: até onde vai a muralha, e quantas casas já têm gente. */
+  town?: Vec2 & { radius: number; homes: number };
+  /** Água que está sempre no mesmo sítio, calhe o terreno como calhar. */
+  lake?: Vec2 & { radius: number };
   groves: (Vec2 & { radius: number })[];
   lamps: Vec2[];
   ruins: (Vec2 & { model: string; y: number; yaw: number; tilt: number; scale: number })[];
@@ -630,6 +634,10 @@ export interface ZoneConfig {
   way?: PassageConfig;
   /** Por onde se chegou a pé, e se pode voltar atrás. */
   back?: PassageConfig;
+  /** Os outros portões. */
+  sides?: SideConfig[];
+  /** Terra de ninguém: não se acaba, atravessa-se. */
+  free?: true;
   /** Linha da rua: só visual. */
   road: Vec2[];
   /** O chão é a união destas cápsulas; fora delas há vazio. */
@@ -691,6 +699,14 @@ export interface PassageConfig {
   /** Quantos metros de estrada se veem para lá do portão. */
   reach: number;
 }
+/** Um portão ao lado do caminho: dá para outro sítio do mundo, quando já se lá pode ir. */
+export interface SideConfig extends PassageConfig {
+  place: string;
+  /** O ambiente do lado de lá: o portão é feito à maneira dele. */
+  look: string;
+}
+/** Por onde se sai de um mapa a pé: pela saída, por onde se entrou, ou pelo portão que dá para um certo sítio. */
+export type Gate = 'way' | 'back' | (string & {});
 
 /** O que distingue este Lucius e não cabe nos números das habilidades. */
 export interface Traits {

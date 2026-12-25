@@ -22,6 +22,11 @@ export function tasksOf(world: World): Task[] {
   const main = (text: string, count?: Task['count']) => tasks.push({ text, side: false, done: count ? count[0] >= count[1] : false, ...(count ? { count } : {}) });
   const side = (text: string, done: boolean, more: Pick<Task, 'count' | 'left'> = {}) => tasks.push({ text, side: true, done, ...more });
 
+  if (zone.free) {
+    const gate = zone.sides?.find(({ place }) => place === world.bound);
+    main(gate ? `Take the road to ${lowered(gate.to)}` : 'Go home. The next place is through the Fracture');
+    return tasks;
+  }
   const bells = (zone.ambushes ?? []).filter(({ bell }) => bell);
   if (bells.length) main('Ring the silent bells', [bells.length - world.ambushes.filter(({ bell }) => bell).length, bells.length]);
   const lost = zone.keepsakes?.length ?? 0;

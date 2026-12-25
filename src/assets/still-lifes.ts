@@ -1,5 +1,5 @@
 import { BoxGeometry, type BufferGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
-import { bevelBox, facets, lathe, merge, part, taperedTube, type Triple } from './geometry.ts';
+import { bevelBox, bevelPrism, facets, lathe, merge, part, taperedTube, type Triple } from './geometry.ts';
 import { PALETTE } from './palette.ts';
 import { OBSTACLE_MODELS } from './props.ts';
 
@@ -53,6 +53,15 @@ Object.assign(OBSTACLE_MODELS, {
       ...Array.from({ length: 32 }, (_, i) => part(new BoxGeometry(0.066, 0.012, 0.066), INK, { at: [((i % 4) * 2 + (Math.floor(i / 4) % 2) - 3.5) * 0.068, 0.802, (Math.floor(i / 4) - 3.5) * 0.068] })),
       ...men.flatMap(([x, z, white]) => [part(new ConeGeometry(0.033, 0.11, 8), white ? 0xfffaf0 : 0x3a2f66, { at: [(x + 0.5) * 0.068, 0.86, (z + 0.5) * 0.068] }), part(new SphereGeometry(0.022, 8, 6), white ? 0xfffaf0 : 0x3a2f66, { at: [(x + 0.5) * 0.068, 0.92, (z + 0.5) * 0.068] })]),
       ...placed(chair(), [-0.78, 0, 0.05], Math.PI / 2), ...placed(chair(), [0.98, 0, -0.2], -Math.PI / 2 - 0.5),
+    ]);
+  },
+  /** Uma tábua que diz para onde vai a estrada. Aponta para +Z. */
+  signpost() {
+    return merge([
+      part(taperedTube([[0, -0.1, 0], [0.03, 1.2, 0], [0, 2.4, 0]], (t) => 0.1 - 0.02 * t, { segments: 5, sides: 7 }), WOOD, wood),
+      part(bevelPrism([[-0.7, 0], [0.5, 0], [0.82, 0.2], [0.5, 0.4], [-0.7, 0.4]], 0.09, 0.02).rotateY(-Math.PI / 2), WOOD_LIGHT, { at: [0.12, 1.72, 0], top: PALE }),
+      part(new ConeGeometry(0.17, 0.2, 7), PALETTE.brass, { ...BRASS, at: [0, 2.46, 0] }),
+      ...[0.3, 2.4, 4.4].map((a) => part(new SphereGeometry(0.16, 7, 5), PALETTE.stone[1]!, { at: [Math.cos(a) * 0.2, 0.04, Math.sin(a) * 0.2], flat: true, top: PALETTE.stone[2] })),
     ]);
   },
   /** O baloiço parou no ar, a caminho de cima. */

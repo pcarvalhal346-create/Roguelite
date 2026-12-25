@@ -29,7 +29,7 @@ const difficulty = (process.argv.find((arg) => arg.startsWith('--dificuldade='))
 const trial = trialAfter(difficulty);
 
 /** O que não é preciso para acabar a história, posto a par de onde ela já vai. */
-const ASIDE = places.filter(({ kind }) => kind !== 'story' && kind !== 'dungeon' && kind !== 'haven' && kind !== 'hour');
+const ASIDE = places.filter(({ kind }) => kind !== 'story' && kind !== 'dungeon' && kind !== 'haven' && kind !== 'field' && kind !== 'hour');
 /** Por quantos fios se repartem. */
 const ASIDES = 4;
 const reachedBy = ({ chapter }: Place): number => story.findLastIndex((place) => place.chapter === chapter);

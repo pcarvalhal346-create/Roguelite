@@ -109,6 +109,8 @@ const STYLES: Record<string, Style> = {
 };
 const styleOf = (look: string): Style => STYLES[look] ?? stone;
 
+STYLES.green = STYLES.woods!;
+
 /** O que está sempre de pé: os dois postes, o que os liga, e uma lanterna em cada um. */
 export function gatePosts(look: string, random: Random): Pieces {
   const { post, over } = styleOf(look);

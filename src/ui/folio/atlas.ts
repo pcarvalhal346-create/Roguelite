@@ -1,20 +1,22 @@
-import { birdText, chapters, detours, evenfall, MAX_PARADOXES, paradoxes, type Place, placeOf, roamerOf, story, unwritten } from '../../campaign/atlas.ts';
+import { birdText, chapters, common, detours, evenfall, MAX_PARADOXES, paradoxes, type Place, placeOf, roamerOf, story, unwritten } from '../../campaign/atlas.ts';
 import { bestiary } from '../../config/index.ts';
 import { legendsFor } from '../../hero/items.ts';
 import { BOARD, isDone } from '../../campaign/notes.ts';
 import { CALENDAR, pagesOn } from '../../campaign/calendar.ts';
 import { TELLING } from '../../campaign/telling.ts';
+import { HEART, onDial, spotOf } from '../../campaign/world.ts';
 import { chaptersDone, isOpen, isOver, type Progress } from '../../progress.ts';
 import { el } from '../dom.ts';
-import { engrave, rosette, ticks } from '../engraving.ts';
+import { engrave } from '../engraving.ts';
 import { ROMAN } from './art.ts';
 import { BOARD_PLACE, BoardPage } from './board.ts';
 import { CALENDAR_PLACE, CalendarPage } from './calendar.ts';
 import { HoursPage } from './hours.ts';
 import { TELLING_PLACE, TellingPage } from './telling.ts';
 import { deed, type Desk, type Tab } from './shared.ts';
+import { type Mark, WorldMap } from './world-map.ts';
 
-const KINDS: Record<Place['kind'], string> = { story: 'The road', dungeon: 'Dungeon', wild: 'Off the road', lair: 'Off the road', promise: 'A promise', haven: 'Home', hour: 'After the end' };
+const KINDS: Record<Place['kind'], string> = { story: 'The road', dungeon: 'Dungeon', wild: 'Off the road', lair: 'Off the road', promise: 'A promise', haven: 'Home', field: 'Around Evenfall', hour: 'After the end' };
 
 /** Sinais gravados que dizem, sem palavras, o que é cada sítio. */
 const SIGNS: Record<string, string> = {
@@ -27,22 +29,27 @@ const SIGNS: Record<string, string> = {
   bird: '<path d="M2 5 13 9 21 4 17 13 22 16 12 17 7 22 8 14Z"/>',
 };
 const sign = (name: string, className = ''): SVGSVGElement => engrave('0 0 24 24', `sign ${className}`.trim(), SIGNS[name]!);
-const signOf = (place: Place): string => (place.kind === 'haven' ? 'home' : place.kind === 'dungeon' ? 'dungeon' : place.kind !== 'story' ? 'detour' : place.boss ? 'boss' : 'road');
+const signOf = (place: Place): string => (place.kind === 'haven' ? 'home' : place.kind === 'field' ? 'road' : place.kind === 'dungeon' ? 'dungeon' : place.kind !== 'story' ? 'detour' : place.boss ? 'boss' : 'road');
 
 const BIRDS = 'birds';
 /** A hora do mostrador onde ficam as noites por acabar: a seguir à última da história. */
 const NINTH = chapters.length;
 const [TENTH, ELEVENTH] = [NINTH + 1, NINTH + 2];
+/** Evenfall e o campo à volta: não são de capítulo nenhum. */
+const HOME = -1;
 
-/** O mapa: um relógio com os capítulos nas horas, e o que há em cada um. A noite parou às oito. */
+/** O mapa do mundo, visto de cima, e o que há em cada região. É um mostrador: a noite parou às oito. */
 export class Atlas implements Tab {
   readonly root = el('section', 'atlas');
-  #chapter = -1;
+  #chapter = HOME;
+  /** Se se está a ver uma região de perto. */
+  #close = false;
   #chosen = '';
   #floor = 0;
   readonly #twists = new Set<string>();
   #at = '';
   #desk!: Desk;
+  readonly #map = new WorldMap();
   readonly #hours = new HoursPage();
   readonly #board = new BoardPage();
   readonly #calendar = new CalendarPage();
@@ -57,6 +64,7 @@ export class Atlas implements Tab {
       this.#at = key;
       this.#board.forget();
       this.#telling.forget();
+      this.#close = false;
       // Depois do fim, o mapa abre nas noites que faltam.
       if (isOver(progress) && progress.hours.told && (progress.place === evenfall.id || progress.place === unwritten.id)) [this.#chapter, this.#chosen] = progress.board.notes.some(isDone) ? [TENTH, BOARD_PLACE] : [NINTH, unwritten.id];
       else this.#choose(progress.place === evenfall.id ? (story[progress.story] ?? evenfall) : placeOf(progress.place)!);
@@ -67,16 +75,16 @@ export class Atlas implements Tab {
       : this.#chosen === BOARD_PLACE ? [this.#board.list(progress, set), this.#board.detail(progress, desk, set)]
         : this.#chosen === CALENDAR_PLACE ? [this.#calendar.list(progress, set), this.#calendar.detail(progress, desk)]
           : this.#chosen === TELLING_PLACE ? [this.#telling.list(progress, this.#spots(progress)), this.#telling.detail(progress, desk, set)] : [this.#list(progress), this.#detail(progress)];
-    this.root.replaceChildren(this.#dial(progress), ...pages);
+    this.root.replaceChildren(this.#world(progress), ...pages);
   }
 
   /** Abre na página de contar outra vez: é o que Tick pede. */
   tell(): void {
-    this.#set(() => ([this.#chapter, this.#chosen] = [0, TELLING_PLACE]));
+    this.#set(() => ([this.#chapter, this.#chosen, this.#close] = [0, TELLING_PLACE, false]));
   }
 
   #choose(place: Place): void {
-    this.#chapter = place.kind === 'haven' ? Math.max(Math.min(this.#chapter, NINTH - 1), 0) : place.chapter;
+    this.#chapter = place === evenfall || place === common ? HOME : place.chapter;
     this.#chosen = place.id;
     this.#floor = -1;
   }
@@ -90,52 +98,44 @@ export class Atlas implements Tab {
     if (held) this.root.querySelector<HTMLElement>(`[data-key="${held}"]`)?.focus({ preventScroll: true });
   }
 
-  /** Os capítulos nas horas do mostrador; em casa, no centro. */
-  #dial(progress: Progress): HTMLElement {
+  /** O mundo visto de cima: os capítulos nas suas horas, Evenfall no meio, e as horas do fim no mar. */
+  #world(progress: Progress): HTMLElement {
     const now = story[Math.min(progress.story, story.length - 1)]!.chapter;
-    const face = engrave(
-      '-100 -100 200 200', 'hours',
-      `<circle r="98" class="face"/><circle r="97" fill="none" stroke="url(#brass)" stroke-width="2.400"/>
-      <path d="${ticks(60, 91, 94.500, 5)}" class="fine"/><path d="${ticks(12, 88.500, 94.500)}" stroke="url(#brass)" stroke-width="1.600"/>
-      <path d="${rosette(47, 9, 24, 4)}" class="turned"/><circle r="60" class="fine"/><circle r="33" class="fine"/>
-      <g class="reach" transform="rotate(${this.#chapter * 30})"><path d="M-1.700 -30 -.500 -58 0 -62 .500 -58 1.700 -30Z"/><circle cy="-46" r="3.200" fill="none"/></g>`,
-    );
-    const hours = chapters.map(({ name }, i) => {
-      const button = el('button', `hour ${i === this.#chapter ? 'chosen' : ''} ${i < now ? 'past' : i === now ? 'now' : ''}`.trim(), i ? ROMAN[i - 1]! : '0');
-      button.type = 'button';
-      button.dataset.key = `hour-${i}`;
-      button.disabled = i > now;
-      button.setAttribute('aria-label', name);
-      button.style.setProperty('--hour', String(i));
-      button.addEventListener('click', () => this.#set(() => {
+    const close = this.#close && this.#chapter < NINTH ? this.#chapter : null;
+    const marks: Mark[] = [];
+    const here = spotOf(placeOf(progress.place)!);
+    if (here) marks.push({ key: 'here', at: here, label: 'You are here', text: '', className: 'here', able: false, press: () => {} });
+    chapters.forEach(({ name, title }, i) => {
+      if (close !== null && close !== i) return;
+      if (close === i) return;
+      const state = `${i === this.#chapter ? 'chosen' : ''} ${i < now ? 'past' : i === now ? 'now' : ''}`.trim();
+      marks.push({ key: `hour-${i}`, at: onDial(i, i ? HEART + 0.24 : 0.78), label: i ? `${name}. ${title}` : title, text: i ? ROMAN[i - 1]! : '0', className: `hour ${state}`, able: i <= now, press: () => this.#set(() => {
         this.#chapter = i;
-        const here = story.filter(({ chapter }) => chapter === i);
-        this.#chosen = (here.find((place) => place === story[progress.story]) ?? here[0]!).id;
+        this.#close = true;
+        const road = story.filter(({ chapter }) => chapter === i);
+        this.#chosen = (road.find((place) => place === story[progress.story]) ?? road[0]!).id;
         this.#floor = -1;
-      }));
-      return button;
+      }) });
     });
     // Só depois de Maren lhe falar delas.
     const later = (hour: number, id: string, name: string, key: string, calls = false) => {
-      const button = el('button', `hour ninth ${this.#chosen === id ? 'chosen' : ''} ${calls ? 'calls' : ''}`.trim(), ROMAN[hour - 1]!);
-      button.type = 'button';
-      button.dataset.key = `hour-${key}`;
-      button.setAttribute('aria-label', name);
-      button.style.setProperty('--hour', String(hour));
-      button.addEventListener('click', () => this.#set(() => ([this.#chapter, this.#chosen] = [hour, id])));
-      hours.push(button);
+      if (close === null) marks.push({ key: `hour-${key}`, at: onDial(hour, 0.86), label: name, text: ROMAN[hour - 1]!, className: `hour ninth ${this.#chosen === id ? 'chosen' : ''} ${calls ? 'calls' : ''}`.trim(), able: true, press: () => this.#set(() => ([this.#chapter, this.#chosen, this.#close] = [hour, id, false])) });
     };
     if (isOver(progress) && progress.hours.told) {
       later(NINTH, unwritten.id, unwritten.name, 'ninth');
       later(TENTH, BOARD_PLACE, BOARD.name, 'tenth', progress.board.notes.some(isDone));
       later(ELEVENTH, CALENDAR_PLACE, CALENDAR.name, 'eleventh', !progress.calendar.pages[pagesOn(new Date())[0]]);
     }
-    const home = el('button', `home ${this.#chosen === evenfall.id ? 'chosen' : ''}`.trim(), sign('home'), el('span', '', 'Evenfall'));
-    home.type = 'button';
-    home.dataset.key = 'home';
-    home.disabled = !isOpen(evenfall, progress);
-    home.addEventListener('click', () => this.#set(() => this.#choose(evenfall)));
-    return el('div', 'clock', face, ...hours, home);
+    const pick = (place: Place): (() => void) => () => this.#set(() => ((this.#chosen = place.id), (this.#floor = -1)));
+    if (close === null) marks.push({ key: 'home', at: { x: 0, z: 0 }, label: evenfall.name, text: evenfall.name, className: `home ${this.#chapter === HOME ? 'chosen' : ''}`.trim(), able: isOpen(evenfall, progress), press: () => this.#set(() => this.#choose(evenfall)) });
+    // Ao perto, cada paragem conhecida pode ser tocada.
+    else for (const place of [...story, ...detours]) {
+      const at = place.chapter === close && isOpen(place, progress) ? spotOf(place) : null;
+      if (at) marks.push({ key: `at-${place.id}`, at, label: place.name, text: '', className: `stop ${place.boss && place.kind === 'story' ? 'boss' : ''} ${place.id === this.#chosen ? 'chosen' : ''}`.trim(), able: true, press: pick(place) });
+    }
+    const homes = Object.values(progress.hero.works).filter((stage) => stage > 0).length;
+    this.#map.render({ story: progress.story, known: now, homes }, marks, close === null ? null : onDial(close, close ? HEART : 0.56), () => this.#set(() => (this.#close = false)));
+    return this.#map.root;
   }
 
   /** Os sítios deste capítulo onde já se pode ir. */
@@ -155,12 +155,14 @@ export class Atlas implements Tab {
       return button;
     };
     const spot = (place: Place) => {
+      if (this.#chapter === HOME) return row(place.id, sign(signOf(place)), place.name, place.id === progress.place ? 'here' : '', 'done');
       const done = place.kind === 'story' ? place.opens < progress.story : (progress.cleared[place.id] ?? 0) >= place.floors;
       return row(place.id, sign(signOf(place)), place.name, place.id === progress.place ? 'here' : `Lv ${place.level}`, done ? 'done' : 'new');
     };
     const found = birds.filter((id) => progress.birds.includes(id)).length;
     return el(
       'div', 'places',
+      ...(this.#chapter === HOME ? [evenfall, common].filter((place) => isOpen(place, progress)).map(spot) : []),
       ...off.map(spot),
       // O mais recente primeiro: é quase sempre o que se procura.
       ...[...open].reverse().map(spot),
@@ -171,6 +173,7 @@ export class Atlas implements Tab {
   }
 
   #list(progress: Progress): HTMLElement {
+    if (this.#chapter === HOME) return el('div', 'chapter-page', el('p', 'kind', KINDS.field), el('h3', '', 'The middle of the world'), el('p', 'flavor', 'Every road out there starts at the town gate.'), this.#spots(progress));
     const { name, title, blurb } = chapters[this.#chapter]!;
     const ahead = story.filter((place) => place.chapter === this.#chapter && !isOpen(place, progress)).length;
     return el(
@@ -197,13 +200,13 @@ export class Atlas implements Tab {
     const here = progress.place === place.id && kind !== 'dungeon';
     const settled = this.#desk.settled;
     const why = here ? 'You’re already here.' : settled ? '' : progress.hours.now ? 'Finish this night first.' : progress.run ? 'Finish this floor first.' : 'Not in the middle of a fight.';
-    const verb = kind === 'haven' ? 'Go Home' : kind === 'dungeon' ? 'Go Down' : times ? 'Go Back' : 'Set Out';
+    const verb = kind === 'haven' ? 'Go Home' : kind === 'field' ? 'Go for a Walk' : kind === 'dungeon' ? 'Go Down' : times ? 'Go Back' : 'Set Out';
     const go = deed(verb, !here && settled, () => this.#desk.travel(place, Math.max(0, this.#floor), [...this.#twists]), this.#desk.refuse, 'main');
     return el(
       'div', 'detail',
       go, ...(why ? [el('p', 'why', why)] : []),
       el('h3', '', place.name),
-      el('p', 'kind', [KINDS[kind], kind === 'haven' ? '' : `Level ${level}`, floors > 1 && times < floors ? `${times} of ${floors} floors` : ''].filter(Boolean).join(' · ')),
+      el('p', 'kind', [KINDS[kind], kind === 'haven' || kind === 'field' ? '' : `Level ${level}`, floors > 1 && times < floors ? `${times} of ${floors} floors` : ''].filter(Boolean).join(' · ')),
       el('p', 'said', place.blurb ?? place.objective), ...lines,
     );
   }

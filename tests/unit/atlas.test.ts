@@ -5,7 +5,7 @@ import { bestiary } from '../../src/config/index.ts';
 import { passable } from './zones.ts';
 
 const FLOORS = 7;
-const visits = places.flatMap((place) => Array.from({ length: place.kind === 'dungeon' ? FLOORS : place.kind === 'haven' ? 9 : 1 }, (_, floor) => [place, floor] as const));
+const visits = places.flatMap((place) => Array.from({ length: place.kind === 'dungeon' ? FLOORS : place.kind === 'haven' || place.kind === 'field' ? 9 : 1 }, (_, floor) => [place, floor] as const));
 const part = (n: number) => visits.filter((_, i) => i % 4 === n);
 
 function check(place: Place, floor: number): void {

@@ -105,6 +105,7 @@
     "looks": {
       "street": {"calm": "rua", "fight": "rua-luta", "wind": 1, "clock": 1, "around": [["portada", 14, 34], ["sino-ao-longe", 25, 55]]},
       "woods": {"calm": "bosque", "fight": "bosque-luta", "wind": 0.7, "clock": 0, "around": [["lufada", 6, 14], ["coruja", 13, 32], ["ramo", 10, 26], ["chamamento-ao-longe", 28, 60]]},
+      "green": {"calm": "bosque", "fight": "bosque-luta", "wind": 0.8, "clock": 0, "around": [["lufada", 5, 12], ["sino-ao-longe", 16, 36], ["ramo", 14, 30]]},
       "court": {"fight": "adro", "second": "adro-2", "after": "rua", "wind": 1.2, "clock": 0.6, "around": [["grilo", 1.5, 5], ["sino-ao-longe", 9, 16], ["lufada", 12, 26]]},
       "sanctuary": {"calm": "santuario", "fight": "rua-luta", "wind": 0.5, "clock": 1, "around": [["portada", 18, 40], ["sino-ao-longe", 20, 48]]},
       "harbor": {"calm": "cais", "fight": "bosque-luta", "wind": 1.5, "clock": 0, "around": [["lufada", 5, 12], ["portada", 9, 22], ["sino-ao-longe", 18, 40]]},

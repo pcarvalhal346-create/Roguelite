@@ -10,9 +10,10 @@ import '../assets/roadside.ts';
 import '../assets/still-lifes.ts';
 import { townHouse } from '../assets/town.ts';
 import { workPieces } from '../assets/works.ts';
+import { citadel } from '../assets/citadel.ts';
 import { floorDialGeometry, type Ground, LAMP_LIGHT, lampGeometry, mushroomGeometry, OBSTACLE_MODELS, RUIN_MODELS, slabGeometry } from '../assets/props.ts';
 import type { ZoneConfig } from '../config/index.ts';
-import { distance, lerpVec, type Vec2, vec } from '../core/math.ts';
+import { angleOf, distance, lerpVec, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import { distanceToUnion } from '../world/collision.ts';
 import { beyond, torn } from '../worldgen/passage.ts';
@@ -41,17 +42,21 @@ const APART = new Set(['home', 'mouth', 'sundial', 'hourglass', 'cursed', 'fire'
 /** Até onde chegam os anéis de laje de um adro, para lá do mostrador. */
 const COURT_EDGE = 5.6;
 
+const NOWHERE: ReadonlySet<string> = new Set();
+
 /** O mapa com as estradas que saem dele: só se veem, não se pisam. */
 function withRoads(zone: ZoneConfig): ZoneConfig {
-  const { way, back } = zone;
+  const { way, back, sides = [] } = zone;
   const strips = beyond(zone);
   if (!strips.length) return zone;
   const [, ...on] = zone.road;
   const out = way?.reach ? strips[0] : undefined;
-  const from = back ? strips.at(-1) : undefined;
+  const from = back?.reach ? strips[way?.reach ? 1 : 0] : undefined;
+  const aside = strips.slice(strips.length - sides.length);
   return {
     ...zone, ground: [...zone.ground, ...strips],
     road: [...(from ? [from.b, back!.at, ...on] : zone.road), ...(out ? [way!.at, out.b] : [])],
+    paths: [...(zone.paths ?? []), ...sides.map(({ at }, i) => [at, aside[i]!.b])],
   };
 }
 
@@ -72,6 +77,8 @@ export class ZoneView {
   readonly #monument: Exit;
   /** O portão por onde se chegou. */
   readonly #back: Gateway | null;
+  /** Os portões do lado, e para que sítio dá cada um. */
+  readonly #sides: readonly { place: string; gate: Gateway }[];
   /** Só debaixo de terra. */
   readonly #cavern: Cavern | null;
   /** Pedra e madeira pousadas no chão, e a dos destroços que flutuam. */
@@ -108,6 +115,8 @@ export class ZoneView {
       : new Stairway(zone.way, { rock: look.cave?.tones.rock ?? rock, rockTop: look.cave?.tones.rockTop ?? rockLight });
     this.#back = zone.back ? new Gateway(zone.back, zone.look, this.#random, 1, bank) : null;
     if (this.#back) this.present.add(this.#back.root);
+    this.#sides = (zone.sides ?? []).map((side) => ({ place: side.place, gate: new Gateway(side, side.look, this.#random, 0, bank) }));
+    for (const { gate } of this.#sides) this.present.add(gate.root);
     this.present.add(this.#land.mesh, this.#vegetation.root, this.#monument.root);
     if (this.#land.relief) this.present.add(this.#land.relief.root);
     this.root.add(this.#mist.root, this.present, this.#motes.mesh);
@@ -120,6 +129,7 @@ export class ZoneView {
     this.#addHomes();
     this.#addLamps();
     this.#addRuins();
+    this.#addTown();
   }
 
   /** O céu só faz falta quando a câmara desce. */
@@ -133,8 +143,8 @@ export class ZoneView {
     this.#vegetation.density = value;
   }
 
-  /** `backOpen`: o mapa de onde se veio ainda está como ficou. */
-  update(time: number, dt: number, focus: Vec2, exitOpen: boolean, backOpen = true): void {
+  /** `backOpen`: pode-se voltar atrás. `roads`: para onde já dão os portões do lado. */
+  update(time: number, dt: number, focus: Vec2, exitOpen: boolean, backOpen = true, roads: ReadonlySet<string> = NOWHERE): void {
     windUniforms.uWindTime.value = time;
     this.#mist.update(focus.x, focus.z);
     this.#motes.update(time, focus.x, focus.z);
@@ -143,6 +153,7 @@ export class ZoneView {
     this.#rain?.update(dt, focus.x, focus.z, this.#monument.open);
     this.#monument.update(time, dt, exitOpen);
     this.#back?.update(time, dt, backOpen);
+    for (const { place, gate } of this.#sides) gate.update(time, dt, roads.has(place));
     this.#grow(dt);
     this.#land.uniforms.uFracture.value.z = this.#monument.open;
   }
@@ -356,6 +367,14 @@ export class ZoneView {
       pool.position.set(x, 0.1, z);
       this.present.add(glow, pool);
     }
+  }
+
+  /** Evenfall ao longe, no meio do campo. */
+  #addTown(): void {
+    const { town } = this.#zone.scenery;
+    if (!town) return;
+    const facing = angleOf(sub(this.#zone.exit, town));
+    this.#addSolid(citadel(town.radius, town.homes, createRandom(759)).map((piece) => piece.rotateY(facing).translate(town.x, 0, town.z)));
   }
 
   #addRuins(): void {

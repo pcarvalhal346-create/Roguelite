@@ -54,7 +54,7 @@ function mingled(zone: ZoneConfig, telling: number): ZoneConfig {
 const ALL: SkillId[] = ['debt', 'stasis', 'collapse'];
 /** O mesmo sítio, tal como se conta desta vez. */
 export function retold({ zone, legend }: Site, place: Place, telling: number, times: number): Site {
-  if (!telling || place.kind === 'haven' || place.kind === 'hour') return { zone, ...(legend ? { legend } : {}) };
+  if (!telling || place.kind === 'haven' || place.kind === 'field' || place.kind === 'hour') return { zone, ...(legend ? { legend } : {}) };
   const level = Math.max(zone.level ?? 1, tallerThan(place.level, telling));
   const taller = { ...(changes(place) ? mingled(zone, telling) : zone), level, ...(zone.hand ? {} : { skills: ALL }) };
   // Cada guardião da estrada traz uma peça lendária, da primeira vez que se conta essa parte.

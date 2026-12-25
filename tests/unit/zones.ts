@@ -4,6 +4,7 @@ import { distance, type Vec2 } from '../../src/core/math.ts';
 import { distanceToUnion } from '../../src/world/collision.ts';
 import { FlowField, NavGrid } from '../../src/world/navigation.ts';
 import { World } from '../../src/world/world.ts';
+import { insideOf } from '../../src/worldgen/passage.ts';
 
 /** Chega-se a pé; onde a rua tem um vão, tem de caber num Time Skip. */
 function reach({ zone, terrain, player }: World, label: string): (at: Vec2) => boolean {
@@ -42,6 +43,7 @@ export function passable(zone: ZoneConfig, label: string): World {
     if (!optional) assert.ok(reached(at), `${label}: não se chega a ${type}`);
   }
   assert.ok(reached(zone.exit), `${label}: não se chega à saída`);
+  for (const gate of [...(zone.back ? [zone.back] : []), ...(zone.sides ?? [])]) assert.ok(reached(insideOf(gate)), `${label}: não se chega ao portão para ${gate.to}`);
   const { caves = [], dials = [], boons = [], errand, wide = [] } = zone;
   wide.forEach(({ at }, i) => assert.ok(reached(at) || !terrain.isFree(at, 0.55), `${label}: não se chega à clareira ${i}`));
   for (const at of [...caves.map((c) => c.at), ...(errand ? [errand.at, errand.target, ...(errand.stops ?? []), ...(errand.meets ? [errand.meets] : []), ...(errand.hidden ? [errand.hidden] : [])] : [])]) assert.ok(reached(at), `${label}: não se chega ao que lá há para fazer`);

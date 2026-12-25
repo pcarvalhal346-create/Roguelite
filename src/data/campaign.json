@@ -1,5 +1,6 @@
 {
   "prologue": {"title": "Prologue", "blurb": "Yesterday there was a city here."},
+  "field": {"name": "The Long Green", "objective": "Every road starts here.", "blurb": "The field around Evenfall. Six roads leave it, one for every place he has to go."},
   "haven": {"id": "evenfall", "name": "Evenfall", "objective": "What came back of it.", "blurb": "Whatever you bring back, comes back here."},
   "paradoxes": [{"id": "heavy", "name": "Heavier Hours", "text": "Enemies have half again as much health.", "rules": {"health": 1.5}, "luck": 25}, {"id": "sharp", "name": "Sharper Seconds", "text": "Enemies hit a third harder.", "rules": {"damage": 1.35}, "luck": 30}, {"id": "twice", "name": "Everything Twice", "text": "The fallen get back up once.", "rules": {"again": true}, "luck": 45}, {"id": "shadow", "name": "Your Own Shadow", "text": "Your hologram hurts you if it catches you.", "rules": {"shadow": true}, "luck": 35}, {"id": "bleak", "name": "No Quiet", "text": "Your health never comes back on its own.", "rules": {"bleak": true}, "luck": 30}, {"id": "crowd", "name": "All at Once", "text": "Two more enemies can attack at the same time.", "rules": {"crowd": 2}, "luck": 35}],
   "rooms": {"road": 8, "bells": 8, "ambush": 8, "hunt": 8, "siege": 7, "storm": 8, "chasm": 8, "race": 7, "quiet": 5, "dungeon": 5, "promise": 6},

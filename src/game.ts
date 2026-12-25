@@ -1,11 +1,11 @@
 import { calls, gathered, keep, listen, standingOf } from './campaign/promises.ts';
 import { Sound } from './audio/sound.ts';
-import { ALL_BIRDS, birdText, chapters, evenfall, handAt, linkOf, oathOf, type Place, placeOf, priorOf, residents, story, twisted, unwritten } from './campaign/atlas.ts';
+import { across, ALL_BIRDS, arrival, birdText, chapters, common, evenfall, handAt, linkOf, oathOf, type Place, placeOf, priorOf, regions, residents, story, twisted, unwritten } from './campaign/atlas.ts';
 import { sign, type Stamp } from './campaign/calendar.ts';
 import { asideOf, saidOf, TELLING, tellingRules } from './campaign/telling.ts';
 import { calledBy, dyeOf, earned, type Honor } from './honors.ts';
 import { type Closing, closeHour, dropHour, floorsOf, type Hour, hourRules, doorHour, hourZone, lentAt } from './campaign/hours.ts';
-import { baseLucius, configFor, easier, type ErrandConfig, gameConfig, type SkillId, TRIALS, trialAfter, type Whisper } from './config/index.ts';
+import { baseLucius, configFor, easier, type ErrandConfig, gameConfig, type Gate, type SkillId, TRIALS, trialAfter, type Whisper } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
@@ -21,7 +21,7 @@ import type { PlayerIntent } from './entities/player.ts';
 import { GameView } from './rendering/game-view.ts';
 import { RehearsalView, type Showing } from './rendering/rehearsal-view.ts';
 import { keeps } from './core/storage.ts';
-import { bestTime, chaptersDone, complete, copyOfSaves, isOpen, isOver, keepMap, keptAt, loadAll, loadCopy, loadOther, newProgress, newTelling, nextPlace, noStats, type Progress, saveProgress, setBestTime, siteOf, spentHere, sumStats } from './progress.ts';
+import { bestTime, chaptersDone, complete, copyOfSaves, isOpen, isOver, keepMap, keptAt, loadAll, loadCopy, loadOther, newProgress, newTelling, nextPlace, noStats, type Progress, saveProgress, setBestTime, siteOf, spentHere, staysPut, sumStats, visitsTo } from './progress.ts';
 import { Settings, type SettingsData, SHAKE_AMOUNT, VOLUME_STEPS } from './settings.ts';
 import { ColdVoice } from './story/cold-voice.ts';
 import { STORY } from './story/index.ts';
@@ -48,7 +48,7 @@ import { lessonsEarned, recollect } from './hero/arts.ts';
 import { handHint, type Lesson, Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
 import { type Projector, WorldLabels } from './ui/world-labels.ts';
-import { insideOf } from './worldgen/passage.ts';
+import { gateOf, insideOf } from './worldgen/passage.ts';
 import { onwards } from './world/tasks.ts';
 import { type Trail, World } from './world/world.ts';
 
@@ -337,7 +337,7 @@ export class Game {
   }
 
   /** Entra na campanha onde `from` disser; sem nada, começa do princípio. */
-  play(from: Partial<Progress> = {}, quietly = false, by: 'way' | 'back' | null = null): void {
+  play(from: Partial<Progress> = {}, quietly = false, by: Gate | null = null): void {
     this.#progress = { ...newProgress(), ...from };
     saveProgress(this.#progress);
     const { floor, trail, above, cleared, birds, run, hero } = this.#progress;
@@ -359,8 +359,12 @@ export class Game {
     // A primeira vez já vem cheia: acabou de a aceitar.
     const fresh = hand === 'cold' && handAt(this.#progress.story - 1, telling) !== 'cold';
     if (hand) this.world.player.cold.charge = fresh ? 1 : charge;
-    // O mapa de onde veio ainda está como o deixou?
-    this.world.open = !above && keptAt(this.#progress, priorOf(place)) !== null;
+    // Para trás e para os lados vai-se a qualquer sítio onde a história já tenha chegado.
+    const prior = priorOf(place);
+    this.world.open = !above && prior !== null && isOpen(prior, this.#progress);
+    this.world.roads = new Set(above ? [] : (zone.sides ?? []).map(({ place: to }) => to).filter((to) => isOpen(placeOf(to)!, this.#progress)));
+    this.world.bound = regions.find(({ chapter }) => chapter === nextPlace(this.#progress).chapter)?.id ?? null;
+    this.world.roam = !above && linkOf(place) !== null && (cleared[place.id] ?? 0) > 0;
     if (by) this.world.enter(by);
     // No fundo de uma masmorra não se procura a saída: pede-se.
     this.world.leavable = zone.hollow || (hour ? zone.below === true && floor + 1 >= floorsOf(hour) : place.kind === 'dungeon' && floor + 1 >= place.floors);
@@ -435,7 +439,10 @@ export class Game {
   }
 
   #kept(place: Place | null): Trail | null {
-    return place?.kind === 'story' ? keptAt(this.#progress, place) : null;
+    if (!place || !staysPut(place)) return null;
+    const kept = keptAt(this.#progress, place);
+    // O campo à volta da cidade torna a crescer.
+    return place === common && kept?.times !== visitsTo(place, this.#progress.cleared) ? null : kept;
   }
 
   /** Guarda o mapa onde está, tal como fica: quem lá voltar encontra tudo na mesma. */
@@ -444,24 +451,24 @@ export class Game {
     const { above, trail, cleared } = this.#progress;
     const now = above ? { ...above, below: this.world.trail! } : this.world.trail;
     // O bosque do princípio tem memórias pelo caminho, e não se volta a atravessar.
-    if (place.kind !== 'story' || !now?.chart || story[1] === place || place === story[0]) return;
-    keepMap(this.#progress, place, { ...now, times: (above ?? trail)?.times ?? cleared[place.id] ?? 0, ...(passed ? { passed } : {}) });
+    if (!staysPut(place) || !now?.chart || story[1] === place || place === story[0]) return;
+    keepMap(this.#progress, place, { ...now, times: (above ?? trail)?.times ?? visitsTo(place, cleared), ...(passed ? { passed } : {}) });
   }
 
   /** Vai a pé para o mapa ao lado. `by`: por que portão saiu deste. */
-  #goOn(next: Place, by: 'way' | 'back', kept = this.#kept(next)): void {
+  #goOn(next: Place, by: Gate, kept = this.#kept(next)): void {
     const stairs = next.kind === 'dungeon';
     this.play(
-      { ...this.#sofar, place: next.id, floor: 0, recalled: 0, trail: kept, above: null, run: stairs ? { paradoxes: [], haul: newHaul() } : null }, false, stairs || !this.world.zone.way?.reach ? null : by === 'way' ? 'back' : 'way',
+      { ...this.#sofar, place: next.id, floor: 0, recalled: 0, trail: kept, above: null, run: stairs ? { paradoxes: [], haul: newHaul() } : null }, false, stairs || !gateOf(this.world.zone, by)?.reach ? null : arrival(this.#place, next, by),
     );
   }
 
   /** Atravessa um mapa que já tinha acabado, ou volta atrás. */
-  #cross(by: 'way' | 'back'): void {
-    const { zone } = this.world;
-    const next = by === 'way' ? linkOf(this.#place)?.next : priorOf(this.#place);
+  #cross(by: Gate): void {
+    const gate = gateOf(this.world.zone, by);
+    const next = across(this.#place, by);
     this.world.collect();
-    this.world.mark(zone[by] ? insideOf(zone[by]) : undefined);
+    this.world.mark(gate ? insideOf(gate) : undefined);
     this.#keep(this.world.trail?.passed ?? false);
     if (next) this.#goOn(next, by);
     else this.#goHome();
@@ -891,6 +898,9 @@ export class Game {
     this.#hud.showHero(this.hero);
     this.#dress();
     this.#hud.fresh = false;
+    // Sai-se a pé de qualquer sítio, também da cidade.
+    this.world.events.on('leaving', () => this.#haze(true));
+    this.world.events.on('crossed', ({ by }) => this.#cross(by));
     if (!this.world.peaceful) this.#travel();
     this.#talk.attach(this.world);
     const { story, memories, turn } = this.world.zone;
@@ -1018,8 +1028,6 @@ export class Game {
   /** O que se encontra num mapa aberto: grutas, relógios de sol, ampulhetas e quem precisa de alguma coisa. */
   #wander(): void {
     const { events, zone } = this.world;
-    events.on('leaving', () => this.#haze(true));
-    events.on('crossed', ({ by }) => this.#cross(by));
     events.on('caveEntered', ({ cave }) => this.#descend(cave.at));
     events.on('climbedOut', () => this.#climb(false));
     events.on('exitFound', ({ dial }) => {

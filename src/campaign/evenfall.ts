@@ -1,5 +1,6 @@
 import type { Capsule, HomeConfig, ObstacleConfig, ResidentConfig, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, fromAngle, scale, type Vec2, vec } from '../core/math.ts';
+import campaign from '../data/campaign.json' with { type: 'json' };
 import data from '../data/evenfall.json' with { type: 'json' };
 import favors from '../data/favors.json' with { type: 'json' };
 import happenings from '../data/happenings.json' with { type: 'json' };
@@ -10,6 +11,8 @@ import type { Hero } from '../hero/hero.ts';
 const UPWARDS = angleOf(vec(-1, -1));
 const SQUARE = 11.5;
 const DOORSTEP = 13.4;
+/** A que distância do meio da praça fica o portão da cidade. */
+const TOWN_GATE = 14.6;
 /** Onde fica cada casa, à volta da praça. A de Lucius é a última a acender. */
 const PLOTS = [-0.62, 0.62, -1.02, 1.02, -1.42, 1.42, -1.82, 1.82];
 /** Quantos capítulos tem a história: a partir daí a cidade está inteira. */
@@ -50,6 +53,7 @@ export function peopled(zone: ZoneConfig, hero: Pick<Hero, 'guests'>): ZoneConfi
 
 /** Evenfall, com o que já voltou: uma casa e uma pessoa por cada capítulo acabado. */
 export function haven(done: number): ZoneConfig {
+  const { field: { name: field } } = campaign;
   const residents: ResidentConfig[] = [];
   const homes: HomeConfig[] = [];
   const ground: Capsule[] = [{ a: vec(), b: vec(), radius: SQUARE }];
@@ -77,14 +81,17 @@ export function haven(done: number): ZoneConfig {
   });
   const gate = scale(fromAngle(UPWARDS), 14.5);
   const beyond = scale(fromAngle(UPWARDS), 20.5);
-  ground.push({ a: tidy(scale(gate, 0.6)), b: tidy(gate), radius: 3 });
+  // Do lado de cá, o portão da cidade: dá para o campo, e do campo vai-se a todo o lado.
+  const south = UPWARDS + Math.PI;
+  ground.push({ a: tidy(scale(gate, 0.6)), b: tidy(gate), radius: 3 }, { a: tidy(scale(fromAngle(south), 8)), b: tidy(scale(fromAngle(south), TOWN_GATE - 3)), radius: 3 });
   const lamps = [-0.32, 0.32, 0.95 + Math.PI / 2, -0.95 - Math.PI / 2, Math.PI - 0.35, Math.PI + 0.35].map((turn) => tidy(scale(fromAngle(UPWARDS + turn), SQUARE - 0.4)));
   return {
     id: `evenfall-${done}`, chapter: '', name: 'Evenfall', look: 'evening',
     objective: done >= WHOLE ? 'You’re home.' : 'What you bring back comes back here.',
     skills: ['debt', 'stasis', 'collapse'], memories: [], story: {}, seed: 759, level: 1, maxAttackers: 0,
     playerStart: tidy(scale(fromAngle(UPWARDS), 1.5)), exit: { ...tidy(gate), radius: 1.8 },
-    road: [tidy(scale(fromAngle(UPWARDS + Math.PI), 9)), vec(), tidy(gate)],
+    sides: [{ kind: 'road', to: field, place: 'long-green', look: 'green', at: tidy(scale(fromAngle(south), TOWN_GATE)), facing: south, reach: 9 }],
+    road: [tidy(scale(fromAngle(south), TOWN_GATE)), vec(), tidy(gate)],
     ground, obstacles, enemies: [], haven: { homes, residents },
     scenery: {
       groves: [2.75, -2.75, 2.25, -2.25].map((turn) => ({ ...tidy(scale(fromAngle(UPWARDS + turn), SQUARE + 3)), radius: 2.4 })),

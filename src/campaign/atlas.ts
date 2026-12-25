@@ -1,5 +1,5 @@
 import { bestiary, campaign as crafted } from '../config/index.ts';
-import type { GameConfig, HappeningKind, PassageKind, Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
+import type { GameConfig, Gate, HappeningKind, PassageKind, Rules, SkillId, Whisper, ZoneConfig } from '../config/types.ts';
 import { add, angleOf, normalize, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { createRandom } from '../core/random.ts';
 import data from '../data/campaign.json' with { type: 'json' };
@@ -13,16 +13,17 @@ import type { Guest } from '../hero/guests.ts';
 import type { Form, Mods } from '../hero/stats.ts';
 import { type Family, type Slot, SLOTS } from '../hero/items.ts';
 import { generate } from '../worldgen/generate.ts';
-import { joined } from '../worldgen/passage.ts';
+import { type Gates, joined } from '../worldgen/passage.ts';
 import { type ErrandRecipe, HOURS, type Recipe } from '../worldgen/recipe.ts';
 import type { Sprawl } from '../worldgen/sprawl.ts';
 import townsfolk from '../data/evenfall.json' with { type: 'json' };
 import { birdText, haven } from './evenfall.ts';
+import { green } from './green.ts';
 
 export { birdText };
 
-/** `story` é o caminho; `dungeon` desce-se por andares; `wild` e `lair` são para quem se desvia dele; a `promise` vai-se porque alguém pediu; as `hour` são as noites por acabar, depois do fim: ver `hours.ts`. */
-export type PlaceKind = 'story' | 'dungeon' | 'wild' | 'lair' | 'promise' | 'haven' | 'hour';
+/** `story` é o caminho; `dungeon` desce-se por andares; `wild` e `lair` são para quem se desvia dele; a `promise` vai-se porque alguém pediu; as `hour` são as noites por acabar, depois do fim: ver `hours.ts`. O `field` é o campo à volta da cidade. */
+export type PlaceKind = 'story' | 'dungeon' | 'wild' | 'lair' | 'promise' | 'haven' | 'hour' | 'field';
 export type Twist = 'road' | 'bells' | 'ambush' | 'hunt' | 'siege' | 'storm' | 'chasm' | 'race' | 'quiet';
 
 /** Um sítio do mapa. O mapa todo cabe na memória; as zonas só se fazem quando lá se entra. */
@@ -272,19 +273,50 @@ export function linkOf(place: Place): { kind: PassageKind; next: Place } | null 
   if (!story.includes(place) || !next || place.kind === 'dungeon' || next.chapter !== place.chapter || chapters[place.chapter]!.look === SCATTERED || TORN.has(place.id)) return null;
   return { kind: next.kind === 'dungeon' ? 'stairs' : 'road', next };
 }
-/** De onde se veio a pé, se houver estrada até lá. Uma masmorra não se torna a subir, e o bosque do princípio fecha-se atrás dele. */
+/**
+ * De onde se veio a pé, se houver estrada até lá. Uma masmorra não se torna a subir, e o bosque do princípio
+ * fecha-se atrás dele. O primeiro mapa de cada região dá para o campo à volta de Evenfall.
+ */
 export function priorOf(place: Place): Place | null {
+  if (regions.includes(place)) return common;
+  if (place.kind === 'wild' || place.kind === 'lair') return hostOf(place);
   const prior = story[story.indexOf(place) - 1];
   return prior && story.includes(place) && prior.id !== woods.id && linkOf(prior)?.kind === 'road' ? prior : null;
 }
 
-/** As portas de um sítio: a que segue e a que volta. */
-function gatesOf(id: string): Parameters<typeof joined>[1] {
+/** De que mapa parte o trilho para um desvio: aquele aonde se chega quando ele se abre, ou um a seguir. */
+export function hostOf(detour: Place): Place | null {
+  const near = story.slice(detour.opens).filter(({ chapter, kind, boss }) => chapter === detour.chapter && kind === 'story' && !boss);
+  return near[detours.filter(({ chapter }) => chapter === detour.chapter).indexOf(detour)] ?? null;
+}
+
+/** Onde acaba a região anterior a esta: há sempre uma estrada de uma para a outra. */
+const edgeOf = (region: Place): Place | null => story.filter(({ chapter, kind, boss }) => chapter === region.chapter - 1 && kind === 'story' && !boss).at(-1) ?? null;
+
+/** Para onde dão os portões do lado: os desvios, e a região que se segue ou que ficou para trás. */
+export function sidesOf(place: Place): Place[] {
+  if (place === common) return [...regions];
+  if (place === evenfall) return [common];
+  const [before] = regions.includes(place) && place.chapter > 1 ? [edgeOf(place)] : [];
+  const onward = regions.find((region) => region.chapter > 1 && edgeOf(region) === place);
+  return [...detours.filter((detour) => hostOf(detour) === place), ...(before ? [before] : []), ...(onward ? [onward] : [])];
+}
+
+/** Para onde se vai por este portão. */
+export const across = (place: Place, by: Gate): Place | null =>
+  by === 'back' ? priorOf(place) : by !== 'way' ? (placeOf(by) ?? null) : place === common ? evenfall : (linkOf(place)?.next ?? null);
+
+/** Por que portão se chega a `next`, vindo a pé daqui: pelo que dá para cá. */
+export const arrival = (here: Place, next: Place, by: Gate): Gate =>
+  next === evenfall ? common.id : here === evenfall ? 'way' : sidesOf(next).includes(here) ? here.id : by === 'back' ? 'way' : 'back';
+
+/** As portas de um sítio: a que segue, a que volta e as do lado. */
+function gatesOf(id: string): Gates {
   const place = placeOf(id)!;
   if (place.kind === 'dungeon') return { next: { kind: 'stairs', name: place.name } };
-  if (place.kind === 'wild' || place.kind === 'lair') return { next: { kind: 'road', name: data.haven.name } };
   const link = linkOf(place);
-  return { next: link && { kind: link.kind, name: link.next.name }, prior: priorOf(place)?.name ?? null };
+  const next = place.kind === 'wild' || place.kind === 'lair' ? { kind: 'road' as const, name: data.haven.name } : link && { kind: link.kind, name: link.next.name };
+  return { next, prior: priorOf(place)?.name ?? null, sides: sidesOf(place).map(({ id: to, name, look }) => ({ place: to, name, look })) };
 }
 
 function make(place: Omit<Place, 'zone' | 'opens'>, zone: Draw): Place {
@@ -416,7 +448,18 @@ export const evenfall: Place = {
   zone: haven,
 };
 
-export const places: readonly Place[] = [...story, ...detours, ...promises, evenfall];
+/** As regiões a que se chega a pé, pelo primeiro mapa de cada uma. Ao Paradoxo e à última noite só se vai por uma Fratura. */
+const AFOOT = 6;
+export const regions: readonly Place[] = Array.from({ length: AFOOT }, (_, i) => story.find(({ chapter, id }) => chapter === i + 1 && id !== woods.id)!);
+
+/** O campo à volta de Evenfall, com uma estrada para cada região. Aqui o andar é o mesmo que na cidade. */
+export const common: Place = {
+  id: 'long-green', chapter: 0, kind: 'field', name: data.field.name, objective: data.field.objective, look: 'green', level: 1, floors: 1, blurb: data.field.blurb,
+  birds: [], opens: evenfall.opens,
+  zone: (done, grown = 0) => green(regions.map(({ id, chapter }) => ({ hour: chapter, place: id, name: chapters[chapter]!.title, look: chapters[chapter]!.look })), done, grown),
+};
+
+export const places: readonly Place[] = [...story, ...detours, ...promises, evenfall, common];
 
 /** Um ambiente do jogo, com a gente dele: é daqui que se fazem as horas por escrever. */
 export interface Realm {
@@ -478,6 +521,7 @@ export function visit(place: Place, floor: number, times: number, heroLevel: num
   if (drawn.hollow) return { zone: times ? raised(zone, heroLevel) : zone };
   if (place.kind === 'promise') return { zone: raised(zone, heroLevel) };
   if (place.kind === 'haven' || place.kind === 'dungeon') return { zone };
+  if (place.kind === 'field') return { zone: raised(zone, heroLevel) };
   if (place.legend) return { zone: times ? raised(zone, heroLevel) : zone, legend: { ...place.legend, chance: times ? AGAIN.lair : 1 } };
   const spots = zone.enemies.filter(({ optional }) => optional);
   const { at, group } = (spots.length ? spots : zone.enemies).at(-1) ?? { at: zone.exit, group: 0 };

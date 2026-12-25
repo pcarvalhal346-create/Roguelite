@@ -66,7 +66,7 @@ const DEEP = 24;
 const CROWN = 3.6;
 
 /** As matas das serras e dos vales à volta: em manchas, só onde não tapam nada. */
-function outback(relief: Relief, land: Land, look: LookSettings, random: Random): Growth[] {
+function outback(relief: Relief, land: Land, look: LookSettings, random: Random, town?: Vec2 & { radius: number }): Growth[] {
   const { x, z, width, depth } = relief.area;
   const found: Growth[] = [];
   const near = new Map<string, Growth[]>();
@@ -74,7 +74,7 @@ function outback(relief: Relief, land: Land, look: LookSettings, random: Random)
   for (let i = 0, count = (width * depth * THICK) / 100; i < count; i++) {
     const p = vec(x + random() * width, z + random() * depth);
     const off = land.edgeAt(p);
-    if (off < 1.3 || off > DEEP || random() < off / 40) continue;
+    if (off < 1.3 || off > DEEP || random() < off / 40 || (town && distance(p, town) < town.radius + 2)) continue;
     const y = relief.heightAt(p);
     const wood = sampleNoise(1, p.x * 0.019 + 0.7, p.z * 0.019);
     const tree = random() < 0.72 && relief.roomAt(p) > CROWN * look.treeSize[1];
@@ -158,7 +158,7 @@ export class Vegetation {
     this.#random = random;
     this.#addTrees(growths);
     if (look.cave) return;
-    if (land.relief) this.#addTrees(outback(land.relief, land, look, random), true);
+    if (land.relief) this.#addTrees(outback(land.relief, land, look, random, zone.scenery.town), true);
     this.#addGrass();
     if (land.relief) this.#addCover();
     this.#addFlowers();
