@@ -311,8 +311,8 @@ export class World {
   readonly #grid: NavGrid;
   /** O mesmo, para quem não cabe em todo o lado. Só se faz se houver alguém assim. */
   #broad: FlowField | null = null;
-  /** Os de quem é ainda maior, por largura. */
-  readonly #vast = new Map<number, FlowField>();
+  /** O do guardião, se for ainda maior. Faz-se logo ao carregar: a meio da luta notava-se. */
+  readonly #vast: FlowField | null;
   #detour: FlowField | null = null;
   readonly player: Player;
   /** Memórias ainda por encontrar. */
@@ -436,6 +436,8 @@ export class World {
     // Num mapa aberto o que se descobriu fica, mesmo sem ter vencido ninguém.
     if (config.zone.wide && !trail) this.#mark();
     this.boss = this.enemies.find((e) => e.config.boss) ?? null;
+    const girth = this.boss?.girth ?? 0;
+    this.#vast = girth > GIRTH.broad ? new FlowField(new NavGrid(this.terrain, girth + BEND)) : null;
     this.happenings = new Happenings(this);
     this.roadside = new Roadside(this);
     this.errands = new Errands(this);
@@ -1189,11 +1191,9 @@ export class World {
 
   #wayRound({ pos, girth }: Enemy): Vec2 {
     // Um guardião tem o caminho dele: pelo dos outros metia-se entre um caldeirão e a beira, e lá ficava.
-    if (girth > GIRTH.broad) {
-      if (!this.#vast.has(girth)) this.#vast.set(girth, new FlowField(new NavGrid(this.terrain, girth + BEND)));
-      const field = this.#vast.get(girth)!;
-      field.setGoal(this.player.pos);
-      if (field.reaches(pos)) return field.directionFrom(pos, girth);
+    if (girth > GIRTH.broad && this.#vast) {
+      this.#vast.setGoal(this.player.pos);
+      if (this.#vast.reaches(pos)) return this.#vast.directionFrom(pos, girth);
     }
     if (girth > GIRTH.slim) {
       this.#broad ??= new FlowField(new NavGrid(this.terrain, BROAD, this.#grid));
