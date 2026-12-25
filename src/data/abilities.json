@@ -1,6 +1,7 @@
 {
   "temporalBolt": {
     "name": "Time Cut",
+    "arm": "hand",
     "windup": 0.09,
     "cooldown": 0.42,
     "slow": { "multiplier": 0.38, "duration": 0.26 },

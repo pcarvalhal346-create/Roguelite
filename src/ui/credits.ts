@@ -11,6 +11,8 @@ const CREDITS: readonly [work: string, name: string, by: string][] = [
   ['Orchestra', 'VSCO 2: Community Edition', 'Versilian Studios, Sam Gossner, Ivy Audio and Simon Dalzell'],
   ['Choir, celesta and music box', 'FluidR3 GM', 'Frank Wen and contributors'],
   ['Sound effects', 'SFX Kit', 'Wyzowl'],
+  ['Clockwork, blades and glass', 'Oculus Audio Pack 01', 'Oculus VR, LLC'],
+  ['Tape, bells and singing glasses', 'Sonic Pi samples', 'EcoDTR, kaligari, ani_music, AlaskaRobotics, il112, TasmanianPower and hello_flowers, from Freesound'],
   ['Lettering', 'Grenze and Grenze Gotisch', 'Omnibus-Type'],
   ['Text', 'Alegreya Sans', 'Huerta Tipográfica'],
   ['3D engine', 'three.js', 'The three.js authors'],
@@ -42,7 +44,11 @@ export function licenses(): HTMLElement {
     text('Grenze, Grenze Gotisch, Alegreya Sans', FONTS.join('\n'), terms),
     text('three.js', three),
     text('FluidR3 GM', soundfont),
-    text('VSCO 2: Community Edition, SFX Kit', 'Released under CC0 1.0 Universal. No rights reserved.\nhttps://creativecommons.org/publicdomain/zero/1.0/'),
+    text(
+      'Oculus Audio Pack 01',
+      '“Oculus Audio Pack 01” by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Files renamed to the UCS naming convention; OGG previews transcoded from the original WAVs.\n\nThe sounds were cut, retuned, reversed and mixed with others for this game.\n\nThe full license: https://creativecommons.org/licenses/by/4.0/',
+    ),
+    text('VSCO 2: Community Edition, SFX Kit, Sonic Pi samples', 'Released under CC0 1.0 Universal. No rights reserved.\nhttps://creativecommons.org/publicdomain/zero/1.0/'),
   );
   box.tabIndex = 0;
   return box;

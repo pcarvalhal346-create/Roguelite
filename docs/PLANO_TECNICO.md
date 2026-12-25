@@ -110,7 +110,8 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Os programas da placa gráfica ficam de um mapa para o outro (`#keepPrograms`) | São os mesmos quarenta, e compilá-los de novo era um quarto do tempo de entrar num mapa |
 | O arqueiro foi o segundo inimigo | Acaba com o conforto de lutar sempre à distância |
 | Com o último guarda desaparecem as flechas em voo | Ninguém morre depois de ganhar |
-| Todo o som é sintetizado | Zero ficheiros para carregar, e cada aviso dura exatamente o que o ataque dura |
+| Os avisos dos inimigos levam som sintetizado por cima da gravação | Cada aviso dura exatamente o que o ataque dura, e sem gravações o jogo continua a ouvir-se |
+| Cada golpe e cada habilidade de Lucius tem a sua gravação, feita de relógio, lâmina e vidro (`tools/audio/lucius.py`) | Reconhece-se de olhos fechados o que se usou, e em que passo da sequência se vai |
 | Num telemóvel a mira é automática, e arrastar o botão mira à mão | Um polegar não acerta como um rato |
 | Menus num mostrador de relógio, em latão, esmalte e tinta | A interface pertence ao mundo do jogo |
 | A qualidade baixa sozinha e nunca sobe | Um telemóvel fraco joga fluido, sem saltos de nitidez |

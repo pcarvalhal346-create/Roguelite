@@ -42,6 +42,14 @@ export const effects: Partial<Record<EffectName, Recipe>> = {
       .noise({ at: 0.055, from: 6500, to: 1800, attack: 0.012, decay: 0.15, gain: 0.4 });
   },
 
+  /** O último da sequência bate a hora. */
+  finisher(v) {
+    tick(v, 0, 0.6, true);
+    v.strike({ at: 0.05, freq: D6 / 2, body: CRYSTAL, attack: 0.003, decay: 0.6, gain: 0.4 })
+      .tone({ at: 0.05, from: 240, to: 70, glide: 0.1, decay: 0.24, gain: 0.6 })
+      .noise({ at: 0.045, from: 5200, to: 900, attack: 0.012, decay: 0.2, gain: 0.4 });
+  },
+
   hit(v) {
     v.tone({ from: 210, to: 62, glide: 0.09, decay: 0.2, gain: 0.95 })
       .noise({ filter: 'lowpass', from: 1500, to: 300, decay: 0.07, gain: 0.7 })

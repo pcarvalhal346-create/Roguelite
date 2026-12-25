@@ -208,6 +208,7 @@ export function stepFields(world: World, dt: number): void {
     else if (field.kind === 'room') quiet(world, field, dt);
     else if (field.kind === 'autumn') wither(world, field, dt);
     else if (field.breaks && field.time >= field.duration) shatter(world, field, field.breaks);
+    else if (field.kind === 'stasis' && field.time >= field.duration) world.events.emit('stasisEnded', { at: field.at });
   }
   world.fields = world.fields.filter((f) => f.time < f.duration);
 }

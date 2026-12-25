@@ -11,6 +11,7 @@ const URLS = new Map(Object.entries(FILES).map(([path, url]) => [nameOf(path), u
 
 export class Bank {
   readonly #takes = new Map<string, AudioBuffer[]>();
+  readonly #last = new Map<string, number>();
   readonly #tracks = new Map<string, AudioBuffer | null>();
   readonly #music: ReadonlySet<string>;
 
@@ -32,10 +33,15 @@ export class Bank {
     await Promise.all(Array.from({ length: LANES }, lane));
   }
 
-  /** Uma tomada ao calhas. */
+  /** Uma tomada ao calhas, mas nunca a mesma duas vezes seguidas. */
   pick(name: string, random: () => number): AudioBuffer | null {
     const takes = this.#takes.get(name);
-    return takes ? takes[Math.floor(random() * takes.length)]! : null;
+    if (!takes) return null;
+    const last = this.#last.get(name);
+    let next = Math.floor(random() * (last === undefined || takes.length < 2 ? takes.length : takes.length - 1));
+    if (takes.length > 1 && last !== undefined && next >= last) next++;
+    this.#last.set(name, next);
+    return takes[next]!;
   }
 
   /** Só ficam abertas as músicas da zona: cada uma são vários megabytes. */

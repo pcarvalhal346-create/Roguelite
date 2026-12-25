@@ -517,11 +517,12 @@ export class Player {
       this.attackCooldown = this.bolt.cooldown / this.haste;
       this.slowLeft = this.bolt.slow.duration;
       const { hits, window } = this.bolt.finish;
+      const step = this.combo;
       this.#finishing = ++this.combo >= hits;
       this.#comboLeft = this.bolt.cooldown + window;
       if (this.#finishing) this.combo = 0;
       const dir = normalize(sub(intent.aim, this.pos), fromAngle(this.facing));
-      world.events.emit('playerCast', { dir, finisher: this.#finishing });
+      world.events.emit('playerCast', { dir, step, finisher: this.#finishing });
       if (this.cold.held) this.cold.strike(world, dir, this.#finishing);
     }
     if (this.windupLeft === null) return;

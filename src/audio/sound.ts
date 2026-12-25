@@ -1,4 +1,4 @@
-import type { AttackConfig, SkillId } from '../config/index.ts';
+import type { AttackConfig } from '../config/index.ts';
 import { clamp, distance, dot, sub, type Vec2, vec } from '../core/math.ts';
 import data from '../data/audio.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
@@ -24,9 +24,15 @@ const WINDUPS: Record<AttackConfig['kind'], EffectName> = { cone: 'slashWindup',
 const CAST = data.cast as Record<string, Partial<Record<'hit' | 'alert' | 'windup' | 'rush' | 'death' | 'step', string>>>;
 /** Uma gravação, e quantos meios-tons acima ou abaixo dela fala esta pessoa. */
 const SPEAKERS = data.speakers as unknown as Record<string, string | [clip: string, tone: number]>;
+/** Cada golpe de cada arma tem o seu som. */
+const BLOWS = data.blows as Record<string, string[]>;
+/** Com o Quicken, a mesma lâmina passa mais depressa. */
+const QUICK = 1.08;
+/** A conta do Borrowed Time ouve-se subir: em ré menor, uma nota por golpe, até à oitava. */
+const LADDER = [0, 3, 5, 7, 10, 12];
+/** Um Collapse sem espera é só o rebentamento; um demorado precisa de mais fôlego. */
+const [AT_ONCE, DRAWN_OUT] = [0.2, 1.5];
 /** Os que põem círculos no chão só soam quando o círculo rebenta. */
-/** A mesma gravação noutro tom já é outra coisa. */
-const CAST_PITCH: Partial<Record<SkillId, number>> = { hands: 1.25, lance: 1.45, quicken: 1.35, room: 0.7, mend: 1.4, double: 0.8, tangle: 1.6 };
 const STRIKES: Partial<Record<AttackConfig['kind'], EffectName>> = { cone: 'slash', charge: 'lunge', shot: 'shot' };
 
 /** Metade da largura da calçada. */
@@ -115,9 +121,9 @@ export class Sound {
     const { events } = world;
     const { perfect } = world.player.config.dodge;
     this.#unsubscribe = [
-      events.on('playerCast', ({ finisher }) => {
-        this.#play('bolt');
-        if (finisher) this.#play('finisher');
+      events.on('playerCast', ({ step, finisher }) => {
+        const { arm } = world.player.bolt;
+        this.#play(finisher ? 'finisher' : 'bolt', { clip: BLOWS[arm]?.[step], pitch: world.player.quickLeft > 0 ? QUICK : 1 });
       }),
       events.on('counted', ({ seconds }) => this.#play('counted', { clip: COUNT[seconds] ?? COUNT[0] })),
       events.on('looped', ({ turns }) => turns > 0 && this.#play('counted', { clip: COUNT[0] })),
@@ -129,21 +135,24 @@ export class Sound {
       events.on('rewindStarted', () => this.#play('rewind', { duration: world.player.config.rewind.travel })),
       events.on('playerRewound', () => this.#play('rewindBurst')),
       events.on('skillUsed', ({ id }) => {
-        const { stasis, collapse } = world.player.abilities;
-        const duration = { stasis: stasis.duration, collapse: collapse.windup }[id as string];
-        const pitch = CAST_PITCH[id];
-        this.#play(id, { ...(duration ? { duration } : {}), ...(pitch ? { pitch } : {}) });
+        const { stasis, collapse, hands } = world.player.abilities;
+        if (id === 'stasis') this.#play(id, { duration: stasis.duration });
+        else if (id === 'collapse') this.#collapse(collapse.windup);
+        else this.#play(id, id === 'hands' && hands.orbit ? { clip: 'doze-a-roda' } : {});
       }),
-      events.on('lanceFired', ({ again }) => this.#play('lanceFired', { pitch: again ? 1.5 : 1.25 })),
-      events.on('parried', () => {
-        this.#play('parried', { pitch: 1.3 });
-        this.#play('crash', { pitch: 1.4 });
-      }),
+      events.on('collapseAgain', ({ windup }) => this.#collapse(windup)),
+      events.on('stasisEnded', ({ at }) => this.#play('stasisEnded', { ...this.#at(at), volume: 1 })),
+      // A segunda linha é o eco da primeira.
+      events.on('lanceFired', ({ again }) => this.#play('lanceFired', again ? { pitch: 1.12, volume: 0.75 } : {})),
+      events.on('parried', () => this.#play('parried')),
       events.on('autumnTick', ({ at }) => this.#play('autumnTick', this.#at(at))),
-      events.on('arrowTurned', ({ at }) => this.#play('arrowTurned', { ...this.#at(at), pitch: 1.5 })),
-      events.on('doubleBurst', ({ at }) => this.#play('doubleBurst', { ...this.#at(at), pitch: 0.85 })),
+      events.on('arrowTurned', ({ at }) => this.#play('arrowTurned', this.#at(at))),
+      events.on('doubleBurst', ({ at }) => this.#play('doubleBurst', { ...this.#at(at), volume: 1 })),
       events.on('skillUsed', () => this.#play('effort')),
-      events.on('debtGrew', ({ enemy }) => this.#play('owed', this.#at(enemy.pos))),
+      events.on('debtGrew', ({ enemy }) => {
+        const rung = LADDER[Math.min(enemy.debt?.hits ?? 1, LADDER.length) - 1]!;
+        this.#play('owed', { ...this.#at(enemy.pos), pitch: 2 ** (rung / 12) });
+      }),
       events.on('debtDue', ({ enemy, taken }) => {
         this.#play('due', { ...this.#at(enemy.pos), volume: 1 });
         if (taken) this.#play('taken', { ...this.#at(enemy.pos), volume: 1 });
@@ -154,7 +163,7 @@ export class Sound {
       events.on('handReady', () => this.#play('handReady')),
       events.on('handTaken', () => this.#play('handTaken')),
       events.on('handLet', () => this.#play('handLet')),
-      events.on('handStruck', ({ at, struck }) => struck > 0 && this.#play('handStruck', this.#at(at))),
+      events.on('handStruck', ({ at, struck, finisher }) => struck > 0 && this.#play('handStruck', { ...this.#at(at), ...(finisher ? { clip: 'mao-golpe-fecha' } : {}) })),
       events.on('handDenied', () => this.#play('denied')),
       events.on('neverBack', () => this.#play('denied')),
       events.on('stasisBroke', ({ at }) => this.#play('stasisBroke', { ...this.#at(at), volume: 1 })),
@@ -184,12 +193,12 @@ export class Sound {
       }),
       events.on('enemyStunned', ({ enemy }) => this.#gesture(enemy, 'crash')),
       events.on('enemyHurt', ({ enemy, critical }) => {
-        this.#play('hit', { ...this.#at(enemy.pos), ...(critical ? { pitch: 1.45 } : {}) });
+        this.#play('hit', { ...this.#at(enemy.pos), ...(critical ? { clip: 'critico' } : {}) });
         this.#play('impact', { ...this.#at(enemy.pos), clip: CAST[enemy.config.model]?.hit });
       }),
       events.on('wardStruck', ({ enemy: { pos }, broke }) => {
         this.#play('stone', { ...this.#at(pos), pitch: 1.5 });
-        if (broke) this.#play('stasisBroke', this.#at(pos));
+        if (broke) this.#play('stasisBroke', { ...this.#at(pos), clip: 'vidro-parte' });
       }),
       events.on('blowStopped', () => this.#play('stone', { pitch: 1.7 })),
       events.on('tolled', ({ at }) => this.#play('impact', { ...this.#at(at), pitch: 0.6 })),
@@ -224,6 +233,10 @@ export class Sound {
     if (boss && !boss.alive) return 'after';
     if (!world.inCombat) return 'calm';
     return boss && boss.phase > 1 ? 'second' : 'fight';
+  }
+
+  #collapse(windup: number): void {
+    if (windup > AT_ONCE) this.#play('collapse', { duration: windup, ...(windup > DRAWN_OUT ? { clip: 'colapso-longo' } : {}) });
   }
 
   /** Um pé no chão. Quem não é Lucius só se ouve de perto. */

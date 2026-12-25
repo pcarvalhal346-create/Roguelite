@@ -530,12 +530,14 @@ async function soundSwitch(): Promise<void> {
   console.log('✓ som: começa com um clique, cala-se em pausa e com M, e lembra-se da escolha');
 }
 
-/** Mede todos os sons: têm de se ouvir, de não distorcer e de respeitar a mistura. */
+/** Mede todos os sons: têm de se ouvir, de não distorcer e de respeitar a mistura. `--som=bolt,hurt` mostra só esses, e depressa. */
 async function soundLevels(): Promise<void> {
   const { page, problems } = await open(320, 180);
   await inject(page, 'tests/e2e/listen.ts', 'listen');
-  const levels: Record<string, Level> = await page.evaluate(() => (window as any).listen.listen());
-  if (process.argv.includes('--som')) {
+  const asked = process.argv.find((arg) => arg.startsWith('--som'));
+  const only = asked?.split('=')[1]?.split(',');
+  const levels: Record<string, Level> = await page.evaluate((names: string[] | undefined) => (window as any).listen.listen(names), only);
+  if (asked) {
     console.table(
       Object.fromEntries(
         Object.entries(levels).map(([name, l]) => [
@@ -545,6 +547,7 @@ async function soundLevels(): Promise<void> {
       ),
     );
   }
+  if (only) return page.close();
   const wrong: string[] = [];
   for (const [name, { peak, loud, broken }] of Object.entries(levels)) {
     if (broken) wrong.push(`${name}: valores impossíveis`);

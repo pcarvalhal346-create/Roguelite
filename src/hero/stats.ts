@@ -155,6 +155,7 @@ export function outfit(base: Pick<Outfit, 'player' | 'abilities'>, mods: Mods, w
     abilities: {
       temporalBolt: {
         ...bolt,
+        arm: weapon.form,
         windup: (bolt.windup * shaped('windup')) / more('swift'),
         cooldown: (bolt.cooldown * shaped('cooldown')) / more('swift'),
         manaOnHit: (bolt.manaOnHit + get('manaOnHit')) * shaped('manaOnHit'),

@@ -89,6 +89,8 @@ export interface CutConfig {
 
 export interface ProjectileAbility {
   name: string;
+  /** Que arma é: `forms` em items.json. */
+  arm: string;
   windup: number;
   cooldown: number;
   /** Abrandamento de quem dispara: é o preço de atacar. */

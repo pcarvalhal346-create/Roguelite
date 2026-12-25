@@ -26,8 +26,8 @@ import { Strains } from './strains.ts';
 import { BROAD, FlowField, GIRTH, NavGrid } from './navigation.ts';
 
 export interface GameEvents {
-  /** `finisher`: é o golpe que fecha a sequência. */
-  playerCast: { dir: Vec2; finisher: boolean };
+  /** `step`: que golpe da sequência é, a contar do zero. `finisher`: é o que a fecha. */
+  playerCast: { dir: Vec2; step: number; finisher: boolean };
   /** A lâmina passou. `struck`: em quantos acertou. */
   playerCut: { dir: Vec2; struck: number; finisher: boolean };
   playerDodged: { from: Vec2; to: Vec2; dir: Vec2 };
@@ -89,6 +89,8 @@ export interface GameEvents {
   /** O Pai recebeu de volta o que é dele. */
   handFed: { enemy: Enemy; amount: number };
   stasisBroke: { at: Vec2; radius: number };
+  /** O instante parado acabou sem estalar: tudo volta a andar. */
+  stasisEnded: { at: Vec2 };
   memoryFound: { memory: MemoryConfig };
   /** `hostile`: a flecha era de um inimigo. */
   projectileEnded: { pos: Vec2; dir: Vec2; reason: 'enemy' | 'player' | 'obstacle' | 'range'; hostile: boolean };
