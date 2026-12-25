@@ -139,6 +139,7 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | As arcas são sólidas e abrem-se com uma tecla | Pedido do jogador; e abrir passa a ser um gesto, não um acaso |
 | Cantos fechados da grelha de caminhos tapam-se | Uma planta ou uma arca sólida deixava casas isoladas onde nenhum caminho chegava, e o clique para lá não andava |
 | Com o manípulo, quem fica encravado contorna o obstáculo, se houver chão logo do outro lado | Um polegar não tem a precisão de um rato para sair de entre uma árvore e uma arca. Contra uma parede ou a borda, Lucius fica onde está |
+| À terceira queda seguida no mesmo sítio, o ecrã de derrota propõe repetir na dificuldade abaixo (`#mercy`, em `src/game.ts`) | A dica de que se pode mudar vinha uma vez em muitas, no meio das outras. Nunca muda sozinha: quem quer insistir insiste |
 | A dificuldade são três números, em `difficulty.json` | Não mexe na vida dos inimigos nem no saque: um combate mais difícil não é um combate mais comprido |
 | O fim de um combate vê-se devagar, no `FixedLoop` | Abranda o relógio do jogo inteiro; a simulação dá os mesmos passos, só mais espaçados |
 | As masmorras usam o mesmo gerador, com `below: true` | Só muda o que se vê e se ouve: as regras e o equilíbrio já estavam medidos |

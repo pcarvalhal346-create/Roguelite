@@ -115,7 +115,7 @@ Medido em 19 sítios (guardiões e algumas etapas) com jogadores simulados:
 | Steady | nunca cai, mas fica por um fio | nunca cai; costuma descer aos 83% | 17% da vida |
 | Merciless | cai em 10 | cai em 1 | 42% da vida |
 
-Muda-se nas definições, mesmo a meio de um combate. **O final não depende dela:** esconder o fim de uma história sobre um pai e uma filha atrás de reflexos castigava quem quer é saber como acaba. O final mais completo é de quem encontra os 21 pássaros de papel, em qualquer dificuldade: ganha-se a procurar, que é o que a história pede.
+Muda-se nas definições, mesmo a meio de um combate, e quem cai três vezes seguidas no mesmo sítio pode baixá-la ali, com um toque. **O final não depende dela:** esconder o fim de uma história sobre um pai e uma filha atrás de reflexos castigava quem quer é saber como acaba. O final mais completo é de quem encontra os 21 pássaros de papel, em qualquer dificuldade: ganha-se a procurar, que é o que a história pede.
 
 ### A mão fria
 

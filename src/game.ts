@@ -5,7 +5,7 @@ import { sign, type Stamp } from './campaign/calendar.ts';
 import { asideOf, saidOf, TELLING, tellingRules } from './campaign/telling.ts';
 import { calledBy, dyeOf, earned, type Honor } from './honors.ts';
 import { type Closing, closeHour, dropHour, floorsOf, type Hour, hourRules, doorHour, hourZone, lentAt } from './campaign/hours.ts';
-import { baseLucius, configFor, type ErrandConfig, gameConfig, type SkillId, TRIALS, type Whisper } from './config/index.ts';
+import { baseLucius, configFor, easier, type ErrandConfig, gameConfig, type SkillId, TRIALS, type Whisper } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
@@ -59,6 +59,8 @@ const DEFEAT_DELAY = 1.1;
 /** A que distância da saída param para falar, em metros. */
 const ASIDE = 6.5;
 const VICTORY_DELAY = 0.35;
+/** Ao fim de quantas quedas seguidas no mesmo sítio se propõe uma dificuldade mais branda. */
+const STUCK = 3;
 /** Teclas do caderno. */
 const FOLIO_KEYS: Record<string, FolioPage> = { KeyI: 'gear', KeyC: 'weave', KeyK: 'arts', KeyO: 'workshop', KeyN: 'atlas', KeyB: 'town', KeyJ: 'journal' };
 
@@ -93,6 +95,8 @@ export class Game {
   /** Uma cena à espera de que se veja o guardião cair. */
   #soon: { left: number; run: () => void } | null = null;
   #endDelay = 0;
+  /** Quantas vezes seguidas ele caiu no mesmo sítio. */
+  #stuck = { at: '', times: 0 };
   #resized = true;
   /** Cutscenes já vistas desde o título: repetir uma tentativa não repete a história. */
   readonly #told = new Set<string>();
@@ -374,6 +378,20 @@ export class Game {
       if (!quietly) this.#hud.announce(name, trail?.passed ? 'Nothing’s changed here.' : objective, chapter);
       if (aside) this.#hud.whisper({ text: `Tick: ${saidOf(aside)}` });
     });
+  }
+
+  /** À terceira vez seguida no mesmo sítio, propõe a dificuldade abaixo. Uma dica no meio das outras ninguém a apanhava. */
+  #mercy(): { ease?: { name: string; pick(): void } } {
+    const { floor, trail } = this.#progress;
+    const at = `${this.#place.id} ${floor} ${trail?.passed ?? false}`;
+    this.#stuck = { at, times: at === this.#stuck.at ? this.#stuck.times + 1 : 1 };
+    const softer = easier(this.#settings.data.difficulty);
+    if (this.#stuck.times < STUCK || !softer) return {};
+    const pick = () => {
+      this.#settings.set('difficulty', softer);
+      this.restart();
+    };
+    return { ease: { name: TRIALS[softer].name, pick } };
   }
 
   /** Volta à última sala que ficou em paz. O tempo perdido também conta. */
@@ -1141,7 +1159,7 @@ export class Game {
       // Quem perde pode ir a casa forjar e pensar, sem passar pelo título.
       if (this.#hour) return this.#screens.fell(this.#hour, { restart: () => this.restart(), leave: () => this.#abandon() });
       const home = !this.#progress.run && isOpen(evenfall, this.#progress) ? { home: () => this.#goHome() } : {};
-      this.#screens.defeat({ restart: () => this.restart(), ...home, leave: () => (this.#progress.run ? this.#goHome() : this.#leave()) }, lost, this.world.rushLeft === 0);
+      this.#screens.defeat({ restart: () => this.restart(), ...this.#mercy(), ...home, leave: () => (this.#progress.run ? this.#goHome() : this.#leave()) }, lost, this.world.rushLeft === 0);
       return;
     }
     const { birds, telling } = this.#progress;

@@ -75,8 +75,9 @@
   .touch .boss { inset: calc(var(--top) + 92px) 8vw auto; }
   .touch .boss h3 { font-size: 21px; }
   .touch .banner { top: max(24%, calc(var(--top) + 212px)); }
-  /* Com peças por vestir ali em cima, os títulos passam para baixo de Lucius. */
-  .touch .hud:has(.find.offered) .banner { top: 54%; }
+  /* Com peças por vestir ali em cima, ou um botão por cima da cabeça dele, os títulos passam para baixo de Lucius, e quem fala espera que saiam de lá. */
+  .touch .hud:has(.find.offered) .banner, .touch .prompt.on ~ .hud .banner { top: 54%; }
+  .touch .hud:has(.find.offered):has(.banner.on) .whisper, .touch .prompt.on ~ .hud:has(.banner.on) .whisper { animation-play-state: paused; visibility: hidden; }
   .touch .boss.on ~ .banner { top: max(24%, calc(var(--top) + 184px)); }
   .touch .boss.on ~ .finds { top: calc(var(--top) + 176px); }
   .touch .pad .dial, .touch .stick { margin-bottom: 14px; }
@@ -92,6 +93,11 @@
   .touch .pad .grasp { --size: 76px; right: calc(var(--right) + 30px); bottom: calc(var(--bottom) + 9vh + 240px); }
   .touch .pad .third { --size: 76px; right: calc(var(--right) + 220px); bottom: calc(var(--bottom) + 9vh + 100px); }
   .touch .stick { translate: calc(var(--left) + 110px) calc(100dvh - var(--bottom) - 9vh - 60px); }
+}
+/* Deitado é a mesma coisa: com um botão por cima da cabeça dele, o título não cabe lá em cima. */
+@media (orientation: landscape) and (max-height: 479px) {
+  .touch .prompt.on ~ .hud .banner { top: 57%; gap: 4px; }
+  .touch .prompt.on ~ .hud:has(.banner.on) .whisper { animation-play-state: paused; visibility: hidden; }
 }
 /* Num ecrã estreito a terceira habilidade encostava ao manípulo. */
 @media (orientation: portrait) and (max-width: 385px) { .touch .stick { margin-left: -14px; } }

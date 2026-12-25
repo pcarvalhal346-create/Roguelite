@@ -12,6 +12,9 @@ export type * from './types.ts';
 
 /** As dificuldades, da mais branda para a mais dura. */
 export const TRIALS = difficulty satisfies Record<string, Trial>;
+const LADDER = Object.keys(TRIALS) as Difficulty[];
+/** A dificuldade logo abaixo. Nada, se já for a mais branda. */
+export const easier = (than: Difficulty): Difficulty | undefined => LADDER[LADDER.indexOf(than) - 1];
 export type Difficulty = keyof typeof TRIALS;
 
 const ATTACK_KINDS = ['cone', 'charge', 'shot', 'blink', 'chimes'];

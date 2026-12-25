@@ -88,9 +88,22 @@ async function menus(): Promise<void> {
   const fresh = await state(page);
   assert.equal(fresh.health, gameConfig.player.maxHealth);
   assert.equal(fresh.enemies, gameConfig.zone.enemies.length);
+
+  // À terceira queda seguida no mesmo sítio, a dificuldade abaixo está ali à mão.
+  const softer = page.getByRole('button', { name: 'Try Again on Gentle' });
+  for (const offered of [0, 1]) {
+    await page.waitForFunction(() => (window as any).lucius.world.hurtPlayer(1e6), null, { timeout: 40000 });
+    await page.getByRole('button', { name: 'Try Again', exact: true }).waitFor();
+    assert.equal(await softer.count(), offered);
+    if (!offered) await page.getByRole('button', { name: 'Try Again', exact: true }).click();
+  }
+  await page.screenshot({ path: `${SHOTS}/derrota-tres.png` });
+  await softer.click();
+  assert.equal((await state(page)).health, gameConfig.player.maxHealth);
+  assert.ok(await page.evaluate(() => (window as any).lucius.world.trial.damage < 1), 'a dificuldade não mudou');
   await page.close();
   assert.deepEqual(problems, []);
-  console.log('✓ menus, pausa, foco, movimento por clique, Rewind, derrota e recomeço');
+  console.log('✓ menus, pausa, foco, movimento por clique, Rewind, derrota, recomeço e a saída para quem cai três vezes');
 }
 
 /** Toques verdadeiros, pelo sistema de entrada do browser, com vários dedos ao mesmo tempo. */

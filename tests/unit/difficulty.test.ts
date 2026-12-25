@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Difficulty, TRIALS } from '../../src/config/index.ts';
+import { type Difficulty, easier, TRIALS } from '../../src/config/index.ts';
 import { STEP } from '../../src/core/loop.ts';
 import { vec } from '../../src/core/math.ts';
 import { arena, count, run } from './helpers.ts';
@@ -16,6 +16,7 @@ test('cada dificuldade dói mais do que a anterior, e a do meio é o jogo tal co
   });
   assert.deepEqual(levels, ['gentle', 'steady', 'merciless']);
   assert.ok(lost[0]! < lost[1]! && lost[1]! < lost[2]!, String(lost));
+  assert.deepEqual(levels.map(easier), [undefined, 'gentle', 'steady']);
   assert.deepEqual([TRIALS.steady.damage, TRIALS.steady.crowd, TRIALS.steady.haste], [1, 0, 1]);
 });
 
