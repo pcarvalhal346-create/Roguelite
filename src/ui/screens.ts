@@ -36,6 +36,15 @@ const TIPS = [
   'The best things in Evenfall aren’t on the road. Check the Atlas for places off it.'
 ];
 
+/** O que se diz a quem caiu, quando se sabe o que lhe faltou. Um principiante que não usa habilidades leva quatro vezes mais tempo a derrubar um guardião. */
+const LESSONS = {
+  skills: 'You didn’t use a skill that time. They come back on their own, so spend them early and often.',
+  rewind: 'You never used Rewind. It takes you back three seconds, and gives back the health you had then.',
+  softened: 'On Gentle, every fall makes the next try easier. Keep going.',
+  softer: 'Stuck here? A softer difficulty is one tap away. The story stays the same, and you can switch back in Settings.',
+} as const;
+export type Lesson = keyof typeof LESSONS;
+
 const HAND_TIP = 'Let go of the cold hand before it lets go of you, and Rewind comes back at once.';
 
 interface Command {
@@ -251,10 +260,11 @@ export class Screens {
   }
 
   /** `lost`: quantas peças ficaram lá em baixo, se foi numa masmorra. `ease`: a quem cai sempre no mesmo sítio, uma dificuldade mais branda à mão. */
-  defeat(actions: { restart(): void; ease?: { name: string; pick(): void }; home?(): void; leave(): void }, lost: number | null = null, late = false): void {
+  defeat(actions: { restart(): void; ease?: { name: string; pick(): void }; lesson?: Lesson; home?(): void; leave(): void }, lost: number | null = null, late = false): void {
     const line = late ? 'So close. Run it again.' : lost === null ? 'No one will remember this attempt but you.' : lost ? `You left ${lost} ${lost === 1 ? 'piece' : 'pieces'} and half your haul down there.` : 'You left half your haul down there.';
-    const { ease } = actions;
-    this.#end('defeat', 'Time Pulls Back', line, [el('p', 'tip', ease ? `Stuck here? ${ease.name} makes enemies hit softer. The story stays the same, and you can switch back in Settings.` : this.#nextTip())], [
+    const { ease, lesson } = actions;
+    const tip = lesson ? LESSONS[lesson] : this.#nextTip();
+    this.#end('defeat', 'Time Pulls Back', line, [el('p', 'tip', tip)], [
       option('Try Again', actions.restart),
       ...(ease ? [option(`Try Again on ${ease.name}`, ease.pick)] : []),
       ...(actions.home ? [option('Back to Evenfall', actions.home)] : []),

@@ -5,7 +5,7 @@ import { sign, type Stamp } from './campaign/calendar.ts';
 import { asideOf, saidOf, TELLING, tellingRules } from './campaign/telling.ts';
 import { calledBy, dyeOf, earned, type Honor } from './honors.ts';
 import { type Closing, closeHour, dropHour, floorsOf, type Hour, hourRules, doorHour, hourZone, lentAt } from './campaign/hours.ts';
-import { baseLucius, configFor, easier, type ErrandConfig, gameConfig, type SkillId, TRIALS, type Whisper } from './config/index.ts';
+import { baseLucius, configFor, easier, type ErrandConfig, gameConfig, type SkillId, TRIALS, trialAfter, type Whisper } from './config/index.ts';
 import { Controls } from './controls/controls.ts';
 import { FixedLoop } from './core/loop.ts';
 import { add, angleOf, dot, fromAngle, normalize, scale, sub, vec, type Vec2 } from './core/math.ts';
@@ -45,7 +45,7 @@ import { Prompt } from './ui/prompt.ts';
 import { Talk } from './ui/talk.ts';
 import { Hud } from './ui/hud.ts';
 import { lessonsEarned, recollect } from './hero/arts.ts';
-import { handHint, Screens, skillHint } from './ui/screens.ts';
+import { handHint, type Lesson, Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
 import { type Projector, WorldLabels } from './ui/world-labels.ts';
 import { insideOf } from './worldgen/passage.ts';
@@ -97,6 +97,9 @@ export class Game {
   #endDelay = 0;
   /** Quantas vezes seguidas ele caiu no mesmo sítio. */
   #stuck = { at: '', times: 0 };
+  /** O que usou desde que entrou aqui, e a última lição que levou. */
+  #used = { skill: false, rewind: false };
+  #moral: Lesson | undefined;
   #resized = true;
   /** Cutscenes já vistas desde o título: repetir uma tentativa não repete a história. */
   readonly #told = new Set<string>();
@@ -242,7 +245,7 @@ export class Game {
       this.view.qualityChoice = quality;
       this.view.camera.shakeScale = SHAKE_AMOUNT[shake];
       this.#labels.showDamage = damageNumbers;
-      this.world.trial = TRIALS[difficulty];
+      this.world.trial = trialAfter(difficulty, this.#fallsHere);
     });
     this.#enterTitle();
   }
@@ -344,7 +347,7 @@ export class Game {
     const hour = this.#hour;
     const { telling } = this.#progress;
     const { zone, legend } = hour ? { zone: hourZone(hour, floor), legend: undefined } : siteOf(this.#progress, place, above !== null);
-    const trial = TRIALS[this.#settings.data.difficulty];
+    const trial = trialAfter(this.#settings.data.difficulty, this.#fallsHere);
     const again = tellingRules(place, telling);
     const { rules, luck } = hour ? hourRules(hour) : twisted(run?.paradoxes ?? []);
     this.#spoils = { luck: luck + trial.luck + again.luck, ...(legend ? { legend } : {}), ...(hour ? { deep: true, crack: crackChance(hour.depth) } : again.crack ? { deep: true, crack: again.crack } : {}) };
@@ -380,18 +383,38 @@ export class Game {
     });
   }
 
-  /** À terceira vez seguida no mesmo sítio, propõe a dificuldade abaixo. Uma dica no meio das outras ninguém a apanhava. */
-  #mercy(): { ease?: { name: string; pick(): void } } {
+  get #spot(): string {
     const { floor, trail } = this.#progress;
-    const at = `${this.#place.id} ${floor} ${trail?.passed ?? false}`;
-    this.#stuck = { at, times: at === this.#stuck.at ? this.#stuck.times + 1 : 1 };
+    return `${this.#place.id} ${floor} ${trail?.passed ?? false}`;
+  }
+
+  /** Quantas vezes seguidas já caiu onde está. */
+  get #fallsHere(): number {
+    return this.#stuck.at === this.#spot ? this.#stuck.times : 0;
+  }
+
+  /** À terceira vez seguida no mesmo sítio, propõe a dificuldade abaixo: uma dica no meio das outras ninguém a apanhava. */
+  #mercy(): { ease?: { name: string; pick(): void }; lesson?: Lesson } {
+    this.#stuck = { at: this.#spot, times: this.#fallsHere + 1 };
+    const lesson = this.#teach();
     const softer = easier(this.#settings.data.difficulty);
-    if (this.#stuck.times < STUCK || !softer) return {};
+    if (this.#stuck.times < STUCK || !softer) return lesson ? { lesson } : {};
     const pick = () => {
       this.#settings.set('difficulty', softer);
       this.restart();
     };
-    return { ease: { name: TRIALS[softer].name, pick } };
+    return { ease: { name: TRIALS[softer].name, pick }, lesson: 'softer' };
+  }
+
+  /** O que lhe faltou nesta tentativa. A mesma lição nunca vem duas vezes seguidas: entre elas, uma dica das outras. */
+  #teach(): Lesson | undefined {
+    const wanted: Lesson[] = [
+      ...(this.world.player.skills.size > 0 && !this.#used.skill ? ['skills' as const] : []),
+      ...(easier(this.#settings.data.difficulty) ? [] : ['softened' as const]),
+      ...(this.#used.rewind ? [] : ['rewind' as const]),
+    ];
+    this.#moral = wanted.find((lesson) => lesson !== this.#moral);
+    return this.#moral;
   }
 
   /** Volta à última sala que ficou em paz. O tempo perdido também conta. */
@@ -850,6 +873,9 @@ export class Game {
     this.#labels.attach(this.world);
     this.#sound.attach(this.world);
     this.#screens.hero = this.world.player;
+    this.#used = { skill: false, rewind: false };
+    events.on('skillUsed', () => (this.#used.skill = true));
+    events.on('rewindStarted', () => (this.#used.rewind = true));
     for (const id of this.world.player.recalled) recollect(this.hero, id);
     this.#screens.handed = this.world.player.cold.known;
     this.#fedAt = 0;

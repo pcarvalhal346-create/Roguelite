@@ -13,6 +13,10 @@ export type * from './types.ts';
 /** As dificuldades, da mais branda para a mais dura. */
 export const TRIALS = difficulty satisfies Record<string, Trial>;
 const LADDER = Object.keys(TRIALS) as Difficulty[];
+/** Nem com muitas quedas os inimigos deixam de doer. */
+const LEAST_MERCY = 0.3;
+/** A dificuldade depois de cair `falls` vezes no mesmo sítio: na mais branda, cada queda amacia a seguinte. */
+export const trialAfter = (id: Difficulty, falls = 0): Trial => ({ ...TRIALS[id], damage: TRIALS[id].damage * Math.max(LEAST_MERCY, TRIALS[id].mercy ** falls) });
 /** A dificuldade logo abaixo. Nada, se já for a mais branda. */
 export const easier = (than: Difficulty): Difficulty | undefined => LADDER[LADDER.indexOf(than) - 1];
 export type Difficulty = keyof typeof TRIALS;

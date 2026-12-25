@@ -1,5 +1,5 @@
 {
-  "gentle": { "name": "Gentle", "damage": 0.55, "crowd": -1, "haste": 0.75, "gifts": 0, "luck": 0 },
-  "steady": { "name": "Steady", "damage": 1, "crowd": 0, "haste": 1, "gifts": 0, "luck": 0 },
-  "merciless": { "name": "Merciless", "damage": 2.2, "crowd": 2, "haste": 2, "gifts": 1, "luck": 45 }
+  "gentle": { "name": "Gentle", "damage": 0.55, "crowd": -1, "haste": 0.75, "gifts": 0, "luck": 0, "mercy": 0.75 },
+  "steady": { "name": "Steady", "damage": 1, "crowd": 0, "haste": 1, "gifts": 0, "luck": 0, "mercy": 1 },
+  "merciless": { "name": "Merciless", "damage": 2.2, "crowd": 2, "haste": 2, "gifts": 1, "luck": 45, "mercy": 1 }
 }

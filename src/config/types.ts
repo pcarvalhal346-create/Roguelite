@@ -137,6 +137,8 @@ export interface Trial {
   /** Quantos dons a mais têm os de elite, e quanto melhora o que se encontra, em percentagem. */
   gifts: number;
   luck: number;
+  /** Por quanto se multiplica o que dói, a cada queda seguida no mesmo sítio. */
+  mercy: number;
 }
 
 /** As três que a história lhe devolve, e as nove que aprende por ele; ver `arts.json` e `src/hero/arts.ts`. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Difficulty, easier, TRIALS } from '../../src/config/index.ts';
+import { type Difficulty, easier, TRIALS, trialAfter } from '../../src/config/index.ts';
 import { STEP } from '../../src/core/loop.ts';
 import { vec } from '../../src/core/math.ts';
 import { arena, count, run } from './helpers.ts';
@@ -18,6 +18,15 @@ test('cada dificuldade dói mais do que a anterior, e a do meio é o jogo tal co
   assert.ok(lost[0]! < lost[1]! && lost[1]! < lost[2]!, String(lost));
   assert.deepEqual(levels.map(easier), [undefined, 'gentle', 'steady']);
   assert.deepEqual([TRIALS.steady.damage, TRIALS.steady.crowd, TRIALS.steady.haste], [1, 0, 1]);
+});
+
+test('só na mais branda é que cada queda amacia a seguinte, e nunca até deixar de doer', () => {
+  const hurt = (id: Difficulty) => [0, 1, 2, 3, 20].map((falls) => trialAfter(id, falls).damage);
+  const gentle = hurt('gentle');
+  assert.equal(gentle[0], TRIALS.gentle.damage);
+  for (let i = 1; i < gentle.length; i++) assert.ok(gentle[i]! < gentle[i - 1]!, String(gentle));
+  assert.ok(gentle.at(-1)! > 0.1);
+  for (const id of ['steady', 'merciless'] as const) assert.ok(hurt(id).every((damage) => damage === TRIALS[id].damage));
 });
 
 test('quantos atacam ao mesmo tempo muda, mas alguém ataca sempre, e em casa ninguém', () => {

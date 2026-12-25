@@ -77,7 +77,7 @@ export function settingRows(settings: Settings, touch: boolean): SettingRow[] {
   const field = <K extends keyof SettingsData>(key: K) =>
     [() => settings.data[key], (value: SettingsData[K]) => settings.set(key, value)] as const;
   const rows = [
-    choice('Difficulty', 'How hard enemies hit, and how often. Change it any time: the story and its ending stay the same.', DIFFICULTY, ...field('difficulty')),
+    choice('Difficulty', 'How hard enemies hit, and how often. On Gentle, every fall makes the next try easier. The story and its ending stay the same.', DIFFICULTY, ...field('difficulty')),
     choice('Sound', 'Turns all sound on or off.', ON_OFF, ...field('sound')),
     gradation('Music', 'Volume of the music and the wind.', ...field('music')),
     gradation('Effects', 'Volume of hits, warnings, and menus.', ...field('effects')),
