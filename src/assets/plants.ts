@@ -49,7 +49,7 @@ class LeafBuilder {
       this.#position.push(p.x, p.y, p.z);
       this.#normal.push(normal.x, normal.y, normal.z);
       this.#color.push(color.r, color.g, color.b);
-      this.#glow.push(glow, 0);
+      this.#glow.push(glow, 0, 1);
     }
   }
 
@@ -60,7 +60,7 @@ class LeafBuilder {
     set('position', this.#position, 3);
     set('normal', this.#normal, 3);
     set('color', this.#color, 3);
-    set('aFx', this.#glow, 2);
+    set('aFx', this.#glow, 3);
     return geometry;
   }
 }

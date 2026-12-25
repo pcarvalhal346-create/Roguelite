@@ -2,28 +2,31 @@ import type { Whisper } from '../config/index.ts';
 import { SLOT_KEYS } from '../hero/arts.ts';
 import { type Hero, MAX_LEVEL, nextCost, pointsLeft } from '../hero/hero.ts';
 import { LIFETIME, yearsLeft } from '../hero/years.ts';
+import { CLASSES, classOf } from '../hero/weave.ts';
 import { type Good, nameOf, RARITIES } from '../hero/items.ts';
 import type { Find } from '../hero/journey.ts';
 import { COLD_VOICE } from '../story/cold-voice.ts';
 import { ChartView } from './chart.ts';
 import { Dial, showDodge, showGrasp, showRewind, showSkill } from './dial.ts';
+import face from '../assets/portrait.webp?inline';
+import coldFace from '../assets/portrait-cold.webp?inline';
 import tales from '../data/happenings.json' with { type: 'json' };
 import { el, replay } from './dom.ts';
-import { engrave, gauge, rule } from './engraving.ts';
+import { engrave, rule } from './engraving.ts';
 import { art, artOf, plate } from './folio/art.ts';
 import { materialName } from './folio/shared.ts';
 import { GLASSES } from './prompt.ts';
 import type { Projector } from './world-labels.ts';
 import { BOON, type World } from '../world/world.ts';
 
-/** Vida ou mana, num ponteiro que se esvazia. */
+/** Vida ou mana, numa barra com caixilho de latão. */
 class Gauge {
   readonly root: HTMLElement;
   readonly #value = el('b');
   #shown = '';
 
   constructor(kind: 'life' | 'mana', label: string) {
-    this.root = el('div', `vital ${kind}`, gauge(kind), this.#value);
+    this.root = el('div', `vital ${kind}`, el('div', 'tube', el('i', 'lag'), el('i', 'past'), el('i', 'fill'), el('i', 'mark')), this.#value);
     this.root.setAttribute('role', 'meter');
     this.root.setAttribute('aria-label', label);
   }
@@ -36,7 +39,7 @@ class Gauge {
     this.root.style.setProperty('--share', (Math.ceil(value) / max).toFixed(3));
     this.root.style.setProperty('--past', (past / max).toFixed(3));
     this.root.classList.toggle('echoed', past > value + 1);
-    this.#value.textContent = String(Math.ceil(value));
+    this.#value.replaceChildren(String(Math.ceil(value)), el('small', '', ` / ${max}`));
     this.root.setAttribute('aria-valuenow', String(Math.ceil(value)));
     this.root.setAttribute('aria-valuemax', String(max));
   }
@@ -115,8 +118,12 @@ export class Hud {
   /** Uma hora às escuras: só se vê à volta de Lucius. */
   readonly #gloom = el('div', 'gloom');
   readonly #compass = el('div', 'compass', engrave('-20 -20 40 40', '', '<path d="M17 0-7 -10-2 0-7 10Z" fill="url(#brass)" stroke="#0b0919" stroke-width="2.4" paint-order="stroke"/>'));
-  readonly #level = el('b');
-  readonly #lifeLine = el('div', 'life-line', this.#level, el('i'));
+  readonly #level = el('b', 'level');
+  readonly #title = el('small');
+  readonly #face = el('img');
+  #other = false;
+  /** Quem ele é, ao alto: a cara, o nível à volta dela, a vida e a mana. */
+  readonly #who = el('div', 'who-am-i', el('div', 'portrait', this.#face, engrave('-50 -50 100 100', 'years-round', '<circle r="45.500" class="groove"/><circle r="45.500" class="grown" pathLength="1" transform="rotate(90)"/><circle r="49" class="hoop"/><circle r="41.500" class="hoop"/>'), this.#level), el('div', 'name', el('b', '', 'Lucius'), this.#title));
   readonly #finds = el('div', 'finds');
   readonly #satchel = el('button', 'folio-button', art('satchel'), el('kbd', '', 'I'));
   onSatchel: () => void = () => {};
@@ -138,6 +145,9 @@ export class Hud {
 
   constructor(projector: Projector) {
     this.#projector = projector;
+    this.#face.src = face;
+    this.#face.alt = '';
+    this.#who.append(el('div', 'vitals', this.#life.root, this.#mana.root));
     this.#satchel.type = 'button';
     this.#satchel.tabIndex = -1;
     this.#satchel.setAttribute('aria-label', 'Open the folio');
@@ -161,8 +171,8 @@ export class Hud {
       this.#boss.root,
       this.#banner,
       this.#compass,
-      el('div', 'vitals', this.#life.root, el('div', 'dials', this.#skills[0]!.root, this.#skills[1]!.root, this.#rewind.root, this.#skills[2]!.root, this.#dodge.root, this.#grasp.root), this.#mana.root),
-      this.#lifeLine,
+      this.#who,
+      el('div', 'dials', this.#skills[0]!.root, this.#skills[1]!.root, this.#rewind.root, this.#skills[2]!.root, this.#dodge.root, this.#grasp.root),
       this.#finds,
       this.#paper,
       this.#whisper,
@@ -207,8 +217,11 @@ export class Hud {
   /** Nível, experiência, e se há pontos por gastar. */
   showHero(hero: Hero): void {
     const { lived } = hero.years;
-    this.#level.textContent = hero.level < MAX_LEVEL || !lived ? `Level ${hero.level}` : `${lived} ${lived === 1 ? 'year' : 'years'} on`;
-    this.#lifeLine.style.setProperty('--share', (lived >= LIFETIME ? 1 : hero.xp / nextCost(hero)).toFixed(3));
+    const old = hero.level >= MAX_LEVEL && lived > 0;
+    this.#level.textContent = String(old ? lived : hero.level);
+    const cls = classOf(hero.weave);
+    this.#title.textContent = `${cls ? CLASSES[cls].name : 'Time Mage'}${old ? `, ${lived === 1 ? 'a year' : `${lived} years`} on` : ''}`;
+    this.#who.style.setProperty('--share', (lived >= LIFETIME ? 1 : hero.xp / nextCost(hero)).toFixed(3));
     const points = pointsLeft(hero) + yearsLeft(hero.years);
     this.#satchel.querySelector('.badge')?.remove();
     if (points > 0) this.#satchel.append(el('b', 'badge', String(points)));
@@ -296,6 +309,7 @@ export class Hud {
     showRewind(this.#rewind, world);
     showGrasp(this.#grasp, world);
     this.root.classList.toggle('handed', player.cold.known);
+    this.#guise(player.cold.held);
     this.#skills.forEach((dial, slot) => showSkill(dial, world, slot));
     if (world.rules.dark) {
       const { x, y } = this.#projector.worldToScreen(player.pos, 1);
@@ -307,6 +321,14 @@ export class Hud {
     this.#showWay(world);
     this.#showGlass(world);
     this.chart.update(dt);
+  }
+
+  /** Quando a mão fria manda, quem se vê no retrato é o outro. */
+  #guise(cold: boolean): void {
+    if (cold === this.#other) return;
+    this.#other = cold;
+    this.#who.classList.toggle('cold', cold);
+    this.#face.src = cold ? coldFace : face;
   }
 
   #showGlass({ boon }: World): void {

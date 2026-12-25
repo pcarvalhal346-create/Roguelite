@@ -3,7 +3,9 @@ import { clamp } from '../core/math.ts';
 import { armsOf, type Look } from './arms.ts';
 import type { CapeOptions } from './cape.ts';
 import type { CharacterBlueprint } from './character-model.ts';
-import { feature, HEAD, lock } from './face.ts';
+import { bareFace, browLine, feature, HEAD, HEAD_SIZE, lock, mouthLine } from './face.ts';
+import { LONG, muscle, onChest, stretched, TORSO } from './figure.ts';
+import { blendOf, FACE, loft } from './sculpt.ts';
 import { arcOutline, bevelPrism, faceDecal, lathe, part, type PartOptions, taperedTube, type Triple } from './geometry.ts';
 
 /** `cold`: o Lucius que nunca largou. `warm`: o mesmo poder, depois de o Pai descansar. */
@@ -61,20 +63,17 @@ const crack = (points: readonly (readonly [number, number])[], width: number, co
 
 function head({ skin, light, hair, hairShade }: Tones, guise: Guise): BufferGeometry[] {
   const pieces = [
-    part(new CylinderGeometry(0.052, 0.058, 0.13, 12), skin, { at: [0, 0, -0.005] }),
-    part(new SphereGeometry(1, 26, 20), skin, { face: true, at: HEAD.centre, scale: HEAD.radii }),
-    part(new SphereGeometry(0.09, 14, 10), skin, { face: true, at: [0, 0.072, 0.062], scale: [0.92, 0.84, 1] }),
-    ...[-1, 1].map((side) => part(new SphereGeometry(0.034, 10, 8), skin, { at: [side * 0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] })),
-    feature(faceDecal([[-0.004, -0.062], [0.013, -0.06], [0.004, -0.042]], HEAD, 0.004), hairShade),
+    part(new CylinderGeometry(0.078, 0.092, 0.15, 14), blendOf(skin, 0x5a2a3a, 0.3), { at: [0, -0.02, -0.01] }),
+    ...bareFace(skin),
   ];
-  for (const side of [1, -1]) {
-    const [x, y] = [0.069 * side, -0.024];
+  for (const side of [1, -1] as const) {
+    const [x, y] = [FACE.eye[0] * side, FACE.eye[1]];
     const point = (points: readonly (readonly [number, number])[]) => points.map(([a, b]) => [x + a * side, y + b] as const);
     pieces.push(
       // Olhos em lâmina, acesos por dentro, sem íris nenhuma.
-      feature(faceDecal(point([[-0.05, -0.012], [-0.02, 0.022], [0.03, 0.036], [0.064, 0.044], [0.046, 0.006], [0.02, -0.022], [-0.018, -0.026]]), HEAD, 0.004), guise === 'cold' ? 0x0d0b18 : 0x7a4d1f),
-      feature(faceDecal(point([[-0.04, -0.01], [-0.014, 0.016], [0.028, 0.027], [0.052, 0.033], [0.038, 0.004], [0.016, -0.015], [-0.014, -0.019]]), HEAD, 0.008), light, { glow: 1 }),
-      feature(faceDecal(point([[-0.05, 0.05], [0.016, 0.078], [0.07, 0.104], [0.016, 0.063]]), HEAD, 0.009), hairShade),
+      feature(faceDecal(point([[-0.04, -0.01], [-0.016, 0.014], [0.02, 0.021], [0.05, 0.026], [0.038, 0.002], [0.016, -0.017], [-0.014, -0.019]]), HEAD, 0.003), guise === 'cold' ? 0x0d0b18 : 0x7a4d1f),
+      feature(faceDecal(point([[-0.032, -0.008], [-0.011, 0.01], [0.018, 0.015], [0.041, 0.019], [0.031, 0.001], [0.013, -0.012], [-0.011, -0.014]]), HEAD, 0.006), light, { glow: 1 }),
+      feature(faceDecal(browLine(side), HEAD, 0.0045), hairShade),
     );
   }
   // As fendas descem do olho esquerdo, o do lado da mão.
@@ -82,9 +81,9 @@ function head({ skin, light, hair, hairShade }: Tones, guise: Guise): BufferGeom
     ...crack([[0.075, -0.05], [0.09, -0.082], [0.068, -0.108], [0.082, -0.142]], 0.0075, light),
     ...crack([[0.09, -0.082], [0.12, -0.1], [0.122, -0.128]], 0.005, light),
     ...crack([[0.085, 0.03], [0.1, 0.07], [0.082, 0.1], [0.098, 0.135]], 0.0065, light),
-    feature(faceDecal([[-0.032, -0.106], [0.002, -0.1], [0.034, -0.109], [0.002, -0.111]], HEAD, 0.006), guise === 'cold' ? 0x4a5680 : 0x9c4a42),
+    feature(faceDecal(mouthLine(-0.003), HEAD, 0.0042), guise === 'cold' ? 0x4a5680 : 0x7a3a34),
   );
-  return [...pieces, ...mane(hair, hairShade)];
+  return [...pieces, ...mane(hair, hairShade)].map((piece) => piece.scale(HEAD_SIZE, HEAD_SIZE, HEAD_SIZE));
 }
 
 /** O cabelo solta-se e sobe, como se ele estivesse a cair há muito tempo. */
@@ -197,12 +196,12 @@ export function sewUnbound(blueprint: CharacterBlueprint, guise: Guise, weapon: 
   // Tronco: o colete rasgou-se no peito, e do rasgão sai luz.
   const seam = (points: Triple[], width: number) => part(taperedTube(points, (t) => width * Math.sin(Math.PI * clamp(t * 0.9 + 0.08, 0, 1)), { segments: 10, sides: 4 }), light, { glow: 0.95 });
   blueprint.add('spine', [
-    part(lathe([[0.15, -0.12], [0.14, -0.04], [0.118, 0.06], [0.128, 0.16], [0.164, 0.28], [0.172, 0.36], [0.144, 0.43], [0.062, 0.47], [0.052, 0.53]], 20), coat, { scale: [1, 1, 0.78] }),
-    part(lathe([[0.143, -0.02], [0.147, 0], [0.142, 0.045], [0.132, 0.055]], 20), metal, { scale: [1.02, 1, 0.82], metal: 0.9 }),
-    seam([[0.075, 0.41, 0.1], [0.03, 0.33, 0.135], [0.06, 0.25, 0.128], [0.01, 0.17, 0.112], [0.035, 0.08, 0.1]], 0.015),
-    seam([[0.045, 0.29, 0.13], [0.1, 0.27, 0.108], [0.135, 0.2, 0.06]], 0.009),
-    seam([[0.035, 0.21, 0.118], [-0.04, 0.19, 0.112], [-0.07, 0.12, 0.09]], 0.008),
-    part(new OctahedronGeometry(0.03), light, { at: [0.045, 0.31, 0.142], scale: [1, 1.5, 0.6], glow: 1, flat: true }),
+    part(loft(TORSO, { relief: muscle }), coatDark, { top: coat }),
+    part(loft([[-0.05, 0.147, 0.109, 0.108], [-0.02, 0.152, 0.114, 0.112], [0.03, 0.141, 0.105, 0.103]], { rows: 5 }), metal, { metal: 0.9 }),
+    seam([[0.075, 0.4], [0.03, 0.33], [0.058, 0.25], [0.01, 0.17], [0.035, 0.08]].map(([x, y]) => onChest(x!, y!)), 0.015),
+    seam([[0.045, 0.29], [0.095, 0.27], [0.135, 0.2]].map(([x, y]) => onChest(x!, y!)), 0.009),
+    seam([[0.035, 0.21], [-0.05, 0.19], [-0.09, 0.12]].map(([x, y]) => onChest(x!, y!)), 0.008),
+    part(new OctahedronGeometry(0.03), light, { at: onChest(0.05, 0.31, 0.012), scale: [1, 1.5, 0.6], glow: 1, flat: true }),
   ]);
   // Gola: em vez de pelo, penas de vidro em pé.
   const quills: BufferGeometry[] = [];
@@ -210,16 +209,16 @@ export function sewUnbound(blueprint: CharacterBlueprint, guise: Guise, weapon: 
     const angle = 0.5 + (i / 25) * (TURN - 1);
     const back = (1 - Math.cos(angle)) / 2;
     const tall = 0.1 + 0.15 * back + (i % 3) * 0.022;
-    quills.push(part(new OctahedronGeometry(1).scale(0.03, tall, 0.018), ruff, { at: [Math.sin(angle) * 0.2, 0.2 + tall * 0.55, Math.cos(angle) * 0.16], rotate: [-Math.cos(angle) * -0.42, angle, -Math.sin(angle) * 0.42], flat: true, top: i % 4 === 0 ? light : tones.shellTop }));
+    quills.push(part(new OctahedronGeometry(1).scale(0.03, tall, 0.018), ruff, { at: [Math.sin(angle) * 0.22, 0.2 + tall * 0.55, Math.cos(angle) * 0.17], rotate: [-Math.cos(angle) * -0.42, angle, -Math.sin(angle) * 0.42], flat: true, top: i % 4 === 0 ? light : tones.shellTop }));
   }
   blueprint.add('chest', quills);
 
   // Abas compridas, rasgadas em tiras desiguais.
-  const strips: BufferGeometry[] = [part(lathe([[0.216, -0.24], [0.15, 0.02]], 22, 0.7, TURN - 1.4), coatDark, { scale: [1, 1, 0.92] })];
+  const strips: BufferGeometry[] = [part(lathe([[0.21, -0.24], [0.148, 0.02]], 22, 0.7, TURN - 1.4), coatDark, { scale: [1, 1, 0.92] })];
   for (let i = 0; i < 13; i++) {
     const angle = 0.78 + (i / 12) * (TURN - 1.56);
     const long = 0.4 + 0.2 * Math.abs(Math.sin(i * 2.3)) + 0.12 * (1 - Math.cos(angle)) / 2;
-    const [w, x, z] = [0.068, Math.sin(angle) * 0.2, Math.cos(angle) * 0.184];
+    const [w, x, z] = [0.07, Math.sin(angle) * 0.195, Math.cos(angle) * 0.178];
     for (const turn of [0, Math.PI]) {
       if (!turn && i % 2) strips.push(part(taperedTube([[0, 0, 0.012], [0, -long * 0.5, 0.014], [w * 0.28, -long * 0.96, 0.012]], () => 0.006, { segments: 5, sides: 4 }), metal, { rotate: [-0.2, angle, 0], at: [x, -0.16, z], metal: 1 }));
       strips.push(part(bevelPrism([[-w, 0], [w, 0], [w * 0.95, -long * 0.6], [w * 0.3, -long], [-w * 0.2, -long * 0.72], [-w * 0.7, -long * 0.88]], 0.012, 0.004).rotateY(turn), turn ? tones.shell : coatDark, { rotate: [-0.2, angle, 0], at: [x, -0.16, z] }));
@@ -231,21 +230,21 @@ export function sewUnbound(blueprint: CharacterBlueprint, guise: Guise, weapon: 
   blueprint.add('armL', upper);
   blueprint.add('armL', [part(taperedTube([[0, 0.03, 0], [0.006, -0.13, 0], [0, -0.26, 0], [0, -0.36, 0]], () => 0.074, { segments: 10, sides: 8 }), tones.shell, { flat: true })], { bone: 'foreL', weight: (_x, y) => clamp((-y - 0.2) / 0.12, 0, 1) });
   blueprint.add('foreL', fore);
-  blueprint.add('armR', [part(taperedTube([[0, 0.03, 0], [0, -0.13, 0], [0, -0.26, 0], [0, -0.4, 0], [0, -0.45, 0]], (t) => 0.07 - 0.02 * t, { segments: 12, sides: 10 }), coat)], { bone: 'foreR', weight: (_x, y) => clamp((-y - 0.2) / 0.12, 0, 1) });
+  blueprint.add('armR', [part(taperedTube([[0, 0.03, 0], [0, -0.13, 0], [0, -0.26, 0], [0, -0.4, 0], [0, -0.45, 0]], (t) => (t < 0.08 ? 0.056 + t * 0.3 : 0.082 - 0.03 * t), { segments: 14, sides: 12 }), coatDark, { top: coat })], { bone: 'foreR', weight: (_x, y) => clamp((-y - 0.2) / 0.12, 0, 1) });
   blueprint.add('foreR', [
-    part(lathe([[0.05, -0.215], [0.066, -0.19], [0.07, -0.08], [0.06, -0.04]], 12), metal, { metal: 1 }),
-    part(new SphereGeometry(0.047, 12, 10), skin, { at: [0, -0.255, 0.004], scale: [0.72, 1.15, 1] }),
+    part(lathe([[0.052, -0.215], [0.07, -0.19], [0.078, -0.08], [0.066, -0.04]], 14), metal, { metal: 1 }),
+    part(new SphereGeometry(0.06, 12, 10), skin, { at: [0, -0.262, 0.004], scale: [0.72, 1.1, 1] }),
     part(taperedTube([[0, -0.27, 0.03], [0, -0.31, 0.035], [0, -0.335, 0.025]], (t) => 0.018 * (1 - t * 0.5), { segments: 4, sides: 6 }), skin),
   ]);
   for (const side of ['L', 'R'] as const) {
-    blueprint.add(`leg${side}`, [part(taperedTube([[0, 0.05, 0], [0, -0.2, 0.008], [0, -0.42, 0.004], [0, -0.56, 0]], (t) => 0.094 - 0.034 * t, { segments: 12, sides: 11 }), leg)], { bone: `shin${side}`, weight: (_x, y) => clamp((-y - 0.36) / 0.12, 0, 1) });
-    blueprint.add(`shin${side}`, [
-      part(lathe([[0.052, -0.44], [0.058, -0.34], [0.074, -0.18], [0.084, -0.03], [0.1, 0.05]], 9), coatDark, { flat: true }),
-      ...pointer(0.34, 0.034, metal, { at: [0, -0.32, 0.078], rotate: [0.1, 0, 0], metal: 1 }),
-    ]);
+    blueprint.add(`leg${side}`, stretched([part(taperedTube([[0, 0.05, 0], [0, -0.2, 0.01], [0, -0.42, 0.004], [0, -0.56, 0]], (t) => 0.1 - 0.03 * t, { segments: 12, sides: 12 }), leg)]), { bone: `shin${side}`, weight: (_x, y) => clamp((-y / LONG - 0.36) / 0.12, 0, 1) });
+    blueprint.add(`shin${side}`, stretched([
+      part(lathe([[0.056, -0.44], [0.062, -0.34], [0.081, -0.18], [0.092, -0.03], [0.108, 0.05]], 10), coatDark, { flat: true }),
+      ...pointer(0.34, 0.034, metal, { at: [0, -0.32, 0.086], rotate: [0.1, 0, 0], metal: 1 }),
+    ]));
     blueprint.add(`foot${side}`, [
-      part(new SphereGeometry(0.06, 12, 9), coatDark, { at: [0, -0.025, 0.045], scale: [0.92, 0.62, 1.85] }),
-      part(new BoxGeometry(0.075, 0.03, 0.18), tones.line, { at: [0, -0.055, 0.04] }),
+      part(new SphereGeometry(0.074, 12, 9), coatDark, { at: [0, -0.016, 0.05], scale: [0.96, 0.7, 1.8] }),
+      part(new BoxGeometry(0.096, 0.03, 0.21), tones.line, { at: [0, -0.055, 0.04] }),
     ]);
   }
   if (weapon) {

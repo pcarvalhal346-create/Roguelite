@@ -135,7 +135,7 @@ export class WeaveTab implements Tab {
     const svg = engrave(
       box,
       'board',
-      `${sectors.join('')}<circle r="312" class="edge"/><circle r="306" class="fine"/><path d="${ticks(60, 300, 306, 5)}" class="fine"/><path d="${ticks(12, 296, 306)}" stroke="url(#brass)" stroke-width="2"/>
+      `<circle r="312" class="edge"/>${sectors.join('')}<circle r="306" class="fine"/><path d="${ticks(60, 300, 306, 5)}" class="fine"/><path d="${ticks(12, 296, 306)}" stroke="url(#brass)" stroke-width="2"/>
       ${RINGS.slice(1).map((r) => `<circle r="${r}" class="orbit"/>`).join('')}
       <g class="links">${spokes.join('')}${LINKS.map((pair) => link(pair, taken)).join('')}</g>
       <circle r="24" fill="url(#enamel)" stroke="url(#brass)" stroke-width="3"/><path d="M0-15 2.600 0 0 6-2.600 0ZM0 0 11 5.500-1 3Z" fill="url(#steel)"/>

@@ -40,7 +40,7 @@ function toonRamp(): DataTexture {
   const data = new Uint8Array(size);
   for (let i = 0; i < size; i++) {
     const t = i / (size - 1);
-    const level = 0.2 + 0.42 * smoothstep((t - 0.44) / 0.07) + 0.38 * smoothstep((t - 0.66) / 0.08);
+    const level = 0.2 + 0.4 * smoothstep((t - 0.38) / 0.2) + 0.4 * smoothstep((t - 0.58) / 0.27);
     data[i] = Math.round(level * 255);
   }
   ramp = new DataTexture(data, size, 1, RedFormat);
@@ -158,7 +158,7 @@ export function toonMaterial({ side, leafy = false, rim = 0x9fb4ff, rimStrength 
           outgoingLight += max(vFx.y, 0.0) * (0.75 * smoothstep(0.93, 0.965, shine) + 0.2 * smoothstep(0.7, 0.76, shine)) * (diffuseColor.rgb + 0.15);
         #endif
         // Rosto: quase sem sombra, para os traços se lerem de longe.
-        if (vFx.y < 0.0) outgoingLight = mix(outgoingLight, diffuseColor.rgb * (0.9 + 0.12 * normal.y) + totalEmissiveRadiance, 0.8);
+        if (vFx.y < 0.0) outgoingLight = mix(outgoingLight, diffuseColor.rgb * (0.9 + 0.12 * normal.y) + totalEmissiveRadiance, -0.8 * vFx.y);
         outgoingLight = mix(outgoingLight, diffuseColor.rgb * 2.4 * uHeat, vFx.x);
         outgoingLight = mix(outgoingLight, vec3(1.5, 1.0, 3.6), dissolveEdge);
         if (uChill > 0.0) {
@@ -171,14 +171,18 @@ export function toonMaterial({ side, leafy = false, rim = 0x9fb4ff, rimStrength 
   });
 }
 
-/** Contorno: a mesma malha, virada do avesso e um pouco mais gorda. */
+/**
+ * Contorno: a mesma malha, virada do avesso e um pouco mais gorda. Não é tinta preta: é a cor da própria
+ * peça, muito escurecida, como num quadro pintado.
+ */
 export function outlineMaterial(width: number, color: number = PALETTE.outline): Material {
-  const material = new MeshBasicMaterial({ color, side: BackSide });
+  const material = new MeshBasicMaterial({ color, side: BackSide, vertexColors: true });
   return patchShader(material, 'outline', (shader) => {
     shader.uniforms.uWidth = { value: width };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;\nuniform float uWidth;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aSmooth * uWidth;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth, aFx;\nuniform float uWidth;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aSmooth * uWidth * aFx.z;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = mix(diffuseColor.rgb, vColor.rgb * vColor.rgb * 0.55, 0.62);');
   });
 }
 

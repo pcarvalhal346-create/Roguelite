@@ -19,6 +19,8 @@
   --plain: 'Alegreya Sans', 'Segoe UI', sans-serif;
   --shade: 0 1px 1px rgb(11 9 25 / 0.95), 0 0 6px rgb(11 9 25 / 0.75), 0 2px 14px rgb(11 9 25 / 0.55);
   --glide: cubic-bezier(0.2, 0.9, 0.25, 1);
+  /* O grão do papel: desenha-se uma vez, num azulejo. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0078 .0117' numOctaves='5' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .46 0 0 0 0 .3 0 0 0 0 .12 0 0 0 1.5 -.62'/%3E%3C/filter%3E%3Crect width='512' height='512' filter='url(%23g)' opacity='.4'/%3E%3C/svg%3E");
   /* Ponteiro de relógio em vez de seta. */
   --pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M3 3 12.5 27 15.5 16.5 26.5 13Z' fill='%23f6eedd' stroke='%230b0919' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M3 3 15.5 16.5 26.5 13Z' fill='%23e2ae58'/%3E%3C/svg%3E") 3 3, default;
 }

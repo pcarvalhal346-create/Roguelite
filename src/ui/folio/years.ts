@@ -28,7 +28,7 @@ export class YearsPage {
       const lit = `<circle r="35" class="lived" pathLength="${MOST}" stroke-dasharray="${spent} ${MOST}" transform="rotate(-90)"/>`;
       const button = el(
         'button', `virtue ${virtue === this.#chosen ? 'chosen' : ''} ${spent ? 'begun' : ''}`.trim(),
-        engrave('-46 -46 92 92', 'years-dial', `<circle r="42" fill="url(#enamel)" stroke="url(#brass)" stroke-width="2.500"/><circle r="35" class="track"/>${lit}<path d="${ticks(MOST, 31, 39)}" stroke="#0f0c22" stroke-width="1.600"/><g class="sign">${SIGNS[virtue]}</g>`),
+        engrave('-46 -46 92 92', 'years-dial', `<circle r="42" class="face" stroke="url(#brass)" stroke-width="2.500"/><circle r="35" class="track"/>${lit}<path d="${ticks(MOST, 31, 39)}" stroke="#efe2c2" stroke-width="1.600"/><g class="sign">${SIGNS[virtue]}</g>`),
         el('b', '', VIRTUES[virtue].name), el('small', '', `${spent} of ${MOST}`),
       );
       button.type = 'button';

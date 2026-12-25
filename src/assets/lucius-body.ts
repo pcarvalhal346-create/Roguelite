@@ -1,24 +1,26 @@
 import {
-  BoxGeometry, type BufferGeometry, CylinderGeometry, IcosahedronGeometry, OctahedronGeometry, SphereGeometry, TorusGeometry,
+  BoxGeometry, type BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, OctahedronGeometry, SphereGeometry, TorusGeometry,
 } from 'three';
-import { clamp } from '../core/math.ts';
+import { clamp, lerp } from '../core/math.ts';
 import type { Slot } from '../hero/items.ts';
 import { armsOf, LIGHTS, type Look } from './arms.ts';
 import type { CapeOptions } from './cape.ts';
 import { CharacterBlueprint } from './character-model.ts';
-import { BLUE, eye, feature, GOLD, HEAD, lock } from './face.ts';
-import { ellipse, faceDecal, lathe, part, taperedTube, type Triple } from './geometry.ts';
+import { bareFace, BLUE, browLine, eye, feature, GOLD, HEAD, HEAD_SIZE, lock, mouthLine } from './face.ts';
+import { bevelPrism, ellipse, faceDecal, lathe, part, strand, stroke, taperedTube, type Triple } from './geometry.ts';
 import { METALS } from './palette.ts';
+import { hand, LEGS, LONG, muscle, onChest, SHOULDER, stretched, TORSO } from './figure.ts';
 import { gear } from './props.ts';
 import journal from '../data/journal.json' with { type: 'json' };
+import { blendOf, FACE, loft, paint } from './sculpt.ts';
 import { type Guise, GUISES, sewUnbound } from './unbound.ts';
 
 /** O que Lucius tem vestido e na mão, só com o que se vê. */
 export type Wardrobe = Partial<Record<Slot, Look>> & { dye?: Dye };
 
-const SKIN = 0xffd9bd;
-const HAIR = 0xf7c948;
-const HAIR_LIGHT = 0xffdd77;
+const SKIN = 0xf0b48c;
+const HAIR = 0xf0b93c;
+const HAIR_LIGHT = 0xffd970;
 /** A madeixa que a Fratura lhe deixou branca. */
 const HAIR_MARKED = 0xf4f2ff;
 const LEGENDARY = 4;
@@ -69,101 +71,117 @@ export const capeOf = (worn: Wardrobe, guise?: Guise): CapeOptions['colors'] => 
  * Lucius: mago do tempo, loiro e sereno, manto real com gola de pelo e um mostrador partido
  * a pairar atrás da cabeça como uma auréola. Um olho azul, outro dourado.
  */
+/** Onde fica um ponto da cara, já com a cabeça do tamanho dela, a partir do osso. */
+const onFace = (x: number, y: number, z = 0.16): Triple => [x * HEAD_SIZE, (HEAD.centre[1] + y) * HEAD_SIZE, (HEAD.centre[2] + z) * HEAD_SIZE];
+
 const skeletonOf = (): CharacterBlueprint => new CharacterBlueprint()
-  .bone('hips', null, 0, 0.92, 0)
+  .bone('hips', null, 0, LEGS.hips, 0)
   .bone('spine', 'hips', 0, 0.06, 0)
   .bone('chest', 'spine', 0, 0.2, 0)
-  .bone('head', 'chest', 0, 0.31, 0.01)
+  .bone('head', 'chest', 0, 0.325, 0.02)
   .bone('dial', 'chest', 0, 0.42, -0.3)
   .bone('skirt', 'hips', 0, 0.05, 0)
-  .bone('armL', 'chest', 0.2, 0.2, 0)
-  .bone('browL', 'head', 0.07, HEAD.centre[1] + 0.06, HEAD.centre[2] + 0.16)
-  .bone('browR', 'head', -0.07, HEAD.centre[1] + 0.06, HEAD.centre[2] + 0.16)
-  .bone('lids', 'head', 0, HEAD.centre[1] + 0.024, HEAD.centre[2])
-  .bone('smile', 'head', 0, HEAD.centre[1] - 0.104, HEAD.centre[2] + 0.15)
-  .bone('grave', 'head', 0, HEAD.centre[1] - 0.106, HEAD.centre[2] + 0.15)
+  // A aba da frente tem osso só dela: levanta-se com a coxa que vai à frente.
+  .bone('apron', 'hips', 0, 0.03, 0.06)
+  .bone('armL', 'chest', SHOULDER, 0.2, -0.005)
+  .bone('browL', 'head', ...onFace(0.055, FACE.brow))
+  .bone('browR', 'head', ...onFace(-0.055, FACE.brow))
+  .bone('lids', 'head', ...onFace(0, FACE.eye[1] + 0.02, 0))
+  .bone('smile', 'head', ...onFace(0, FACE.mouth))
+  .bone('grave', 'head', ...onFace(0, FACE.mouth))
   .bone('foreL', 'armL', 0, -0.26, 0)
-  .bone('armR', 'chest', -0.2, 0.2, 0)
+  .bone('armR', 'chest', -SHOULDER, 0.2, -0.005)
   .bone('foreR', 'armR', 0, -0.26, 0)
   // A arma tem ossos só dela, para aparecer também no holograma e nos rastos.
   .bone('weapon', 'foreR', 0, -0.262, 0.012)
   .bone('offhand', 'foreL', 0, -0.262, 0.012)
-  .bone('legL', 'hips', 0.095, -0.02, 0)
-  .bone('shinL', 'legL', 0, -0.42, 0)
-  .bone('footL', 'shinL', 0, -0.42, 0)
-  .bone('legR', 'hips', -0.095, -0.02, 0)
-  .bone('shinR', 'legR', 0, -0.42, 0)
-  .bone('footR', 'shinR', 0, -0.42, 0);
+  .bone('legL', 'hips', 0.092, -0.02, 0)
+  .bone('shinL', 'legL', 0, -LEGS.thigh, 0)
+  .bone('footL', 'shinL', 0, -LEGS.thigh, 0)
+  .bone('legR', 'hips', -0.092, -0.02, 0)
+  .bone('shinR', 'legR', 0, -LEGS.thigh, 0)
+  .bone('footR', 'shinR', 0, -LEGS.thigh, 0);
 
 const skeleton = skeletonOf();
 /** O rosto e o cabelo não mudam com a roupa: fazem-se uma vez. */
 const face: [bone: string, parts: BufferGeometry[]][] = [];
 
+/** Encolhe à medida do corpo o que se desenhou à volta do crânio. */
+const sized = (pieces: BufferGeometry[]): BufferGeometry[] => pieces.map((piece) => piece.scale(HEAD_SIZE, HEAD_SIZE, HEAD_SIZE));
+
 /** Traço colado ao crânio, mas preso a um osso só dele. */
 const onBone = (bone: string, outline: readonly (readonly [number, number])[], lift: number, color: number) => {
   const [at, head] = [skeleton.restPosition(bone), skeleton.restPosition('head')];
-  const centre: Triple = [HEAD.centre[0] - at.x + head.x, HEAD.centre[1] - at.y + head.y, HEAD.centre[2] - at.z + head.z];
-  face.push([bone, [feature(faceDecal(outline, { centre, radii: HEAD.radii }, lift), color)]]);
+  const [piece] = sized([feature(faceDecal(outline, HEAD, lift), color)]);
+  face.push([bone, [piece!.translate(head.x - at.x, head.y - at.y, head.z - at.z)]]);
 };
-for (const side of [1, -1]) {
-  const [x, y] = [0.069 * side, -0.022];
-  onBone(side > 0 ? 'browL' : 'browR', [[x - 0.04 * side, y + 0.076], [x + 0.012 * side, y + 0.094], [x + 0.052 * side, y + 0.074], [x + 0.012 * side, y + 0.083]], 0.008, 0xc08a2e);
-  onBone('lids', ellipse(x, y, 0.043, 0.046), 0.019, SKIN);
-  onBone('lids', [[x - 0.04, y - 0.02], [x, y - 0.034], [x + 0.04, y - 0.02], [x, y - 0.046]], 0.021, 0x4a2e2c);
+for (const side of [1, -1] as const) {
+  const [x, y] = [FACE.eye[0] * side, FACE.eye[1]];
+  onBone(side > 0 ? 'browL' : 'browR', browLine(side), 0.0045, 0x9a5a1c);
+  onBone('lids', ellipse(x + 0.002 * side, y + 0.001, 0.038, 0.0215, 22), 0.0092, blendOf(SKIN, 0x5a2a3a, 0.2));
+  onBone('lids', stroke([[x - 0.034 * side, y - 0.008], [x, y - 0.0155], [x + 0.037 * side, y - 0.006]], [0.0015, 0.006, 0.0055, 0.0008], 12), 0.0105, 0x2a1820);
 }
-onBone('smile', [[-0.034, -0.1], [-0.002, -0.109], [0.04, -0.092], [0.002, -0.119]], 0.006, 0x9c4a42);
-onBone('grave', [[-0.03, -0.109], [0.002, -0.101], [0.032, -0.108], [0.002, -0.109]], 0.006, 0x9c4a42);
-face.push(['head', [
-  part(new CylinderGeometry(0.052, 0.058, 0.13, 12), SKIN, { at: [0, 0.0, -0.005] }),
-  part(new SphereGeometry(1, 26, 20), SKIN, { face: true, at: HEAD.centre, scale: HEAD.radii }),
-  part(new SphereGeometry(0.09, 14, 10), SKIN, { face: true, at: [0, 0.075, 0.062], scale: [1, 0.8, 1] }),
-  part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
-  part(new SphereGeometry(0.034, 10, 8), SKIN, { at: [-0.166, 0.17, -0.01], scale: [0.5, 1.15, 0.85] }),
-  feature(faceDecal([[-0.004, -0.062], [0.013, -0.06], [0.004, -0.042]], HEAD, 0.004), 0xd99a7c),
-  part(new SphereGeometry(0.014, 8, 6), 0xf3bf55, { at: [0.176, 0.12, -0.005], metal: 1, glow: 0.3 }),
+onBone('smile', mouthLine(0.0062), 0.0042, 0x4a1a22);
+onBone('grave', mouthLine(-0.0034), 0.0042, 0x4a1a22);
+face.push(['head', sized([
+  // Pescoço grosso, a abrir para os trapézios.
+  paint(part(loft([[-0.12, 0.1, 0.074, 0.09], [-0.05, 0.074, 0.062, 0.074], [0.02, 0.068, 0.06, 0.07], [0.1, 0.076, 0.058, 0.084]], { sides: 16, rows: 8, square: 2 }), SKIN, { at: [0, 0, -0.012], face: 0.35 }), (_x, y, _z, mix) => mix(0x7a3a3c, 0.55 * clamp((y + 0.06) / 0.1, 0, 1))),
+  ...bareFace(SKIN),
+  part(new SphereGeometry(0.0125, 9, 7), 0xf3bf55, { at: [0.162, 0.152, -0.008], metal: 1, glow: 0.3, line: 0.5 }),
   ...eye(1, BLUE),
   ...eye(-1, GOLD),
-]]);
+])]);
 
-// Cabelo: calota e madeixas penteadas para trás, com uma franja caída para o lado.
-const hair: ReturnType<typeof part>[] = [
-  part(new SphereGeometry(1, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), HAIR, { at: [0, 0.225, -0.02], scale: [0.18, 0.2, 0.19], rotate: [-0.38, 0, 0] }),
+/** Cabelo penteado para trás em três camadas, comprido na nuca, com a franja caída para o lado. */
+const hair: BufferGeometry[] = [
+  part(new SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.6), 0xc07f28, { at: [0, 0.222, -0.018], scale: [0.176, 0.196, 0.184], rotate: [-0.4, 0, 0], line: 0.7 }),
 ];
-// Madeixas em cúpula: cada uma segue o crânio da testa à nuca e solta a ponta.
-const COMB = [
-  { z: 0.125, x: 0.105, y: 0.115 },
-  { z: 0.04, x: 0.17, y: 0.2 },
-  { z: -0.09, x: 0.188, y: 0.2 },
-  { z: -0.185, x: 0.17, y: 0.125 },
-  { z: -0.255, x: 0.2, y: 0.05 },
-];
-for (let i = 0; i < 11; i++) {
-  const across = ((i - 5) / 5) * 1.3 + 0.08;
-  const wave = Math.sin(i * 2.4);
-  const points = COMB.map(({ z, x, y }, k): Triple => {
-    const loose = k === 4 ? 1 : 0;
-    return [
-      Math.sin(across + (k === 1 ? 0.12 : 0)) * x + wave * 0.022 * loose,
-      0.235 + Math.cos(across) * y + (k === 1 ? 0.02 * Math.cos(i * 1.7) : 0) + wave * 0.035 * loose,
-      z - 0.03 * loose * Math.cos(i),
-    ];
-  });
-  hair.push(lock(points, 0.054, i % 3 === 1 ? HAIR_LIGHT : HAIR));
-}
+const tones = [HAIR, HAIR_LIGHT, HAIR, 0xeeb236] as const;
+/** Da testa para trás, colada à cabeça; larga-a em `end` e a ponta levanta. */
+const combed = (across: number, end: readonly [y: number, z: number], width: number, high: number, tone: number, i: number): void => {
+  const [sin, cos] = [Math.sin(across), Math.cos(across)];
+  const flick = Math.sin(i * 2.4);
+  const [y, z] = [end[0] + 0.018 * flick, end[1] - 0.022 * Math.cos(i * 1.7)];
+  hair.push(lock([
+    [sin * 0.108, 0.24 + cos * 0.13, 0.126 - 0.03 * (1 - cos)],
+    [sin * 0.168, 0.25 + cos * (0.192 + high), 0.045],
+    [sin * 0.196, 0.238 + cos * (0.196 + high), -0.08],
+    [sin * 0.196, (0.226 + cos * (0.13 + high)) * 0.55 + (y + 0.02) * 0.45, -0.188],
+    [sin * 0.226 + flick * 0.02, y, z],
+  ], width, tone, { segments: 11 }));
+};
+// De baixo para cima, para as de cima taparem as raízes das outras.
+for (let i = 0; i < 8; i++) combed(((i - 3.5) / 3.5) * 1.5, [0.045 + 0.02 * Math.cos(i * 1.3), -0.262], 0.06, 0, tones[(i + 2) % 4]!, i);
+for (let i = 0; i < 9; i++) combed(((i - 4) / 4) * 1.32, [0.15, -0.292], 0.055, 0.014, tones[i % 4]!, i + 3);
+for (let i = 0; i < 6; i++) combed(((i - 2.5) / 2.5) * 0.92 + 0.04, [0.29, -0.286], 0.047, 0.032, tones[(i + 1) % 4]!, i + 6);
 for (const side of [1, -1] as const) {
   hair.push(
-    lock([[0.15 * side, 0.3, 0.06], [0.198 * side, 0.2, 0.0], [0.2 * side, 0.1, -0.06], [0.235 * side, 0.0, -0.13]], 0.05, HAIR),
-    lock([[0.14 * side, 0.25, -0.08], [0.19 * side, 0.13, -0.13], [0.15 * side, 0.0, -0.19], [0.2 * side, -0.09, -0.27]], 0.058, HAIR_LIGHT),
-    lock([[0.06 * side, 0.22, -0.15], [0.09 * side, 0.08, -0.2], [0.05 * side, -0.04, -0.22], [0.1 * side, -0.13, -0.3]], 0.06, HAIR),
-    lock([[0.128 * side, 0.34, 0.12], [0.172 * side, 0.27, 0.135], [0.176 * side, 0.17, 0.118], [0.158 * side, 0.09, 0.125]], 0.032, HAIR_LIGHT),
+    // Por cima das orelhas, e a nuca por baixo de tudo.
+    lock([[0.146 * side, 0.32, 0.065], [0.19 * side, 0.25, 0.01], [0.203 * side, 0.165, -0.065], [0.246 * side, 0.1, -0.145]], 0.05, HAIR),
+    lock([[0.15 * side, 0.25, 0.0], [0.186 * side, 0.165, -0.055], [0.188 * side, 0.085, -0.11], [0.226 * side, 0.022, -0.17]], 0.046, HAIR_LIGHT),
+    lock([[0.12 * side, 0.2, -0.11], [0.146 * side, 0.1, -0.15], [0.128 * side, 0.02, -0.175], [0.166 * side, -0.045, -0.215]], 0.05, tones[side > 0 ? 3 : 0]!),
+    lock([[0.045 * side, 0.18, -0.15], [0.056 * side, 0.07, -0.185], [0.04 * side, -0.012, -0.2], [0.062 * side, -0.075, -0.232]], 0.052, tones[side > 0 ? 0 : 1]!),
+    // Patilhas, a emoldurar a cara.
+    lock([[0.122 * side, 0.352, 0.105], [0.172 * side, 0.295, 0.128], [0.179 * side, 0.2, 0.114], [0.162 * side, 0.118, 0.126]], 0.03, HAIR_LIGHT),
+    lock([[0.132 * side, 0.335, 0.075], [0.184 * side, 0.27, 0.08], [0.193 * side, 0.185, 0.058], [0.183 * side, 0.125, 0.056]], 0.028, HAIR),
   );
 }
 hair.push(
-  lock([[0.03, 0.385, 0.09], [-0.045, 0.385, 0.16], [-0.11, 0.31, 0.175], [-0.135, 0.23, 0.15]], 0.04, HAIR_MARKED),
-  lock([[0.05, 0.39, 0.09], [0.02, 0.385, 0.17], [-0.025, 0.325, 0.2], [-0.05, 0.275, 0.195]], 0.03, HAIR),
-  lock([[0.06, 0.385, 0.08], [0.1, 0.385, 0.145], [0.13, 0.31, 0.16], [0.15, 0.235, 0.135]], 0.036, HAIR_LIGHT),
+  lock([[0.045, 0.385, 0.07], [-0.035, 0.432, 0.146], [-0.108, 0.385, 0.196], [-0.146, 0.3, 0.182], [-0.142, 0.228, 0.168]], 0.041, HAIR),
+  lock([[0.05, 0.39, 0.075], [-0.012, 0.44, 0.16], [-0.07, 0.392, 0.214], [-0.1, 0.312, 0.208], [-0.106, 0.246, 0.19]], 0.034, HAIR_MARKED),
+  lock([[0.055, 0.392, 0.075], [0.026, 0.438, 0.162], [-0.014, 0.398, 0.216], [-0.034, 0.33, 0.214], [-0.034, 0.282, 0.206]], 0.028, HAIR_LIGHT),
+  lock([[0.06, 0.388, 0.07], [0.092, 0.424, 0.136], [0.134, 0.374, 0.176], [0.154, 0.295, 0.164], [0.15, 0.232, 0.154]], 0.036, HAIR),
+  lock([[0.055, 0.39, 0.075], [0.068, 0.434, 0.152], [0.09, 0.386, 0.198], [0.108, 0.32, 0.19]], 0.026, HAIR_LIGHT),
+  // Do outro lado da risca, para trás: tapam as raízes na têmpora.
+  lock([[0.062, 0.388, 0.09], [0.126, 0.386, 0.118], [0.18, 0.32, 0.086], [0.205, 0.236, 0.004], [0.232, 0.18, -0.07]], 0.046, HAIR),
+  lock([[0.09, 0.372, 0.105], [0.152, 0.34, 0.118], [0.188, 0.262, 0.074], [0.2, 0.19, 0.01]], 0.034, 0xeeb236),
+  lock([[-0.07, 0.38, 0.1], [-0.138, 0.36, 0.112], [-0.186, 0.29, 0.07], [-0.206, 0.2, -0.01]], 0.04, HAIR),
+  // Pontas que nunca obedeceram ao pente.
+  lock([[0.03, 0.405, 0.02], [0.05, 0.468, -0.02], [0.098, 0.49, -0.08]], 0.024, HAIR_LIGHT, { segments: 8 }),
+  lock([[-0.03, 0.41, 0.0], [-0.066, 0.46, -0.05], [-0.13, 0.468, -0.11]], 0.025, HAIR, { segments: 8 }),
+  lock([[0.0, 0.41, -0.05], [0.012, 0.448, -0.12], [0.004, 0.452, -0.195]], 0.026, 0xeeb236, { segments: 8 }),
 );
-face.push(['head', hair]);
+face.push(['head', sized(hair)]);
 
 const cut = new Map<string, CharacterBlueprint>();
 const WARDROBE: readonly Slot[] = ['weapon', 'coat', 'hood', 'boots', 'amulet', 'ring'];
@@ -186,72 +204,147 @@ export function tailor(worn: Wardrobe, guise?: Guise): CharacterBlueprint {
   return blueprint;
 }
 
+/** Três lâminas no ombro, cada uma a sair de baixo da outra, debruadas a metal. */
+function spaulder(side: 1 | -1, { coat, coatDark, trim }: Cloth): BufferGeometry[] {
+  const [from, to] = [[0, 0.3, 0.45], [0.36, 0.52, 0.68]];
+  const [at, rotate, scale]: [Triple, Triple, Triple] = [[side * 0.002, 0.004, 0], [0, 0, -side * 0.5], [1, 0.96, 1.06]];
+  return [0, 1, 2].flatMap((i) => {
+    const size = 0.114 - i * 0.0062;
+    const [start, end] = [from![i]! * Math.PI, to![i]! * Math.PI];
+    return [
+      part(new SphereGeometry(size, 22, 6, 0, Math.PI * 2, start, end - start), i === 1 ? coat : blendOf(coatDark, coat, 0.35), { at, rotate, scale, top: blendOf(coat, 0xe8ecff, 0.26 - i * 0.07) }),
+      part(new TorusGeometry(size * Math.sin(end) + 0.001, 0.0085, 6, 28).rotateX(Math.PI / 2).translate(0, size * Math.cos(end), 0), trim, { at, rotate, scale, metal: 0.9, line: 0.6 }),
+    ];
+  });
+}
+
+/** A aba da frente: pano claro com debrum e o mostrador partido, bordado. */
+function apron({ coat, trim, collar }: Cloth): BufferGeometry[] {
+  const panel = (grow: number, z: number, color: number, options = {}) => {
+    const outline = [[-0.072 - grow, 0.03], [0.072 + grow, 0.03], [0.108 + grow, -0.36 - grow * 0.5], [0, -0.48 - grow * 1.6], [-0.108 - grow, -0.36 - grow * 0.5]] as const;
+    return [0, Math.PI].map((turn) => part(bevelPrism(outline.map(([x, y]) => [turn ? -x : x, y] as const), 0.008, 0.003).rotateY(turn), color, { at: [0, 0, z], rotate: [-0.1, 0, 0], ...options }));
+  };
+  const cloth = blendOf(collar, 0xb8c0e0, 0.4);
+  const [ink, at] = [blendOf(coat, 0x1a1440, 0.2), [0, -0.27, 0.1245] as const];
+  return [
+    ...panel(0.016, 0.08, trim, { metal: 0.5 }),
+    ...panel(0, 0.088, cloth, { top: blendOf(cloth, 0x5a5f98, 0.5), line: 0 }),
+    part(new TorusGeometry(0.046, 0.0055, 5, 24, Math.PI * 1.6), ink, { at, rotate: [-0.1, 0, 0.4], line: 0 }),
+    part(new BoxGeometry(0.008, 0.036, 0.006), ink, { at: [0, -0.255, 0.1235], rotate: [-0.1, 0, 0], line: 0 }),
+    part(new BoxGeometry(0.008, 0.026, 0.006), ink, { at: [0.011, -0.274, 0.1255], rotate: [-0.1, 0, -1.9], line: 0 }),
+  ];
+}
+
 function sew(worn: Wardrobe): CharacterBlueprint {
   const cloth = clothOf(worn);
   const { trim } = cloth;
+  const { coat } = worn;
   const blueprint = skeletonOf();
   for (const [bone, parts] of face) blueprint.add(bone, parts);
 
-  // Tronco: colete justo com botões, camisa branca no peito e cinto.
+  // Tronco: casaco justo ao corpo, com a banda de cima a trespassar e o cinto largo.
+  const cloak = (piece: BufferGeometry, low: number, high: number) => paint(piece, (_x, y, z, mix, up) => {
+    mix(cloth.coatDark, 0.75 * clamp((high - y) / (high - low), 0, 1) + 0.25 * Number(z < 0));
+    mix(blendOf(cloth.coat, 0xdfe6ff, 0.45), 0.4 * clamp((y - low) / (high - low), 0, 1) * clamp(up + 0.35, 0, 1) * Number(y < high));
+    mix(cloth.coatDark, 0.55 * clamp((y - high + 0.02) / 0.04, 0, 1));
+  });
   blueprint.add('spine', [
-    part(lathe([[0.15, -0.12], [0.142, -0.04], [0.124, 0.06], [0.13, 0.16], [0.158, 0.28], [0.165, 0.36], [0.14, 0.43], [0.062, 0.47], [0.052, 0.53]], 20), cloth.coat, { scale: [1, 1, 0.78] }),
-    part(lathe([[0.146, -0.02], [0.15, 0.0], [0.146, 0.05], [0.138, 0.06]], 20), trim, { scale: [1.02, 1, 0.82], metal: 0.7 }),
-    part(new BoxGeometry(0.075, 0.07, 0.03), trim, { at: [0, 0.022, 0.122], metal: 1 }),
-    part(new SphereGeometry(0.1, 12, 10), 0xf6f1ff, { at: [0, 0.35, 0.055], scale: [0.72, 1.25, 0.72] }),
-    part(taperedTube([[-0.1, 0.42, 0.06], [-0.06, 0.28, 0.128], [0, 0.1, 0.112]], () => 0.011, { sides: 5 }), trim, { metal: 0.6 }),
-    part(taperedTube([[0.1, 0.42, 0.06], [0.06, 0.28, 0.128], [0, 0.1, 0.112]], () => 0.011, { sides: 5 }), trim, { metal: 0.6 }),
-    ...[0.09, 0.15, 0.21].map((y) => part(new SphereGeometry(0.013, 8, 6), trim, { at: [0.035, y, 0.112], metal: 1 })),
+    cloak(part(loft(TORSO, { relief: muscle }), cloth.coat), -0.13, 0.44),
+    part(loft([[0.518, 0.08, 0.074, 0.076], [0.53, 0.084, 0.079, 0.08], [0.545, 0.081, 0.076, 0.077]], { rows: 4, square: 2.2 }), trim, { metal: 0.6, line: 0.5 }),
+    part(loft([[-0.055, 0.147, 0.109, 0.108], [-0.045, 0.152, 0.114, 0.113], [0.025, 0.145, 0.109, 0.107], [0.035, 0.138, 0.103, 0.101]], { rows: 6 }), 0x5a3a2a, { top: 0x8a5a38 }),
+    part(new BoxGeometry(0.092, 0.092, 0.03), trim, { at: [0, -0.008, 0.115], metal: 1 }),
+    part(new BoxGeometry(0.052, 0.05, 0.036), 0x2a1d24, { at: [0, -0.008, 0.117], line: 0 }),
+    ...[1, -1].map((side) => part(taperedTube([[0.13, 0.405], [0.09, 0.3], [0.048, 0.17], [0.011, 0.045]].map(([x, y]) => onChest(side * x!, y!, 0.002)), () => 0.0105, { segments: 14, sides: 6 }), trim, { metal: 0.7 })),
+    ...[0.09, 0.15, 0.21, 0.27].map((y) => part(new SphereGeometry(0.0125, 8, 6), trim, { at: onChest(0, y, 0.003), metal: 1, line: 0.5 })),
   ]);
 
-  // Casaca aberta à frente, até ao joelho.
+  // Casaca aberta à frente, até ao joelho, com pregas.
+  const tails = lathe([[0.27, -0.6], [0.262, -0.52], [0.224, -0.3], [0.174, -0.1], [0.146, 0.02]], 30, 0.62, Math.PI * 2 - 1.24);
   blueprint.add('skirt', [
-    part(lathe([[0.27, -0.56], [0.262, -0.5], [0.222, -0.26], [0.15, 0.02]], 22, 0.62, Math.PI * 2 - 1.24), cloth.coatDark, { scale: [1, 1, 0.92] }),
-    part(lathe([[0.276, -0.575], [0.278, -0.55], [0.268, -0.505]], 22, 0.62, Math.PI * 2 - 1.24), trim, { scale: [1, 1, 0.92], metal: 0.4 }),
+    paint(part(tails, cloth.coatDark, { scale: [1, 1, 0.9] }), (x, y, z, mix) => {
+      const fold = Math.sin(Math.atan2(x, z) * 9) * 0.5 + 0.5;
+      mix(cloth.coat, 0.55 * fold + 0.3 * clamp((y + 0.3) / 0.3, 0, 1));
+      mix(0x120e26, 0.35 * (1 - fold) * clamp((-y - 0.05) / 0.4, 0, 1));
+    }),
+    part(lathe([[0.276, -0.618], [0.278, -0.59], [0.268, -0.545]], 30, 0.62, Math.PI * 2 - 1.24), trim, { scale: [1, 1, 0.9], metal: 0.4 }),
   ]);
 
-  // Gola de pelo: muitas bolas pequenas em duas camadas, com fecho e joia.
-  const fluff: ReturnType<typeof part>[] = [];
-  for (let i = 0; i < 46; i++) {
-    const upper = i % 2 === 0;
-    const angle = (i / 46) * Math.PI * 2;
-    const front = Math.max(0, Math.cos(angle));
-    const wobble = Math.sin(i * 12.9898) * 0.5 + 0.5;
-    const reachOut = (upper ? 0.145 : 0.2) + wobble * 0.02;
-    fluff.push(
-      part(new IcosahedronGeometry(0.052 + wobble * 0.016, 1), cloth.collar, {
-        at: [Math.sin(angle) * reachOut * 1.12, (upper ? 0.245 : 0.19) - front * 0.05 + wobble * 0.012, Math.cos(angle) * reachOut * 0.86],
-        scale: [1, 0.85, 1],
-      }),
-    );
+  // Gola de pelo: três voltas de tufos cheios, que se tapam como telhas, de fora para dentro.
+  const shade = new Color(cloth.collar).lerp(new Color(0x7078c8), 0.46).getHex();
+  const mixture = new Color(cloth.collar).lerp(new Color(shade), 0.4).getHex();
+  const fluff: BufferGeometry[] = [part(new TorusGeometry(0.15, 0.058, 10, 30), shade, { at: [0, 0.186, 0.0], rotate: [Math.PI / 2 + 0.15, 0, 0], scale: [1.24, 0.92, 0.9], line: 0 })];
+  const ROWS = [
+    // Raio e altura de onde nasce, e para onde vai: até onde sai, a meio e na ponta.
+    { count: 25, from: [0.158, 0.206], to: [0.074, -0.006, -0.088], width: 0.031 },
+    { count: 24, from: [0.15, 0.234], to: [0.076, 0.012, -0.046], width: 0.031 },
+    { count: 21, from: [0.12, 0.246], to: [0.07, 0.036, 0.006], width: 0.029 },
+  ] as const;
+  for (const [row, { count, from: [r, y], to: [out, rise, drop], width }] of ROWS.entries()) {
+    for (let i = 0; i < count; i++) {
+      const angle = ((i + row * 0.5) / count) * Math.PI * 2;
+      const wobble = Math.sin(i * 12.9898 + row * 7.1) * 0.5 + 0.5;
+      const turn = angle + (wobble - 0.5) * 0.34;
+      const front = Math.cos(angle) * 0.026 + 0.018 * Math.max(0, Math.cos(angle));
+      const at = (radius: number, height: number, a: number): Triple => [Math.sin(a) * radius * 1.24, height - front - 0.034 * Math.abs(Math.sin(a)), Math.cos(a) * radius * 0.92];
+      const long = 0.84 + 0.32 * wobble;
+      fluff.push(part(
+        strand([at(r - 0.03, y - 0.012, angle), at(r + out * 0.45, y + rise, angle), at(r + out * 0.86 * long, y + (rise + drop) * 0.5 * long, (angle + turn) / 2), at(r + out * long, y + drop * long, turn)],
+          (t) => width * (0.8 + 0.42 * Math.sin(t * Math.PI * 0.85)) * (1 - t ** 2.2) ** 0.8, { segments: 7, thick: 0.62, around: [0, 0.1, 0] }),
+        cloth.collar, { along: [shade, shade, mixture, cloth.collar, cloth.collar], line: 0.55, face: 0.35 },
+      ));
+    }
   }
   blueprint.add('chest', [
     ...fluff,
-    part(new CylinderGeometry(0.045, 0.045, 0.03, 12), trim, { at: [0, 0.135, 0.212], rotate: [Math.PI / 2 - 0.15, 0, 0], metal: 1 }),
-    part(new IcosahedronGeometry(0.027, 1), cloth.gem, { at: [0, 0.135, 0.232], scale: worn.amulet ? 1.35 : 1, glow: 0.8 }),
-    part(taperedTube([[-0.14, 0.17, 0.18], [-0.08, 0.13, 0.208], [0, 0.135, 0.22]], () => 0.009, { sides: 5 }), trim, { metal: 1 }),
-    part(taperedTube([[0.14, 0.17, 0.18], [0.08, 0.13, 0.208], [0, 0.135, 0.22]], () => 0.009, { sides: 5 }), trim, { metal: 1 }),
+    part(new CylinderGeometry(0.045, 0.045, 0.03, 12), trim, { at: [0, 0.135, 0.236], rotate: [Math.PI / 2 - 0.15, 0, 0], metal: 1 }),
+    part(new IcosahedronGeometry(0.027, 1), cloth.gem, { at: [0, 0.135, 0.256], scale: worn.amulet ? 1.35 : 1, glow: 0.8 }),
+    part(taperedTube([[-0.2, 0.2, 0.09], [-0.15, 0.158, 0.178], [-0.08, 0.128, 0.22], [0, 0.135, 0.236]], () => 0.009, { sides: 5 }), trim, { metal: 1 }),
+    part(taperedTube([[0.2, 0.2, 0.09], [0.15, 0.158, 0.178], [0.08, 0.128, 0.22], [0, 0.135, 0.236]], () => 0.009, { sides: 5 }), trim, { metal: 1 }),
   ]);
 
   for (const side of ['L', 'R'] as const) {
     const elbow = { bone: `fore${side}`, weight: (_x: number, y: number) => clamp((-y - 0.2) / 0.12, 0, 1) };
-    blueprint.add(`arm${side}`, [part(taperedTube([[0, 0.03, 0], [0, -0.13, 0], [0, -0.26, 0], [0, -0.4, 0], [0, -0.45, 0]], (t) => 0.068 - 0.018 * t, { segments: 12, sides: 10 }), cloth.coat)], elbow);
+    // Ombro cheio, bíceps, cotovelo e antebraço: a manga segue o braço.
+    const arm = [0.02, 0.068, 0.083, 0.084, 0.079, 0.075, 0.07, 0.063, 0.058, 0.059, 0.057, 0.053, 0.049] as const;
+    const out = side === 'L' ? 1 : -1;
+    blueprint.add(`arm${side}`, [
+      paint(part(taperedTube([[-out * 0.03, 0.082, 0], [out * 0.002, 0.03, 0], [out * 0.008, -0.12, 0.004], [0, -0.26, -0.004], [0, -0.4, 0.004], [0, -0.46, 0.004]], (t) => {
+        const at = t * (arm.length - 1);
+        return lerp(arm[Math.floor(at)]!, arm[Math.min(arm.length - 1, Math.floor(at) + 1)]!, at % 1);
+      }, { segments: 24, sides: 14, squash: 0.94 }), cloth.coat), (_x, y, _z, mix, up) => {
+        mix(blendOf(cloth.coat, 0xdfe6ff, 0.45), 0.5 * clamp(up, 0, 1));
+        mix(cloth.coatDark, 0.7 * clamp((-0.04 - y) / 0.3, 0, 1) + 0.35 * Math.max(0, Math.sin(y * 70)) * clamp(1 - Math.abs(y + 0.26) / 0.1, 0, 1));
+      }),
+    ], elbow);
     blueprint.add(`fore${side}`, [
-      part(lathe([[0.052, -0.21], [0.075, -0.2], [0.078, -0.13], [0.058, -0.1]], 14), 0xf6f1ff),
-      part(lathe([[0.066, -0.13], [0.07, -0.115], [0.062, -0.09]], 14), trim, { metal: 0.8 }),
-      part(new SphereGeometry(0.047, 12, 10), SKIN, { at: [0, -0.255, 0.004], scale: [0.72, 1.15, 1] }),
-      part(taperedTube([[0, -0.27, 0.03], [0, -0.31, 0.035], [0, -0.335, 0.025]], (t) => 0.018 * (1 - t * 0.5), { segments: 4, sides: 6 }), SKIN),
+      part(lathe([[0.052, -0.222], [0.066, -0.214], [0.077, -0.16], [0.081, -0.1], [0.07, -0.06]], 18), 0x6a432e, { top: 0x9a6a42 }),
+      ...[-0.196, -0.09].map((y) => part(lathe([[0.07, y - 0.012], [0.081, y - 0.007], [0.082, y + 0.007], [0.07, y + 0.012]], 18), trim, { metal: 0.9 })),
+      ...hand(side === 'L' ? 1 : -1, side === 'R' ? worn.weapon !== undefined : worn.weapon?.kind === 'hands', SKIN),
     ]);
-    const knee = { bone: `shin${side}`, weight: (_x: number, y: number) => clamp((-y - 0.36) / 0.12, 0, 1) };
-    blueprint.add(`leg${side}`, [part(taperedTube([[0, 0.05, 0], [0, -0.2, 0.008], [0, -0.42, 0.004], [0, -0.56, 0]], (t) => 0.094 - 0.034 * t, { segments: 12, sides: 11 }), 0xe6def2)], knee);
-    blueprint.add(`shin${side}`, [
-      part(lathe([[0.052, -0.44], [0.058, -0.34], [0.074, -0.18], [0.082, -0.03], [0.09, 0.01]], 14), cloth.boot),
-      part(lathe([[0.084, -0.045], [0.097, -0.015], [0.095, 0.022], [0.082, 0.026]], 14), trim, { metal: 0.8 }),
-    ]);
+    const knee = { bone: `shin${side}`, weight: (_x: number, y: number) => clamp((-y / LONG - 0.36) / 0.12, 0, 1) };
+    const leg = [0.094, 0.102, 0.098, 0.09, 0.081, 0.074, 0.071] as const;
+    blueprint.add(`leg${side}`, stretched([
+      paint(part(taperedTube([[0, 0.05, 0], [0, -0.2, 0.012], [0, -0.42, 0.004], [0, -0.56, 0]], (t) => {
+        const at = t * (leg.length - 1);
+        return lerp(leg[Math.floor(at)]!, leg[Math.min(leg.length - 1, Math.floor(at) + 1)]!, at % 1);
+      }, { segments: 14, sides: 13 }), 0x5d5470), (x, y, _z, mix) => mix(0x2a2340, 0.6 * clamp((y + 0.22) / 0.22, 0, 1) + 0.3 * clamp(-x * out * 12, 0, 1))),
+    ]), knee);
+    const [hide, worked] = [blendOf(cloth.boot, 0x0f0a18, 0.3), blendOf(cloth.boot, 0xffe0c0, 0.2)];
+    blueprint.add(`shin${side}`, stretched([
+      part(lathe([[0.058, -0.44], [0.062, -0.36], [0.08, -0.24], [0.09, -0.13], [0.092, -0.04]], 18), hide, { top: worked }),
+      // Canhão virado para fora, com debrum de metal e uma joelheira de couro.
+      part(lathe([[0.09, -0.13], [0.108, -0.118], [0.113, -0.04], [0.11, 0.03], [0.1, 0.04], [0.086, 0.036]], 18), worked, { top: blendOf(worked, 0xffffff, 0.12) }),
+      part(lathe([[0.094, -0.136], [0.112, -0.129], [0.115, -0.108], [0.105, -0.102]], 18), trim, { metal: 0.7, line: 0.6 }),
+      ...[-0.31, -0.225].map((y, i) => part(lathe([[0.064 + i * 0.012, y - 0.014], [0.076 + i * 0.013, y - 0.009], [0.078 + i * 0.013, y + 0.01], [0.068 + i * 0.012, y + 0.015]], 18), 0x5a3a2a, { top: 0x9a6a42, line: 0.6 })),
+      ...[-0.31, -0.225].map((y, i) => part(new BoxGeometry(0.036, 0.036, 0.016), trim, { at: [out * 0.026, y, 0.074 + i * 0.012], metal: 1, line: 0.4 })),
+    ]));
     blueprint.add(`foot${side}`, [
-      part(new SphereGeometry(0.06, 12, 9), cloth.boot, { at: [0, -0.025, 0.045], scale: [0.92, 0.62, 1.75] }),
-      part(new BoxGeometry(0.075, 0.03, 0.18), 0x241c45, { at: [0, -0.055, 0.04] }),
+      part(new SphereGeometry(0.066, 16, 11), hide, { at: [0, -0.02, 0.052], scale: [0.96, 0.76, 1.86], top: worked }),
+      part(new BoxGeometry(0.086, 0.03, 0.21), 0x241c2c, { at: [0, -0.054, 0.046], line: 0.7 }),
     ]);
   }
+  if (coat?.kind !== 'sentinel' || coat.rarity === LEGENDARY) blueprint.add('armL', spaulder(1, cloth)).add('armR', spaulder(-1, cloth));
+  blueprint.add('apron', apron(cloth));
 
   // Mostrador partido: aro incompleto, marcas das horas e dois ponteiros parados.
   const dialParts = [
@@ -274,8 +367,8 @@ function sew(worn: Wardrobe): CharacterBlueprint {
   if (worn.ring) {
     const glow = worn.ring.rarity === LEGENDARY ? 0xfff0b8 : LIGHTS[worn.ring.rarity]!;
     blueprint.add('foreL', [
-      part(new TorusGeometry(0.052, 0.01, 6, 16), METALS[worn.ring.tier - 1]![1], { at: [0, -0.252, 0.004], rotate: [Math.PI / 2, 0, 0], scale: [0.8, 1, 1], metal: 1 }),
-      part(new OctahedronGeometry(0.022), glow, { at: [0.045, -0.252, 0.012], glow: 0.7, flat: true }),
+      part(new TorusGeometry(0.06, 0.011, 6, 16), METALS[worn.ring.tier - 1]![1], { at: [0, -0.252, 0.004], rotate: [Math.PI / 2, 0, 0], scale: [0.8, 1, 1], metal: 1 }),
+      part(new OctahedronGeometry(0.022), glow, { at: [0.05, -0.262, 0.012], glow: 0.7, flat: true }),
     ]);
   }
   if (worn.weapon) {
@@ -294,11 +387,11 @@ function addCoat(blueprint: CharacterBlueprint, coat: Look | undefined): void {
   if (coat.rarity === LEGENDARY) {
     // O pássaro de papel da Wren.
     blueprint.add('spine', [
-      part(new OctahedronGeometry(0.036).scale(1.2, 0.5, 0.4), 0xffffff, { at: [0.088, 0.275, 0.118], rotate: [0, 0, 0.5], glow: 0.55, flat: true }),
-      part(new OctahedronGeometry(0.03).scale(0.45, 1.3, 0.3), 0xe8ecff, { at: [0.082, 0.308, 0.118], rotate: [0, 0, -0.35], glow: 0.55, flat: true }),
+      part(new OctahedronGeometry(0.036).scale(1.2, 0.5, 0.4), 0xffffff, { at: onChest(0.11, 0.285, 0.012), rotate: [0, 0, 0.5], glow: 0.55, flat: true }),
+      part(new OctahedronGeometry(0.03).scale(0.45, 1.3, 0.3), 0xe8ecff, { at: onChest(0.104, 0.318, 0.012), rotate: [0, 0, -0.35], glow: 0.55, flat: true }),
     ]);
   } else if (coat.kind === 'sentinel') {
-    const size = 0.105 + coat.tier * 0.003;
+    const size = 0.108 + coat.tier * 0.003;
     for (const side of [1, -1]) {
       blueprint.add(side > 0 ? 'armL' : 'armR', [
         part(new SphereGeometry(size, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), base, { at: [side * 0.012, 0.005, 0], rotate: [0, 0, -side * 0.5], metal: 1, top: light }),
@@ -308,14 +401,14 @@ function addCoat(blueprint: CharacterBlueprint, coat: Look | undefined): void {
     }
   } else if (coat.kind === 'wanderer') {
     for (const side of [1, -1]) {
-      blueprint.add('spine', [part(taperedTube([[side * 0.12, 0.38, 0.05], [side * 0.03, 0.22, 0.135], [-side * 0.1, 0.05, 0.1]], () => 0.019, { sides: 6, squash: 0.5 }), 0x2a1b48)]);
+      blueprint.add('spine', [part(taperedTube([[side * 0.17, 0.4], [side * 0.05, 0.24], [-side * 0.12, 0.06]].map(([x, y]) => onChest(x!, y!, 0.006)), () => 0.02, { sides: 6, squash: 0.5 }), 0x2a1b48)]);
     }
-    blueprint.add('spine', [part(new CylinderGeometry(0.036, 0.036, 0.02, 14), light, { at: [0, 0.18, 0.146], rotate: [Math.PI / 2, 0, 0], metal: 1 })]);
+    blueprint.add('spine', [part(new CylinderGeometry(0.036, 0.036, 0.02, 14), light, { at: onChest(0, 0.18, 0.02), rotate: [Math.PI / 2, 0, 0], metal: 1 })]);
   } else {
     // Botões que são estrelas, e a constelação sobe com o tier.
-    blueprint.add('spine', Array.from({ length: 2 + Math.ceil(coat.tier / 2) }, (_, i) => part(new OctahedronGeometry(0.014 + (i % 2) * 0.005), light, { at: [-0.05 - (i % 3) * 0.024, 0.08 + i * 0.05, 0.106 - (i % 3) * 0.012], glow: 0.6, flat: true })));
+    blueprint.add('spine', Array.from({ length: 2 + Math.ceil(coat.tier / 2) }, (_, i) => part(new OctahedronGeometry(0.014 + (i % 2) * 0.005), light, { at: onChest(-0.06 - (i % 3) * 0.026, 0.08 + i * 0.05, 0.006), glow: 0.6, flat: true })));
   }
-  if (coat.rarity >= 3) blueprint.add('skirt', [part(lathe([[0.281, -0.545], [0.283, -0.53], [0.278, -0.515]], 22, 0.62, Math.PI * 2 - 1.24), glow, { scale: [1, 1, 0.92], glow: 0.9 })]);
+  if (coat.rarity >= 3) blueprint.add('skirt', [part(lathe([[0.281, -0.585], [0.283, -0.57], [0.277, -0.555]], 22, 0.62, Math.PI * 2 - 1.24), glow, { scale: [1, 1, 0.9], glow: 0.9 })]);
 }
 
 /** O capuz anda caído nas costas: a cara dele tem de se ver. */
@@ -324,7 +417,7 @@ function addHood(blueprint: CharacterBlueprint, hood: Look | undefined): void {
   const [base, light] = METALS[hood.tier - 1]!;
   const legend = hood.rarity === LEGENDARY;
   const fabric = legend ? 0x1f1b3d : ({ scholar: 0x24358f, sentinel: 0x27556a, wanderer: 0x4b2d78 }[hood.kind as string] ?? 0x24358f);
-  const folds: Triple[] = [[-0.21, 0.23, 0.05], [-0.2, 0.25, -0.13], [0, 0.2, -0.235], [0.2, 0.25, -0.13], [0.21, 0.23, 0.05]];
+  const folds: Triple[] = [[-0.235, 0.225, 0.04], [-0.22, 0.25, -0.13], [0, 0.2, -0.245], [0.22, 0.25, -0.13], [0.235, 0.225, 0.04]];
   blueprint.add('chest', [
     part(taperedTube(folds, (t) => 0.045 + 0.05 * Math.sin(t * Math.PI), { segments: 18, sides: 9, squash: 0.72 }), fabric),
     part(taperedTube(folds.map(([x, y, z]): Triple => [x * 1.02, y + 0.052 + 0.02 * Number(z < -0.2), z * 1.02]), () => 0.011, { segments: 18, sides: 6 }), hood.rarity >= 2 ? LIGHTS[hood.rarity]! : light, hood.rarity >= 2 ? { glow: 0.55 } : { metal: 1 }),
@@ -333,7 +426,7 @@ function addHood(blueprint: CharacterBlueprint, hood: Look | undefined): void {
   // Doze silêncios, um por hora, cosidos na borda.
   if (legend) blueprint.add('chest', Array.from({ length: 12 }, (_, i) => {
     const a = -Math.PI / 2 + ((i - 5.5) / 11) * 2.9;
-    return part(new BoxGeometry(0.012, 0.05, 0.012), 0xffe28a, { at: [Math.cos(a) * 0.235, 0.27, Math.sin(a) * 0.225], glow: 0.8 });
+    return part(new BoxGeometry(0.012, 0.05, 0.012), 0xffe28a, { at: [Math.cos(a) * 0.255, 0.27, Math.sin(a) * 0.235], glow: 0.8 });
   }));
 }
 
@@ -342,13 +435,13 @@ function addBoots(blueprint: CharacterBlueprint, boots: Look | undefined): void 
   const [base, light] = METALS[boots.tier - 1]!;
   const legend = boots.rarity === LEGENDARY;
   for (const side of [1, -1]) {
-    const pieces = [part(lathe([[0.066, -0.36], [0.072, -0.335], [0.074, -0.31], [0.066, -0.29]], 14), light, { metal: 1 })];
-    if (boots.kind === 'sentinel' && !legend) pieces.push(part(new SphereGeometry(0.07, 12, 8, 0, Math.PI, 0.35, Math.PI * 0.62), base, { at: [0, -0.16, 0.022], scale: [1, 2, 0.95], metal: 1, top: light }));
+    const pieces = [part(lathe([[0.076, -0.36], [0.083, -0.335], [0.085, -0.31], [0.076, -0.29]], 14), light, { metal: 1 })];
+    if (boots.kind === 'sentinel' && !legend) pieces.push(part(new SphereGeometry(0.082, 12, 8, 0, Math.PI, 0.35, Math.PI * 0.62), base, { at: [0, -0.16, 0.024], scale: [1, 2, 0.95], metal: 1, top: light }));
     if (boots.kind === 'wanderer' || legend) {
       // Asas de papel nos tornozelos: alguém pequeno chegava sempre primeiro.
-      for (let i = 0; i < 3; i++) pieces.push(part(new OctahedronGeometry(0.07 - i * 0.012).scale(0.16, 0.4, 1.3), legend ? 0xffffff : light, { at: [side * (0.075 + i * 0.012), -0.3 + i * 0.05, -0.07 - i * 0.012], rotate: [0.5 + i * 0.25, side * 0.35, 0], flat: true, glow: legend ? 0.6 : 0.15 }));
+      for (let i = 0; i < 3; i++) pieces.push(part(new OctahedronGeometry(0.07 - i * 0.012).scale(0.16, 0.4, 1.3), legend ? 0xffffff : light, { at: [side * (0.088 + i * 0.012), -0.3 + i * 0.05, -0.07 - i * 0.012], rotate: [0.5 + i * 0.25, side * 0.35, 0], flat: true, glow: legend ? 0.6 : 0.15 }));
     }
-    if (boots.rarity >= 3) pieces.push(part(new TorusGeometry(0.075, 0.008, 5, 18), LIGHTS[boots.rarity]!, { at: [0, -0.27, 0], rotate: [Math.PI / 2, 0, 0], glow: 0.9 }));
-    blueprint.add(side > 0 ? 'shinL' : 'shinR', pieces);
+    if (boots.rarity >= 3) pieces.push(part(new TorusGeometry(0.087, 0.009, 5, 18), LIGHTS[boots.rarity]!, { at: [0, -0.27, 0], rotate: [Math.PI / 2, 0, 0], glow: 0.9 }));
+    blueprint.add(side > 0 ? 'shinL' : 'shinR', stretched(pieces));
   }
 }

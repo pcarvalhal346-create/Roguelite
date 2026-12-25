@@ -1,32 +1,49 @@
 .hud, .labels { transition: opacity 0.35s; }
 #game:not(.playing) :is(.hud, .labels) { opacity: 0; }
 
-/* Vida e mana ------------------------------------------------------------ */
-.vitals {
-  position: absolute; left: 50%; bottom: calc(var(--bottom) + 12px); translate: -50% 0;
-  display: flex; align-items: center; transform-origin: bottom;
+/* Quem ele é: a cara numa moldura redonda, o nível à volta, a vida e a mana ao lado. */
+.who-am-i { --share: 0; position: absolute; left: calc(var(--left) + 2px); top: calc(var(--top) + 4px); display: grid; grid-template: 'face name' auto 'face bars' auto / 96px 262px; align-items: center; gap: 1px 0; transform-origin: 0 0; }
+.portrait { grid-area: face; position: relative; z-index: 1; width: 96px; height: 96px; }
+.portrait img { position: absolute; inset: 9%; width: 82%; height: 82%; border-radius: 50%; background: radial-gradient(circle at 45% 30%, #5d7fc4, #2a2f6d 58%, #15112e); object-fit: cover; }
+.years-round { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 3px 6px rgb(8 5 18 / 0.7)); }
+.years-round circle { fill: none; stroke-width: 6; }
+.years-round .hoop { stroke: url(#brass); stroke-width: 2.6; }
+.years-round .groove { stroke: #17112f; }
+.years-round .grown { stroke: #6fc3ff; stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--share)); transition: stroke-dashoffset 0.5s var(--glide); }
+.portrait .level {
+  position: absolute; left: 50%; bottom: -7px; translate: -50% 0; min-width: 38px; padding: 1px 9px 3px; text-align: center; font: 700 18px/1.1 var(--carved); font-variant-numeric: lining-nums; color: #fff3d6;
+  background: linear-gradient(#e8c887, #a9793a); clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
 }
-.vital { position: relative; width: 312px; filter: drop-shadow(0 2px 5px rgb(11 9 25 / 0.55)); }
-.gauge { display: block; width: 100%; overflow: visible; }
-/* A vida aponta para a esquerda e a mana para a direita, como dois ponteiros no mesmo eixo. */
-.vital.life .gauge { scale: -1 1; }
-.vital b {
-  position: absolute; bottom: calc(100% + 1px); font: 700 21px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums;
-  text-shadow: var(--shade);
-}
-.vital.life b { right: 12px; }
-.vital.mana b { left: 12px; }
-.gauge rect { transform-box: fill-box; transform-origin: left; }
-.gauge .fill { transform: scaleX(var(--share)); transition: transform 0.12s ease-out; }
-.gauge .lag { fill: #fff3d6; opacity: 0.8; transform: scaleX(var(--share)); transition: transform 0.55s 0.2s cubic-bezier(0.5, 0, 0.2, 1); }
+.portrait .level::before { content: ''; position: absolute; z-index: -1; inset: 2px; background: #1d1438; clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); }
+.who-am-i .name { grid-area: name; align-self: end; display: flex; align-items: baseline; gap: 8px; padding-left: 11px; text-shadow: var(--shade); white-space: nowrap; }
+.who-am-i .name b { font: 700 21px/1 var(--carved); }
+.who-am-i .name small { font-size: 15px; line-height: 1; color: #e2d6bd; }
+.who-am-i.cold .portrait img { background: radial-gradient(circle at 45% 30%, #dff4ff, #6f9fc8 58%, #1b2c4c); }
+.who-am-i.cold .years-round .grown { stroke: #dff4ff; }
+.vitals { grid-area: bars; align-self: start; display: grid; gap: 0; margin-left: -10px; }
+.vital { position: relative; width: 268px; height: 27px; }
+.vital.mana { width: 232px; height: 21px; margin-top: -2px; }
+/* Um tubo de vidro num caixilho de latão, a acabar em bico. */
+.vital::before, .vital::after, .tube { content: ''; position: absolute; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%); }
+.vital::before { inset: 0; background: linear-gradient(#1d1322, #1d1322); }
+.vital::after { z-index: -1; inset: -1px; }
+.vital { filter: drop-shadow(0 2px 4px rgb(8 5 18 / 0.6)); isolation: isolate; }
+.tube { inset: 1.5px 2.5px 1.5px 0; background: linear-gradient(#f6d999, #a9793a 60%, #6d4517); }
+.tube::before { content: ''; position: absolute; inset: 2.5px 3.5px 2.5px 0; background: #1a1026; clip-path: inherit; }
+.tube i { position: absolute; inset: 2.5px 3.5px 2.5px 0; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); transform-origin: left; }
+.tube i:not(.mark) { background: var(--liquid); transform: scaleX(var(--share)); }
+.vital.life { --liquid: linear-gradient(#ff9fa6, #ef4d66 34%, #c02a4b 70%, #8f1d3e); }
+.vital.mana { --liquid: linear-gradient(#bfe9ff, #58aef5 34%, #2f72d0 70%, #20489c); }
+.vital .fill { transition: transform 0.12s ease-out; }
+.vital .lag { background: #fff3d6 !important; opacity: 0.85; transition: transform 0.55s 0.2s cubic-bezier(0.5, 0, 0.2, 1); }
 /* A vida que o Rewind devolve. */
-.gauge .past, .gauge .mark { opacity: 0; transition: opacity 0.25s; }
-.gauge .past { fill: var(--time); transform: scaleX(var(--past)); }
-.gauge .mark { fill: #d5efff; stroke: var(--ink); stroke-width: 1.4; paint-order: stroke; transform: translateX(calc(var(--past) * 226px)); }
-.echoed .gauge .past { opacity: 0.5; }
-.echoed .gauge .mark { opacity: 1; }
-.vital.low .gauge { animation: throb 0.9s ease-in-out infinite; }
-.vital.low b { color: #ffb0ae; }
+.vital .past { background: var(--time) !important; opacity: 0; transform: scaleX(var(--past)) !important; transition: opacity 0.25s; }
+.vital .mark { opacity: 0; transition: opacity 0.25s; clip-path: none; transform: translateX(calc(var(--past) * 100%)); border-left: 2.5px solid #e4f5ff; }
+.echoed .past { opacity: 0.55; } .echoed .mark { opacity: 1; }
+.vital b { position: absolute; z-index: 2; left: 22px; top: 50%; translate: 0 -50%; font: 700 17px/1 var(--carved); font-variant-numeric: lining-nums tabular-nums; -webkit-text-stroke: 3px rgb(20 10 28 / 0.9); paint-order: stroke fill; }
+.vital b small { font-size: 0.8em; opacity: 0.9; }
+.vital.mana b { font-size: 14px; }
+.vital.low .tube { animation: throb 0.9s ease-in-out infinite; }
 @keyframes throb { 50% { filter: brightness(1.5); } }
 .vital.denied { animation: denied 0.35s; }
 @keyframes denied {
@@ -36,7 +53,12 @@
 }
 
 /* Habilidades ------------------------------------------------------------ */
-.dials { display: flex; gap: 4px; position: relative; z-index: 1; margin-inline: -7px; }
+/* As habilidades pousam numa régua de esmalte. */
+.dials { position: absolute; left: 50%; bottom: calc(var(--bottom) + 12px); translate: -50% 0; display: flex; gap: 6px; transform-origin: bottom; }
+.dials::before {
+  content: ''; position: absolute; z-index: -1; inset: 17px -26px 15px; border-radius: 4px; background: radial-gradient(circle at 12px 50%, #e8c887 3.5px, #1d1322 4px 5px, transparent 5.5px), radial-gradient(circle at calc(100% - 12px) 50%, #e8c887 3.5px, #1d1322 4px 5px, transparent 5.5px), linear-gradient(#342a63, #1a1336);
+  box-shadow: 0 0 0 1.5px #1d1322, 0 0 0 5px #a9793a, 0 0 0 6.5px #1d1322, inset 0 0 0 1.5px #e8c887, 0 8px 18px 4px rgb(8 5 18 / 0.5);
+}
 .dial { --ready: 1; --tint: #b79bff; --size: 76px; position: relative; width: var(--size); height: var(--size); color: var(--tint); }
 .dial.rewind { --tint: #8fd2ff; }
 .dial.attack { --tint: #ffd990; }
@@ -235,7 +257,7 @@
 }
 
 @media (max-height: 620px) {
-  .vitals { scale: 0.8; bottom: calc(var(--bottom) + 8px); }
+  .dials { scale: 0.8; bottom: calc(var(--bottom) + 8px); } .who-am-i { scale: 0.86; }
   .indices { width: 210px; }
   .boss { top: calc(var(--top) + 2px); width: min(420px, 42vw); gap: 4px; }
   .boss h3 { font-size: 18px; }
@@ -244,11 +266,11 @@
   .boss.on ~ .banner { top: calc(var(--top) + 52px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vignette.hit, .vital, .vital .gauge, .compass svg, .banner .rule { animation: none !important; }
+  .vignette.hit, .vital, .vital .tube, .compass svg, .banner .rule { animation: none !important; }
 }
 
 /* Em casa ninguém ataca, e no fim só ficam o Rewind e a esquiva. */
-.peaceful :is(.dial.attack, .dial.skill, .dial.grasp), .last :is(.vital, .life-line, .folio-button) { display: none; }
+.peaceful :is(.dial.attack, .dial.skill, .dial.grasp), .last :is(.who-am-i, .folio-button) { display: none; }
 
 /* O que Lucius pensa pelo caminho ----------------------------------------- */
 .whisper { position: absolute; left: 50%; bottom: calc(var(--bottom) + 118px); translate: -50% 0; width: min(620px, 80vw); text-align: center; opacity: 0; text-shadow: 0 1px 2px #0b0919, 0 0 10px rgb(11 9 25 / 0.9), 0 0 22px rgb(11 9 25 / 0.8); }

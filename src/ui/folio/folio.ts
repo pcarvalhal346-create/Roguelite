@@ -104,7 +104,8 @@ export class Folio {
     if (!glass || shown) this.onPortrait(null);
     if (!glass) return;
     const at = { x: glass.left + glass.width / 2, y: glass.top + glass.height / 2 };
-    for (const [name, value] of Object.entries({ '--glass-x': at.x, '--glass-y': at.y, '--glass-r': glass.width / 2 })) this.root.style.setProperty(name, `${value}px`);
+    const leaf = this.#tabs[this.#page].root.getBoundingClientRect();
+    for (const [name, value] of Object.entries({ '--glass-x': at.x, '--glass-y': at.y, '--glass-r': glass.width / 2, '--leaf-x': at.x - leaf.left, '--leaf-y': at.y - leaf.top })) this.root.style.setProperty(name, `${value}px`);
     if (shown) this.onRehearse({ ...shown, ...at, size: glass.width });
     else this.onPortrait({ ...at, size: glass.height * 0.94 });
   }

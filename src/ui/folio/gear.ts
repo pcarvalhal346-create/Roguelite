@@ -1,23 +1,28 @@
 import { baseLucius } from '../../config/index.ts';
-import { affords, BAG_SIZE, draft, equip, itemOf, mend, outfitOf, reforge, rewrite, salvage, unequip, upgrade } from '../../hero/hero.ts';
-import { type Affix, affixValue, type Item, MAX_UPGRADE, mendCost, nameOf, RARITIES, ratingOf, reforgeCost, rewriteCost, salvageOf, type Slot, SLOTS, upgradeCost } from '../../hero/items.ts';
+import { affords, amount, BAG_SIZE, draft, equip, itemOf, mend, outfitOf, reforge, rewrite, salvage, unequip, upgrade } from '../../hero/hero.ts';
+import { type Affix, affixValue, type Good, type Item, type Material, MATERIALS, MAX_UPGRADE, mendCost, nameOf, RARITIES, ratingOf, reforgeCost, rewriteCost, salvageOf, SLOTS, upgradeCost } from '../../hero/items.ts';
 import { CLASSES, classOf } from '../../hero/weave.ts';
 import data from '../../data/items.json' with { type: 'json' };
 import { el } from '../dom.ts';
 import { crown } from '../engraving.ts';
-import { type ArtName, plate, ROMAN } from './art.ts';
-import { costList, deed, type Desk, itemLines, setLines, statLine, type Tab } from './shared.ts';
+import { type ArtName, heap, plate, ROMAN } from './art.ts';
+import { costList, deed, type Desk, itemLines, materialName, setLines, statLine, type Tab } from './shared.ts';
 
 /** Até que raridade se desfaz ao apanhar o que for pior do que o que traz vestido; ver `scrap`. */
 const SIFTS = ['Off', 'Common', 'Uncommon', 'Rare'];
 
-/** As horas do mostrador onde fica cada peça. */
-const HOURS: Record<Slot, number> = { hood: 0, amulet: 2, ring: 4, boots: 6, weapon: 8, coat: 10 };
+/** Um monte de material na mala: o que é, e de que tier. */
+interface Heap {
+  good: Good;
+  tier: number;
+}
 
-/** O que Lucius tem vestido, o que traz na mala, e a peça que se está a ver. */
+/** O que Lucius tem vestido, o que traz na mala, e a peça que se está a ver. O resto do ecrã é ele, ali mesmo onde está. */
 export class Gear implements Tab {
   readonly root = el('section', 'gear');
   #chosen: number | null = null;
+  /** Em vez de uma peça, um monte de material. */
+  #heap: Heap | null = null;
   /** Desfazer uma peça boa pede uma segunda confirmação. */
   #sure: number | null = null;
   /** A reescrever: qual dos atributos, e o que podia lá estar em vez dele. */
@@ -27,6 +32,7 @@ export class Gear implements Tab {
   /** Abre logo nesta peça. */
   choose(id: number | null): void {
     this.#chosen = id;
+    this.#heap = null;
     this.#sure = null;
     this.#page = null;
   }
@@ -35,14 +41,18 @@ export class Gear implements Tab {
     this.#desk = desk;
     const { hero } = desk;
     if (this.#chosen === null || !itemOf(hero, this.#chosen)) this.#chosen = hero.worn.weapon!.id;
-    this.root.replaceChildren(this.#dial(), this.#bag(), this.#detail(itemOf(hero, this.#chosen)!));
+    this.root.replaceChildren(
+      el('div', 'glass open'),
+      this.#heap ? this.#pile(this.#heap) : this.#detail(itemOf(hero, this.#chosen)!),
+      el('div', 'inventory', el('div', 'body', this.#worn(), this.#figures()), this.#bag()),
+    );
   }
 
   #pick(item: Item, className: string, content: Node, label: string): HTMLButtonElement {
     const button = el('button', className, content);
     button.type = 'button';
     button.dataset.key = `item-${item.id}`;
-    button.classList.toggle('chosen', item.id === this.#chosen);
+    button.classList.toggle('chosen', !this.#heap && item.id === this.#chosen);
     button.setAttribute('aria-label', label);
     button.addEventListener('click', () => {
       this.choose(item.id);
@@ -51,7 +61,8 @@ export class Gear implements Tab {
     return button;
   }
 
-  #dial(): HTMLElement {
+  /** Os seis lugares, cada um onde fica no corpo. */
+  #worn(): HTMLElement {
     const { hero } = this.#desk;
     const places = SLOTS.map((slot) => {
       const item = hero.worn[slot] ?? null;
@@ -59,10 +70,10 @@ export class Gear implements Tab {
       const name = data.slots[slot].name;
       const place = item ? this.#pick(item, 'place', art, `${name}: ${nameOf(item)}`) : el('div', 'place', art);
       place.title = item ? nameOf(item) : `${name}: empty`;
-      place.style.setProperty('--hour', String(HOURS[slot]));
+      place.dataset.slot = slot;
       return place;
     });
-    return el('div', 'dial-set', crown(), el('div', 'glass'), ...places);
+    return el('div', 'worn', crown(), ...places);
   }
 
   /** Os números que mais contam, à vista de quem troca de peça. */
@@ -96,6 +107,21 @@ export class Gear implements Tab {
       if (!worn || ratingOf(item) > ratingOf(worn)) button.append(el('i', 'better', '▲'));
       return button;
     });
+    const heaps = this.#heaps().map(({ good, tier }) => {
+      const name = `${materialName(good)}${good === 'dust' || good === 'spare' ? '' : ` ${ROMAN[tier - 1]}`}`;
+      const button = el('button', 'piece', heap(good, tier, amount(hero, good, tier)));
+      button.type = 'button';
+      button.dataset.key = `heap-${good}${tier}`;
+      button.title = name;
+      button.setAttribute('aria-label', `${name}: ${amount(hero, good, tier)}`);
+      button.classList.toggle('chosen', this.#heap?.good === good && this.#heap.tier === tier);
+      button.addEventListener('click', () => {
+        this.#heap = { good, tier };
+        this.#page = null;
+        this.render(this.#desk);
+      });
+      return button;
+    });
     const limit = Math.max(1, hero.sift);
     const plain = items.filter((item) => item.rarity < limit && hero.worn[item.slot] && ratingOf(item) <= ratingOf(hero.worn[item.slot]!));
     const clear = deed(`Salvage ${plain.length} ${limit === 1 ? 'common' : 'lesser'}`, plain.length > 0, () => {
@@ -111,10 +137,33 @@ export class Gear implements Tab {
     sift.title = 'What you pick up turns to dust on its own if it is worse than what you wear, up to this rarity.';
     return el(
       'div', 'bag',
-      this.#figures(),
       el('header', '', el('h3', '', 'Bag'), el('small', '', `${hero.bag.length} / ${BAG_SIZE}`)),
-      items.length > 0 ? el('div', 'pieces', ...rows) : el('p', 'nothing', 'Nothing yet. Enemies, chests, and your own two hands will fill it.'),
+      rows.length + heaps.length > 0 ? el('div', 'pieces', ...rows, ...heaps) : el('p', 'nothing', 'Nothing yet. Enemies, chests, and your own two hands will fill it.'),
       el('div', 'sifting', sift, ...(plain.length > 1 ? [clear] : [])),
+    );
+  }
+
+  /** Os materiais que há, do melhor tier para o pior. Ao pó e aos Segundos não se lhes conhece tier. */
+  #heaps(): Heap[] {
+    const { hero } = this.#desk;
+    const tiers = Array.from({ length: hero.tier }, (_, i) => hero.tier - i);
+    const all: Heap[] = [{ good: 'dust', tier: 1 }, { good: 'spare', tier: 1 }, ...tiers.flatMap((tier) => MATERIALS.map((good) => ({ good, tier })))];
+    return all.filter(({ good, tier }) => amount(hero, good, tier) > 0);
+  }
+
+  /** De que serve um material, e onde se arranja mais. */
+  #pile({ good, tier }: Heap): HTMLElement {
+    const { hero } = this.#desk;
+    const loose = good === 'dust' || good === 'spare';
+    const uses = SLOTS.filter((slot) => good in data.slots[slot].cost).map((slot) => data.slots[slot].name.toLowerCase());
+    const [use, from] = good === 'dust' ? ['Crafting, improving, and reforging all take some.', 'Salvage gear you don’t need to get more.']
+      : good === 'spare' ? ['It rewrites a line, mends a crack, or brings back a legendary you once held.', 'You only find it in the Unwritten Hours.']
+        : [`It goes into ${new Intl.ListFormat('en-US').format(uses)} work.`, `Look for a ${data.materials[good as Material].node}, or salvage gear.`];
+    return el(
+      'div', 'detail',
+      el('div', 'shown', heap(good, tier, amount(hero, good, tier)), el('div', '', el('h3', '', materialName(good)), el('p', 'kind', loose ? 'Material' : `Material · Tier ${ROMAN[tier - 1]}`))),
+      el('p', 'use', use),
+      el('p', 'why', from),
     );
   }
 
@@ -196,8 +245,7 @@ export class Gear implements Tab {
     }
     return el(
       'div', `detail ${rarity.id}`,
-      el('h3', '', nameOf(item)),
-      el('p', 'kind', `${rarity.name} · Tier ${ROMAN[item.tier - 1]}${item.plus ? ` · +${item.plus}` : ''}${wearing ? ' · Equipped' : ''}`),
+      el('div', 'shown', plate(item, 'coat'), el('div', '', el('h3', '', nameOf(item)), el('p', 'kind', `${rarity.name} · Tier ${ROMAN[item.tier - 1]}${wearing ? ' · Equipped' : ''}`))),
       ...(wear ? [wear] : []),
       ...itemLines(item, wearing ? item : worn),
       ...setLines(hero, item),

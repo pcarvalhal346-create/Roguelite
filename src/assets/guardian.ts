@@ -1,18 +1,16 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { clamp, damp, smoothstep } from '../core/math.ts';
-import { CharacterBlueprint } from './character-model.ts';
-import { arcOutline, bevelBox, bevelPrism, lathe, part, taperedTube, turned } from './geometry.ts';
+import { type Costume, drape, dress, dyed, legsOf, wrap } from './costume.ts';
+import { arcOutline, bevelBox, bevelPrism, lathe, part, taperedTube } from './geometry.ts';
 import { HumanoidRig } from './humanoid.ts';
 import { PALETTE } from './palette.ts';
 import { gear } from './props.ts';
 import type { CharacterPose } from './rig.ts';
 
-const NIGHT = 0x3a3f7a;
 const NIGHT_LIGHT = 0x7a84c8;
 const NIGHT_DARK = 0x20224a;
 const GOLD = 0xb98f58;
-const CLOTH = 0x5c2348;
-const CLOTH_LIGHT = 0x9c3a5e;
+const CLOTH = [0x3a1430, 0x7c2c50, 0xb84a70] as const;
 /** Bronze de sino velho, já esverdeado: o dourado vivo é de Lucius. */
 const BRONZE = 0x3f6666;
 const BRONZE_LIGHT = 0x86a08a;
@@ -24,55 +22,36 @@ const HALO = 0.62;
 const HAND = new Vector3();
 
 /** Guardião da Meia-Noite: a armadura do sineiro da torre. Um sino por elmo, um pêndulo no lugar do coração. */
-const blueprint = new CharacterBlueprint()
-  .bone('hips', null, 0, 0.98, 0)
-  .bone('spine', 'hips', 0, 0.06, 0)
-  .bone('chest', 'spine', 0, 0.3, 0)
-  .bone('pendulum', 'chest', 0, 0.3, 0.1)
-  .bone('head', 'chest', 0, 0.55, 0.06)
-  .bone('halo', 'chest', 0, 0.62, -0.26)
+const COSTUME: Costume = { girth: 1.52, lower: 'legs', upper: 'plates', cloth: CLOTH, skin: NIGHT_DARK, trim: NIGHT_LIGHT, glow: PALETTE.ember, pauldrons: false };
+const blueprint = dress(COSTUME, { L: true, R: true })
+  .bone('pendulum', 'chest', 0, 0.3, 0.0)
+  .bone('halo', 'chest', 0, 0.6, -0.26)
   .bone('hand1', 'halo', 0, 0, 0)
-  .bone('cloak', 'chest', 0, 0.34, -0.27)
-  .bone('tabard', 'hips', 0, 0.02, 0.2)
-  .bone('armR', 'chest', -0.5, 0.26, 0)
-  .bone('foreR', 'armR', 0, -0.36, 0)
-  .bone('hammer', 'foreR', 0, -0.38, 0.02)
-  .bone('armL', 'chest', 0.5, 0.26, 0)
-  .bone('foreL', 'armL', 0, -0.36, 0)
-  .bone('legR', 'hips', -0.21, -0.04, 0)
-  .bone('shinR', 'legR', 0, -0.44, 0)
-  .bone('footR', 'shinR', 0, -0.42, 0)
-  .bone('legL', 'hips', 0.21, -0.04, 0)
-  .bone('shinL', 'legL', 0, -0.44, 0)
-  .bone('footL', 'shinL', 0, -0.42, 0);
+  .bone('cloak', 'chest', 0, 0.26, -0.23)
+  .bone('hammer', 'foreR', 0, -0.34, 0.03);
 
-blueprint.add('hips', [
-  part(lathe([[0.24, -0.16], [0.31, -0.06], [0.29, 0.08], [0.23, 0.13]], 16), NIGHT_DARK, { scale: [1, 1, 0.82] }),
-  part(lathe([[0.315, 0], [0.335, 0.035], [0.315, 0.08]], 16), GOLD, { scale: [1, 1, 0.84], metal: 1 }),
-  ...Array.from({ length: 10 }, (_, i) => {
-    const a = ((i + 0.5) / 10) * TURN;
-    return part(bevelBox(0.19, 0.4, 0.04, 0.012), i % 2 ? NIGHT : NIGHT_LIGHT, { at: [Math.sin(a) * 0.35, -0.17, Math.cos(a) * 0.29], rotate: [Math.cos(a) * -0.32, 0, Math.sin(a) * 0.32], metal: 0.7 });
-  }),
-]);
-blueprint.add('spine', [part(new CylinderGeometry(0.25, 0.23, 0.4, 14), NIGHT_DARK, { at: [0, 0.16, 0], scale: [1, 1, 0.78] })]);
 blueprint.add('chest', [
   // Peito aberto como a caixa de um relógio de sala, com luz lá dentro.
-  part(lathe([[0.26, -0.18], [0.36, -0.06], [0.45, 0.12], [0.47, 0.26], [0.4, 0.38], [0.24, 0.46], [0.15, 0.48]], 20), NIGHT, { scale: [1, 1, 0.76], metal: 0.9, top: NIGHT_LIGHT }),
-  part(bevelPrism([[-0.15, -0.14], [0.15, -0.14], [0.17, 0.12], [0.1, 0.27], [0, 0.32], [-0.1, 0.27], [-0.17, 0.12]], 0.05, 0.012), NIGHT_DARK, { at: [0, 0.02, 0.29] }),
-  part(bevelPrism([[-0.11, -0.1], [0.11, -0.1], [0.125, 0.11], [0.07, 0.22], [0, 0.26], [-0.07, 0.22], [-0.125, 0.11]], 0.03, 0.004), PALETTE.ember, { at: [0, 0.02, 0.33], glow: 0.55 }),
-  part(taperedTube([[-0.17, -0.14, 0.35], [-0.19, 0.14, 0.35], [-0.1, 0.32, 0.33], [0, 0.38, 0.32], [0.1, 0.32, 0.33], [0.19, 0.14, 0.35], [0.17, -0.14, 0.35]], () => 0.022, { segments: 22, sides: 6 }), GOLD, { metal: 1 }),
-  part(lathe([[0.2, 0.42], [0.26, 0.45], [0.27, 0.54], [0.21, 0.57]], 16), GOLD, { metal: 1 }),
-  // Ombros: duas campânulas de sino, uma delas rachada.
-  part(lathe([[0.3, -0.12], [0.285, -0.06], [0.24, 0.05], [0.17, 0.15], [0.05, 0.2], [0, 0.205]], 18), BRONZE, { at: [-0.56, 0.3, 0], rotate: [0, 0, 0.5], metal: 1, top: BRONZE_LIGHT }),
-  part(lathe([[0.3, -0.12], [0.285, -0.06], [0.24, 0.05], [0.17, 0.15], [0.05, 0.2], [0, 0.205]], 18), BRONZE, { at: [0.56, 0.3, 0], rotate: [0, 0, -0.5], metal: 1, top: BRONZE_LIGHT }),
-  ...[-1, 1].map((side) => part(new TorusGeometry(0.29, 0.026, 6, 22), GOLD, { at: [side * 0.61, 0.2, 0], rotate: [Math.PI / 2, side * -0.5, 0], metal: 1 })),
-  ...[-1, 1].map((side) => part(new ConeGeometry(0.06, 0.3, 6), GOLD, { at: [side * 0.68, 0.56, 0], rotate: [0, 0, side * -0.5], metal: 1 })),
-  part(taperedTube([[0.5, 0.42, 0.16], [0.6, 0.32, 0.2], [0.57, 0.22, 0.25], [0.66, 0.14, 0.22]], (t) => 0.018 * (1 - t * 0.6), { sides: 4 }), PALETTE.ember, { glow: 1 }),
+  part(bevelPrism([[-0.15, -0.16], [0.15, -0.16], [0.17, 0.1], [0.1, 0.25], [0, 0.3], [-0.1, 0.25], [-0.17, 0.1]], 0.12, 0.012), NIGHT_DARK, { at: [0, -0.02, 0.19] }),
+  part(bevelPrism([[-0.115, -0.12], [0.115, -0.12], [0.13, 0.09], [0.075, 0.2], [0, 0.24], [-0.075, 0.2], [-0.13, 0.09]], 0.03, 0.004), PALETTE.ember, { at: [0, -0.02, 0.244], glow: 0.55, line: 0 }),
+  part(taperedTube([[-0.165, -0.18, 0.258], [-0.185, 0.09, 0.258], [-0.1, 0.25, 0.25], [0, 0.31, 0.24], [0.1, 0.25, 0.25], [0.185, 0.09, 0.258], [0.165, -0.18, 0.258], [0, -0.2, 0.262], [-0.165, -0.18, 0.258]], () => 0.021, { segments: 30, sides: 6 }), GOLD, { metal: 1 }),
+  part(lathe([[0.19, 0.28], [0.25, 0.31], [0.262, 0.4], [0.24, 0.42], [0.2, 0.4]], 18), GOLD, { metal: 1 }),
 ]);
+// Ombros: duas campânulas de sino, uma delas rachada.
+for (const side of ['L', 'R'] as const) {
+  const sign = side === 'L' ? 1 : -1;
+  blueprint.add(`arm${side}`, [
+    part(lathe([[0.265, -0.15], [0.252, -0.1], [0.212, 0.02], [0.155, 0.115], [0.05, 0.16], [0, 0.165]], 18), BRONZE, { at: [sign * 0.02, 0.02, 0], rotate: [0, 0, sign * -0.42], metal: 0.9, top: BRONZE_LIGHT }),
+    ...[[0.262, -0.15, 0.024], [0.214, 0.015, 0.013]].map(([radius, y, thick]) => part(new TorusGeometry(radius!, thick!, 6, 22).rotateX(Math.PI / 2).translate(0, y!, 0), GOLD, { at: [sign * 0.02, 0.02, 0], rotate: [0, 0, sign * -0.42], metal: 1 })),
+    part(new ConeGeometry(0.05, 0.27, 8), GOLD, { at: [sign * 0.12, 0.27, 0], rotate: [0, 0, sign * -0.42], metal: 1 }),
+    part(new TorusGeometry(0.07, 0.022, 6, 14), GOLD, { at: [sign * 0.088, 0.18, 0], rotate: [Math.PI / 2, sign * -0.42, 0], metal: 1 }),
+  ]);
+}
+blueprint.add('armL', [part(taperedTube([[0.02, 0.15, 0.13], [0.09, 0.05, 0.19], [0.06, -0.02, 0.225], [0.13, -0.1, 0.215]], (t) => 0.016 * (1 - t * 0.6), { sides: 4 }), PALETTE.ember, { glow: 1, line: 0 })]);
 blueprint.add('pendulum', [
-  part(new CylinderGeometry(0.011, 0.011, 0.3, 5), PALETTE.goldBright, { at: [0, -0.15, 0.27], metal: 1 }),
-  part(new CylinderGeometry(0.066, 0.066, 0.03, 16), PALETTE.goldBright, { at: [0, -0.32, 0.27], rotate: [Math.PI / 2, 0, 0], metal: 1 }),
-  part(new CylinderGeometry(0.03, 0.03, 0.036, 10), PALETTE.ember, { at: [0, -0.32, 0.27], rotate: [Math.PI / 2, 0, 0], glow: 1 }),
+  part(new CylinderGeometry(0.011, 0.011, 0.26, 5), PALETTE.goldBright, { at: [0, -0.17, 0.275], metal: 1 }),
+  part(new CylinderGeometry(0.066, 0.066, 0.03, 16), PALETTE.goldBright, { at: [0, -0.32, 0.28], rotate: [Math.PI / 2, 0, 0], metal: 1 }),
+  part(new CylinderGeometry(0.03, 0.03, 0.036, 10), PALETTE.ember, { at: [0, -0.32, 0.28], rotate: [Math.PI / 2, 0, 0], glow: 1 }),
 ]);
 // Elmo: um sino, com uma fenda por onde se vê a brasa.
 blueprint.add('head', [
@@ -94,41 +73,13 @@ blueprint.add('halo', [
 ]);
 blueprint.add('hand1', [part(bevelPrism([[-0.02, -0.08], [0.02, -0.08], [0.014, 0.3], [0.045, 0.36], [0, 0.52], [-0.045, 0.36], [-0.014, 0.3]], 0.02, 0.004), PALETTE.dangerBright, { glow: 1, at: [0, 0, -0.03] })]);
 
-const hang = (width: number, length: number, back: boolean) =>
-  Array.from({ length: 5 }, (_, i) => {
-    const w = width * (1 + 0.07 * i);
-    return part(new BoxGeometry(w, length / 5 + 0.02, 0.035), i % 2 ? CLOTH : CLOTH_LIGHT, { at: [0, -length * ((i + 0.5) / 5), (back ? -1 : 1) * 0.02 * i], top: CLOTH_LIGHT });
-  }).concat(
-    [-0.4, -0.2, 0.02, 0.22, 0.4].map((x, i) => part(new ConeGeometry(width * 0.13, 0.2 + 0.09 * (i % 2), 3), CLOTH, { at: [x * width * 1.2, -length - 0.07, (back ? -1 : 1) * 0.09], rotate: [Math.PI, 0, 0], scale: [1, 1, 0.2] })),
-    [part(new BoxGeometry(width * 1.02, 0.035, 0.05), GOLD, { at: [0, -0.01, 0], metal: 1 })],
-  );
-blueprint.add('tabard', hang(0.3, 0.6, false));
-blueprint.add('cloak', hang(0.78, 0.92, true));
-
-for (const side of ['L', 'R'] as const) {
-  const sign = side === 'L' ? 1 : -1;
-  const elbow = { bone: `fore${side}`, weight: (_x: number, y: number) => clamp((-y - 0.28) / 0.14, 0, 1) };
-  blueprint.add(`arm${side}`, [part(taperedTube([[0, 0.02, 0], [0, -0.18, 0], [0, -0.36, 0], [0, -0.58, 0]], (t) => 0.13 - 0.03 * t, { segments: 10, sides: 10 }), NIGHT_DARK)], elbow);
-  blueprint.add(`fore${side}`, [
-    part(lathe([[0.1, -0.34], [0.13, -0.27], [0.16, -0.08], [0.175, 0.02], [0.14, 0.05]], 14), NIGHT, { metal: 0.9, top: NIGHT_LIGHT }),
-    part(lathe([[0.14, -0.3], [0.15, -0.28], [0.14, -0.25]], 14), GOLD, { metal: 1 }),
-    part(new ConeGeometry(0.055, 0.22, 5), GOLD, { at: [sign * 0.13, 0.04, -0.08], rotate: [-0.7, 0, -sign * 0.5], metal: 1 }),
-    part(new SphereGeometry(0.11, 12, 8), NIGHT_DARK, { at: [0, -0.4, 0.015], scale: [0.9, 1.05, 1.1] }),
-    part(bevelBox(0.18, 0.1, 0.07, 0.015), NIGHT_LIGHT, { at: [0, -0.38, 0.1], metal: 0.8 }),
-  ]);
-  const knee = { bone: `shin${side}`, weight: (_x: number, y: number) => clamp((-y - 0.37) / 0.13, 0, 1) };
-  blueprint.add(`leg${side}`, [part(taperedTube([[0, 0.04, 0], [0, -0.2, 0.01], [0, -0.44, 0], [0, -0.62, 0]], (t) => 0.155 - 0.035 * t, { segments: 10, sides: 10 }), NIGHT_DARK)], knee);
-  blueprint.add(`leg${side}`, [part(lathe([[0.155, -0.33], [0.185, -0.24], [0.19, -0.08], [0.165, -0.02]], 14), NIGHT, { metal: 0.8 })]);
-  blueprint.add(`shin${side}`, [
-    part(lathe([[0.14, -0.44], [0.135, -0.34], [0.17, -0.14], [0.155, 0.02]], 14), NIGHT, { metal: 0.9, top: NIGHT_LIGHT }),
-    part(turned([() => [0.12, -0.02], () => [0.13, 0.02], () => [0.09, 0.07]], 12), GOLD, { at: [0, 0, 0.07], rotate: [Math.PI / 2, 0, 0], metal: 1 }),
-  ]);
-  blueprint.add(`foot${side}`, [
-    part(new SphereGeometry(0.13, 12, 8), NIGHT, { at: [0, -0.01, 0.085], scale: [1.05, 0.62, 1.8], metal: 0.8 }),
-    part(new BoxGeometry(0.23, 0.05, 0.44), NIGHT_DARK, { at: [0, -0.055, 0.08] }),
-    part(new ConeGeometry(0.05, 0.16, 5), GOLD, { at: [0, 0, 0.33], rotate: [Math.PI / 2, 0, 0], metal: 1 }),
-  ]);
-}
+blueprint.add('cloak', [
+  dyed(part(drape([0.4, 0.58], 1.12, { folds: 5, depth: 0.045, torn: 0.36, curve: 0.1 }), CLOTH[1], { rotate: [0.07, 0, 0] }), CLOTH, -1.1, 0.05),
+  part(taperedTube([[-0.4, 0, -0.09], [0, 0, 0.0], [0.4, 0, -0.09]], () => 0.024, { segments: 8, sides: 6 }), GOLD, { metal: 1 }),
+]);
+// Bordas de ouro no saiote, e joelheiras de roda dentada.
+blueprint.add('skirt', [part(wrap([[0.4, -0.235], [0.412, -0.222], [0.4, -0.2]], { open: 0.42, sides: 26 }), GOLD, { metal: 1 })]);
+for (const side of ['L', 'R'] as const) blueprint.add(`shin${side}`, gear(0.1, 0.05, 9, GOLD, { metal: 1 }).map((g) => g.translate(0, 0.01, 0.15)));
 
 // Martelo de sineiro: a cabeça é um sino deitado, com uma roda dentada de cada lado.
 blueprint.add('hammer', [
@@ -148,7 +99,7 @@ export class GuardianRig extends HumanoidRig {
   #turned = 0;
 
   constructor() {
-    super(blueprint, { outline: 0.013, silhouette: 0xff9a66 }, 1.72, { drop: 0.04, thigh: 0.44, shin: 0.42, sole: 0.08 });
+    super(blueprint, { outline: 0.007, silhouette: 0xff9a66 }, 1.8, legsOf(COSTUME));
   }
 
   protected animate(pose: CharacterPose, dt: number): number {
@@ -166,7 +117,7 @@ export class GuardianRig extends HumanoidRig {
     this.#turned += dt * (action === 'turning' ? -9 : second ? 1.6 : 0.25);
     this.bone('hand1').rotation.z = -this.#turned;
     const halo = this.bone('halo');
-    halo.position.y = 0.62 + 0.03 * Math.sin(this.time * 1.1);
+    halo.position.y = 0.6 + 0.03 * Math.sin(this.time * 1.1);
     halo.rotation.z += dt * second * 0.35;
     const size = 0.86 + 0.26 * second + (action === 'windup' || action === 'turning' ? 0.12 : 0);
     halo.scale.setScalar(halo.scale.x + (size - halo.scale.x) * damp(5, dt));
@@ -230,7 +181,8 @@ export class GuardianRig extends HumanoidRig {
       this.aimHeld('hammer', 0.9, HAMMER_ARM, 10, dt);
       this.turn('head', [-0.35 * t, 0, 0], 10, dt);
       this.turn('cloak', [0.5 * t + 0.08 * Math.sin(this.time * 7), 0, 0], 7, dt);
-      this.turn('tabard', [0.1, 0, 0], 8, dt);
+      this.turn('apron', [Math.min(0.02, 0.86 * Math.min(this.bone('legL').rotation.x, this.bone('legR').rotation.x)), 0, 0], 24, dt);
+    this.turn('skirt', [-this.bone('hips').rotation.x * 0.6, 0, 0], 12, dt);
       return 0.42 * t;
     } else if (action === 'stunned') {
       this.turn('hips', [0.3, 0, Math.sin(this.time * 4) * 0.07], 12, dt);
@@ -255,7 +207,8 @@ export class GuardianRig extends HumanoidRig {
     this.aimHeld('hammer', Math.min(hammer, this.#steepest()), HAMMER_ARM, rate, dt);
     this.turn('head', [action === 'stunned' ? 0.35 : settle * 0.03 - this.bone('chest').rotation.x * 0.6, -this.bone('chest').rotation.y * 0.75, 0], 12, dt);
     this.turn('cloak', [0.1 + 0.4 * speed + (action === 'strike' && attackId === 'rush' ? 0.8 : 0) + 0.05 * Math.sin(this.time * 1.9), 0, 0], 6, dt);
-    this.turn('tabard', [-0.08 - this.bone('hips').rotation.x - Math.abs(swing) * 0.3, 0, 0], 10, dt);
+    this.turn('apron', [Math.min(0.02, 0.86 * Math.min(this.bone('legL').rotation.x, this.bone('legR').rotation.x)), 0, 0], 24, dt);
+    this.turn('skirt', [-this.bone('hips').rotation.x * 0.6, 0, 0], 12, dt);
     return action === 'move' ? bounce : 0;
   }
 

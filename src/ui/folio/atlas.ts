@@ -95,10 +95,10 @@ export class Atlas implements Tab {
     const now = story[Math.min(progress.story, story.length - 1)]!.chapter;
     const face = engrave(
       '-100 -100 200 200', 'hours',
-      `<circle r="98" fill="url(#enamel)" fill-opacity=".9"/><circle r="97" fill="none" stroke="url(#brass)" stroke-width="2.400"/>
+      `<circle r="98" class="face"/><circle r="97" fill="none" stroke="url(#brass)" stroke-width="2.400"/>
       <path d="${ticks(60, 91, 94.500, 5)}" class="fine"/><path d="${ticks(12, 88.500, 94.500)}" stroke="url(#brass)" stroke-width="1.600"/>
       <path d="${rosette(47, 9, 24, 4)}" class="turned"/><circle r="60" class="fine"/><circle r="33" class="fine"/>
-      <g class="reach" transform="rotate(${this.#chapter * 30})"><path d="M-1.700 -30 -.500 -58 0 -62 .500 -58 1.700 -30Z" fill="url(#steel)"/><circle cy="-46" r="3.200" fill="none" stroke="url(#steel)" stroke-width="1.300"/></g>`,
+      <g class="reach" transform="rotate(${this.#chapter * 30})"><path d="M-1.700 -30 -.500 -58 0 -62 .500 -58 1.700 -30Z"/><circle cy="-46" r="3.200" fill="none"/></g>`,
     );
     const hours = chapters.map(({ name }, i) => {
       const button = el('button', `hour ${i === this.#chapter ? 'chosen' : ''} ${i < now ? 'past' : i === now ? 'now' : ''}`.trim(), i ? ROMAN[i - 1]! : '0');

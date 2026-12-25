@@ -36,7 +36,7 @@ export class Town implements Tab {
     const { hero } = this.#desk;
     const face = engrave(
       '-100 -100 200 200', 'hours',
-      `<circle r="98" fill="url(#enamel)" fill-opacity=".9"/><circle r="97" fill="none" stroke="url(#brass)" stroke-width="2.400"/><path d="${ticks(60, 91, 94.500, 5)}" class="fine"/>
+      `<circle r="98" class="face"/><circle r="97" fill="none" stroke="url(#brass)" stroke-width="2.400"/><path d="${ticks(60, 91, 94.500, 5)}" class="fine"/>
       <path d="${rosette(34, 8, 16, 4)}" class="turned"/><circle r="38" class="fine"/><path d="M-9 -96V-38M9 -96V-38" class="fine"/>`,
     );
     const houses = PEOPLE.map(({ model, name, work }, i) => {

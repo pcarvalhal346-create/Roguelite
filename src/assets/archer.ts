@@ -1,14 +1,13 @@
-import { BoxGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
-import { clamp, damp, smoothstep } from '../core/math.ts';
-import { CharacterBlueprint } from './character-model.ts';
-import { lathe, part, taperedTube } from './geometry.ts';
+import { ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { damp, smoothstep } from '../core/math.ts';
+import { type Costume, cowl, drape, dress, dyed, legsOf, wrap } from './costume.ts';
+import { part, taperedTube } from './geometry.ts';
 import { HumanoidRig } from './humanoid.ts';
 import { PALETTE } from './palette.ts';
 import type { CharacterPose } from './rig.ts';
 
-const HOOD = 0x3f6f73;
-const HOOD_DARK = 0x274750;
-const LEATHER = 0x6b4a55;
+const HOOD = [0x1e3a44, 0x3f7276, 0x7ab8b0] as const;
+const LEATHER = 0x6b4a42;
 const DARK = 0x2b2944;
 const BONE = 0xd9d2de;
 const STEEL = 0x9aa3c9;
@@ -17,72 +16,32 @@ const BOW_ARM = ['hips', 'spine', 'chest', 'armL', 'foreL'] as const;
 const BOW_HALF = 0.92;
 
 /** Vigia Esquecido: magro e curvado, capuz em bico, um só olho aceso e um arco maior do que ele. */
-const blueprint = new CharacterBlueprint()
-  .bone('hips', null, 0, 0.98, 0)
-  .bone('spine', 'hips', 0, 0.05, 0)
-  .bone('chest', 'spine', 0, 0.26, 0)
-  .bone('head', 'chest', 0, 0.36, 0.05)
-  .bone('cloak', 'chest', 0, 0.26, -0.12)
-  .bone('armL', 'chest', 0.23, 0.2, 0)
-  .bone('foreL', 'armL', 0, -0.31, 0)
+const COSTUME: Costume = { girth: 0.84, lower: 'legs', upper: 'coat', cloth: HOOD, skin: DARK, trim: 0xb8a070, glow: PALETTE.ember, pauldrons: false };
+const blueprint = dress(COSTUME, { L: true, R: false })
+  .bone('cloak', 'chest', 0, 0.2, -0.13)
   .bone('bow', 'foreL', 0, -0.33, 0)
-  .bone('nock', 'bow', 0, 0, -0.17)
-  .bone('armR', 'chest', -0.23, 0.2, 0)
-  .bone('foreR', 'armR', 0, -0.31, 0)
-  .bone('legL', 'hips', 0.11, -0.02, 0)
-  .bone('shinL', 'legL', 0, -0.45, 0)
-  .bone('footL', 'shinL', 0, -0.42, 0)
-  .bone('legR', 'hips', -0.11, -0.02, 0)
-  .bone('shinR', 'legR', 0, -0.45, 0)
-  .bone('footR', 'shinR', 0, -0.42, 0);
+  .bone('nock', 'bow', 0, 0, -0.17);
 
-blueprint.add('hips', [
-  part(lathe([[0.25, -0.38], [0.22, -0.2], [0.165, 0.0], [0.15, 0.08]], 14), HOOD_DARK, { scale: [1, 1, 0.8], top: HOOD }),
-  part(lathe([[0.166, 0.02], [0.175, 0.045], [0.164, 0.08]], 14), LEATHER, { scale: [1, 1, 0.82] }),
-  part(new BoxGeometry(0.1, 0.12, 0.06), LEATHER, { at: [-0.15, 0.0, 0.08], rotate: [0, -0.5, 0] }),
-]);
-blueprint.add('spine', [part(lathe([[0.15, -0.02], [0.14, 0.1], [0.17, 0.24], [0.18, 0.4], [0.1, 0.48]], 14), LEATHER, { scale: [1, 1, 0.74] })]);
 blueprint.add('chest', [
-  part(taperedTube([[-0.17, 0.2, 0.08], [-0.02, 0.04, 0.14], [0.13, -0.14, 0.1]], () => 0.02, { sides: 5 }), DARK),
-  part(lathe([[0.3, 0.04], [0.27, 0.14], [0.17, 0.26], [0.1, 0.32]], 16), HOOD, { scale: [1, 1, 0.82] }),
-  part(taperedTube([[0.05, 0.08, 0.2], [0.09, 0.0, 0.17], [0.06, -0.08, 0.15]], (t) => 0.011 * (1 - t * 0.6), { sides: 4 }), PALETTE.ember, { glow: 1 }),
+  // Romeira curta com debrum, por cima dos ombros.
+  dyed(part(wrap([[0.355, 0.045], [0.33, 0.14], [0.22, 0.245], [0.11, 0.315]], { folds: 10, ripple: 0.016, sides: 30, deep: 0.62 }), HOOD[1]), HOOD, 0.02, 0.34, 10),
+  part(wrap([[0.355, 0.03], [0.362, 0.042], [0.352, 0.072]], { folds: 10, ripple: 0.016, sides: 30, deep: 0.62 }), 0xb8a070, { metal: 0.6, line: 0.6 }),
+  part(taperedTube([[0.05, 0.02, 0.17], [0.09, -0.06, 0.155], [0.06, -0.14, 0.14]], (t) => 0.011 * (1 - t * 0.6), { sides: 4 }), PALETTE.ember, { glow: 1, line: 0 }),
   // Aljava com penas claras.
-  part(new CylinderGeometry(0.075, 0.06, 0.5, 10), LEATHER, { at: [-0.12, 0.1, -0.2], rotate: [0.12, 0, 0.42] }),
-  part(new TorusGeometry(0.076, 0.012, 5, 12), STEEL, { at: [-0.222, 0.33, -0.172], rotate: [Math.PI / 2 + 0.12, 0.42, 0], metal: 0.8 }),
-  ...[[-0.03, 0], [0.03, 0.02], [0, -0.03], [0.015, 0.045]].map(([x, z], i) =>
-    part(new ConeGeometry(0.028, 0.17, 4), i % 2 ? BONE : PALETTE.danger, { at: [-0.27 + x!, 0.42 + i * 0.012, -0.16 + z!], rotate: [0.12, 0, 0.42], scale: [1, 1, 0.4] }),
-  ),
+  part(new CylinderGeometry(0.078, 0.062, 0.5, 12), LEATHER, { at: [-0.12, 0.08, -0.22], rotate: [0.12, 0, 0.42], top: 0xa07850 }),
+  ...[[-0.222, 0.31, -0.192], [-0.04, -0.1, -0.24]].map(([x, y, z], i) => part(new TorusGeometry(0.079 - i * 0.012, 0.012, 6, 16), 0xb8a070, { at: [x!, y!, z!], rotate: [Math.PI / 2 + 0.12, 0.42, 0], metal: 0.8 })),
+  ...[[-0.035, 0], [0.032, 0.022], [0, -0.035], [0.012, 0.045]].flatMap(([x, z], i) => [
+    part(new CylinderGeometry(0.006, 0.006, 0.16, 5), BONE, { at: [-0.245 + x!, 0.36 + i * 0.012, -0.186 + z!], rotate: [0.12, 0, 0.42] }),
+    part(new ConeGeometry(0.03, 0.15, 4), i % 2 ? BONE : PALETTE.danger, { at: [-0.275 + x!, 0.43 + i * 0.012, -0.18 + z!], rotate: [0.12, 0, 0.42], scale: [1, 1, 0.35] }),
+  ]),
 ]);
 blueprint.add('head', [
-  part(new SphereGeometry(0.125, 14, 10), DARK, { at: [0, 0.12, 0.01], scale: [0.92, 1.1, 1] }),
-  // Capuz: aro à volta da cara e bico caído para trás.
-  part(new SphereGeometry(0.185, 18, 12, Math.PI * 0.5 + 0.72, Math.PI * 2 - 1.44), HOOD, { at: [0, 0.13, -0.005], scale: [0.95, 1.15, 1.05] }),
-  part(new TorusGeometry(0.135, 0.028, 7, 20), HOOD, { at: [0, 0.12, 0.1], scale: [0.95, 1.25, 1], rotate: [-0.1, 0, 0], top: 0x5b9698 }),
-  part(taperedTube([[0, 0.27, 0.05], [0, 0.34, -0.1], [0, 0.3, -0.27], [0, 0.18, -0.38]], (t) => 0.12 * (1 - t) ** 0.8 + 0.004, { segments: 10, sides: 10 }), HOOD),
-  part(new SphereGeometry(0.03, 10, 8), PALETTE.ember, { at: [-0.045, 0.13, 0.13], scale: [1.35, 0.7, 0.6], glow: 1 }),
-]);
-blueprint.add('cloak', Array.from({ length: 5 }, (_, i) => {
-  const x = (i - 2) * 0.095;
-  return part(taperedTube([[x, 0.02, 0], [x * 1.3, -0.35, -0.05], [x * 1.7, -0.78 - (i % 2) * 0.12, -0.08]], (t) => 0.075 * (1 - t ** 3 * 0.9), { segments: 6, sides: 6, squash: 0.35 }), i % 2 ? HOOD_DARK : HOOD, { top: HOOD });
-}));
-
-for (const side of ['L', 'R'] as const) {
-  const elbow = { bone: `fore${side}`, weight: (_x: number, y: number) => clamp((-y - 0.25) / 0.12, 0, 1) };
-  blueprint.add(`arm${side}`, [part(taperedTube([[0, 0.02, 0], [0, -0.16, 0], [0, -0.31, 0], [0, -0.56, 0]], (t) => 0.062 - 0.02 * t, { segments: 10, sides: 9 }), HOOD_DARK)], elbow);
-  blueprint.add(`fore${side}`, [
-    part(lathe([[0.046, -0.26], [0.055, -0.2], [0.066, -0.06], [0.058, -0.02]], 10), LEATHER),
-    part(new SphereGeometry(0.046, 10, 8), DARK, { at: [0, -0.32, 0.005], scale: [0.85, 1.15, 1] }),
-  ]);
-  const knee = { bone: `shin${side}`, weight: (_x: number, y: number) => clamp((-y - 0.38) / 0.13, 0, 1) };
-  blueprint.add(`leg${side}`, [part(taperedTube([[0, 0.02, 0], [0, -0.22, 0.01], [0, -0.45, 0], [0, -0.66, 0]], (t) => 0.082 - 0.026 * t, { segments: 10, sides: 9 }), DARK)], knee);
-  blueprint.add(`shin${side}`, [
-    part(lathe([[0.05, -0.44], [0.056, -0.3], [0.072, -0.12], [0.07, -0.04]], 10), LEATHER),
-  ]);
-  blueprint.add(`foot${side}`, [
-    part(new SphereGeometry(0.06, 10, 8), LEATHER, { at: [0, -0.025, 0.045], scale: [0.9, 0.62, 1.75] }),
-    part(new BoxGeometry(0.08, 0.03, 0.19), DARK, { at: [0, -0.053, 0.04] }),
-  ]);
-}
+  ...cowl(HOOD),
+  part(new SphereGeometry(0.03, 12, 9), PALETTE.ember, { at: [-0.042, 0.145, 0.142], scale: [1.4, 0.75, 0.5], glow: 1 }),
+  // Uma máscara de osso a tapar o resto.
+  part(new SphereGeometry(0.1, 14, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.32), BONE, { at: [0, 0.108, 0.06], scale: [0.98, 1.1, 0.94], rotate: [0.1, 0, 0] }),
+].map((piece) => piece.scale(0.88, 0.88, 0.88)));
+blueprint.add('cloak', [dyed(part(drape([0.2, 0.32], 0.92, { folds: 3, depth: 0.035, torn: 0.36 }), HOOD[1], { rotate: [0.08, 0, 0] }), HOOD, -0.9, 0.05)]);
 
 // Arco: dispara para +Z, com os ramos em Y. A corda e a flecha seguem o osso `nock`.
 const limbCurve = (s: 1 | -1) =>
@@ -106,7 +65,7 @@ blueprint.add('nock', [
 
 export class ArcherRig extends HumanoidRig {
   constructor() {
-    super(blueprint, { outline: 0.012, silhouette: 0xff9a66 }, 1.04, { drop: 0.02, thigh: 0.45, shin: 0.42, sole: 0.068 });
+    super(blueprint, { outline: 0.0085, silhouette: 0xff9a66 }, 1.04, legsOf(COSTUME));
   }
 
   protected animate(pose: CharacterPose, dt: number): number {
@@ -163,6 +122,8 @@ export class ArcherRig extends HumanoidRig {
     const chest = this.bone('chest');
     const hips = this.bone('hips');
     this.turn('head', [-0.08 - chest.rotation.x * 0.5 + settle * 0.03, -(chest.rotation.y + hips.rotation.y) * 0.85, 0], 16, dt);
+    this.turn('apron', [Math.min(0.02, 0.86 * Math.min(this.bone('legL').rotation.x, this.bone('legR').rotation.x)), 0, 0], 24, dt);
+    this.turn('skirt', [0.12 * speed - hips.rotation.x * 0.6, 0, swing * 0.05], 10, dt);
     this.turn('cloak', [0.1 + 0.6 * speed * Math.max(0, pose.forward) + 0.05 * Math.sin(this.time * 2.1), 0, 0], 7, dt);
     return action === 'move' ? bounce : 0;
   }

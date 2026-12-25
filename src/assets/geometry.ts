@@ -16,16 +16,21 @@ export interface PartOptions {
   metal?: number;
   /** Faces planas em vez de superfície suave. */
   flat?: boolean;
-  /** Pele do rosto: não apanha sombras. */
-  face?: boolean;
+  /** Pele: apanha menos sombra, para as feições se lerem de longe. `true` é o rosto liso; um número é quanto. */
+  face?: boolean | number;
   /** Cor no topo da peça: degradê vertical a partir da cor base. */
   top?: number;
+  /** Cores ao longo da peça, da raiz à ponta. Só para o que traz `aAlong` (madeixas, crânio). */
+  along?: readonly number[];
+  /** Grossura do contorno: 1 é a normal, menos é para o que é fino. */
+  line?: number;
 }
 
 /** Pinta e posiciona uma primitiva. Várias juntas formam uma só malha: menos chamadas de desenho. */
 export function part(geometry: BufferGeometry, color: number, options: PartOptions = {}): BufferGeometry {
-  const { at = [0, 0, 0], rotate = [0, 0, 0], scale = 1, glow = 0, metal = 0, flat = false, top = color, face = false } = options;
+  const { at = [0, 0, 0], rotate = [0, 0, 0], scale = 1, glow = 0, metal = 0, flat = false, top = color, face = false, along, line = 1 } = options;
   const result = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  const path = result.getAttribute('aAlong');
   for (const name of Object.keys(result.attributes)) {
     if (name !== 'position' && name !== 'normal') result.deleteAttribute(name);
   }
@@ -40,17 +45,24 @@ export function part(geometry: BufferGeometry, color: number, options: PartOptio
   const position = result.getAttribute('position');
   const { count } = position;
   const colors = new Float32Array(count * 3);
-  const fx = new Float32Array(count * 2);
+  const fx = new Float32Array(count * 3);
   result.computeBoundingBox();
   const { min, max } = result.boundingBox!;
   const [low, high, mixed] = [new Color(color), new Color(top), new Color()];
+  const stops = along && path ? along.map((stop) => new Color(stop)) : null;
   for (let i = 0; i < count; i++) {
-    const t = max.y > min.y ? (position.getY(i) - min.y) / (max.y - min.y) : 0;
-    mixed.lerpColors(low, high, t).toArray(colors, i * 3);
-    fx.set([glow, face ? -1 : metal], i * 2);
+    if (stops) {
+      const at = path!.getX(i) * (stops.length - 1);
+      const from = Math.min(stops.length - 2, Math.floor(at));
+      mixed.lerpColors(stops[from]!, stops[from + 1]!, at - from).toArray(colors, i * 3);
+    } else {
+      const t = max.y > min.y ? (position.getY(i) - min.y) / (max.y - min.y) : 0;
+      mixed.lerpColors(low, high, t).toArray(colors, i * 3);
+    }
+    fx.set([glow, face ? -Number(face) : metal, line], i * 3);
   }
   result.setAttribute('color', new BufferAttribute(colors, 3));
-  result.setAttribute('aFx', new BufferAttribute(fx, 2));
+  result.setAttribute('aFx', new BufferAttribute(fx, 3));
   return result;
 }
 
@@ -127,26 +139,99 @@ export function taperedTube(
   return geometry;
 }
 
+/**
+ * Lâmina que segue uma curva, sempre deitada sobre o que está à volta de `around`: madeixas e pelo.
+ * Tem uma quilha ao meio do lado de fora, que é o que lhe dá volume. Leva `aAlong`, da raiz (0) à ponta (1).
+ */
+export function strand(
+  points: readonly Triple[],
+  width: (t: number) => number,
+  { segments = 12, thick = 0.42, plain = false, around = [0, 0.2, -0.02] as Triple, lift = [0, 0, 0] as Triple } = {},
+): BufferGeometry {
+  const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)));
+  const [middle, push] = [new Vector3(...around), new Vector3(...lift)];
+  // Meia-volta de fora em quatro pontos, e um só por baixo: por dentro ninguém vê.
+  const RING: readonly (readonly [number, number])[] = plain ? [[1, 0], [0, 1], [-1, 0], [0, -0.55]] : [[1, 0], [0.52, 0.72], [0, 1], [-0.52, 0.72], [-1, 0], [0, -0.55]];
+  const sides = RING.length;
+  const positions: number[] = [];
+  const along: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const centre = curve.getPoint(t);
+    const tangent = curve.getTangent(t);
+    const out = centre.clone().sub(middle).add(push);
+    const across = tangent.clone().cross(out).normalize();
+    const up = across.clone().cross(tangent).normalize();
+    const r = Math.max(width(t), 0.0004);
+    for (const [a, b] of RING) {
+      const p = centre.clone().addScaledVector(across, a * r).addScaledVector(up, b * r * thick);
+      positions.push(p.x, p.y, p.z);
+      along.push(t);
+    }
+  }
+  for (let i = 0; i < segments; i++) {
+    for (let k = 0; k < sides; k++) {
+      const [a, b] = [i * sides + k, i * sides + ((k + 1) % sides)];
+      index.push(a, a + sides, b, b, a + sides, b + sides);
+    }
+  }
+  for (let k = 1; k < sides - 1; k++) index.push(0, k, k + 1);
+  const geometry = new Geometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('aAlong', new BufferAttribute(new Float32Array(along), 1));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** Superfície de revolução a partir de pares [raio, altura], de baixo para cima. */
 export function lathe(profile: readonly (readonly [number, number])[], sides = 16, start = 0, sweep = Math.PI * 2): BufferGeometry {
   return new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides, start, sweep);
 }
 
-/** Desenho plano colado à frente de um elipsoide: é assim que se fazem os olhos, sem texturas. */
-export function faceDecal(
-  outline: readonly (readonly [number, number])[],
-  head: { centre: Triple; radii: Triple },
-  lift: number,
-): BufferGeometry {
+/** Parte os triângulos até nenhum lado passar de `most`: só assim um desenho grande assenta numa superfície curva. */
+function fine(flat: BufferGeometry, most: number): BufferGeometry {
+  const loose = flat.toNonIndexed().getAttribute('position');
+  const positions: number[] = [];
+  const cut = (a: Vector2, b: Vector2, c: Vector2): void => {
+    const sides = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)] as const;
+    const long = Math.max(...sides);
+    if (long <= most) {
+      for (const p of [a, b, c]) positions.push(p.x, p.y, 0);
+      return;
+    }
+    // Pelo lado mais comprido, para não ficarem lascas.
+    const [p, q, r] = long === sides[0] ? [a, b, c] : long === sides[1] ? [b, c, a] : [c, a, b];
+    const middle = p.clone().add(q).multiplyScalar(0.5);
+    cut(p, middle, r);
+    cut(middle, q, r);
+  };
+  const at = (i: number) => new Vector2(loose.getX(i), loose.getY(i));
+  for (let i = 0; i < loose.count; i += 3) cut(at(i), at(i + 1), at(i + 2));
+  const geometry = new Geometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  return geometry;
+}
+
+export interface Skull {
+  centre: Triple;
+  radii: Triple;
+  /** Até onde vem a cara neste ponto, a partir do centro. Sem isto é um elipsoide. */
+  front?: (x: number, y: number) => number;
+}
+
+/** Desenho plano colado à frente de um crânio: é assim que se fazem os olhos, sem texturas. */
+export function faceDecal(outline: readonly (readonly [number, number])[], head: Skull, lift: number, most = 0.009): BufferGeometry {
   const shape = new Shape();
   outline.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
-  const geometry = new ShapeGeometry(shape);
+  const geometry = fine(new ShapeGeometry(shape), most);
   const position = geometry.getAttribute('position');
   const [rx, ry, rz] = head.radii;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i);
     const y = position.getY(i);
-    const z = Math.sqrt(Math.max(0, 1 - (x / rx) ** 2 - (y / ry) ** 2)) * rz + lift;
+    const z = (head.front ? head.front(x, y) : Math.sqrt(Math.max(0, 1 - (x / rx) ** 2 - (y / ry) ** 2)) * rz) + lift;
     position.setXYZ(i, x + head.centre[0], y + head.centre[1], z + head.centre[2]);
   }
   geometry.computeVertexNormals();
@@ -158,6 +243,22 @@ export function ellipse(cx: number, cy: number, rx: number, ry: number, count = 
     const a = (i / count) * Math.PI * 2;
     return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
   });
+}
+
+/** Um traço de pincel, para `faceDecal`: passa pelos pontos, com a grossura que se disser em cada um. */
+export function stroke(points: readonly (readonly [number, number])[], thick: readonly number[], steps = 14): [number, number][] {
+  const curve = new CatmullRomCurve3(points.map(([x, y]) => new Vector3(x, y, 0)));
+  const [upper, lower]: [number, number][][] = [[], []];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const [p, d] = [curve.getPoint(t), curve.getTangent(t)];
+    const at = t * (thick.length - 1);
+    const from = Math.min(thick.length - 2, Math.floor(at));
+    const half = Math.max(0.0002, (thick[from]! + (thick[from + 1]! - thick[from]!) * (at - from)) / 2);
+    upper!.push([p.x - d.y * half, p.y + d.x * half]);
+    lower!.push([p.x + d.y * half, p.y - d.x * half]);
+  }
+  return [...upper!, ...lower!.reverse()];
 }
 
 /** Malha de triângulos soltos, com faces planas. */

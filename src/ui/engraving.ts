@@ -54,11 +54,19 @@ export function materials(): SVGSVGElement {
     `<defs>
       <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">${stops([0, '#fff1c9'], [0.22, '#e2ae58'], [0.48, '#8a5c2b'], [0.7, '#f3cd80'], [1, '#6a4622'])}</linearGradient>
       <linearGradient id="brass-down" ${down}>${stops([0, '#fff1c9'], [0.4, '#dda651'], [1, '#7b5127'])}</linearGradient>
-      <linearGradient id="life" ${down}>${stops([0, '#ffa9ae'], [0.35, '#f0627a'], [1, '#9c2a50'])}</linearGradient>
-      <linearGradient id="mana" ${down}>${stops([0, '#c6ecff'], [0.35, '#62b4f6'], [1, '#2a57ad'])}</linearGradient>
       <linearGradient id="steel" ${down}>${stops([0, '#fffdf4'], [0.5, '#e6dcc4'], [1, '#a0916f'])}</linearGradient>
       <radialGradient id="enamel" cx="0.42" cy="0.32" r="0.8">${stops([0, '#393270'], [0.5, '#1b1738'], [1, '#0b0919'])}</radialGradient>
-      <pattern id="weave" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M-1 6 6 -1M-1 1 1 -1M4 6 6 4" stroke="#fff" stroke-width="0.7" opacity="0.2"/></pattern>
+      <filter id="forged" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="fat"/>
+        <feFlood flood-color="#150d22"/><feComposite in2="fat" operator="in" result="outline"/>
+        <feGaussianBlur in="SourceAlpha" stdDeviation="1.7" result="soft"/>
+        <feDiffuseLighting in="soft" surfaceScale="3.4" diffuseConstant="1.12" lighting-color="#fff" result="lit"><feDistantLight azimuth="238" elevation="50"/></feDiffuseLighting>
+        <feComposite in="SourceGraphic" in2="lit" operator="arithmetic" k1="1.12" k2="0.08" result="shaded"/>
+        <feSpecularLighting in="soft" surfaceScale="3" specularConstant="0.62" specularExponent="20" lighting-color="#fff4d8" result="gleam"><feDistantLight azimuth="238" elevation="46"/></feSpecularLighting>
+        <feComposite in="gleam" in2="SourceAlpha" operator="in" result="shine"/>
+        <feMerge><feMergeNode in="outline"/><feMergeNode in="shaded"/><feMergeNode in="shine"/></feMerge>
+      </filter>
+      <radialGradient id="lamp" cx="0.4" cy="0.3" r="0.75">${stops([0, '#fff'], [1, '#000'])}</radialGradient>
     </defs>`,
   );
 }
@@ -141,29 +149,6 @@ export function stickBase(): SVGSVGElement {
     `<circle r="49" fill="#0b0919" fill-opacity="0.42"/><circle r="48" fill="none" stroke="url(#brass)" stroke-width="1.4"/>
     <path d="${ticks(60, 42, 45, 5)}" class="fine"/><path d="${ticks(12, 40.5, 45)}" stroke="url(#brass)" stroke-width="1.3"/>
     <path d="M0-37l3.4 5h-6.8ZM0 37l3.4-5h-6.8ZM-37 0l5-3.4v6.8ZM37 0l-5-3.4v6.8Z" fill="#ffe9b0" opacity="0.55"/>`,
-  );
-}
-
-const BODY = 'M0 3.6 226 7.4Q231 11 226 14.6L0 18.4Z';
-
-/** Barra em forma de ponteiro, a apontar para a direita: corpo, lua e agulha. */
-export function gauge(kind: 'life' | 'mana'): SVGSVGElement {
-  return engrave(
-    '0 0 284 22',
-    'gauge',
-    `<clipPath id="gauge-${kind}"><path d="${BODY}"/></clipPath>
-    <path d="M-2 0 228 4.6Q236 11 228 17.4L-2 22Z" fill="#0b0919" fill-opacity="0.86"/>
-    <g clip-path="url(#gauge-${kind})">
-      <rect class="lag" width="230" height="22"/>
-      <rect class="past" width="230" height="22"/>
-      <rect class="fill" width="230" height="22" fill="url(#${kind})"/>
-      <rect class="fill" width="230" height="22" fill="url(#weave)"/>
-      <path d="M57.5 0v22M115 0v22M172.5 0v22" stroke="#0b0919" stroke-width="1.2" opacity="0.5"/>
-    </g>
-    <path d="M-2 1.4 227.4 5.8Q234 11 227.4 16.2L-2 20.6" fill="none" stroke="url(#brass-down)" stroke-width="1.1"/>
-    <path d="M232 11a7 7 0 1 1 14 0 7 7 0 0 1-14 0Zm2.6.9a4.4 4.4 0 1 0 6-5 5.2 5.2 0 0 1-6 5Z" fill="url(#brass)" fill-rule="evenodd"/>
-    <path d="M246 10.2Q254 6.4 262 9.9L283 11 262 12.1Q254 15.6 246 11.8Z" fill="url(#brass-down)"/>
-    <path class="mark" d="M-4 -2h8L.7 4.4V17.6L4 24h-8l3.3-6.4V4.4Z"/>`,
   );
 }
 

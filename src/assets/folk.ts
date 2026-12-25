@@ -1,33 +1,25 @@
 import {
   BoxGeometry, type BufferGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry,
 } from 'three';
-import { clamp, smoothstep } from '../core/math.ts';
+import { smoothstep } from '../core/math.ts';
 import { CharacterBlueprint } from './character-model.ts';
-import { BLUE, feature, GOLD, HEAD, type Iris, lock, portrait } from './face.ts';
+import { BLUE, bustOf, feature, GOLD, type Iris, lock, portrait } from './face.ts';
 import { arcOutline, bevelBox, bevelPrism, ellipse, faceDecal, lathe, part, taperedTube, type Triple } from './geometry.ts';
+import { type Costume, cowl, drape, dress, dyed, legsOf } from './costume.ts';
 import { HumanoidRig } from './humanoid.ts';
 import { PALETTE } from './palette.ts';
+import { blendOf } from './sculpt.ts';
 import type { CharacterPose } from './rig.ts';
 
 /** Uma personagem descrita pelas peças que a fazem. Cada nome escolhe uma peça das tabelas abaixo. */
-export interface Folk {
+export interface Folk extends Costume {
   /** Tamanho do corpo inteiro, e largura em relação a uma pessoa normal. */
   size: number;
-  girth?: number;
-  lower: 'legs' | 'robe' | 'stilts';
-  upper: 'coat' | 'robe' | 'apron' | 'plates' | 'ribs' | 'smock';
   head: HeadName;
   back?: BackName;
   right?: ToolName;
   left?: ToolName;
-  /** Escuro, médio e claro do tecido. */
-  cloth: readonly [number, number, number];
-  skin: number;
-  trim: number;
-  glow: number;
   hair?: number;
-  /** Camisa por baixo do avental, em escuro e claro, com as mangas arregaçadas. Sem ela, os braços vão nus. */
-  shirt?: readonly [number, number];
   /** `heavy` anda devagar e com peso; `quick` aos saltinhos; `calm` como gente. */
   gait?: 'heavy' | 'quick' | 'calm';
 }
@@ -62,10 +54,10 @@ const leaf = (at: Triple, rotate: Triple, size: number, color: number): BufferGe
 const branch = (path: Triple[], radius: number, color: number, top: number): BufferGeometry =>
   part(taperedTube(path, (t) => radius * (1 - t * 0.82), { segments: 9, sides: 6 }), color, { top });
 
-const HEADS = {
+const MASKS = {
   /** Elmo fechado, com crista e uma fenda. */
   helm: ({ cloth, trim, glow }) => [
-    part(lathe([[0.15, -0.08], [0.178, 0], [0.19, 0.14], [0.168, 0.27], [0.09, 0.355], [0, 0.375]], 18), trim, { metal: 0.85, top: 0xffffff }),
+    part(lathe([[0.15, -0.08], [0.178, 0], [0.19, 0.14], [0.168, 0.27], [0.09, 0.355], [0, 0.375]], 18), blendOf(trim, cloth[0], 0.35), { metal: 0.85, top: blendOf(trim, 0xffffff, 0.2) }),
     part(bevelPrism([[-0.02, -0.12], [0.02, -0.12], [0.03, 0.25], [-0.03, 0.25]], 0.06, 0.012), trim, { at: [0, 0.03, 0.165], metal: 0.9 }),
     ...[-1, 1].map((side) => part(new BoxGeometry(0.1, 0.034, 0.03), glow, { at: [side * 0.082, 0.155, 0.168], rotate: [0, side * 0.42, side * 0.12], glow: 1 })),
     ...[0.06, 0].map((y) => part(new BoxGeometry(0.13, 0.013, 0.02), INK, { at: [0.075, y, 0.17], rotate: [0, 0.42, 0] })),
@@ -131,10 +123,7 @@ const HEADS = {
   ],
   /** Capuz fundo, sem cara lá dentro. */
   hood: ({ cloth, glow }) => [
-    part(new SphereGeometry(0.2, 16, 12), cloth[1], { at: [0, 0.14, -0.02], scale: [1, 1.18, 1.08], top: cloth[2] }),
-    part(new ConeGeometry(0.1, 0.26, 10), cloth[1], { at: [0, 0.34, -0.14], rotate: [-0.9, 0, 0] }),
-    part(new SphereGeometry(0.155, 12, 9), 0x07050f, { at: [0, 0.12, 0.075], scale: [0.88, 1.08, 0.9] }),
-    ...eyes(glow, 0.14, 0.205),
+    ...cowl(cloth), ...eyes(glow, 0.14, 0.142, 0.05, 0.026),
   ],
   /** Folhas de papel enroladas em bico, com uma linha escrita onde deviam estar os olhos. */
   scroll: ({ glow, trim }) => [
@@ -206,20 +195,16 @@ const HEADS = {
   ],
   /** Cara lisa, com dois ponteiros onde devia haver um rosto. */
   faceless: ({ cloth, glow }) => [
-    part(new SphereGeometry(0.21, 18, 12), cloth[0], { at: [0, 0.16, -0.03], scale: [1, 1.18, 1.05], top: cloth[2] }),
-    part(new ConeGeometry(0.1, 0.26, 12), cloth[1], { at: [0, 0.38, -0.14], rotate: [-0.9, 0, 0] }),
-    part(new SphereGeometry(0.165, 12, 9), 0x05040c, { at: [0, 0.14, 0.07], scale: [0.9, 1.1, 0.9] }),
-    part(new BoxGeometry(0.018, 0.17, 0.018), glow, { at: [0, 0.2, 0.225], glow: 1 }),
-    part(new BoxGeometry(0.018, 0.11, 0.018), glow, { at: [0.038, 0.1, 0.225], rotate: [0, 0, 0.8], glow: 1 }),
+    ...cowl(cloth),
+    part(new BoxGeometry(0.018, 0.17, 0.018), glow, { at: [0, 0.2, 0.158], glow: 1 }),
+    part(new BoxGeometry(0.018, 0.11, 0.018), glow, { at: [0.038, 0.1, 0.158], rotate: [0, 0, 0.8], glow: 1 }),
     part(new TorusGeometry(0.42, 0.013, 6, 28, Math.PI * 0.42), glow, { at: [0, 0.16, -0.26], rotate: [0, 0, 1.7], glow: 1 }),
     part(new TorusGeometry(0.34, 0.008, 6, 28, Math.PI * 0.55), glow, { at: [0, 0.16, -0.26], rotate: [0, 0, 1.2], glow: 1 }),
   ],
-  /** Gente: cabelo curto, comprido, boné. */
-  short: (p) => [...person(p), part(new SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), p.hair, { at: [0, 0.14, -0.015], scale: [1, 1.05, 1.05] })],
-  bun: (p) => [
-    ...person(p), part(new SphereGeometry(0.168, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), p.hair, { at: [0, 0.14, -0.02], scale: [1, 1.05, 1.05] }),
-    part(new SphereGeometry(0.08, 10, 8), p.hair, { at: [0, 0.29, -0.11] }),
-  ],
+} satisfies Record<string, Pieces>;
+
+/** Cabeças de gente, com rosto esculpido. */
+const PEOPLE = {
   /** Wren: um olho de cada cor como o pai, o cabelo da mãe, e dois totós que parecem asas. */
   wren: ({ skin, hair, trim, cloth }) => portrait({
     skin, brow: 0x5a3430, left: BLUE, right: GOLD, wide: 1.2, blush: 0xf0988a,
@@ -232,6 +217,8 @@ const HEADS = {
       lock([[0.03, 0.4, 0.06], [0.07, 0.39, 0.155], [0.075, 0.34, 0.19], [0.055, 0.3, 0.195]], 0.045, hair),
       lock([[0.05, 0.395, 0.06], [0.12, 0.37, 0.12], [0.155, 0.3, 0.13], [0.16, 0.22, 0.11]], 0.045, hair),
       ...[-1, 1].flatMap((side) => [
+        lock([[side * 0.09, 0.39, 0.075], [side * 0.15, 0.35, 0.09], [side * 0.18, 0.29, 0.03]], 0.058, hair),
+        lock([[side * 0.13, 0.35, 0.1], [side * 0.166, 0.28, 0.085], [side * 0.172, 0.21, 0.05]], 0.034, hair),
         part(new TorusGeometry(0.036, 0.016, 7, 14), trim, { at: [side * 0.185, 0.255, -0.05], rotate: [0, side * 1.2, 0] }),
         lock([[side * 0.18, 0.26, -0.05], [side * 0.27, 0.33, -0.07], [side * 0.34, 0.31, -0.09], [side * 0.39, 0.22, -0.11]], 0.062, hair),
         lock([[side * 0.18, 0.25, -0.05], [side * 0.26, 0.26, -0.08], [side * 0.31, 0.2, -0.1], [side * 0.33, 0.12, -0.12]], 0.052, hair),
@@ -240,10 +227,10 @@ const HEADS = {
       part(new TorusGeometry(0.12, 0.05, 9, 20), cloth[2], { at: [0, 0.0, 0.0], rotate: [Math.PI / 2, 0, 0], scale: [1, 1, 1.05] }),
       part(taperedTube([[0.07, -0.01, 0.13], [0.1, -0.14, 0.17], [0.085, -0.3, 0.165]], () => 0.045, { segments: 6, sides: 7, squash: 0.35 }), cloth[2]),
     ],
-  }, 1.55, [0, -0.05, 0]),
+  }, 1.5, [0, -0.05, 0]),
   /** Tamsin: um lenço a segurar o cabelo, e fuligem na cara que ninguém lhe diz que tem. */
   tamsin: ({ skin, hair, trim }) => portrait({
-    skin, brow: 0x2e1a24, left: AMBER, right: AMBER, wide: 1.04, blush: 0xa8604c,
+    skin, brow: 0x2e1a24, left: AMBER, right: AMBER, wide: 1.04, soft: 0.6, blush: 0xa8604c,
     hair: [
       ...scalp(hair), ...scarf(0x3f8f9a, 0x8fd0d0),
       // O cabelo sai por cima do lenço, atado de qualquer maneira.
@@ -254,13 +241,13 @@ const HEADS = {
       lock([[0.03, 0.37, 0.12], [0.075, 0.355, 0.18], [0.11, 0.3, 0.17], [0.12, 0.24, 0.155]], 0.03, hair),
       lock([[-0.15, 0.27, 0.07], [-0.18, 0.18, 0.08], [-0.17, 0.09, 0.09], [-0.185, 0.03, 0.08]], 0.026, hair),
       lock([[0.15, 0.27, 0.07], [0.182, 0.17, 0.08], [0.17, 0.09, 0.085], [0.185, 0.04, 0.07]], 0.026, hair),
-      feature(faceDecal([[0.075, -0.085], [0.115, -0.07], [0.125, -0.082], [0.09, -0.1]], HEAD, 0.006), 0x4a3540),
+      feature(faceDecal([[0.075, -0.085], [0.115, -0.07], [0.125, -0.082], [0.09, -0.1]], bustOf(0.6), 0.006), 0x4a3540),
       ...[-1, 1].map((side) => part(new TorusGeometry(0.014, 0.005, 6, 12), trim, { at: [side * 0.178, 0.12, 0], metal: 1 })),
     ],
   }, 1, [0, -0.06, 0]),
   /** Mr. Almond: bigode farinhento e o chapéu a cair para o lado. */
   almond: ({ skin, hair }) => portrait({
-    skin, brow: hair, left: HAZEL, right: HAZEL, wide: 0.9, blush: 0xe88a72,
+    skin, brow: hair, left: HAZEL, right: HAZEL, wide: 0.9, soft: 0.25, blush: 0xe88a72,
     hair: [
       part(new SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hair, { at: [0, 0.2, -0.026], scale: [0.18, 0.19, 0.188], rotate: [-0.62, 0, 0] }),
       ...[-1, 1].flatMap((side) => [
@@ -276,7 +263,7 @@ const HEADS = {
   }, 1.02, [0, -0.06, 0]),
   /** Finch: barba branca, boné de quem anda à noite, e olhos que viram muita luz. */
   finch: ({ skin, cloth, trim }) => portrait({
-    skin, brow: 0xd8d4de, left: AMBER, right: AMBER, wide: 0.92,
+    skin, brow: 0xd8d4de, left: AMBER, right: AMBER, wide: 0.92, soft: 0.08,
     hair: [
       part(new SphereGeometry(1, 18, 14), 0xc9c4d4, { at: [0, 0.18, -0.055], scale: [0.17, 0.17, 0.14] }),
       ...[-1, 1].flatMap((side) => [
@@ -292,7 +279,7 @@ const HEADS = {
   }, 1, [0, -0.06, 0]),
   /** Pell: franja por cima de um olho, para ter onde se esconder. */
   pell: ({ skin, hair }) => portrait({
-    skin, brow: 0x43291f, left: MOSS, right: MOSS, wide: 1, blush: 0xe09080,
+    skin, brow: 0x43291f, left: MOSS, right: MOSS, wide: 1, soft: 0.4, blush: 0xe09080,
     hair: [
       ...scalp(hair),
       lock([[0.05, 0.4, 0.05], [-0.01, 0.4, 0.15], [-0.075, 0.34, 0.195], [-0.105, 0.235, 0.18]], 0.056, hair),
@@ -308,7 +295,7 @@ const HEADS = {
   }, 1, [0, -0.06, 0]),
   /** June: chapéu de palha com uma flor de macieira, e a trança por cima do ombro. */
   june: ({ skin, hair, trim }) => portrait({
-    skin, brow: 0x7a3f2a, left: MOSS, right: MOSS, wide: 1.02, blush: 0xf0988a,
+    skin, brow: 0x7a3f2a, left: MOSS, right: MOSS, wide: 1.02, soft: 0.8, blush: 0xf0988a,
     hair: [
       ...scalp(hair),
       lock([[0, 0.36, 0.13], [-0.06, 0.345, 0.185], [-0.115, 0.29, 0.165], [-0.15, 0.2, 0.13]], 0.044, hair),
@@ -333,13 +320,13 @@ const HEADS = {
       part(new SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), cloth[1], { at: [0, 0.29, -0.03], scale: [0.2, 0.15, 0.2], rotate: [-0.24, 0, 0], top: 0x8fb0e0 }),
       part(new CylinderGeometry(0.13, 0.14, 0.02, 18, 1, false, Math.PI / 2, Math.PI), cloth[0], { at: [0, 0.25, -0.16], rotate: [0.35, 0, 0] }),
       part(new SphereGeometry(0.022, 8, 6), trim, { at: [0, 0.44, -0.06], metal: 1 }),
-      ...[-1, 1].flatMap((side) => [[0.06, -0.066], [0.085, -0.058], [0.074, -0.082]].map(([x, y]) => feature(faceDecal(ellipse(side * x!, y!, 0.0045, 0.0045, 8), HEAD, 0.007), 0xa06048))),
-      feature(faceDecal([[-0.014, -0.106], [0.0, -0.11], [0.0, -0.1], [-0.014, -0.097]], HEAD, 0.008), 0xffffff),
+      ...[-1, 1].flatMap((side) => [[0.06, -0.066], [0.085, -0.058], [0.074, -0.082]].map(([x, y]) => feature(faceDecal(ellipse(side * x!, y!, 0.0045, 0.0045, 8), bustOf(1), 0.004), 0xa06048))),
+      feature(faceDecal([[-0.014, -0.106], [0.0, -0.11], [0.0, -0.1], [-0.014, -0.097]], bustOf(1), 0.0065), 0xffffff),
     ],
   }, 1.5, [0, -0.05, 0]),
   /** Nell Quarter: chapéu de estrada com um relógio na fita, e caracóis que não cabem lá dentro. */
   nell: ({ skin, hair, trim }) => portrait({
-    skin, brow: 0x1e1220, left: MOSS, right: MOSS, wide: 1.04, blush: 0xb8604c,
+    skin, brow: 0x1e1220, left: MOSS, right: MOSS, wide: 1.04, soft: 0.7, blush: 0xb8604c,
     hair: [
       ...scalp(hair),
       ...Array.from({ length: 11 }, (_, i) => {
@@ -357,7 +344,7 @@ const HEADS = {
   }, 1, [0, -0.06, 0]),
   /** Miss Oriole: óculos redondos e nem um cabelo fora do sítio. */
   oriole: ({ skin, hair, trim }) => portrait({
-    skin, brow: 0x8d84a2, left: LILAC, right: LILAC, wide: 1, blush: 0xe09a90,
+    skin, brow: 0x8d84a2, left: LILAC, right: LILAC, wide: 1, soft: 0.55, blush: 0xe09a90,
     hair: [
       ...scalp(hair),
       lock([[0.03, 0.4, 0.06], [-0.05, 0.385, 0.14], [-0.13, 0.31, 0.145], [-0.168, 0.2, 0.08]], 0.055, hair),
@@ -374,7 +361,7 @@ const HEADS = {
   }, 1, [0, -0.06, 0]),
   /** Maren: o cabelo apanhado à pressa, preso com um ponteiro de relógio. */
   maren: ({ skin, hair, trim }) => portrait({
-    skin, brow: 0x4a2a30, left: [0x8fd0b0, 0x2f6a5a], right: [0x8fd0b0, 0x2f6a5a], wide: 1.02,
+    skin, brow: 0x4a2a30, left: [0x8fd0b0, 0x2f6a5a], right: [0x8fd0b0, 0x2f6a5a], wide: 1.02, soft: 0.75,
     hair: [
       part(new SphereGeometry(1, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.6), hair, { at: [0, 0.225, -0.022], scale: [0.182, 0.2, 0.192], rotate: [-0.4, 0, 0] }),
       part(new SphereGeometry(1, 16, 12), hair, { at: [0, 0.17, -0.07], scale: [0.166, 0.17, 0.13] }),
@@ -387,19 +374,36 @@ const HEADS = {
       lock([[0.158, 0.24, 0.08], [0.188, 0.13, 0.085], [0.17, 0.05, 0.095], [0.188, 0.0, 0.08]], 0.024, hair),
     ],
   }, 1, [0, -0.06, 0]),
-  cap: (p) => [
-    ...person(p), part(new SphereGeometry(0.17, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), p.cloth[1], { at: [0, 0.15, -0.01], scale: [1.04, 0.95, 1.08] }),
-    part(new CylinderGeometry(0.14, 0.14, 0.02, 14), p.cloth[0], { at: [0, 0.16, 0.1], scale: [1, 1, 0.8] }),
-  ],
+  /** Boné de quem trabalha de farda: patilhas, e a nuca aparada. */
+  cap: ({ skin, hair, cloth, trim }) => portrait({
+    skin, brow: blendOf(hair, 0x1a1016, 0.35), left: HAZEL, right: HAZEL, wide: 0.94, soft: 0.05, blush: blendOf(skin, 0xc04a3a, 0.4),
+    hair: [
+      part(new SphereGeometry(1, 18, 12), hair, { at: [0, 0.18, -0.055], scale: [0.166, 0.16, 0.138] }),
+      ...[-1, 1].flatMap((side) => [
+        lock([[side * 0.152, 0.27, 0.06], [side * 0.162, 0.2, 0.062], [side * 0.152, 0.13, 0.058]], 0.03, hair),
+        lock([[side * 0.06, 0.24, -0.17], [side * 0.075, 0.13, -0.19], [side * 0.06, 0.06, -0.185]], 0.05, hair),
+        // Bigode aparado.
+        lock([[side * 0.004, 0.118, 0.186], [side * 0.036, 0.112, 0.184], [side * 0.066, 0.092, 0.166]], 0.02, hair),
+      ]),
+      part(new SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), cloth[1], { at: [0, 0.29, -0.02], scale: [0.196, 0.13, 0.202], rotate: [-0.1, 0, 0], top: blendOf(cloth[1], 0xffffff, 0.25) }),
+      part(new TorusGeometry(0.184, 0.018, 7, 24), cloth[0], { at: [0, 0.295, -0.012], rotate: [Math.PI / 2 - 0.1, 0, 0] }),
+      part(new CylinderGeometry(0.15, 0.16, 0.02, 20, 1, false, -Math.PI / 2, Math.PI), cloth[0], { at: [0, 0.3, 0.1], rotate: [0.22, 0, 0], scale: [1, 1, 0.95] }),
+      part(new CylinderGeometry(0.028, 0.028, 0.014, 12), trim, { at: [0, 0.34, 0.18], rotate: [Math.PI / 2 - 0.35, 0, 0], metal: 1 }),
+    ],
+  }, 1, [0, -0.06, 0]),
+  /** O cabelo todo apanhado num carrapito, com duas madeixas soltas. */
+  bun: ({ skin, hair, trim }) => portrait({
+    skin, brow: blendOf(hair, 0x1a1016, 0.4), left: AMBER, right: AMBER, wide: 1.02, soft: 0.7, blush: blendOf(skin, 0xe06a5a, 0.4),
+    hair: [
+      ...scalp(hair),
+      part(new SphereGeometry(1, 14, 10), hair, { at: [0, 0.36, -0.17], scale: [0.092, 0.084, 0.088], top: blendOf(hair, 0xffffff, 0.25) }),
+      part(new TorusGeometry(0.062, 0.012, 6, 16), trim, { at: [0, 0.33, -0.135], rotate: [0.75, 0, 0], metal: 0.8 }),
+      lock([[0.01, 0.4, 0.06], [-0.07, 0.385, 0.14], [-0.14, 0.31, 0.14], [-0.168, 0.21, 0.09]], 0.046, hair),
+      lock([[0.02, 0.4, 0.06], [0.09, 0.38, 0.14], [0.148, 0.3, 0.135], [0.17, 0.2, 0.085]], 0.046, hair),
+      ...[-1, 1].map((side) => lock([[side * 0.158, 0.24, 0.08], [side * 0.182, 0.15, 0.085], [side * 0.165, 0.06, 0.092]], 0.02, hair)),
+    ],
+  }, 1, [0, -0.06, 0]),
 } satisfies Record<string, Pieces>;
-
-function person({ skin }: Paint): BufferGeometry[] {
-  return [
-    part(new SphereGeometry(0.155, 16, 12), skin, { at: [0, 0.1, 0.01], scale: [0.95, 1.1, 0.98] }),
-    ...[-1, 1].map((side) => part(new SphereGeometry(0.017, 8, 6), INK, { at: [side * 0.055, 0.11, 0.152], scale: [1, 1.5, 0.5] })),
-    part(new SphereGeometry(0.02, 6, 5), skin, { at: [0, 0.07, 0.165] }),
-  ];
-}
 
 /** O cabelo colado à cabeça: por cima, puxado para trás da testa, e a nuca. */
 const scalp = (hair: number): BufferGeometry[] => [
@@ -484,10 +488,7 @@ const BACKS = {
     ...[-1, 1].map((side) => part(taperedTube([[side * 0.16, 0.36, -0.2], [side * 0.2, 0.36, 0.08], [side * 0.2, 0.06, 0.19], [side * 0.22, -0.12, -0.1]], () => 0.022, { sides: 5, squash: 0.6 }), cloth[0])),
   ],
   /** Capa rasgada. */
-  cloak: ({ cloth }) => Array.from({ length: 5 }, (_, i) => {
-    const x = (i - 2) * 0.14;
-    return part(taperedTube([[x * 0.8, 0.26, -0.16], [x * 1.3, -0.2, -0.3], [x * 1.7, -0.75 - (i % 2) * 0.16, -0.36]], (t) => 0.11 * (1 - t ** 3 * 0.8), { segments: 8, sides: 6, squash: 0.3 }), i % 2 ? cloth[0] : cloth[1], { top: cloth[2] });
-  }),
+  cloak: ({ cloth, girth }) => [dyed(part(drape([0.24 * girth, 0.4 * girth], 1.08, { folds: 4, depth: 0.035, torn: 0.34 }), cloth[1], { at: [0, 0.2, -0.17 * girth], rotate: [0.13, 0, 0] }), cloth, -0.9, 0.3)],
 } satisfies Record<string, Pieces>;
 
 const shaft = (length: number, radius: number, color: number, from = -0.3): BufferGeometry =>
@@ -564,111 +565,23 @@ const TOOLS = {
   basket: ({ trim }) => [part(lathe([[0.1, 0], [0.16, 0.06], [0.18, 0.16]], 12), 0xb98a55, { at: [0, -0.24, 0.06] }), part(new TorusGeometry(0.15, 0.012, 5, 16, Math.PI), 0xb98a55, { at: [0, -0.09, 0.06] }), ...[0, 2, 4].map((a) => part(new SphereGeometry(0.06, 8, 6), trim, { at: [Math.cos(a) * 0.07, -0.07, 0.06 + Math.sin(a) * 0.07] }))],
 } satisfies Record<string, Pieces>;
 
+const HEADS = { ...MASKS, ...PEOPLE };
+
 export type HeadName = keyof typeof HEADS;
 export type BackName = keyof typeof BACKS;
 export type ToolName = keyof typeof TOOLS;
 
-/** Medidas de um corpo de gente, antes de `size`. */
-const LEGS = { drop: 0.04, thigh: 0.42, shin: 0.4, sole: 0.08 };
-const STILTS = { drop: 0.04, thigh: 0.78, shin: 0.86, sole: 0.06 };
+/** Quanto encolhem as cabeças: as de gente ficam à medida de um corpo de herói; as outras são a cara que têm. */
+const HEAD_SIZES = { broad: 0.84, slim: 0.76, small: 0.84 };
 
 function build(folk: Folk): CharacterBlueprint {
-  const { girth = 1, lower, upper, cloth, skin, trim, glow, shirt } = folk;
-  const [dark, mid, light] = cloth;
-  const paint: Paint = { cloth, skin, trim, glow, girth, hair: folk.hair ?? dark };
-  const legs = lower === 'stilts' ? STILTS : LEGS;
-  const w = girth;
-  const model = new CharacterBlueprint()
-    .bone('hips', null, 0, legs.drop + legs.thigh + legs.shin + legs.sole, 0)
-    .bone('spine', 'hips', 0, 0.1, 0)
-    .bone('chest', 'spine', 0, 0.24, 0)
-    .bone('head', 'chest', 0, 0.4, 0.03)
-    .bone('back', 'chest', 0, 0.1, 0)
-    .bone('skirt', 'hips', 0, 0.06, 0);
-  for (const side of ['L', 'R'] as const) {
-    const sign = side === 'L' ? 1 : -1;
-    model.bone(`arm${side}`, 'chest', sign * 0.3 * w, 0.22, 0).bone(`fore${side}`, `arm${side}`, 0, -0.33, 0).bone(`held${side}`, `fore${side}`, 0, -0.34, 0.03)
-      .bone(`leg${side}`, 'hips', sign * 0.12 * w, -legs.drop, 0).bone(`shin${side}`, `leg${side}`, 0, -legs.thigh, 0).bone(`foot${side}`, `shin${side}`, 0, -legs.shin, 0);
-  }
-
-  // Tronco.
-  model.add('hips', [part(lathe([[0.14 * w, -0.12], [0.2 * w, -0.03], [0.19 * w, 0.1], [0.15 * w, 0.16]], 14), dark, { scale: [1, 1, 0.8] })]);
-  const trunk: BufferGeometry[] = [part(lathe([[0.17 * w, -0.2], [0.21 * w, -0.05], [0.28 * w, 0.14], [0.26 * w, 0.27], [0.12 * w, 0.35]], 16), upper === 'plates' ? IRON : (shirt?.[0] ?? mid), { scale: [1, 1, 0.76], top: upper === 'plates' ? trim : (shirt?.[1] ?? light), ...(upper === 'plates' ? { metal: 0.9 } : {}) })];
-  if (upper === 'coat') {
-    trunk.push(
-      ...[-1, 1].map((side) => part(taperedTube([[side * 0.1 * w, 0.33, 0.12], [side * 0.11 * w, 0.12, 0.215 * w], [side * 0.03 * w, -0.16, 0.18 * w]], () => 0.034, { sides: 5, squash: 0.5 }), light)),
-      ...[0.06, -0.04, -0.14].map((y) => part(new SphereGeometry(0.02, 7, 5), trim, { at: [0.04, y, 0.205 * w], metal: 1 })),
-      part(lathe([[0.15 * w, 0.3], [0.2 * w, 0.36], [0.19 * w, 0.44]], 14, Math.PI * 0.2, Math.PI * 1.6), dark),
-    );
-  } else if (upper === 'smock') {
-    // Um casaquinho em balão, abotoado até acima.
-    trunk.push(
-      ...[0.12, 0, -0.12].map((y) => part(new SphereGeometry(0.03, 9, 6), trim, { at: [0, y, 0.215 * w], metal: 0.6 })),
-      part(new TorusGeometry(0.205 * w, 0.03, 7, 20), light, { at: [0, 0.235, 0], rotate: [Math.PI / 2, 0, 0], scale: [1, 0.8, 1] }),
-    );
-  } else if (upper === 'apron') {
-    trunk.push(part(bevelPrism([[-0.17 * w, -0.24], [0.17 * w, -0.24], [0.13 * w, 0.2], [-0.13 * w, 0.2]], 0.02, 0.008), light, { at: [0, 0, 0.195 * w] }), part(taperedTube([[-0.12 * w, 0.2, 0.2 * w], [-0.16 * w, 0.34, 0], [-0.1 * w, 0.1, -0.2 * w]], () => 0.018, { sides: 4 }), light), part(taperedTube([[0.12 * w, 0.2, 0.2 * w], [0.16 * w, 0.34, 0], [0.1 * w, 0.1, -0.2 * w]], () => 0.018, { sides: 4 }), light));
-  } else if (upper === 'plates') {
-    trunk.push(...[-1, 1].map((side) => part(new SphereGeometry(0.17, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.55), trim, { at: [side * 0.32 * w, 0.22, 0], rotate: [0, 0, -side * 0.4], metal: 1 })), part(taperedTube([[-0.1, 0.18, 0.21 * w], [0, 0.06, 0.225 * w], [0.12, 0.12, 0.2 * w]], () => 0.014, { sides: 4 }), glow, { glow: 1 }));
-  } else if (upper === 'ribs') {
-    trunk.push(part(new IcosahedronGeometry(0.1, 0), glow, { at: [0, 0.06, 0.14 * w], glow: 1 }), ...[-0.08, 0.04, 0.16].flatMap((y) => [-1, 1].map((side) => part(taperedTube([[0, y, -0.17 * w], [side * 0.25 * w, y - 0.02, 0], [side * 0.05, y - 0.05, 0.225 * w]], (t) => 0.026 - 0.008 * t, { segments: 8, sides: 5 }), trim))));
-  } else {
-    trunk.push(part(taperedTube([[-0.2 * w, 0.3, 0.05], [0, 0.04, 0.22 * w], [0.2 * w, 0.3, 0.05]], () => 0.04, { sides: 5, squash: 0.6 }), light), part(new SphereGeometry(0.035, 9, 7), glow, { at: [0, 0.04, 0.235 * w], glow: 0.9 }));
-  }
-  model.add('chest', trunk);
-  model.add('spine', [part(new CylinderGeometry(0.17 * w, 0.18 * w, 0.24, 14), dark, { at: [0, 0.03, 0], scale: [1, 1, 0.78] }), part(new TorusGeometry(0.178 * w, 0.02, 5, 18), trim, { at: [0, -0.04, 0], rotate: [Math.PI / 2, 0, 0], scale: [1, 0.78, 1], metal: 1 })]);
-  model.add('chest', [part(new CylinderGeometry(0.07, 0.085, 0.14, 10), skin, { at: [0, 0.37, 0.015] })]);
-
-  // Saia: um manto fechado, ou abas de casaco.
-  const floor = legs.thigh + legs.shin + legs.sole + legs.drop;
-  if (upper === 'smock') {
-    // Curto e rodado: por baixo veem-se as pernas a correr.
-    model.add('skirt', [
-      part(lathe([[0.36 * w, -0.4], [0.335 * w, -0.28], [0.25 * w, -0.08], [0.19 * w, 0.07]], 20), mid, { scale: [1, 1, 0.92], top: light }),
-      part(new TorusGeometry(0.355 * w, 0.024, 6, 26), trim, { at: [0, -0.385, 0], rotate: [Math.PI / 2, 0, 0], scale: [1, 0.92, 1] }),
-    ]);
-  } else if (lower === 'robe') {
-    model.add('skirt', [
-      part(lathe([[0.42 * w, -floor + 0.03], [0.36 * w, -floor * 0.7], [0.26 * w, -floor * 0.3], [0.2 * w, 0.06]], 20), mid, { scale: [1, 1, 0.92], top: light }),
-      part(new TorusGeometry(0.415 * w, 0.018, 5, 26), trim, { at: [0, -floor + 0.06, 0], rotate: [Math.PI / 2, 0, 0], scale: [1, 0.92, 1], metal: 0.8 }),
-    ]);
-  } else {
-    model.add('skirt', Array.from({ length: 6 }, (_, i) => {
-      const a = Math.PI * (0.22 + (i / 5) * 1.56) + Math.PI / 2;
-      const [x, z] = [Math.cos(a) * 0.19 * w, Math.sin(a) * 0.16 * w];
-      const hang = upper === 'coat' ? 0.62 : 0.34;
-      return part(taperedTube([[x, 0, z], [x * 1.35, -hang * 0.55, z * 1.45], [x * 1.55, -hang - (i % 2) * 0.06, z * 1.75]], (t) => 0.1 * w * (1 - t ** 3 * 0.45), { segments: 6, sides: 6, squash: 0.28 }), i % 2 ? mid : dark, { top: light });
-    }));
-  }
-
-  for (const side of ['L', 'R'] as const) {
-    const sign = side === 'L' ? 1 : -1;
-    const elbow = { bone: `fore${side}`, weight: (_x: number, y: number) => clamp((-y - 0.25) / 0.14, 0, 1) };
-    const sleeve = shirt?.[0] ?? (upper === 'apron' ? skin : mid);
-    const thick = 0.7 + 0.3 * w;
-    model.add(`arm${side}`, [
-      part(new SphereGeometry(0.108 * thick, 12, 9), sleeve, { at: [sign * -0.012, 0.0, 0], scale: [1, 1.02, 1], top: shirt?.[1] ?? (upper === 'apron' ? skin : light) }),
-      ...(shirt ? [part(new TorusGeometry(0.083 * thick, 0.026, 7, 16), shirt[1], { at: [0, -0.31, 0], rotate: [Math.PI / 2, 0, 0] })] : []),
-      part(taperedTube([[0, 0, 0], [sign * 0.01, -0.16, 0], [0, -0.33, 0], [0, -0.52, 0]], (t) => (0.09 - 0.02 * t) * thick, { segments: 10, sides: 9 }), sleeve),
-    ], elbow);
-    model.add(`fore${side}`, [
-      part(lathe([[0.085 * w, -0.25], [lower === 'robe' ? 0.125 : 0.08 * w, -0.22], [0.075 * w, 0]], 12), shirt ? skin : upper === 'apron' ? WOOD : dark, { top: shirt ? skin : mid }),
-      part(new SphereGeometry(0.072 * (0.6 + 0.4 * w), 10, 8), skin, { at: [0, -0.33, 0.015], scale: [0.85, 1.1, 1.05] }),
-    ]);
-    const tool = side === 'R' ? folk.right : folk.left;
-    if (tool) model.add(`held${side}`, TOOLS[tool](paint));
-    const knee = { bone: `shin${side}`, weight: (_x: number, y: number) => clamp((-y - legs.thigh + 0.07) / 0.13, 0, 1) };
-    if (lower === 'stilts') {
-      model.add(`leg${side}`, [part(taperedTube([[0, 0.04, 0], [0, -0.3, 0.01], [0, -0.78, 0], [0, -0.92, 0]], (t) => 0.1 - 0.045 * t, { segments: 10, sides: 8 }), sign > 0 ? mid : light)], knee);
-      model.add(`shin${side}`, [part(new CylinderGeometry(0.045, 0.032, 0.86, 8), WOOD, { at: [0, -0.43, 0] }), ...[0, -0.3, -0.6].map((y) => part(new TorusGeometry(0.05, 0.014, 5, 12), trim, { at: [0, y, 0], rotate: [Math.PI / 2, 0, 0], metal: 1 }))]);
-      model.add(`foot${side}`, [part(new CylinderGeometry(0.05, 0.075, 0.07, 9), IRON, { at: [0, -0.02, 0] })]);
-      continue;
-    }
-    model.add(`leg${side}`, [part(taperedTube([[0, 0.04, 0], [0, -0.18, 0.01], [0, -0.42, 0], [0, -0.58, 0]], (t) => (0.115 - 0.035 * t) * (0.7 + 0.3 * w), { segments: 10, sides: 9 }), dark)], knee);
-    model.add(`shin${side}`, [part(lathe([[0.085, -0.4], [0.088, -0.3], [0.108, -0.1], [0.098, 0]], 12), upper === 'plates' ? IRON : WOOD, { scale: [0.8 + 0.2 * w, 1, 0.8 + 0.2 * w] })]);
-    model.add(`foot${side}`, [part(new SphereGeometry(0.09, 12, 8), upper === 'plates' ? IRON : WOOD, { at: [0, -0.02, 0.06], scale: [1.05, 0.68, 1.75] })]);
-  }
-  model.add('head', HEADS[folk.head](paint));
+  const { girth = 1, cloth, skin, trim, glow, frame = 'broad' } = folk;
+  const paint: Paint = { cloth, skin, trim, glow, girth, hair: folk.hair ?? cloth[0] };
+  const holds = (tool?: ToolName) => tool !== undefined && tool !== 'book' && tool !== 'shield';
+  const model = dress(folk, { L: holds(folk.left), R: holds(folk.right) });
+  const size = folk.head in PEOPLE ? HEAD_SIZES[frame] : 0.94;
+  model.add('head', HEADS[folk.head](paint).map((piece) => piece.scale(size, size, size)));
+  for (const [bone, tool] of [['heldR', folk.right], ['heldL', folk.left]] as const) if (tool) model.add(bone, TOOLS[tool](paint));
   if (folk.back) model.add('back', BACKS[folk.back](paint));
   return model;
 }
@@ -689,8 +602,7 @@ export class FolkRig extends HumanoidRig {
 
   constructor(folk: Folk) {
     if (!blueprints.has(folk)) blueprints.set(folk, build(folk));
-    const legs = folk.lower === 'stilts' ? STILTS : LEGS;
-    super(blueprints.get(folk)!, { outline: 0.013, silhouette: 0xff9a66 }, folk.size, legs);
+    super(blueprints.get(folk)!, { outline: 0.0085, silhouette: 0xff9a66 }, folk.size, legsOf(folk));
     this.#folk = folk;
     this.#pace = { heavy: 6.6, quick: 13, calm: 8.4 }[folk.gait ?? 'calm'] / Math.sqrt(folk.lower === 'stilts' ? 2.2 : 1);
   }
@@ -831,6 +743,9 @@ export class FolkRig extends HumanoidRig {
     if (this.#folk.right) this.aimHeld('heldR', hangs(this.#folk.right) ? 0.1 * swing : right, HELD_R, rate, dt);
     if (this.#folk.left) this.aimHeld('heldL', hangs(this.#folk.left) ? 0.1 * swing : left, HELD_L, rate, dt);
     this.turn('head', [action === 'stunned' ? 0.4 : settle * 0.03 - this.bone('chest').rotation.x * 0.5, -this.bone('chest').rotation.y * 0.7, 0], 16, dt);
+    const { x: thighL } = this.bone('legL').rotation;
+    const { x: thighR } = this.bone('legR').rotation;
+    this.turn('apron', [Math.min(0.02, 0.86 * Math.min(thighL, thighR)), 0, 0], 26, dt);
     this.turn('skirt', [lower === 'robe' ? 0.1 * speed : 0.18 * speed - this.bone('hips').rotation.x * 0.6, 0, swing * 0.05], 9, dt);
     if (this.#folk.back === 'pages') this.bone('back').rotation.y += dt * (action === 'windup' ? 5 : 0.9);
     else this.turn('back', [0.12 * speed + 0.03 * settle, 0, 0], 7, dt);

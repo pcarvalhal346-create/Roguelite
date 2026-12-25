@@ -1,7 +1,7 @@
 import { METALS } from '../../assets/palette.ts';
-import { type Family, type Good, type Item, perkOf, RARITIES, type Slot } from '../../hero/items.ts';
+import { type Family, type Good, type Item, type Material, perkOf, RARITIES, type Slot } from '../../hero/items.ts';
 import type { Form } from '../../hero/stats.ts';
-import { engrave, rosette, ticks } from '../engraving.ts';
+import { engrave } from '../engraving.ts';
 import { FAMILY_ART, FAMILY_INK, FORM_ART, LEGEND_ART, LEGEND_INK } from './gear-art.ts';
 
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -36,27 +36,69 @@ export function drawingOf(item: Item): string {
   return item.slot === 'weapon' ? FORM_ART[item.kind as Form] : FAMILY_ART[item.slot][item.kind as Family];
 }
 
-/** As tintas: o pano é da família, o metal é do tier, e o aro à volta é que diz a raridade. */
+export const css = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+
+/** As tintas: o pano é da família, o metal é do tier, e o fundo é que diz a raridade. */
 function inksOf(item: Item): string {
   const perk = perkOf(item);
-  const [base, light] = METALS[item.tier - 1]!.map((color) => `#${color.toString(16).padStart(6, '0')}`);
+  const [base, light] = METALS[item.tier - 1]!.map(css) as [string, string];
   const [ink, trim, glow] = perk ? LEGEND_INK[perk]! : item.slot === 'weapon' ? [light, base, '#ffffff'] : [FAMILY_INK[item.kind as Family], light, '#ffffff'];
   return `--body: ${ink}; --trim: ${trim}; --glow: ${glow}`;
 }
 
-/** Um lugar do equipamento: esmalte com aro da cor da raridade. Vazio, só fica o molde. */
+/** Os quatro cantos cavados, como a chapa de um relógio de parede. */
+const notched = (half: number, bite: number): string => {
+  const side = (half - bite) * 2;
+  const arc = (x: number, y: number) => `a${bite} ${bite} 0 0 0 ${x * bite} ${y * bite}`;
+  return `M${bite - half} ${-half}h${side}${arc(1, 1)}v${side}${arc(-1, 1)}h${-side}${arc(-1, -1)}v${-side}${arc(1, -1)}Z`;
+};
+const FRAME = notched(43, 9);
+const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+
+/** A moldura de um quadrado: metal com luz de cima, e um parafuso em cada canto cavado. */
+const FRAMED = `<path d="${FRAME}" class="edge"/><path d="${FRAME}" class="rim"/><path d="${notched(45.2, 9)}" class="gleam"/><path d="${notched(40, 9)}" class="seam"/>
+  ${CORNERS.map(([x, y]) => `<circle cx="${x * 42.5}" cy="${y * 42.5}" r="5.2" class="screw"/><path d="M${x * 42.5 - 2.6} ${y * 42.5 + 2.6}l5.2-5.2" class="slit"/>`).join('')}`;
+/** O fundo pintado: a cor da raridade, com luz ao centro e duas pinceladas. */
+const PAINTED = `<path d="${FRAME}" class="ground"/><path d="${FRAME}" class="light"/><path d="M-41 12C-20 2 6-16 26-41H41V-14C22 8-8 26-41 34Z" class="stroke"/>`;
+
+/** Uma pastilha escura num canto, com o que lá se lê. */
+const corner = (x: number, y: number, text: string, className: string): string => {
+  const wide = 9 + text.length * 6.4;
+  return `<path d="M${x} ${y - 9.5}h${wide}l4 9.500-4 9.500h${-wide}l-4-9.500Z" transform="translate(${x < 0 ? 0 : -wide} 0)" class="tag"/><text x="${x + (x < 0 ? wide / 2 : -wide / 2)}" y="${y + 5.2}" class="${className}">${text}</text>`;
+};
+
+/** Um lugar do equipamento: um quadrado de metal do tier, com o fundo da cor da raridade. Vazio, só fica o molde. */
 export function plate(item: Item | null, mould: ArtName): SVGSVGElement {
-  const inner = item ? drawingOf(item) : GEAR[mould];
-  const teeth = item && item.plus > 0 ? Array.from({ length: item.plus }, (_, i) => `<circle r="3" transform="rotate(${(i - (item.plus - 1) / 2) * 16}) translate(0 -44.500)" class="pip"/>`).join('') : '';
-  return engrave(
+  const [base, light] = METALS[(item?.tier ?? 1) - 1]!.map(css);
+  const svg = engrave(
     '-50 -50 100 100',
     `plate ${item ? RARITIES[item.rarity]!.id : 'empty'}${item?.crack ? ' cracked' : ''}`,
-    `<circle r="47" fill="#0b0919" fill-opacity=".8"/>
-    <circle r="41" fill="url(#enamel)"/>
-    ${item ? `<path d="${rosette(29, 9, 18, 3)}" class="turned"/>` : ''}
-    <circle r="44" class="rim"/><path d="${ticks(60, 42.200, 45.800)}" class="teeth"/>
-    <g transform="translate(-28.300 -31) scale(1.180)" class="shape"${item ? ` style="${inksOf(item)}"` : ''}>${inner}</g>
-    ${item ? `<path d="M-13 33h26l-4 13H-9Z" fill="#0b0919"/><text y="43.500" class="tier">${ROMAN[item.tier - 1]}</text>` : ''}${teeth}
-    ${item?.crack ? '<path d="M-31 -31-19-17-24-8-8 1-13 10 2 17-1 26 9 33" class="crack"/>' : ''}`,
+    `${PAINTED}
+    <g transform="translate(-29.500 -28) scale(1.230)" class="shape"${item ? ` style="${inksOf(item)}"` : ''}>${item ? drawingOf(item) : GEAR[mould]}</g>
+    ${item?.crack ? '<path d="M-31 -38-19-20-24-8-8 1-13 10 2 17-1 26 9 38" class="crack"/>' : ''}
+    ${FRAMED}
+    ${item ? corner(-38, -34, ROMAN[item.tier - 1]!, 'tier') : ''}${item && item.plus > 0 ? corner(38, 34, `+${item.plus}`, 'plus') : ''}`,
   );
+  if (item) svg.setAttribute('style', `--rim: ${base}; --shine: ${light}`);
+  return svg;
+}
+
+/** O que cada tier traz: o fio e o vidro vão mudando de cor, como o metal. */
+const THREADS = ['#c9b793', '#b7a4dc', '#7fcfca', '#8ea6ff', '#d58fc0', '#cdd9f7', '#ffe09a', '#bfe8ff'];
+const PANES = ['#a9cfc4', '#7fd2e0', '#8fb0ff', '#c39cf2', '#e6a8d8', '#dff0ff', '#ffe6a0', '#e4f6ff'];
+
+/** Um monte de material: o mesmo quadrado, sem raridade, e quanto há. */
+export function heap(good: Good, tier: number, count: number): SVGSVGElement {
+  const [base, light] = METALS[tier - 1]!.map(css) as [string, string];
+  const loose = good === 'dust' || good === 'spare';
+  const ink = { metal: light, cloth: THREADS[tier - 1]!, glass: PANES[tier - 1]!, dust: '#bfe0ff', spare: '#ffe09a' }[good as Material | 'dust' | 'spare'];
+  const shown = count < 10_000 ? String(count) : `${Math.floor(count / 1000)}k`;
+  const svg = engrave(
+    '-50 -50 100 100',
+    'plate heap',
+    `${PAINTED}<g transform="translate(-28 -29) scale(1.160)" class="shape" style="--body: ${ink}">${GEAR[good]}</g>${FRAMED}
+    ${loose ? '' : corner(-38, -34, ROMAN[tier - 1]!, 'tier')}${corner(38, 34, shown, 'plus')}`,
+  );
+  svg.setAttribute('style', `--rim: ${loose ? '#8a7650' : base}; --shine: ${loose ? '#f3dca6' : light}`);
+  return svg;
 }

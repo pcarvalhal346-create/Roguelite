@@ -2,27 +2,40 @@ import { type Bone, Matrix4, Quaternion, type SkinnedMesh, Vector3 } from 'three
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../core/math.ts';
 import { Cape } from './cape.ts';
 import { CharacterModel } from './character-model.ts';
+import { LEGS } from './figure.ts';
 import type { Triple } from './geometry.ts';
 import { capeOf, tailor, type Wardrobe } from './lucius-body.ts';
 import { type Guise, GUISES } from './unbound.ts';
 import { type CharacterPose, type CharacterRig, HitFlash, plantFeet, reach } from './rig.ts';
+import { bladeAt, grasp, handAt, strokeOf, turnTo } from './swing.ts';
 
 const SCALE = 1.12;
 /** Quanto cresce de mão dada. */
 const TALLER = 1.1;
-const LEGS = { drop: 0.02, thigh: 0.42, shin: 0.42, sole: 0.07 };
 const BLINK_EVERY = 3.7;
 
 /** Peso de cada arma: as leves passam mais depressa e largam o corpo mais cedo. */
 const HEFT: Record<string, number> = { hand: 1, hands: 0.72, pendulum: 1.7, astrolabe: 1.05 };
+/** Depois deste tempo sem bater, o golpe seguinte volta a sair do ombro. */
+const COMBO = 0.85;
 /** Para onde aponta cada arma a passear e a correr, vista da mão direita. */
 const CARRY: Record<string, { calm: Triple; run: Triple; edge: Triple }> = {
-  hand: { calm: [-0.42, 0.62, -0.72], run: [-0.42, -0.2, -0.95], edge: [0.2, 0.8, 0.6] },
-  hands: { calm: [-0.3, -0.52, 0.8], run: [-0.5, -0.12, -0.9], edge: [0, 0.8, 0.5] },
-  pendulum: { calm: [-0.46, 0.55, -0.75], run: [-0.45, -0.14, -0.95], edge: [0.6, 0.6, 0.2] },
-  astrolabe: { calm: [-0.42, -0.72, -0.5], run: [-0.6, -0.22, -0.85], edge: [0.1, -0.5, 0.85] },
+  hand: { calm: [-0.42, 0.62, -0.72], run: [-0.4, -0.36, -0.86], edge: [0.2, 0.8, 0.6] },
+  hands: { calm: [-0.3, -0.52, 0.8], run: [-0.4, -0.16, -0.92], edge: [0, 0.8, 0.5] },
+  pendulum: { calm: [-0.46, 0.55, -0.75], run: [-0.5, 0.42, -0.78], edge: [0.6, 0.6, 0.2] },
+  astrolabe: { calm: [-0.42, -0.72, -0.5], run: [-0.5, -0.42, -0.76], edge: [0.1, -0.5, 0.85] },
 };
+/** O braço que leva a arma, a correr: vai atrás e quase não mexe, porque ela pesa. */
+const HAUL: Record<string, [Triple, number]> = {
+  hand: [[0.6, 0, -0.38], -0.3],
+  hands: [[0.72, 0, -0.42], -0.32],
+  pendulum: [[-0.42, 0.25, -0.36], -2.0],
+  astrolabe: [[0.5, 0, -0.44], -0.4],
+};
+/** Cotovelos para fora e para baixo. */
+const ELBOW: Triple = [0.62, -0.75, -0.3];
 const [TIP, EDGE, FLAT] = [new Vector3(), new Vector3(), new Vector3()];
+const [HAND, AXLE] = [new Vector3(), new Vector3()];
 const [WANTED, HELD, BODY, BASIS] = [new Quaternion(), new Quaternion(), new Quaternion(), new Matrix4()];
 
 export class LuciusRig implements CharacterRig {
@@ -57,6 +70,10 @@ export class LuciusRig implements CharacterRig {
   #castArm: 'L' | 'R' = 'R';
   #castBoth = false;
   #dialSpin = 0;
+  /** Para onde aponta cada arma, nos eixos do corpo: o braço mexe e ela não abana com ele. */
+  readonly #aim = { weapon: new Quaternion(), offhand: new Quaternion() };
+  /** Quanto a mão esquerda já agarrou o punho. */
+  #grip = 0;
   #mood = 0;
 
   /** De mão dada, é outro corpo com os mesmos gestos. */
@@ -65,7 +82,7 @@ export class LuciusRig implements CharacterRig {
   constructor(worn: Wardrobe = {}, guise?: Guise) {
     const blueprint = tailor(worn, guise);
     this.#guise = guise;
-    this.model = new CharacterModel(blueprint, { outline: 0.011, silhouette: 0x8fb8ff, ...(guise ? { line: GUISES[guise].line } : {}) });
+    this.model = new CharacterModel(blueprint, { outline: 0.0062, silhouette: 0x8fb8ff, ...(guise ? { line: GUISES[guise].line } : {}) });
     this.#flash = new HitFlash(this.model.material);
     this.#form = worn.weapon?.kind ?? null;
     this.root = this.model.root;
@@ -75,7 +92,7 @@ export class LuciusRig implements CharacterRig {
     this.#cape = new Cape({
       anchor: this.#b.chest!,
       offset: new Vector3(0, 0.2, -0.015),
-      radius: { x: 0.2, z: 0.15 },
+      radius: { x: 0.235, z: 0.158 },
       arc: 3.9,
       length: guise ? 1.3 : 1.16,
       flare: guise ? 1.35 : 1.05,
@@ -90,7 +107,7 @@ export class LuciusRig implements CharacterRig {
 
   strike(windup: number): 1 | -1 {
     this.#castLeft = 0;
-    this.#swingSide = this.#swingSide === 1 ? -1 : 1;
+    this.#swingSide = this.#swingSide === 1 && this.#swing < COMBO ? -1 : 1;
     this.#swing = 0;
     this.#windup = Math.max(0.03, windup);
     this.#dialSpin += 3;
@@ -154,7 +171,8 @@ export class LuciusRig implements CharacterRig {
 
     const breathe = Math.sin(this.#time * 1.9);
     if (pose.action === 'move') {
-      reach(spine, 0.02 * breathe + 0.06 * this.#run - 0.05 * (1 - this.#run) + (this.#guise === 'cold' ? 0.2 : 0), spine.rotation.y, -hips.rotation.z * 0.9, 14, dt);
+      const lash = this.#striking * strokeOf(this.#form).body;
+      reach(spine, lash * lerp(-0.12, 0.2, (this.#sweep + 1) / 2) + 0.02 * breathe + 0.06 * this.#run - 0.05 * (1 - this.#run) + (this.#guise === 'cold' ? 0.2 : 0), 0, -hips.rotation.z * 0.9, this.#striking > 0.02 ? 34 : 14, dt);
       // Queixo erguido: a câmara vê-o de cima e a cara tem de aparecer. A cabeça não acompanha a ginga.
       const lean = hips.rotation.x + spine.rotation.x + chest.rotation.x;
       head.rotation.x = 0.03 * breathe - 0.18 - 0.75 * Math.max(0, lean);
@@ -164,6 +182,9 @@ export class LuciusRig implements CharacterRig {
     this.#hold(pose, dt);
     this.#express(pose.mood ?? 0, dt);
     skirt.rotation.x = 0.06 + (0.12 + 0.24 * this.#run) * pose.speed * pose.forward + 0.05 * Math.sin(this.#stride * 2) * pose.speed;
+    // A aba da frente vai com a coxa que sobe, e ondula um nada.
+    const { apron, legL, legR } = this.#b as Record<'apron' | 'legL' | 'legR', Bone>;
+    reach(apron, Math.min(0.02, 0.88 * Math.min(legL.rotation.x, legR.rotation.x)) + 0.02 * Math.sin(this.#time * 2.3), 0, 0, 26, dt);
     hips.updateMatrixWorld();
     this.#cape.update(dt, this.root.scale.x);
     const { emissive, emissiveIntensity } = this.model.material;
@@ -173,8 +194,9 @@ export class LuciusRig implements CharacterRig {
   /** Quanto do golpe já passou, de -1 (armado atrás) a 1 (todo do outro lado). */
   get #sweep(): number {
     const { [this.#form ?? '']: weight = 1 } = HEFT;
-    const t = clamp((this.#swing - this.#windup * 0.55) / (this.#windup * 0.6 + 0.075 * weight), 0, 1);
-    return -1 + 2 * (1 - (1 - t) ** 2.2);
+    // Passa pela frente no instante em que acerta, e a ponta ainda desliza até parar.
+    const t = clamp((this.#swing - this.#windup * 0.5) / (this.#windup * 0.6 + 0.17 * weight), 0, 1);
+    return -1 + 2 * (1 - (1 - t) ** 3.4);
   }
 
   /** Quanto o corpo ainda está entregue ao golpe, de 1 a 0. */
@@ -190,23 +212,46 @@ export class LuciusRig implements CharacterRig {
   #hold(pose: CharacterPose, dt: number): void {
     if (!this.#form) return;
     this.#b.hips!.updateMatrixWorld();
+    this.root.getWorldQuaternion(BODY);
     const twin = this.#form === 'hands';
-    const striking = this.#striking;
+    const striking = pose.action === 'move' && this.#striking > 0.02;
+    const stroke = strokeOf(this.#form);
     for (const side of twin ? ([-1, 1] as const) : ([-1] as const)) {
-      const bone = this.#b[side < 0 ? 'weapon' : 'offhand']!;
-      if (striking > 0.02 && pose.action === 'move') {
-        // Na mão direita vai do lado dela para o outro; a esquerda faz o contrário, como uma tesoura.
-        const angle = this.#sweep * this.#swingSide * -side * (twin ? 1.45 : 1.85) + (twin ? side * 0.2 : 0);
-        TIP.set(Math.sin(angle), 0.1 + this.#swingSide * this.#sweep * 0.16, Math.cos(angle));
-        EDGE.set(Math.cos(angle), 0, -Math.sin(angle));
-        this.#point(bone, 60, dt);
+      const bone = side < 0 ? 'weapon' : 'offhand';
+      if (striking) {
+        const at = this.#sweep * this.#swingSide;
+        bladeAt(stroke, at, this.#swingSide, TIP, EDGE);
+        // A esquerda faz o mesmo ao espelho, como uma tesoura, um palmo mais abaixo.
+        if (side > 0) { TIP.x *= -1; TIP.y -= 0.16; EDGE.x *= -1; }
+        this.#reachOut(side < 0 ? 'R' : 'L', at, damp(58, dt));
+        this.#point(bone, 58, dt);
         continue;
       }
       const { tip, edge, rate } = this.#carry(pose);
-      TIP.set(tip[0] * -side, tip[1], tip[2]);
+      const sway = 0.05 * this.#run * Math.sin(this.#stride * 2 + 0.6);
+      TIP.set(tip[0] * -side, tip[1] + sway, tip[2]);
       EDGE.set(edge[0] * -side, edge[1], edge[2]);
       this.#point(bone, rate, dt);
     }
+    // A mão esquerda só larga o punho quando o golpe acaba.
+    this.#grip += ((striking && stroke.second && !this.#guise ? this.#striking : 0) - this.#grip) * damp(striking ? 40 : 22, dt);
+    if (this.#grip < 0.03 || !stroke.second) return;
+    const hand = this.#b.weapon!;
+    hand.updateWorldMatrix(true, false);
+    HAND.set(0, -stroke.second, 0).applyMatrix4(hand.matrixWorld);
+    grasp(this.#b.armL!, this.#b.foreL!, HAND, ELBOW, this.#grip);
+    this.#b.armL!.updateMatrixWorld();
+  }
+
+  /** Leva uma mão ao sítio dela no golpe. */
+  #reachOut(side: 'L' | 'R', at: number, share: number): void {
+    const { chest } = this.#b;
+    handAt(strokeOf(this.#form), at, HAND);
+    if (side === 'L') { HAND.x *= -1; HAND.y -= 0.07; }
+    HAND.multiplyScalar(this.root.scale.x).applyQuaternion(BODY).add(AXLE.setFromMatrixPosition(chest!.matrixWorld));
+    const [arm, fore] = [this.#b[`arm${side}`]!, this.#b[`fore${side}`]!];
+    grasp(arm, fore, HAND, side === 'L' ? ELBOW : [-ELBOW[0], ELBOW[1], ELBOW[2]], share);
+    arm.updateMatrixWorld();
   }
 
   /** Como a traz quando não está a bater com ela. */
@@ -224,13 +269,15 @@ export class LuciusRig implements CharacterRig {
   }
 
   /** Vira o osso para que a lâmina aponte para `TIP`, com o gume para `EDGE`, no espaço do corpo. */
-  #point(bone: Bone, rate: number, dt: number): void {
+  #point(bone: 'weapon' | 'offhand', rate: number, dt: number): void {
     TIP.normalize();
     FLAT.crossVectors(EDGE, TIP).normalize();
     EDGE.crossVectors(TIP, FLAT);
     WANTED.setFromRotationMatrix(BASIS.makeBasis(EDGE, TIP, FLAT));
-    bone.parent!.getWorldQuaternion(HELD).invert().multiply(this.root.getWorldQuaternion(BODY)).multiply(WANTED);
-    bone.quaternion.slerp(HELD, damp(rate, dt));
+    const aim = this.#aim[bone].slerp(WANTED, damp(rate, dt));
+    const held = this.#b[bone]!;
+    held.quaternion.copy(held.parent!.getWorldQuaternion(HELD).invert().multiply(BODY).multiply(aim));
+    held.updateMatrixWorld();
   }
 
   /** Pestaneja, e o rosto fecha-se quando a cena é grave. */
@@ -247,12 +294,16 @@ export class LuciusRig implements CharacterRig {
     grave.scale.setScalar(this.#mood < 0.5 ? 0.001 : 1);
   }
 
-  #limbs(rate: number, dt: number, arm: [Triple, number][], leg: [Triple, number][]): void {
+  /** Um braço a `null` fica como está: quem trata dele é o golpe. */
+  #limbs(rate: number, dt: number, arm: ([Triple, number] | null)[], leg: [Triple, number][], step = rate): void {
     (['L', 'R'] as const).forEach((side, i) => {
-      reach(this.#b[`arm${side}`]!, ...arm[i]![0], rate, dt);
-      reach(this.#b[`fore${side}`]!, arm[i]![1], 0, 0, rate, dt);
-      reach(this.#b[`leg${side}`]!, ...leg[i]![0], rate, dt);
-      reach(this.#b[`shin${side}`]!, leg[i]![1], 0, 0, rate, dt);
+      const bent = arm[i];
+      if (bent) {
+        turnTo(this.#b[`arm${side}`]!, ...bent[0], damp(rate, dt));
+        turnTo(this.#b[`fore${side}`]!, bent[1], 0, 0, damp(rate, dt));
+      }
+      reach(this.#b[`leg${side}`]!, ...leg[i]![0], step, dt);
+      reach(this.#b[`shin${side}`]!, leg[i]![1], 0, 0, step, dt);
     });
   }
 
@@ -283,30 +334,36 @@ export class LuciusRig implements CharacterRig {
     /** Os ombros chegam um pouco depois das ancas: é isso que dá a ginga. */
     const late = Math.sin(this.#stride - 0.55);
 
+    const striking = this.#striking;
+    const stroke = strokeOf(this.#form);
+    /** O golpe leva o corpo todo atrás: a anca abre, a lâmina passa e o peso cai no pé da frente. */
+    const lash = striking > 0.02 ? striking * stroke.body : 0;
+    const across = this.#sweep * this.#swingSide;
+    const drive = (this.#sweep + 1) / 2;
+    const planted = lash * Math.max(0, 1 - speed * 2.4);
     reach(
       hips,
-      (0.3 * run * speed + 0.1 * haste - 0.03 * walk) * forward - 0.42 * this.#brake,
-      wave[0] * (0.1 + 0.12 * run) * speed,
+      (0.3 * run * speed + 0.1 * haste - 0.03 * walk) * forward - 0.42 * this.#brake + lash * lerp(-0.05, 0.12, drive),
+      wave[0] * (0.1 + 0.12 * run) * speed * (1 - lash * 0.6) + lash * across * (planted > 0 ? 0.36 : 0.2),
       (0.035 * walk + 0.085 * run) * lift[0] * speed + 0.03 * idle - this.#bank,
-      18, dt,
+      lash > 0 ? 36 : 18, dt,
     );
+    hips.position.z += (planted * lerp(-0.05, 0.13, drive) - hips.position.z) * damp(24, dt);
 
     const cast = this.#castLeft ** 1.4;
-    const striking = this.#striking;
     const twin = this.#form === 'hands';
     const shouldered = this.#form === 'hand' || this.#form === 'pendulum';
     const casting = this.#castArm === 'L' ? 0 : 1;
-    const arm = ([0, 1] as const).map((i): [Triple, number] => {
+    const arm = ([0, 1] as const).map((i): [Triple, number] | null => {
       const side = i === 0 ? 1 : -1;
       if (this.#castLeft > 0.05 && this.#castBoth) return [[-1.75 * Math.min(1, cast * 2.2), side * -0.12, side * 0.42], -0.12];
       if (this.#castLeft > 0.05 && i === casting) return [[-1.62 * Math.min(1, cast * 2.2), 0, side * 0.06], -0.06];
       if (this.#castLeft > 0.05) return [[0.5 * cast - 0.1, 0, side * 0.35], -0.9 * cast - 0.2];
       if (striking > 0.02) {
-        if (i === 1 || twin) {
-          const across = this.#sweep * this.#swingSide * -side;
-          return [[-1.38, 0, across * 1.25 + side * 0.3], -0.12 - 0.75 * (1 - Math.abs(this.#sweep + 0.15)) * 0.2 - 0.7 * Math.max(0, -this.#sweep)];
-        }
-        return [[0.55, 0, 0.55], -0.65];
+        // A mão da arma segue o golpe; a outra agarra o punho com ela, ou abre-se para o lado contrário.
+        if (this.#form && (i === 1 || twin || (stroke.second && !this.#guise))) return null;
+        if (!this.#form && i === 1) return [[-1.38, 0, across * 1.1 - 0.3], -0.5];
+        return [[0.35 + 0.3 * drive, 0, 0.75], -0.75];
       }
       const swing = Math.sin(this.#stride + (i ? 0 : Math.PI) - 0.45) * pace;
       // De mão dada, o braço esquerdo só acompanha.
@@ -322,7 +379,11 @@ export class LuciusRig implements CharacterRig {
         : i === 0 && !twin
           ? [[0.62, -0.5, 0.2 + sway], -1.15]
           : [[swing * 0.42 - 0.03, 0, side * (0.13 + sway + (this.#form ? 0.12 : 0))], -0.24 - 0.12 * Math.abs(swing)];
-      const loose: [Triple, number] = [[0.52 + swing * 0.62, 0, side * (0.36 + 0.07 * wave[i])], -0.42 - 0.3 * Math.max(0, -swing)];
+      const haul = HAUL[this.#form ?? ''];
+      // A mão vazia bombeia com o cotovelo dobrado; a que leva a arma vai firme.
+      const loose: [Triple, number] = haul && (i === 1 || twin)
+        ? [[haul[0][0] + swing * 0.1, side * -haul[0][1], side * -haul[0][2]], haul[1] - 0.05 * swing]
+        : [[0.12 + swing * 0.78, 0, side * (0.24 + 0.05 * wave[i])], -1.0 - 0.35 * Math.max(0, -swing)];
       return [
         [lerp(calm[0][0], loose[0][0], run), lerp(calm[0][1], loose[0][1], run), lerp(calm[0][2], loose[0][2], run)],
         lerp(calm[1], loose[1], run),
@@ -332,22 +393,26 @@ export class LuciusRig implements CharacterRig {
       const side = i === 0 ? 1 : -1;
       const reachOut = 0.52 * walk + 0.98 * run;
       const kick = Math.max(0, lift[i]);
+      // Parado, o golpe dá um passo: a perna do lado da lâmina vai à frente e a outra empurra.
+      const lead = (this.#swingSide === 1) === (i === 1);
+      const [thigh, bent] = lead ? [lerp(-0.25, -0.86, drive), lerp(0.4, 0.9, drive)] : [lerp(0.2, 0.58, drive), lerp(0.35, 0.12, drive)];
+      const still = 1 - Math.min(1, planted);
       return [
         [
-          -wave[i] * reachOut * pace - 0.2 * run * speed * forward + (i ? 0.05 : -0.1) * idle - 0.5 * Math.max(0, this.#brake) * (i ? 0.3 : 1),
+          planted * thigh + still * (-wave[i] * reachOut * pace - 0.2 * run * speed * forward + (i ? 0.05 : -0.1) * idle - 0.5 * Math.max(0, this.#brake) * (i ? 0.3 : 1)),
           side * 0.16 * idle,
           side * 0.05 + 0.6 * this.#bank,
         ],
-        (0.1 + 0.12 * run + kick * (0.62 * walk + 1.6 * run)) * pace + (i ? 0.05 : 0.14) * idle + 0.4 * Math.max(0, this.#brake),
+        planted * bent + still * ((0.1 + 0.12 * run + kick * (0.62 * walk + 1.6 * run)) * pace + (i ? 0.05 : 0.14) * idle + 0.4 * Math.max(0, this.#brake)),
       ];
     });
-    this.#limbs(striking > 0.02 ? 62 : this.#castLeft > 0.05 ? 42 : 30, dt, arm, leg);
+    this.#limbs(this.#castLeft > 0.05 ? 42 : 24, dt, arm, leg, 30);
     reach(
       chest,
       -0.05 * walk,
-      (this.#castBoth ? 0 : casting ? 0.5 : -0.5) * cast + 0.62 * striking * this.#sweep * this.#swingSide - late * (0.13 + 0.25 * run) * speed + 0.12 * idle,
-      -late * 0.1 * run * speed,
-      30, dt,
+      (this.#castBoth ? 0 : casting ? 0.5 : -0.5) * cast + 0.72 * lash * across - late * (0.13 + (this.#form ? 0.15 : 0.25) * run) * speed * (1 - lash) + 0.12 * idle,
+      -late * 0.1 * run * speed - 0.14 * lash * across,
+      lash > 0 ? 44 : 30, dt,
     );
   }
 

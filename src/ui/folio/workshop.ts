@@ -1,3 +1,4 @@
+import { METALS } from '../../assets/palette.ts';
 import data from '../../data/items.json' with { type: 'json' };
 import { affords, amount, BAG_SIZE, craft, equip, recall } from '../../hero/hero.ts';
 import { craftCost, type Family, FAMILIES, FORMS, type Item, type Legend, legendsFor, MATERIALS, modsOf, nameOf, RARITIES, recallCost, type Slot, SLOTS, TOP_TIER } from '../../hero/items.ts';
@@ -5,7 +6,7 @@ import { type Form, PERKS } from '../../hero/stats.ts';
 import { noteLegend } from '../../memoir.ts';
 import { CLASSES } from '../../hero/weave.ts';
 import { el } from '../dom.ts';
-import { art, type ArtName, artOf, plate, ROMAN } from './art.ts';
+import { art, artOf, css, plate, ROMAN } from './art.ts';
 import { costList, deed, type Desk, materialName, statLines, type Tab } from './shared.ts';
 
 const TUNING = [
@@ -56,19 +57,27 @@ export class Workshop implements Tab {
     return legendsFor(this.#slot, this.#kind).map((legend) => ({ legend, known: legends.includes(legend.name) }));
   }
 
+  /** Como ficaria a peça, feita agora e com o cuidado escolhido. */
+  #model(slot: Slot, kind: Form | Family): SVGSVGElement {
+    const rarity = this.#recalling ? 0 : this.#tuned;
+    return plate({ id: 0, slot, kind, tier: this.#tier, rarity, plus: 0, affixes: [] }, 'hand');
+  }
+
   #order(): HTMLElement {
     const { hero, progress } = this.#desk;
     const slots = SLOTS.map((slot) =>
       this.#option(`slot-${slot}`, slot === this.#slot, () => {
         this.#slot = slot;
         this.#kind = slot === 'weapon' ? 'hand' : FAMILIES.includes(this.#kind as Family) ? this.#kind : 'scholar';
-      }, art((slot === 'weapon' ? 'hand' : slot) as ArtName), el('span', '', data.slots[slot].name)));
+      }, this.#model(slot, slot === 'weapon' ? 'hand' : FAMILIES.includes(this.#kind as Family) ? this.#kind : 'scholar'), el('span', '', data.slots[slot].name)));
     const kinds = this.#slot === 'weapon'
-      ? FORMS.map((form) => this.#option(`kind-${form}`, form === this.#kind, () => (this.#kind = form), art(form), el('span', '', data.forms[form].name), el('small', '', data.forms[form].text)))
-      : FAMILIES.map((family) => this.#option(`kind-${family}`, family === this.#kind, () => (this.#kind = family), el('span', '', data.families[family].name), el('small', '', `For the ${CLASSES[data.families[family].cls as keyof typeof CLASSES].name}`)));
+      ? FORMS.map((form) => this.#option(`kind-${form}`, form === this.#kind, () => (this.#kind = form), this.#model('weapon', form), el('span', '', data.forms[form].name), el('small', '', data.forms[form].text)))
+      : FAMILIES.map((family) => this.#option(`kind-${family}`, family === this.#kind, () => (this.#kind = family), this.#model(this.#slot, family), el('span', '', data.families[family].name), el('small', '', `For the ${CLASSES[data.families[family].cls as keyof typeof CLASSES].name}`)));
     const tiers = ROMAN.slice(0, TOP_TIER).map((numeral, i) => {
       const button = this.#option(`tier-${i}`, i + 1 === this.#tier, () => (this.#tier = i + 1), numeral);
       button.disabled = i + 1 > hero.tier;
+      const [base, light] = METALS[i]!;
+      button.style.cssText = `--rim: ${css(base)}; --shine: ${css(light)}`;
       button.title = button.disabled ? 'Your story hasn’t reached this metal yet.' : `${data.tiers[i]}`;
       return button;
     });
