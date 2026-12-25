@@ -190,7 +190,6 @@ export class Game {
     };
     this.#cinema.onSkip = () => this.#endStory(true);
     this.view.onSound = (name) => this.#sound.cue(name as EffectName);
-    this.view.onStep = (model, pos, effort) => this.#sound.step(model, pos, effort);
     this.#cinema.onLine = (who) => this.#sound.speak(who);
     this.view.onHush = (on) => this.#sound.hush(on);
     this.view.onScore = (name) => this.#sound.score(name);

@@ -25,7 +25,7 @@ export class Crescent {
           float at = (a - uFrom) * turn;
           at = mod(at + 0.7, 6.28318) - 0.7;
           at /= abs(span);
-          float head = 1.0 - pow(1.0 - min(1.0, uT * 3.4), 1.8);
+          float head = 1.0 - pow(max(0.0, 1.0 - uT * 3.4), 1.8);
           float tail = clamp((uT - 0.22) / 0.78, 0.0, 1.0);
           float inside = step(at, head) * smoothstep(tail - 0.08, tail + 0.42, at) * smoothstep(-0.02, 0.05, at);
           // O crescente é grosso a meio e afia-se nas duas pontas.
@@ -34,8 +34,8 @@ export class Crescent {
           float body = smoothstep(inner, 0.97, r) * step(r, 0.975);
           float threads = fbm(vec2(r * 26.0 + uSeed, at * 3.0 - uT * 2.0));
           float edge = smoothstep(0.05, 0.0, abs(r - 0.955)) + 0.7 * smoothstep(0.09, 0.0, abs(at - head)) * body;
-          float fade = pow(1.0 - uT, 1.25);
-          vec3 light = uEdge * edge * (0.7 + 0.6 * threads) + uBody * pow(body, 1.35) * (0.4 + 1.3 * threads * threads);
+          float fade = pow(max(0.0, 1.0 - uT), 1.25);
+          vec3 light = uEdge * edge * (0.7 + 0.6 * threads) + uBody * pow(max(0.0, body), 1.35) * (0.4 + 1.3 * threads * threads);
           gl_FragColor = vec4(light * inside * fade, 1.0);
           #include <colorspace_fragment>
         }`,

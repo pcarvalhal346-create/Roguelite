@@ -18,7 +18,7 @@ export class Wave {
         ${NOISE_GLSL}
         void main() {
           float r = length(vP);
-          float grown = uInward > 0.5 ? 1.0 - uT * uT : 1.0 - pow(1.0 - uT, 3.0);
+          float grown = uInward > 0.5 ? 1.0 - uT * uT : 1.0 - pow(max(0.0, 1.0 - uT), 3.0);
           float at = 0.1 + 0.86 * grown;
           vec2 dir = vP / max(r, 1e-3);
           // Raios: ruído em volta, esticado ao longo do raio.
@@ -27,7 +27,7 @@ export class Wave {
           float front = smoothstep(0.05, 0.0, abs(gap - 0.02));
           float reach = 0.16 + 0.42 * rays * (1.0 - uT * 0.5);
           float trail = step(0.0, gap) * smoothstep(reach, 0.0, gap) * (0.25 + rays);
-          float life = pow(1.0 - uT, uInward > 0.5 ? 0.4 : 1.3) * smoothstep(0.0, 0.08, uT + 0.02);
+          float life = pow(max(0.0, 1.0 - uT), uInward > 0.5 ? 0.4 : 1.3) * smoothstep(0.0, 0.08, uT + 0.02);
           vec3 light = uFront * front * (0.6 + rays) + uTrail * trail * 0.55;
           gl_FragColor = vec4(light * life * smoothstep(1.0, 0.94, r), 1.0);
           #include <colorspace_fragment>

@@ -211,6 +211,60 @@ async function skillsPage(width: number, height: number, touch = false): Promise
   console.log(`✓ habilidades em ${width}×${height}: aprender, escolher o lugar, variante e ensaio`);
 }
 
+/** O equipamento veste-se com dois toques, e em cada página do caderno o que se carrega está à vista. */
+async function gearPage(width: number, height: number, touch = true): Promise<void> {
+  const { page, problems } = await open(width, height, touch);
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'i-1', story: 3, recalled: 0, trail: null, cleared: { fratura: 1, 'i-1': 1 } });
+    (document.querySelector('.skip') as HTMLElement | null)?.click();
+    const { hero } = game;
+    const item = (slot: string, kind: string, rarity: number, ...stats: string[]) => ({ id: hero.nextId++, slot, kind, tier: 1, rarity, plus: 0, affixes: stats.map((stat) => ({ stat, roll: 0.5 })) });
+    Object.assign(hero, { level: 6, dust: 90, stock: { metal1: 9, cloth1: 9, glass1: 9 }, arts: { known: ['debt', 'stasis', 'collapse'], slots: ['debt', 'stasis', 'collapse'], forms: {}, lessons: 4 } });
+    hero.worn.hood = item('hood', 'scholar', 3, 'mana', 'luck');
+    hero.bag = [item('hood', 'sentinel', 0), ...Array.from({ length: 11 }, (_, i) => item(['boots', 'coat', 'ring'][i % 3]!, 'wanderer', i % 3, 'health'))];
+  });
+  /** Está inteiro no ecrã, sem nada por cima e com tamanho de dedo? */
+  const reach = async (selector: string, name: string): Promise<void> => {
+    const seen = await page.locator(selector).first().evaluate((node: HTMLElement) => {
+      const { left, top, right, bottom, width, height } = node.getBoundingClientRect();
+      const mine = ([x, y]: [number, number]) => node.contains(document.elementFromPoint(x, y));
+      const corners: [number, number][] = [[left + 6, top + 6], [right - 6, top + 6], [left + 6, bottom - 6], [right - 6, bottom - 6]];
+      return { whole: corners.every(mine), least: Math.min(width, height) };
+    });
+    assert.ok(seen.whole, `${name}: cortado ou tapado em ${width}×${height}`);
+    assert.ok(seen.least >= 36, `${name}: pequeno demais para um dedo em ${width}×${height} (${seen.least.toFixed(0)} px)`);
+  };
+  const press = (selector: string) => page.locator(selector).first()[touch ? 'tap' : 'click']();
+  await press('.folio-button');
+  await page.locator('.gear').waitFor();
+  await page.waitForTimeout(300);
+  for (const i of [0, 1, 2]) await reach(`.piece >> nth=${i}`, `peça ${i + 1} da mala`);
+  await page.screenshot({ path: `${SHOTS}/equipamento-${width}x${height}.png` });
+  const hood = () => page.evaluate(() => (window as any).lucius.hero.worn.hood.kind);
+  const at = await page.evaluate(() => [...document.querySelectorAll('.piece')].findIndex((node) => node.getAttribute('aria-label')!.includes('Hood')));
+  await press(`.piece >> nth=${at}`);
+  await reach('.gear .detail > .deed.main', 'Equip');
+  await press('.gear .detail > .deed.main');
+  assert.equal(await hood(), 'sentinel', 'a peça ficou vestida');
+  await press('[data-key="tab-arts"]');
+  await press('[data-key="art-hands"]');
+  await reach('.about .deed.main', 'Learn');
+  await press('[data-key="tab-workshop"]');
+  await reach('.bench .deed.main', 'Craft');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    const { world } = (window as any).lucius;
+    world.events.emit('traded', { tale: { kind: 'caravan', at: world.player.pos } });
+  });
+  await page.locator('.ware').first().waitFor();
+  await page.waitForTimeout(300);
+  await reach('.stall .deed.main', 'Buy');
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ equipamento em ${width}×${height}: a mala vê-se, uma peça veste-se com dois toques, e os botões das outras páginas estão à mão`);
+}
+
 /** Passa depressa por uma cutscene, sem a desenhar. */
 const skim = (page: any, to: number): Promise<void> =>
   page.evaluate((t: number) => {
@@ -656,6 +710,7 @@ const ROUTE = ['fratura', 'i-1', 'oriel', 'harbor-below', 'gardener', 'vi-2', 'f
 const GROUPS: Record<string, (() => Promise<void>)[]> = {
   menus: [menus, () => phone(667, 375), () => phone(390, 844)],
   habilidades: [() => skillsPage(1024, 576), () => skillsPage(667, 375, true), () => skillsPage(390, 844, true)],
+  equipamento: [() => gearPage(402, 770), () => gearPage(375, 560), () => gearPage(844, 330), () => gearPage(1280, 720, false)],
   noites: [() => nights(1024, 576), () => nights(667, 375, true)],
   depois: [() => later(1024, 576), () => later(667, 375, true)],
   cenas: [scenes, soundSwitch],

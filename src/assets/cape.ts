@@ -257,7 +257,7 @@ function withHem(material: ToonMaterial, cloth: number, hem: number, torn: boole
         float x = vCloth.x * 9.0;
         float notch = abs(fract(x) - 0.5) * 2.0;
         float depth = 0.16 + 0.34 * fract(sin(floor(x) * 12.9898) * 43758.5453);
-        float rag = 1.0 - depth * pow(notch, 1.6) - 0.03 * sin(vCloth.x * 71.0);
+        float rag = 1.0 - depth * pow(max(0.0, notch), 1.6) - 0.03 * sin(vCloth.x * 71.0);
         if (vCloth.y > rag) discard;
         trim = max(trim * step(vCloth.y, 0.6), smoothstep(rag - 0.03, rag - 0.008, vCloth.y));` : ''}
         diffuseColor.rgb = mix(uCloth * (1.08 - 0.3 * vCloth.y), uHem, trim);`,

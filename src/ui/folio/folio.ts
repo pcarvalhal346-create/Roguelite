@@ -78,6 +78,7 @@ export class Folio {
     this.#stall.info = view.stall ?? null;
     this.#page = page === 'stall' && !view.stall ? 'gear' : page;
     if (item !== null) this.#gear.choose(item);
+    else this.#gear.rest();
     if (who !== null) this.#town.choose(who);
     this.root.inert = false;
     this.root.classList.add('open');
@@ -98,7 +99,8 @@ export class Folio {
 
   /** Abre no papel a janela por onde se vê Lucius, no meio do mostrador. */
   #look(): void {
-    const glass = this.root.querySelector('.glass')?.getBoundingClientRect();
+    const window = this.root.querySelector('.glass')?.getBoundingClientRect();
+    const glass = window?.width ? window : null;
     const shown = this.#tabs[this.#page].showing ?? null;
     if (!glass || !shown) this.onRehearse(null);
     if (!glass || shown) this.onPortrait(null);

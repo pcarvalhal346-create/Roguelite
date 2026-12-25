@@ -178,15 +178,6 @@ def rattle(length=.22, count=5, pitch_=1900):
     return out
 
 
-def step(kind, i):
-    rate = [1, 1.12, .92, 1.05][i % 4]
-    if kind == 'pedra': return mix((clip(f'{I}-light-soft', .8 * rate, 90, 3800, decay=.13), 1), (clip(f'{F}-wood-touch', 1.25 * rate, 700), .3, .004), (grains(.09, 14, 2200, 7800), .3, .012))
-    if kind == 'erva': return mix((clip(f'{F}-fabric-touch', .9 * rate, 200, 5200, length=.2), .7), (grains(.2, 46, 1800, 8800), .8), (clip(f'{I}-light-soft', .62 * rate, 60, 700, decay=.1), .55))
-    if kind == 'ferro': return mix((clip(f'{I}-medium-soft', .85 * rate, 60, 2600, decay=.16), 1), (rattle(.2, 5, 2300 * rate), .45, .01), (grains(.08, 9, 2000, 6500), .18, .01))
-    if kind == 'casco': return mix((clip(f'{F}-wood-touch', .7 * rate, 150, 3500), .8), (grains(.18, 30, 1800, 8000), .7, .01))
-    return mix((clip(f'{I}-heavy-soft', .7 * rate, 30, 1500), 1), (clip(f'{I}-deep-soft', .9 * rate, 25, 400, decay=.5), .7), (rattle(.3, 6, 900), .32, .02), (grains(.2, 20, 900, 5000), .25, .02))
-
-
 SOUNDS = {}
 
 
@@ -198,16 +189,6 @@ def sound(volume, takes=1):
     return add
 
 
-@sound(-17.5, 4)
-def passo_pedra(i): return step('pedra', i)
-@sound(-25, 4)
-def passo_erva(i): return step('erva', i)
-@sound(-20, 3)
-def passo_ferro(i): return step('ferro', i)
-@sound(-20, 2)
-def passo_casco(i): return step('casco', i)
-@sound(-18, 2)
-def passo_sineiro(i): return step('sineiro', i)
 
 # Lucius
 @sound(-19, 3)

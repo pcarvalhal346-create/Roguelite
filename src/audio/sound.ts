@@ -3,7 +3,6 @@ import { clamp, distance, dot, sub, type Vec2, vec } from '../core/math.ts';
 import data from '../data/audio.json' with { type: 'json' };
 import view from '../data/view.json' with { type: 'json' };
 import type { Enemy } from '../entities/enemy.ts';
-import { closestOnSegment } from '../world/collision.ts';
 import type { World } from '../world/world.ts';
 import { type EffectName, Mixer, type PlayOptions } from './mixer.ts';
 import { Bank } from './bank.ts';
@@ -21,7 +20,7 @@ const SCREEN_RIGHT = vec(Math.cos(yaw), -Math.sin(yaw));
 
 const WINDUPS: Record<AttackConfig['kind'], EffectName> = { cone: 'slashWindup', charge: 'lungeWindup', shot: 'bowDraw', blink: 'blinkOut', chimes: 'chimeCall' };
 /** A voz de cada inimigo: `cast` em audio.json. */
-const CAST = data.cast as Record<string, Partial<Record<'hit' | 'alert' | 'windup' | 'rush' | 'death' | 'step', string>>>;
+const CAST = data.cast as Record<string, Partial<Record<'hit' | 'alert' | 'windup' | 'rush' | 'death', string>>>;
 /** Uma gravação, e quantos meios-tons acima ou abaixo dela fala esta pessoa. */
 const SPEAKERS = data.speakers as unknown as Record<string, string | [clip: string, tone: number]>;
 /** Cada golpe de cada arma tem o seu som. */
@@ -34,14 +33,6 @@ const LADDER = [0, 3, 5, 7, 10, 12];
 const [AT_ONCE, DRAWN_OUT] = [0.2, 1.5];
 /** Os que põem círculos no chão só soam quando o círculo rebenta. */
 const STRIKES: Partial<Record<AttackConfig['kind'], EffectName>> = { cone: 'slash', charge: 'lunge', shot: 'shot' };
-
-/** Metade da largura da calçada. */
-const PAVING = 2.2;
-
-function onPaving({ road, scenery: { dial } }: World['zone'], pos: Vec2): boolean {
-  if (distance(pos, dial) < dial.radius) return true;
-  return road.some((a, i) => i > 0 && distance(pos, closestOnSegment(pos, road[i - 1]!, a)) < PAVING);
-}
 
 /** Os quatro segundos: cada um é mais uma nota do tema dela. O primeiro da lista é perdê-los. */
 const COUNT = ['segundos-perdidos', 'segundo-um', 'segundo-dois', 'segundo-tres', 'segundo-quatro'];
@@ -237,14 +228,6 @@ export class Sound {
 
   #collapse(windup: number): void {
     if (windup > AT_ONCE) this.#play('collapse', { duration: windup, ...(windup > DRAWN_OUT ? { clip: 'colapso-longo' } : {}) });
-  }
-
-  /** Um pé no chão. Quem não é Lucius só se ouve de perto. */
-  step(model: string, pos: Vec2, effort: number): void {
-    if (model === 'lucius') {
-      const clip = this.#world && onPaving(this.#world.zone, pos) ? 'passo-pedra' : 'passo-erva';
-      this.#play('step', { clip, volume: 0.45 + 0.55 * effort });
-    } else this.#play('tread', { ...this.#at(pos), clip: CAST[model]?.step });
   }
 
   /** Quem fala numa cena tem uma voz, mesmo sem palavras. */

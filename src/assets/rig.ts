@@ -34,8 +34,6 @@ export interface CharacterRig {
   readonly loose?: Object3D;
   /** `glowDt` é o tempo de quem vê: um golpe em quem está parado no tempo também tem de se notar. */
   update(pose: CharacterPose, dt: number, glowDt?: number): void;
-  /** Fase da passada, em radianos: um pé assenta a cada meia volta. */
-  readonly gait?: number;
   /** Parado no tempo, de 0 a 1. */
   chill?(amount: number): void;
   /** Tinge o corpo todo: os mesmos moldes servem para mais do que uma gente. */

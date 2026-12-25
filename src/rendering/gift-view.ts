@@ -36,7 +36,7 @@ class Shell {
         varying vec3 vP, vN, vEye;
         ${NOISE_GLSL}
         void main() {
-          float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vEye))), 2.2);
+          float rim = pow(max(0.0, 1.0 - abs(dot(normalize(vN), normalize(vEye)))), 2.2);
           vec2 at = vec2(atan(vP.x, vP.z) * 1.6, vP.y * 2.6);
           // As rachas são onde o ruído passa por meio: finas, e cada vez mais.
           float vein = abs(noise(at * 2.1 + 3.0) - 0.5) + abs(noise(at * 4.7) - 0.5) * 0.45;

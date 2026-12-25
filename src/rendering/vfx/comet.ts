@@ -80,7 +80,7 @@ const FRAGMENT = /* glsl */ `
     // Língua de energia: larga à frente, com a cauda desfiada pelo ruído.
     float flow = fbm(vec2(across * 2.2, along * ratio * 1.1 + uTime * 7.0) + uSeed);
     float fine = noise(vec2(across * 9.0, along * ratio * 2.2 + uTime * 13.0) + uSeed);
-    float shape = pow(along, 0.75) * smoothstep(1.0, 0.86, along) * 0.8;
+    float shape = pow(max(0.0, along), 0.75) * smoothstep(1.0, 0.86, along) * 0.8;
     float body = smoothstep(0.0, 0.5, shape - abs(across + (flow - 0.5) * 0.5 * (1.0 - along)) + (flow - 0.5) * 0.5);
     float core = smoothstep(0.3, 0.0, abs(across)) * smoothstep(0.35, 0.95, along) * smoothstep(1.0, 0.9, along);
     // Dois fios em hélice, um de cada lado do tempo.

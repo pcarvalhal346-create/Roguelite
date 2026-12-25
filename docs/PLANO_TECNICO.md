@@ -104,6 +104,9 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | O Rewind entrou antes das outras habilidades, com um eco visível | É a habilidade que melhor conta quem Lucius é, e o eco torna-a previsível |
 | O jogo chama-se *Count to Four*; por dentro, as chaves da gravação continuam a dizer `lucius` | É a frase da Maren, e é o fim da história. Mudar as chaves apagava o que já está guardado |
 | O Rewind não devolve mana | Senão pagava-se a si próprio |
+| Andar não faz barulho | Tinha passos de pedra, erva e ferro, e ao fim de uns minutos irritavam: o que se ouve a toda a hora tapa o que avisa |
+| Num telemóvel ao alto o equipamento mostra ou Lucius, ou a peça | A peça abre-se no lugar dele, com o botão grande, e a mala fica sempre em baixo, inteira. Com as três coisas ao mesmo tempo a mala tinha 45 píxeis |
+| Nos shaders, `pow` leva sempre `max(0.0, …)` | Na borda de uma placa o `vUv` passa um nada de 1; num iPhone a potência de um negativo dava um píxel estragado, e o brilho espalhava-o num retângulo branco |
 | Um fio liga Lucius ao holograma pelo caminho que ele fez (`src/rendering/vfx/thread.ts`) | Vê-se por onde se volta, e os traços de segundo em segundo ensinam os três segundos sem uma palavra |
 | O terreno sabe que peças há à volta de cada ponto (`Nearby`, em `src/world/collision.ts`) | Um mapa tem centenas de peças e cada inimigo pergunta por elas dezenas de vezes por passo. Com respostas iguais às de antes, a simulação custa metade |
 | As peças fixas e as flores desenham-se por quarteirões de 16 m | Uma malha só para o mapa inteiro desenhava-se toda em cada imagem. Num mapa aberto passou-se de 1,06 milhões de triângulos por imagem para 345 mil |

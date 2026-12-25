@@ -29,7 +29,7 @@ export class Town implements Tab {
     this.#desk = desk;
     const home = PEOPLE.slice(0, chaptersDone(desk.progress.story));
     if (!home.some(({ model }) => model === this.#who)) this.#who = home[0]?.model ?? '';
-    this.root.replaceChildren(this.#plan(home.length), ...(this.#who ? [this.#house(), this.#promises(desk.progress)] : [el('div', 'chapter-page', el('h3', '', 'Nobody’s home yet'), el('p', 'flavor', 'The square is empty. Bring them back.'))]));
+    this.root.replaceChildren(this.#plan(home.length), ...(this.#who ? [el('div', 'leaf', this.#house(), this.#promises(desk.progress))] : [el('div', 'chapter-page', el('h3', '', 'Nobody’s home yet'), el('p', 'flavor', 'The square is empty. Bring them back.'))]));
   }
 
   #plan(back: number): HTMLElement {

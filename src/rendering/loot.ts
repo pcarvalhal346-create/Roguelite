@@ -52,6 +52,7 @@ const MODELS: Record<Slot, (hue: number) => BufferGeometry[]> = {
 
 /** O raio de uma coluna de luz que se desfaz para cima e para os lados. Uma só placa, sempre de frente. */
 function beamMaterial(color: number, force: number): ShaderMaterial {
+  // Na borda da placa o `vUv` pode passar um nada de 0 a 1. A potência de um número negativo não existe, e um pixel assim espalha-se em branco pelo brilho todo.
   return new ShaderMaterial({
     uniforms: { uColor: { value: new Color(color) }, uShown: { value: 0 }, uTime: { value: 0 }, uForce: { value: force } },
     vertexShader: /* glsl */ `
@@ -68,9 +69,9 @@ function beamMaterial(color: number, force: number): ShaderMaterial {
       void main() {
         float side = abs(vUv.x - 0.5) * 2.0;
         float core = pow(max(0.0, 1.0 - side * 3.2), 1.6);
-        float halo = pow(1.0 - side, 2.6) * 0.42;
+        float halo = pow(max(0.0, 1.0 - side), 2.6) * 0.42;
         float rise = 0.86 + 0.14 * sin(vUv.y * 16.0 - uTime * 4.0);
-        float fade = pow(1.0 - vUv.y, 1.35) * smoothstep(0.0, 0.03, vUv.y);
+        float fade = pow(max(0.0, 1.0 - vUv.y), 1.35) * smoothstep(0.0, 0.03, vUv.y);
         float alpha = (core + halo) * rise * fade * uShown * uForce;
         gl_FragColor = vec4(mix(uColor, vec3(1.0), core * 0.55), alpha);
         #include <colorspace_fragment>

@@ -21,6 +21,8 @@ interface Heap {
 export class Gear implements Tab {
   readonly root = el('section', 'gear');
   #chosen: number | null = null;
+  /** Num telemóvel ao alto só cabe ou Lucius, ou a peça que se está a ver: esta abre-se no lugar dele. */
+  #holding = false;
   /** Em vez de uma peça, um monte de material. */
   #heap: Heap | null = null;
   /** Desfazer uma peça boa pede uma segunda confirmação. */
@@ -32,20 +34,40 @@ export class Gear implements Tab {
   /** Abre logo nesta peça. */
   choose(id: number | null): void {
     this.#chosen = id;
+    this.#holding = id !== null;
     this.#heap = null;
     this.#sure = null;
     this.#page = null;
+  }
+
+  /** Larga a peça, e volta a ver-se Lucius. */
+  rest(): void {
+    this.#holding = false;
   }
 
   render(desk: Desk): void {
     this.#desk = desk;
     const { hero } = desk;
     if (this.#chosen === null || !itemOf(hero, this.#chosen)) this.#chosen = hero.worn.weapon!.id;
+    const detail = this.#heap ? this.#pile(this.#heap) : this.#detail(itemOf(hero, this.#chosen)!);
+    const close = el('button', 'lay', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', () => this.#show(() => this.rest()));
+    detail.prepend(close);
+    this.root.classList.toggle('holding', this.#holding);
     this.root.replaceChildren(
       el('div', 'glass open'),
-      this.#heap ? this.#pile(this.#heap) : this.#detail(itemOf(hero, this.#chosen)!),
+      detail,
       el('div', 'inventory', el('div', 'body', this.#worn(), this.#figures()), this.#bag()),
     );
+  }
+
+  /** Redesenha sem mudar nada em Lucius. */
+  #show(change: () => void): void {
+    change();
+    this.render(this.#desk);
+    this.#desk.look();
   }
 
   #pick(item: Item, className: string, content: Node, label: string): HTMLButtonElement {
@@ -54,10 +76,9 @@ export class Gear implements Tab {
     button.dataset.key = `item-${item.id}`;
     button.classList.toggle('chosen', !this.#heap && item.id === this.#chosen);
     button.setAttribute('aria-label', label);
-    button.addEventListener('click', () => {
-      this.choose(item.id);
-      this.render(this.#desk);
-    });
+    // Tocar outra vez na mesma peça larga-a.
+    const again = this.#holding && !this.#heap && item.id === this.#chosen;
+    button.addEventListener('click', () => this.#show(() => (again ? this.rest() : this.choose(item.id))));
     return button;
   }
 
@@ -115,11 +136,11 @@ export class Gear implements Tab {
       button.title = name;
       button.setAttribute('aria-label', `${name}: ${amount(hero, good, tier)}`);
       button.classList.toggle('chosen', this.#heap?.good === good && this.#heap.tier === tier);
-      button.addEventListener('click', () => {
+      button.addEventListener('click', () => this.#show(() => {
+        this.#holding = !(this.#holding && button.classList.contains('chosen'));
         this.#heap = { good, tier };
         this.#page = null;
-        this.render(this.#desk);
-      });
+      }));
       return button;
     });
     const limit = Math.max(1, hero.sift);
@@ -215,8 +236,8 @@ export class Gear implements Tab {
     const rarity = RARITIES[item.rarity]!;
     const deeds: HTMLElement[] = [];
     // O que mais se faz fica ao alcance, sem ter de descer a página.
-    const wear = wearing ? null : deed('Equip', true, () => { equip(hero, item.id); changed('equip'); }, refuse, 'main');
-    if (wearing && item.slot !== 'weapon') deeds.push(deed('Take off', hero.bag.length < BAG_SIZE, () => { unequip(hero, item.slot); changed('equip'); }, refuse));
+    const wear = wearing ? null : deed('Equip', true, () => { equip(hero, item.id); this.rest(); changed('equip'); }, refuse, 'main');
+    if (wearing && item.slot !== 'weapon') deeds.push(deed('Take off', hero.bag.length < BAG_SIZE, () => { unequip(hero, item.slot); this.rest(); changed('equip'); }, refuse));
     const work = (label: string, cost: ReturnType<typeof upgradeCost>, tier: number, run: () => void) =>
       el('div', 'work', deed(label, affords(hero, cost, tier), () => { run(); changed('craft'); }, refuse), costList(hero, cost, tier));
     if (item.plus < MAX_UPGRADE) deeds.push(work(`Improve to +${item.plus + 1}`, upgradeCost(item), item.tier, () => upgrade(hero, item.id)));

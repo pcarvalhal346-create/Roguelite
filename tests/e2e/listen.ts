@@ -57,7 +57,7 @@ function asHeard(audio: AudioBuffer): Promise<AudioBuffer> {
 export async function listen(only?: string[]): Promise<Record<string, Level>> {
   const levels: Record<string, Level> = {};
   // Estes não têm som próprio: dependem de quem os faz, e medem-se à parte.
-  const borrowed = ['step', 'tread', 'impact', 'speak'];
+  const borrowed = ['impact', 'speak'];
   const names = (Object.keys(data.effects) as EffectName[]).filter((name) => !borrowed.includes(name) && (!only || only.includes(name)));
   await bank.load(new OfflineAudioContext(1, 1, RATE));
   // Aos poucos: cada medida abre a sua mesa de mistura, e todas juntas enchiam a memória.
@@ -74,12 +74,11 @@ export async function listen(only?: string[]): Promise<Record<string, Level>> {
   }
   for (const [name, clip] of [['hands', 'doze-a-roda'], ['collapse', 'colapso-longo'], ['handStruck', 'mao-golpe-fecha']] as const) levels[clip] = await measure(5, (mixer) => mixer.play(name, { clip }));
   if (only) return levels;
-  /** Cada inimigo com a sua voz, e cada um com o seu passo. */
-  const event = { hit: 'impact', alert: 'alert', windup: 'slashWindup', rush: 'lungeWindup', death: 'death', step: 'tread' } as const;
+  /** Cada inimigo com a sua voz. */
+  const event = { hit: 'impact', alert: 'alert', windup: 'slashWindup', rush: 'lungeWindup', death: 'death' } as const;
   for (const [who, clips] of Object.entries(data.cast)) {
     for (const [what, clip] of Object.entries(clips)) levels[`${who} ${what}`] = await measure(5, (mixer) => mixer.play(event[what as keyof typeof event], { clip }));
   }
-  for (const clip of ['passo-pedra', 'passo-erva']) levels[clip] = await measure(2, (mixer) => mixer.play('step', { clip }));
   for (const [who, voice] of Object.entries(data.speakers)) levels[who] = await measure(4, (mixer) => mixer.play('speak', { clip: typeof voice === 'string' ? voice : String(voice[0]) }));
   /** O pior momento possível: tudo a acontecer ao mesmo tempo. */
   const chaos = names.filter((name) => data.effects[name].bus !== 'ui' && !['rest', 'defeat', 'memory', 'levelUp', 'relic'].includes(name));

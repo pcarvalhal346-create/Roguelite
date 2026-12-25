@@ -102,7 +102,6 @@ export class GameView {
   onScore: (name: string) => void = () => {};
   /** Já se encontraram todos os pássaros de papel: o fim mostra mais. */
   whole = false;
-  onStep: (model: string, pos: Vec2, effort: number) => void = () => {};
   #cutscene: Cutscene | null = null;
   #memory: Memory | null = null;
   readonly #enemies = new Map<Enemy, CharacterView>();
@@ -489,7 +488,6 @@ export class GameView {
     } else this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
     const pose = scene?.pose(playerPose(player)) ?? { ...playerPose(player), hand: this.#world.last?.holding ? 1 : 0 };
     if (!this.camera.portrait) this.#player.rig.update(pose, dt);
-    if (this.#player.stepped() && pose.action === 'move' && pose.speed > 0.12) this.onStep('lucius', this.#player.position, pose.speed);
     if (!this.#player.visible && !scene && !player.rewinding && player.dodgeLeft < player.config.dodge.duration * (1 - UNSEEN)) this.#player.visible = true;
     if (player.alive && this.#player.visible) this.#magic.idle(dt, player.mana / player.config.maxMana);
     if (!scene) this.#magic.stride(dt, pose.haste ?? 0);
@@ -523,7 +521,6 @@ export class GameView {
       character.rig.update(pose, worldDt * enemy.pace, dt);
       if (enemy.rust && enemy.solid) this.#magic.rusting(enemy.rust, this.positionOf(enemy), enemy.config.height, enemy.pace === 0 ? 0 : worldDt);
       if (enemy.debt && enemy.solid) this.#magic.owing(enemy, this.positionOf(enemy), enemy.config.height, enemy.pace === 0 ? 0 : worldDt);
-      if (character.stepped() && pose.action === 'move' && pose.speed > 0.15) this.onStep(enemy.config.model, enemy.pos, pose.speed);
     }
     this.#gifts.update(this.#time, worldDt, this.#enemies);
     this.#skills.update(this.#world, this.#player.position, this.#time, dt, (e) => this.positionOf(e), pose.action === 'move' && pose.speed > 0.3);
@@ -577,7 +574,6 @@ export class GameView {
     const speed = distance(mate.at, from) / dt / player.config.moveSpeed;
     mate.view.place(mate.at, mate.at, 1, mate.facing, 9, dt);
     mate.view.rig.update({ action: 'move', progress: 0, speed: Math.min(1, speed), forward: 1 }, dt);
-    if (mate.view.stepped() && speed > 0.15) this.onStep(this.#world.zone.company!, mate.at, speed * 0.7);
   }
 
   /** Põe quem veio com Lucius à frente dele, para falarem. */

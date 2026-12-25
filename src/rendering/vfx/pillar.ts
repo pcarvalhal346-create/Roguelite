@@ -27,7 +27,7 @@ export class Pillar {
           float up = vUv.y;
           float rays = fbm(vec2(vUv.x * 22.0, up * 1.3 - uTime * 1.7)) * 0.7 + fbm(vec2(vUv.x * 60.0, up * 2.0 - uTime * 3.1)) * 0.5;
           float body = smoothstep(0.15, 1.0, vFacing);
-          float fade = pow(1.0 - up, 1.7) * smoothstep(0.0, 0.02, up);
+          float fade = pow(max(0.0, 1.0 - up), 1.7) * smoothstep(0.0, 0.02, up);
           vec3 light = mix(uEdge, uCore, body * rays) * (0.25 + rays * rays * 1.9) * body * fade * uLight;
           gl_FragColor = vec4(max(light, 0.0), 1.0);
           #include <colorspace_fragment>

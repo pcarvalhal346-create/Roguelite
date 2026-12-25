@@ -137,7 +137,7 @@ const FRAGMENT = /* glsl */ `
       halo += pow(smoothstep(0.75, 0.0, gap), 1.6) * near;
     }
     // Clarões que correm de Lucius para trás.
-    float pulse = pow(0.5 + 0.5 * sin(run * 1.5 - uTime * 7.0), 8.0);
+    float pulse = pow(max(0.0, 0.5 + 0.5 * sin(run * 1.5 - uTime * 7.0)), 8.0);
     float grain = noise(vec2(run * 5.0 - uTime * 6.0, across * 3.0));
     // Um traço por segundo, e outros pequenos entre eles.
     float whole = abs(fract(vMark.z + 0.5) - 0.5);

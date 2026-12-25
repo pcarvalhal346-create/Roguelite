@@ -1,4 +1,4 @@
-/** Os ficheiros de som, feitos por `tools/audio`. Um nome pode ter várias tomadas: `passo-pedra-1`, `passo-pedra-2`… */
+/** Os ficheiros de som, feitos por `tools/audio`. Um nome pode ter várias tomadas: `salta-1`, `salta-2`… */
 const FILES = import.meta.glob<string>('./bank/*.mp3', { eager: true, query: '?url', import: 'default' });
 
 /** A música não precisa de mais, e assim ocupa um terço menos de memória. */

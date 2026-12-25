@@ -35,7 +35,7 @@ export class Orb {
           float wisps = fbm(vec2(cos(spiral * 6.28318), sin(spiral * 6.28318)) * 1.7 + vec2(r * 5.0, uTime * 1.6));
           float disc = smoothstep(1.0, CORE, r) * smoothstep(CORE * 0.86, CORE * 1.1, r);
           float ring = exp(-abs(r - CORE * 1.04) * 34.0);
-          vec3 light = mix(uViolet, uGold, smoothstep(0.55, 0.3, r)) * disc * pow(wisps, 1.6) * 4.2;
+          vec3 light = mix(uViolet, uGold, smoothstep(0.55, 0.3, r)) * disc * pow(max(0.0, wisps), 1.6) * 4.2;
           light += mix(uWhite, uGold, 0.25) * ring * 3.2;
           float dark = 1.0 - smoothstep(CORE * 0.9, CORE * 1.06, r);
           vec3 color = mix(light, uDeep, dark) * mix(1.0, uForce, 1.0 - dark);

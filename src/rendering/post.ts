@@ -17,7 +17,11 @@ const VERTEX = /* glsl */ `
 /** Reduz para metade com treze leituras: sem isto os pontos de luz pequenos tremiam. */
 const DOWN = /* glsl */ `
   uniform sampler2D uSource; uniform vec2 uTexel; uniform float uFirst; varying vec2 vUv;
-  vec3 at(float x, float y) { return texture2D(uSource, vUv + vec2(x, y) * uTexel).rgb; }
+  vec3 at(float x, float y) {
+    vec3 c = texture2D(uSource, vUv + vec2(x, y) * uTexel).rgb;
+    // Um píxel estragado não brilha: senão espalhava-se em branco por tudo o que está à volta.
+    return min(c.r, min(c.g, c.b)) >= 0.0 && max(c.r, max(c.g, c.b)) < 1e4 ? c : vec3(0.0);
+  }
   void main() {
     vec3 c = at(0.0, 0.0) * 0.125;
     c += (at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0)) * 0.125;

@@ -14,10 +14,6 @@ export abstract class HumanoidRig implements CharacterRig {
   protected readonly model: CharacterModel;
   protected stride = Math.random() * 6;
 
-  get gait(): number {
-    return this.stride;
-  }
-
   protected time = Math.random() * 6;
   readonly #flash: HitFlash;
 

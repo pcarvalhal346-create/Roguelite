@@ -34,7 +34,7 @@ export class Dome {
           if (ahead < 0.0) discard;
           float edge = uDrawn < 1.0 ? smoothstep(0.1, 0.0, ahead) : 0.0;
           float facing = abs(dot(normalize(vNormalView), normalize(vEye)));
-          float rim = pow(1.0 - facing, 2.6);
+          float rim = pow(max(0.0, 1.0 - facing), 2.6);
 
           float around = atan(vP.x, vP.z) / 6.28318 * 12.0;
           float high = asin(up) / 1.5708;

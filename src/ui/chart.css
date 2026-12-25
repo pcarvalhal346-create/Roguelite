@@ -77,7 +77,7 @@
 /* Por cima da camada dos dedos, senão o toque nunca cá chega. */
 .touch .chart-face { position: relative; z-index: 2; }
 .touch .chart { --face: 100px; right: calc(var(--right) + 112px); width: 100px; grid-template-columns: 100%; }
-.touch .chart .where { justify-self: center; width: max-content; margin-top: -21px; max-width: 112px; padding: 3px 7px 4px; } .touch .chart .where kbd { display: none; } .touch .chart .plate { font-size: 13px; white-space: normal; text-align: center; text-wrap: balance; line-height: 1; }
+.touch .chart .where { position: relative; z-index: 3; justify-self: center; width: max-content; margin-top: -21px; max-width: 112px; padding: 3px 7px 4px; } .touch .chart .where kbd { display: none; } .touch .chart .plate { font-size: 13px; white-space: normal; text-align: center; text-wrap: balance; line-height: 1; }
 .touch .tasks { position: fixed; left: var(--left); top: calc(var(--top) + 86px); justify-items: start; text-align: left; width: min(210px, 50vw); gap: 3px; }
 .touch .tasks li { font-size: 15px; } .touch .tasks li b { font-size: 15px; }
 @media (max-height: 620px), (max-width: 900px) {

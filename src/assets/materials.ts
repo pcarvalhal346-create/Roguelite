@@ -163,7 +163,7 @@ export function toonMaterial({ side, leafy = false, rim = 0x9fb4ff, rimStrength 
         outgoingLight = mix(outgoingLight, vec3(1.5, 1.0, 3.6), dissolveEdge);
         if (uChill > 0.0) {
           float grey = dot(outgoingLight, vec3(0.3, 0.55, 0.15));
-          vec3 glass = vec3(0.16, 0.34, 0.62) + grey * vec3(0.62, 0.95, 1.3) + vec3(0.35, 0.8, 1.5) * pow(facing, 2.0);
+          vec3 glass = vec3(0.16, 0.34, 0.62) + grey * vec3(0.62, 0.95, 1.3) + vec3(0.35, 0.8, 1.5) * facing * facing;
           outgoingLight = mix(outgoingLight, glass, uChill * 0.85);
         }
         #include <opaque_fragment>`,
