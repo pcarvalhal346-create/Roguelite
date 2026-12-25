@@ -128,7 +128,7 @@
 .end .shade { background: radial-gradient(ellipse 62% 82% at 50% 48%, rgb(11 9 25 / 0.9) 30%, rgb(11 9 25 / 0.45) 100%); }
 .victory .shade { background: radial-gradient(ellipse 58% 70% at 50% 50%, rgb(11 9 25 / 0.86) 20%, rgb(11 9 25 / 0.12) 100%); }
 .finale { position: absolute; inset: var(--top) var(--right) var(--bottom) var(--left); display: grid; justify-items: center; align-content: center; gap: clamp(8px, 2vh, 18px); text-align: center; pointer-events: auto; }
-.medal { position: relative; display: grid; place-items: center; width: min(46vh, 74vw); aspect-ratio: 1; margin-bottom: calc(min(46vh, 74vw) * -0.3); }
+.medal { position: relative; display: grid; place-items: center; justify-content: center; width: min(46vh, 74vw); aspect-ratio: 1; margin-bottom: calc(min(46vh, 74vw) * -0.3); }
 .crown { position: absolute; inset: 0; mask: linear-gradient(#000 48%, transparent 74%); }
 .crown .turned { opacity: 0.8; }
 .finale h1 { position: relative; font: 700 clamp(38px, 8.4vh, 74px)/0.95 var(--carved); white-space: nowrap; text-shadow: var(--shade); }
