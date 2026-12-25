@@ -151,6 +151,7 @@ Noventa das cem paragens são mapas abertos. O mapa pequeno começa vazio e dese
 Dentro de um capítulo passa-se de um mapa para o outro **a pé**, por um portão ou uma escada, e pode voltar-se atrás: o que ficou feito, feito está. As Fraturas ficam para os guardiões, para o fim dos capítulos e para os momentos em que a história se rasga. Sem inimigos por perto, a passada de Lucius alarga-se.
 
 - **O que ajuda:** relógios de sol cuja sombra aponta para a Fratura; ampulhetas que se viram uma vez e dão uma bênção.
+- **O que não se repete:** depois de o mapa ficar vazio, ninguém o atravessa outra vez a pé. O tempo dobra-se, e abre-se uma passagem para a saída já conhecida, ou para quem fez um pedido. Quem quiser passear passeia.
 - **O que se encontra:** grutas com guardião e arca no fundo, ladrões que fogem com o saque, relógios amaldiçoados, caravanas atacadas, acampamentos a dormir, fendas que é preciso aguentar.
 - **Quem se encontra:** gente parada no tempo que pede uma coisa — vencer alguém, encontrar, proteger, seguir um rasto, dar corda a três molas. Metade das vezes a despedida é uma escolha, e quem for para Evenfall fica lá.
 - **O que se vê:** cenas que alguém deixou a meio, nos recantos. Um tabuleiro de xadrez a uma jogada do fim, três pratos e um lambido, uma porta sem casa com os sapatos à entrada. Lucius diz uma frase, uma vez, e fica no diário.
