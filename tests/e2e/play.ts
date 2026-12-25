@@ -710,7 +710,8 @@ const ROUTE = ['fratura', 'i-1', 'oriel', 'harbor-below', 'gardener', 'vi-2', 'f
 const GROUPS: Record<string, (() => Promise<void>)[]> = {
   menus: [menus, () => phone(667, 375), () => phone(390, 844)],
   habilidades: [() => skillsPage(1024, 576), () => skillsPage(667, 375, true), () => skillsPage(390, 844, true)],
-  equipamento: [() => gearPage(402, 770), () => gearPage(375, 560), () => gearPage(844, 330), () => gearPage(1280, 720, false)],
+  'equipamento-em-pe': [() => gearPage(402, 770), () => gearPage(375, 560)],
+  'equipamento-deitado': [() => gearPage(844, 330), () => gearPage(1280, 720, false)],
   noites: [() => nights(1024, 576), () => nights(667, 375, true)],
   depois: [() => later(1024, 576), () => later(667, 375, true)],
   cenas: [scenes, soundSwitch],

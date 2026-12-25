@@ -477,6 +477,7 @@ button:is(.place, .piece):hover { scale: 1.06; }
 .town .deeds { margin-top: 12px; } .town .detail .kind { margin: 0 0 8px; }
 
 @media (max-height: 479px) {
+  .about > .deed.main { position: sticky; bottom: 0; z-index: 1; }
   .atlas { gap: 14px; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.1fr) minmax(0, 1fr); }
   .clock { width: min(100%, calc(100vh - 66px)); }
   .chapter-page h3 { font-size: 20px; } .chapter-page .kind { display: none; } .folio .chapter-page .flavor { margin: 2px 0 4px; font-size: 14.5px; line-height: 1.15; }
