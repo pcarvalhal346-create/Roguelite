@@ -120,6 +120,7 @@ export class GameView {
   warm = false;
   #world!: World;
   #time = 0;
+  #frames = 0;
   #size = { width: 1, height: 1, pixelRatio: 1 };
   readonly #kept = new WeakSet<object>();
 
@@ -203,6 +204,7 @@ export class GameView {
     const key = [zone.id, zone.seed, ...(zone.haven?.homes ?? []).map(({ stage }) => stage)].join(' ');
     if (key === this.#shownZone) return;
     this.#shownZone = key;
+    this.#frames = 0;
     this.#zone?.dispose();
     this.#zone = new ZoneView(zone);
     this.#zone.density = view.quality[this.quality.level].grass;
@@ -445,6 +447,7 @@ export class GameView {
     this.#zone.density = level.grass;
     this.#effects.richness = level.effects;
     const { shadow } = this.#sun;
+    this.#frames = 0;
     if (shadow.mapSize.x === level.shadowMap) return;
     shadow.mapSize.setScalar(level.shadowMap);
     shadow.map?.dispose();
@@ -457,6 +460,10 @@ export class GameView {
    */
   render(alpha: number, dt: number, frameDt: number, aim: Vec2 | null, stopped = false): void {
     this.#time += dt;
+    // Na qualidade baixa as sombras refazem-se imagem sim, imagem não: um sessenta avos de segundo não se vê.
+    const { shadowMap } = this.#renderer;
+    shadowMap.autoUpdate = this.quality.level !== 'low';
+    shadowMap.needsUpdate = this.#frames++ % 2 === 0;
     const { player } = this.#world;
     const scene = this.#cutscene;
     scene?.update(dt);

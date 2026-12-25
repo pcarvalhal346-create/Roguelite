@@ -132,7 +132,7 @@
 @media (max-height: 479px) { .rush b { font-size: 32px; } }
 
 .boss {
-  --share: 1; position: absolute; top: calc(var(--top) + 10px); left: 50%; translate: -50% 0; width: min(620px, 74vw);
+  --share: 1; position: absolute; top: calc(var(--top) + 10px); left: 50%; translate: -50% 0; width: min(620px, max(280px, 100vw - 780px));
   display: grid; justify-items: center; gap: 5px; opacity: 0; transition: opacity 0.7s; text-shadow: var(--shade);
 }
 .boss.on { opacity: 1; }
@@ -259,7 +259,7 @@
 @media (max-height: 620px) {
   .dials { scale: 0.8; bottom: calc(var(--bottom) + 8px); } .who-am-i { scale: 0.86; }
   .indices { width: 210px; }
-  .boss { top: calc(var(--top) + 2px); width: min(420px, 42vw); gap: 4px; }
+  .boss { top: calc(var(--top) + 2px); width: min(420px, 100vw - 670px); gap: 4px; }
   .boss h3 { font-size: 18px; }
   .boss p { display: none; }
   .boss .track { height: 9px; }

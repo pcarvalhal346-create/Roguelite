@@ -26,7 +26,7 @@
 .hud:has(.chart-sheet.on) :is(.banner, .compass, .paper) { visibility: hidden; }
 
 /* A ampulheta que está a correr ------------------------------------------- */
-.boon { --share: 1; --tint: var(--time); position: absolute; left: calc(var(--left) + 6px); top: calc(var(--top) + 6px); display: none; grid-template: 'icon name' auto 'icon gives' auto 'bar bar' auto / 30px auto; column-gap: 12px; row-gap: 1px; align-items: center; text-shadow: var(--shade); }
+.boon { --share: 1; --tint: var(--time); position: absolute; left: calc(var(--left) + 14px); top: calc(var(--top) + 122px); display: none; grid-template: 'icon name' auto 'icon gives' auto 'bar bar' auto / 30px auto; column-gap: 12px; row-gap: 1px; align-items: center; text-shadow: var(--shade); }
 .boon.on { display: grid; animation: unfold 0.4s var(--glide); }
 .boon[data-kind='keen'] { --tint: #ffd47a; } .boon[data-kind='shell'] { --tint: #b79bff; } .boon[data-kind='well'] { --tint: #8affd8; }
 .boon svg { grid-area: icon; width: 30px; height: 37px; fill: var(--tint); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 7px var(--tint)); }
@@ -50,8 +50,8 @@
 .prompt button:has(small:not(:empty)) { padding-block: 9px 10px; }
 
 /* Telemóvel: o canto é do botão de pausa, e em baixo estão os polegares. */
-.touch .chart { --face: 100px; right: calc(var(--right) + 112px); width: 100px; }
-.touch .chart .where { margin-top: -21px; margin-right: calc(var(--face) / 2); translate: 50% 0; max-width: 128px; padding: 3px 7px 4px; } .touch .chart .where kbd { display: none; } .touch .chart .plate { font-size: 13px; white-space: normal; text-align: center; text-wrap: balance; line-height: 1; }
+.touch .chart { --face: 100px; right: calc(var(--right) + 112px); width: 100px; grid-template-columns: 100%; }
+.touch .chart .where { justify-self: center; width: max-content; margin-top: -21px; max-width: 112px; padding: 3px 7px 4px; } .touch .chart .where kbd { display: none; } .touch .chart .plate { font-size: 13px; white-space: normal; text-align: center; text-wrap: balance; line-height: 1; }
 .touch .tasks { position: fixed; left: var(--left); top: calc(var(--top) + 86px); justify-items: start; text-align: left; width: min(210px, 50vw); gap: 3px; }
 .touch .tasks li { font-size: 15px; } .touch .tasks li b { font-size: 15px; }
 .touch .chart-sheet { padding: calc(var(--top) + 12px) 24px calc(var(--bottom) + 12px); background: rgb(11 9 25 / 0.8); pointer-events: auto; }
@@ -61,4 +61,7 @@
 .touch .drop-name span { font-size: 15px; } .touch .drop-name.legendary span { font-size: 18px; }
 .touch .hud:has(.chart.open) .finds { top: calc(var(--top) + 178px); }
 @media (orientation: portrait) { .touch .chart { right: var(--right); top: calc(var(--top) + 58px); } }
-@media (max-width: 700px) { .hud:has(.boss.on) .chart { opacity: 0; } .touch .boon { top: calc(var(--top) + 112px); } }
+@media (max-width: 700px) { .hud:has(.boss.on) .chart { opacity: 0; } }
+@media (orientation: landscape) { .touch .hud:has(.boss.on, .indices) .boon { top: calc(var(--top) + 78px); } }
+@media (orientation: landscape) and (min-height: 621px) { .touch .hud:has(.boss.on) .boon { top: calc(var(--top) + 104px); } }
+@media (orientation: portrait) { .touch .boon { left: auto; right: calc(var(--right) + 6px); translate: none; top: calc(var(--top) + 188px); } .touch .hud:has(.boss.on) .boon { top: calc(var(--top) + 208px); } }

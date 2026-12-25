@@ -64,12 +64,12 @@ Medido com jogadores simulados, que nunca hesitam, nunca se perdem nos menus e n
 
 | | Tempo dos simulados |
 |---|---|
-| As 100 paragens da história, a explorar o que veem | 9,2 h (competente) a 10,4 h (principiante) |
-| Os 9 desvios e as 32 promessas (`--a-volta`) | 2,4 h |
+| As 100 paragens da história, a explorar o que veem | 8,6 h (competente) a 11,8 h (principiante) |
+| Os 9 desvios e as 32 promessas (`--a-volta`) | 2,5 h |
 | Cutscenes | 18 min |
 | Ler o que as pessoas dizem | cerca de 1 h 40 min |
 
-Uma pessoa demora mais do que isto a escolher o caminho, a comparar peças e a passar pela cidade entre etapas. Com metade a mais no jogo e um a dois minutos de cidade por paragem, a conta dá **perto de 20 horas para quem faz tudo até ao fim, e umas 15 para quem só segue a história**. É uma estimativa: ainda ninguém o jogou inteiro com um cronómetro na mão.
+Uma pessoa demora mais do que isto a escolher o caminho, a comparar peças e a passar pela cidade entre etapas. Com metade a mais no jogo, e as passagens pela cidade, a conta dá **perto de 20 horas para quem faz tudo até ao fim, e umas 15 para quem só segue a história**. É uma estimativa: ainda ninguém o jogou inteiro com um cronómetro na mão.
 
 O que há depois do fim não tem duração: uma noite leva de 2 a 7 minutos, e há sempre outra.
 

@@ -49,6 +49,8 @@ A simulação não conhece o Three.js nem o DOM. Recebe intenções, avança em 
 | Um só corpo para o elenco inteiro (`src/assets/costume.ts`) | `dress()` recebe corpo, roupa e cores e devolve ossos e peças; `folk.ts` junta-lhe cabeça e mãos, `cast.ts` é só a lista. Melhorar o corpo melhora setenta personagens |
 | Torso e rosto esculpidos por fatias (`src/assets/sculpt.ts`) | Meia dúzia de secções com largura, frente e costas dão um corpo contínuo sem modelos importados |
 | Golpes de Lucius descritos pela lâmina (`src/assets/swing.ts`) | Diz-se por onde passa a arma; as mãos vão atrás dela por cinemática inversa de dois ossos, e a lâmina nunca escapa da mão |
+| Vértices iguais juntam-se no fim (`indexed` em `geometry.ts`) | As peças fazem-se com três vértices por triângulo, que é mais simples. Juntá-los corta-os a um quarto e poupa 50 MB, sem mudar a imagem |
+| Na qualidade baixa as sombras refazem-se imagem sim, imagem não | Um sexto do trabalho da placa, e não se vê |
 | Sombra e pincelada no material, não em texturas | `toonMaterial` e `inTheAir` pintam a partir de um só mosaico de ruído: nada para descarregar, e muda de cor com o ambiente |
 | Fontes dentro do projeto | O jogo tem de funcionar offline |
 | Única dependência de execução: `three` | Pedido do projeto |

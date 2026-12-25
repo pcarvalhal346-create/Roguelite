@@ -73,6 +73,55 @@ export function merge(parts: BufferGeometry[]): BufferGeometry {
 }
 
 /**
+ * Junta os vértices iguais em tudo, no próprio sítio. As peças fazem-se com três por triângulo; numa superfície
+ * lisa cada um repete-se umas quatro vezes, e a placa gráfica dobrava os ossos de todos em todas as passagens.
+ */
+export function indexed(geometry: BufferGeometry): BufferGeometry {
+  if (geometry.index) return geometry;
+  const lists = Object.entries(geometry.attributes) as [string, BufferAttribute][];
+  const { count } = geometry.getAttribute('position');
+  const stride = lists.reduce((sum, [, { itemSize }]) => sum + itemSize, 0);
+  const cells = new Int32Array(count * stride);
+  let offset = 0;
+  for (const [, { array, itemSize }] of lists) {
+    for (let i = 0; i < count; i++) for (let k = 0; k < itemSize; k++) cells[i * stride + offset + k] = Math.round(array[i * itemSize + k]! * 4096);
+    offset += itemSize;
+  }
+  const slots = new Int32Array(2 ** Math.ceil(Math.log2(count * 2))).fill(-1);
+  const index = new Uint32Array(count);
+  /** O primeiro vértice de cada grupo de iguais. */
+  const kept: number[] = [];
+  for (let i = 0; i < count; i++) {
+    let hash = 0;
+    for (let k = i * stride; k < (i + 1) * stride; k++) hash = Math.imul(hash ^ cells[k]!, 0x9e3779b1) ^ (hash >>> 15);
+    for (let slot = hash & (slots.length - 1); ; slot = (slot + 1) & (slots.length - 1)) {
+      const found = slots[slot]!;
+      if (found < 0) {
+        slots[slot] = kept.length;
+        index[i] = kept.length;
+        kept.push(i);
+        break;
+      }
+      const other = kept[found]! * stride;
+      let same = 0;
+      while (same < stride && cells[i * stride + same] === cells[other + same]) same++;
+      if (same < stride) continue;
+      index[i] = found;
+      break;
+    }
+  }
+  for (const [name, { array, itemSize, normalized }] of lists) {
+    const packed = new (array.constructor as Float32ArrayConstructor)(kept.length * itemSize);
+    kept.forEach((from, to) => {
+      for (let k = 0; k < itemSize; k++) packed[to * itemSize + k] = array[from * itemSize + k]!;
+    });
+    geometry.setAttribute(name, new BufferAttribute(packed, itemSize, normalized));
+  }
+  geometry.setIndex(new BufferAttribute(kept.length < 65536 ? new Uint16Array(index) : index, 1));
+  return geometry;
+}
+
+/**
  * Acrescenta a normal média de cada ponto. O contorno engorda a malha nessa direção:
  * com as normais originais abria fendas nas arestas.
  */
@@ -95,7 +144,7 @@ export function withOutlineNormals(geometry: BufferGeometry): BufferGeometry {
   const smooth = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) sums.get(keyOf(i))!.toArray(smooth, i * 3);
   geometry.setAttribute('aSmooth', new BufferAttribute(smooth, 3));
-  return geometry;
+  return indexed(geometry);
 }
 
 /** Tubo que segue uma curva com raio variável: madeixas, chifres, ramos, braços. */

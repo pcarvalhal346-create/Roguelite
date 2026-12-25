@@ -1,4 +1,4 @@
-import { BoxGeometry, type BufferGeometry, Color, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, type BufferGeometry, Color, ConeGeometry, CylinderGeometry, Euler, IcosahedronGeometry, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { bevelBox, bevelPrism, lathe, merge, part, taperedTube, type Triple } from './geometry.ts';
 import { PALETTE } from './palette.ts';
 import { birdPieces } from './paper-bird.ts';
@@ -13,13 +13,38 @@ type Pieces = () => BufferGeometry[];
 const WOOD = 0x8a6048;
 const WOOD_LIGHT = 0xb98a62;
 const PAPER = 0xfaf2e0;
-const LEAF = 0x5fa85a;
-const LEAF_LIGHT = 0xa6d46a;
+const LEAF = 0x64914a;
+const LEAF_LIGHT = 0xa9bc58;
+const LEAF_DARK = 0x2c5a4a;
 
 const box = (size: Triple, color: number, at: Triple, options = {}): BufferGeometry => part(bevelBox(...size, Math.min(...size) * 0.18), color, { at, ...options });
 const ball = (radius: number, color: number, at: Triple, options = {}): BufferGeometry => part(new SphereGeometry(radius, 12, 9), color, { at, ...options });
 const rod = (from: Triple, to: Triple, radius: number, color: number, options = {}): BufferGeometry =>
   part(taperedTube([from, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2], to], () => radius, { segments: 2, sides: 6 }), color, options);
+
+/** Folhagem em tufos: o miolo escuro e amolgado, e folhas fechadas por cima, mais claras quanto mais altas. */
+function foliage(puffs: readonly (readonly [x: number, y: number, z: number, radius: number])[], leaves: number, long: number, flat = 1): BufferGeometry[] {
+  const [low, high] = [Math.min(...puffs.map(([, y, , r]) => y - r)), Math.max(...puffs.map(([, y, , r]) => y + r * 0.8))];
+  const shade = (y: number): number => {
+    const t = Math.min(1, Math.max(0, (y - low) / (high - low)));
+    return new Color(t < 0.55 ? LEAF_DARK : LEAF).lerp(new Color(t < 0.55 ? LEAF : LEAF_LIGHT), t < 0.55 ? t / 0.55 : (t - 0.55) / 0.45).getHex();
+  };
+  const [up, out] = [new Vector3(0, 1, 0), new Vector3()];
+  return puffs.flatMap(([x, y, z, r], n) => [
+    part(new IcosahedronGeometry(r * 0.94, 2), shade(y - r * 0.5), { at: [x, y, z], scale: [1, 0.82, flat], top: shade(y + r * 0.35), line: 0.5 }),
+    ...Array.from({ length: Math.round(leaves * r) }, (_, i) => {
+      // Espiral de girassol: espalha-as por igual, sem sorte nenhuma.
+      const turn = i * 2.4 + n;
+      const height = 1 - (1.55 * (i + 0.5)) / Math.round(leaves * r);
+      const ring = Math.sqrt(1 - height * height);
+      out.set(Math.cos(turn) * ring, height * 0.82, Math.sin(turn) * ring * flat);
+      const at: Triple = [x + out.x * r, y + out.y * r, z + out.z * r];
+      const lean = new Quaternion().setFromUnitVectors(up, out.clone().multiplyScalar(0.55).add(new Vector3(Math.cos(turn + 1.7), -0.35, Math.sin(turn + 1.7))).normalize());
+      const { x: rx, y: ry, z: rz } = new Euler().setFromQuaternion(lean);
+      return part(new ConeGeometry(long * 0.32, long * (0.85 + ((i * 7) % 5) * 0.08), 4), shade(at[1] - 0.05), { at, rotate: [rx, ry, rz], scale: [1, 1, 0.5], top: shade(at[1] + 0.22), line: 0.35 });
+    }),
+  ]);
+}
 
 const flower = (x: number, y: number, z: number, color: number, tall = 0.3): BufferGeometry[] => [
   rod([x, y, z], [x + 0.02, y + tall, z], 0.014, LEAF),
@@ -147,13 +172,13 @@ const WORKS: Record<string, readonly [Pieces, Pieces, Pieces]> = {
     ],
     () => [
       ...Array.from({ length: 12 }, (_, i) => flower(0.42 + (i % 6) * 0.29, 0.26, 2.15 + Math.floor(i / 6) * 0.36, BLOOMS[(i * 3) % 4]!, 0.34 + ((i * 5) % 4) * 0.08)).flat(),
-      ...Array.from({ length: 9 }, (_, i) => part(new SphereGeometry(0.2, 8, 6), i % 2 ? LEAF : LEAF_LIGHT, { at: [-1.75 + Math.sin(i * 1.3) * 0.16, 0.5 + i * 0.36, 1.98], scale: [1, 0.85, 0.45], flat: true })),
+      ...foliage(Array.from({ length: 9 }, (_, i) => [-1.75 + Math.sin(i * 1.3) * 0.16, 0.5 + i * 0.36, 1.98, 0.21] as const), 52, 0.17, 0.5),
       ...[1, 3, 5, 7].map((i) => ball(0.07, BLOOMS[i % 4]!, [-1.75 + Math.sin(i * 1.3) * 0.2, 0.55 + i * 0.36, 2.1])),
     ],
     () => [
       part(taperedTube([[-2.55, 0, 1.9], [-2.5, 0.7, 1.95], [-2.62, 1.4, 1.85]], (t) => 0.2 - 0.07 * t, { sides: 8 }), PALETTE.bark, { top: PALETTE.barkLight }),
       ...[[-3.2, 1.75, 2.15], [-1.95, 1.8, 2.2], [-2.5, 2.1, 1.3]].map((to) => part(taperedTube([[-2.6, 1.05, 1.88], [(to[0]! - 2.6) / 2, 1.35, (to[2]! + 1.88) / 2], to as unknown as Triple], (t) => 0.1 - 0.05 * t, { sides: 7 }), PALETTE.bark)),
-      ...[[-2.55, 2.45, 1.8, 0.82], [-3.2, 2.1, 2.1, 0.62], [-1.95, 2.1, 2.2, 0.6], [-2.6, 2.95, 1.6, 0.56]].map(([x, y, z, r]) => part(new SphereGeometry(r!, 9, 7), LEAF, { at: [x!, y!, z!], scale: [1, 0.8, 1], flat: true, top: LEAF_LIGHT })),
+      ...foliage([[-2.55, 2.45, 1.8, 0.82], [-3.2, 2.1, 2.1, 0.62], [-1.95, 2.1, 2.2, 0.6], [-2.6, 2.95, 1.6, 0.56]], 62, 0.34),
       ...[[-2.2, 2.05, 2.55], [-2.85, 1.9, 2.62], [-3.35, 1.85, 2.6], [-1.65, 1.85, 2.66], [-2.5, 2.6, 2.5], [-3.5, 2.3, 2.45], [-1.6, 2.35, 2.62]].map(([x, y, z]) => ball(0.105, 0xe0485a, [x!, y!, z!], { top: 0xff8a78 })),
     ],
   ],

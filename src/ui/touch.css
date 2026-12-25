@@ -61,12 +61,16 @@
 @media (orientation: portrait) { .touch .whisper, .touch .handed .whisper { bottom: calc(var(--bottom) + 290px); width: 86vw; } }
 .touch .guards { top: calc(var(--top) + 1px); }
 .touch .indices { width: min(190px, 27vw); }
+/* Entre o retrato e o mapa; num ecrã curto o mapa sai, e fica-lhe o lugar. */
+.touch .boss { left: calc(var(--left) + 272px); right: calc(var(--right) + 238px); width: auto; max-width: 620px; margin-inline: auto; translate: none; }
+@media (max-width: 700px) { .touch .boss { right: calc(var(--right) + 132px); } }
 
 @media (orientation: portrait) {
   .touch .who-am-i { scale: 0.78; }
-  .touch .guards { inset: calc(var(--top) + 60px) auto auto var(--left); }
+  .touch .vital { width: 234px; } .touch .vital.mana { width: 204px; }
+  .touch .guards { inset: calc(var(--top) + 88px) auto auto var(--left); }
   .touch .indices { width: 170px; }
-  .touch .boss { top: calc(var(--top) + 84px); width: 84vw; }
+  .touch .boss { inset: calc(var(--top) + 92px) 8vw auto; }
   .touch .boss h3 { font-size: 21px; }
   .touch .boss.on ~ .banner { top: max(24%, calc(var(--top) + 184px)); }
   .touch .boss.on ~ .finds { top: calc(var(--top) + 176px); }

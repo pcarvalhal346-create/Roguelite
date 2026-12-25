@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, Vector3 } from 'three';
-import { bevelBox, merge, part, taperedTube, type Triple, withOutlineNormals } from './geometry.ts';
+import { bevelBox, indexed, merge, part, taperedTube, withOutlineNormals, type Triple } from './geometry.ts';
 import { PALETTE } from './palette.ts';
 
 type Random = () => number;
@@ -167,7 +167,7 @@ function elderPlant(kind: TreeKind, random: Random): Plant {
   const branches = [...puffs.slice(1, 5), puffs[7]!].map(([x, y, z]): Triple => [x * 0.82, y - 0.15, z * 0.82]);
   const crown = canopy(puffs, FOLIAGE[kind], 210, 0.34, random);
   const wood = trunk(height, lean, branches, random, 2);
-  return { solid: withOutlineNormals(merge([wood, crown.solid])), full: merge([wood, crown.full]) };
+  return { solid: withOutlineNormals(merge([wood, crown.solid])), full: indexed(merge([wood, crown.full])) };
 }
 
 /** Copa larga em guarda-sol, ou alta em chama. */
@@ -182,12 +182,12 @@ export function treePlant(kind: TreeKind, random: Random): Plant {
   const branches = puffs.slice(1, 4).map(([x, y, z]): Triple => [x * 0.8, y - 0.1, z * 0.8]);
   const crown = canopy(puffs, FOLIAGE[kind], 150, 0.31, random);
   const wood = trunk(height, lean, branches, random);
-  return { solid: withOutlineNormals(merge([wood, crown.solid])), full: merge([wood, crown.full]) };
+  return { solid: withOutlineNormals(merge([wood, crown.solid])), full: indexed(merge([wood, crown.full])) };
 }
 
 export function bushPlant(kind: TreeKind, random: Random): Plant {
   const { solid, full } = canopy([[0, 0.28, 0, 0.42], [0.42, 0.2, 0.1, 0.32], [-0.38, 0.22, 0.12, 0.34], [0.06, 0.2, -0.32, 0.3]], FOLIAGE[kind], 52, 0.22, random);
-  return { solid: withOutlineNormals(solid), full };
+  return { solid: withOutlineNormals(solid), full: indexed(full) };
 }
 
 /** Tufo de relva. A cor vem do chão: aqui só se guarda a altura de cada vértice, de 0 a 1. */
