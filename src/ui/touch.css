@@ -31,6 +31,8 @@
 /* Longe de todos os outros: é uma decisão, não um reflexo. */
 .pad .grasp { --size: 64px; right: calc(var(--right) + 14px); bottom: calc(var(--bottom) + 206px); }
 
+/* Com pouca altura ficava debaixo da pausa. */
+@media (orientation: landscape) and (max-height: 372px) { .pad .grasp { right: calc(var(--right) + 204px); bottom: calc(var(--bottom) + 2px); } }
 .pause-button { top: calc(var(--top) - 6px); right: calc(var(--right) - 6px); width: 56px; height: 56px; color: var(--brass-light); }
 .pause-button::before {
   content: ''; position: absolute; inset: 7px; border-radius: 50%; background: rgb(11 9 25 / 0.66); border: 1.5px solid #c08f47;
@@ -91,3 +93,5 @@
   .touch .pad .third { --size: 76px; right: calc(var(--right) + 220px); bottom: calc(var(--bottom) + 9vh + 100px); }
   .touch .stick { translate: calc(var(--left) + 110px) calc(100dvh - var(--bottom) - 9vh - 60px); }
 }
+/* Num ecrã estreito a terceira habilidade encostava ao manípulo. */
+@media (orientation: portrait) and (max-width: 385px) { .touch .stick { margin-left: -14px; } }

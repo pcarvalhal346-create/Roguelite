@@ -281,6 +281,58 @@ async function gearPage(width: number, height: number, touch = true): Promise<vo
   console.log(`✓ equipamento em ${width}×${height}: a mala vê-se, uma peça veste-se com dois toques, e os botões das outras páginas estão à mão`);
 }
 
+/** Com tudo o que se ganha pelo caminho no ecrã, nenhum botão tapa outro, seja qual for o feitio do telemóvel. */
+async function thumbRoom(): Promise<void> {
+  const { page, problems } = await open(402, 770, true);
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    Object.assign(game.hero, { level: 40, arts: { known: ['debt', 'stasis', 'collapse'], slots: ['debt', 'stasis', 'collapse'], forms: {}, lessons: 4 } });
+    game.play({ ...game.progress, place: 'vii-3', story: 200, trail: null });
+    (document.querySelector('.skip') as HTMLElement | null)?.click();
+  });
+  await page.waitForFunction(() => (window as any).lucius.mode === 'playing');
+  // Três peças por vestir, que aqui não se vão embora.
+  await page.addStyleTag({ content: '.find { animation: none !important; }' });
+  await page.evaluate(() => {
+    const { world, hero } = (window as any).lucius;
+    world.enemies.length = 0;
+    hero.worn = { weapon: hero.worn.weapon };
+    const at = world.player.pos;
+    ['hood', 'ring', 'boots'].forEach((slot, i) => world.drops.push({ item: { id: hero.nextId++, slot, kind: 'scholar', tier: 2, rarity: i, plus: 0, affixes: [] }, from: at, at, age: 9 }));
+  });
+  await page.waitForFunction(() => document.querySelectorAll('.find.offered').length === 3);
+  const wrong: string[] = [];
+  for (const [width, height] of [[402, 770], [375, 560], [844, 330], [667, 330], [667, 375], [932, 430]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${SHOTS}/dedos-${width}x${height}.png` });
+    const found: string[] = await page.evaluate(() => {
+      const seen = [...document.querySelectorAll('.pad .dial, .stick-base, .chart-face, .chart .where, .pause-button, .folio-button, .find.offered')]
+        .map((node) => ({ name: node.getAttribute('class')!, box: node.getBoundingClientRect(), round: !node.matches('.where, .find') }))
+        .filter(({ box }) => box.width > 0);
+      const middle = ({ left, top, width, height }: DOMRect) => [left + width / 2, top + height / 2] as const;
+      const touching = (a: (typeof seen)[number], b: (typeof seen)[number]) => {
+        const [[ax, ay], [bx, by]] = [middle(a.box), middle(b.box)];
+        if (a.round && b.round) return Math.hypot(ax - bx, ay - by) < (a.box.width + b.box.width) / 2 - 2;
+        if (!a.round && !b.round) return a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom;
+        const [ring, plate] = a.round ? [a, b] : [b, a];
+        const [x, y] = middle(ring.box);
+        return Math.hypot(x - Math.min(plate.box.right, Math.max(plate.box.left, x)), y - Math.min(plate.box.bottom, Math.max(plate.box.top, y))) < ring.box.width / 2 - 2;
+      };
+      for (const needed of ['grasp', 'offered', 'stick-base']) if (!seen.some(({ name }) => name.includes(needed))) return [`falta ${needed}`];
+      return [
+        ...seen.filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight).map(({ name }) => `${name} sai do ecrã`),
+        ...seen.flatMap((a, i) => seen.slice(i + 1).filter((b) => !(a.name.includes('chart-face') && b.name.includes('where')) && touching(a, b)).map((b) => `${a.name} e ${b.name}`)),
+      ];
+    });
+    wrong.push(...found.map((what) => `${width}×${height}: ${what}`));
+  }
+  await page.close();
+  assert.deepEqual(wrong, []);
+  assert.deepEqual(problems, []);
+  console.log('✓ dedos: com três habilidades, a mão, o mapa e peças por vestir, nenhum botão tapa outro em seis feitios de telemóvel');
+}
+
 /** Cumpre um pedido longe de quem o fez, e vai lá e volta pela passagem, com o polegar. */
 async function foldedWay(width: number, height: number): Promise<void> {
   const { page, problems } = await open(width, height, true);
@@ -777,6 +829,7 @@ const GROUPS: Record<string, (() => Promise<void>)[]> = {
   depois: [() => later(1024, 576), () => later(667, 375, true)],
   cenas: [scenes, soundSwitch],
   quieto: [stillness],
+  dedos: [thumbRoom],
   passagem: [() => foldedWay(402, 770), () => foldedWay(844, 330)],
   sons: [soundLevels],
   ...Object.fromEntries(ROUTE.flatMap((name) => [

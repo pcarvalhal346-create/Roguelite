@@ -95,9 +95,10 @@
 .touch .boon { left: 50%; translate: -50% 0; top: calc(var(--top) + 6px); grid-template: 'icon name' auto 'bar bar' auto / 22px auto; }
 .touch .boon small { display: none; } .touch .boon b { font-size: 17px; } .touch .boon svg { width: 20px; height: 25px; }
 .touch .drop-name span { font-size: 15px; } .touch .drop-name.legendary span { font-size: 18px; }
-.touch .hud:has(.chart.open) .finds { top: calc(var(--top) + 178px); }
-@media (orientation: portrait) { .touch .chart { right: var(--right); top: calc(var(--top) + 58px); } }
+@media (orientation: portrait) { .touch .hud:has(.chart.open) .finds { top: calc(var(--top) + 178px); } .touch .chart { right: var(--right); top: calc(var(--top) + 58px); } }
 @media (max-width: 700px) { .hud:has(.boss.on) .chart { opacity: 0; } }
+/* Um telemóvel deitado dentro de outra página tem pouca altura: o mapa chega-se para o lado, para a placa não cair em cima de uma habilidade. */
+@media (orientation: landscape) and (max-height: 372px) { .touch .chart { right: calc(var(--right) + 180px); } .touch .hud:has(.boss.on) .chart { opacity: 0; } }
 @media (orientation: landscape) { .touch .hud:has(.boss.on, .indices) .boon { top: calc(var(--top) + 78px); } }
 @media (orientation: landscape) and (min-height: 621px) { .touch .hud:has(.boss.on) .boon { top: calc(var(--top) + 104px); } }
 @media (orientation: portrait) { .touch .boon { left: auto; right: calc(var(--right) + 6px); translate: none; top: calc(var(--top) + 188px); } .touch .hud:has(.boss.on) .boon { top: calc(var(--top) + 208px); } }
