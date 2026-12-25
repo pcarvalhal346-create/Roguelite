@@ -5,7 +5,7 @@ import { groundDirection, type GroundPicker, type Point, stickHeading, trailBase
 import { assistTarget, chooseTarget, escapeDirection, leadShot, skillPoint } from './targeting.ts';
 
 /** O que cada parte do ecrã faz. A interface marca os elementos com `data-touch`. */
-export type TouchRole = 'stick' | 'attack' | 'dodge' | 'rewind' | 'grasp' | 'pause' | (typeof SLOT_ROLES)[number];
+export type TouchRole = 'stick' | 'attack' | 'dodge' | 'rewind' | 'grasp' | 'ride' | 'pause' | (typeof SLOT_ROLES)[number];
 
 /** Os três lugares das habilidades, por ordem. */
 export const SLOT_ROLES = ['first', 'second', 'third'] as const;
@@ -35,6 +35,7 @@ export class TouchControls {
   #dodge = false;
   #rewind = false;
   #grasp = false;
+  #ride = false;
   #slot = -1;
 
   constructor(pad: EventTarget) {
@@ -55,7 +56,7 @@ export class TouchControls {
 
   release(): void {
     this.#fingers.clear();
-    this.#dodge = this.#rewind = this.#grasp = this.aiming = false;
+    this.#dodge = this.#rewind = this.#grasp = this.#ride = this.aiming = false;
     this.target = this.aimPoint = null;
     this.#slot = -1;
   }
@@ -69,10 +70,10 @@ export class TouchControls {
   read(picker: GroundPicker, world: World) {
     const heading = this.heading(picker);
     const forward = heading && normalize(heading);
-    const taps = { dodge: this.#dodge, rewind: this.#rewind, grasp: this.#grasp };
+    const taps = { dodge: this.#dodge, rewind: this.#rewind, grasp: this.#grasp, ride: this.#ride };
     const id = world.player.slots[this.#slot];
     const skill = id ? { id, at: skillPoint(world, id, forward) } : null;
-    this.#dodge = this.#rewind = this.#grasp = false;
+    this.#dodge = this.#rewind = this.#grasp = this.#ride = false;
     this.#slot = -1;
 
     const byHand = this.#aimDirection(picker);
@@ -101,6 +102,7 @@ export class TouchControls {
     if (role === 'dodge') this.#dodge = true;
     if (role === 'rewind') this.#rewind = true;
     if (role === 'grasp') this.#grasp = true;
+    if (role === 'ride') this.#ride = true;
     const slot = SLOT_ROLES.findIndex((each) => each === role);
     if (slot >= 0) this.#slot = slot;
     if (role === 'attack') this.onAttack();

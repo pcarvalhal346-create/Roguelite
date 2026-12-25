@@ -123,6 +123,7 @@ O que se conta fora das cenas principais, e que as cenas não podem contradizer.
   - **Tick** acenou a Wren com um berlinde naquela noite.
   - **Maren** está zangada, e tem razão. Acaba a deixar ir os pássaros, com Lucius ao lado.
   - O relógio de Lucius anda três segundos atrasado porque foi Wren que o arranjou.
+  - Wren queria um veado que não fugisse dela. **Tock**, o de relojoaria, foi Lucius que lho fez; continua a vir quando o chamam.
 - **Obras.** Vinte e quatro, três por casa. Quando a cidade fica inteira, ninguém lança foguetes: há pássaros.
 
 - **Quem se encontra pelo caminho.** Gente parada num instante, em 59 sítios. Pedem uma coisa pequena, e alguns vão viver para Evenfall.

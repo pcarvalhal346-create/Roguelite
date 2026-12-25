@@ -13,6 +13,7 @@ import { EventBus } from '../core/events.ts';
 import { createRandom } from '../core/random.ts';
 import { angleDelta, normalize, add, angleOf, copy, distance, fromAngle, length, scale, sub, type Vec2, vec } from '../core/math.ts';
 import { type ActiveAttack, Enemy } from '../entities/enemy.ts';
+import type { NoRide } from '../entities/mount.ts';
 import { Player, type PlayerIntent } from '../entities/player.ts';
 import { arrowFrom, Projectile } from '../entities/projectile.ts';
 import { threatAt } from '../hero/hero.ts';
@@ -33,6 +34,11 @@ export interface GameEvents {
   /** A lâmina passou. `struck`: em quantos acertou. */
   playerCut: { dir: Vec2; struck: number; finisher: boolean };
   playerDodged: { from: Vec2; to: Vec2; dir: Vec2 };
+  /** Chamou por Tock, montou, desceu, ou não pode ser aqui. */
+  mountCalled: { at: Vec2 };
+  mounted: { at: Vec2 };
+  dismounted: { at: Vec2; facing: number; speed: number };
+  mountDenied: { why: NoRide };
   playerHurt: { amount: number };
   /** Um golpe acertou em Lucius durante a esquiva. */
   playerEvaded: void;
@@ -441,6 +447,7 @@ export class World {
       new FlowField(grid),
       config.hand !== undefined,
     );
+    this.player.mount.outdoors = this.outdoors;
     const foes = config.zone.enemies.filter((spawn) => (!last || spawn.group > last.after) && !past.has(spawn.group));
     this.ambushes = (config.zone.ambushes ?? []).filter(({ group }) => (!last || group > last.after) && !past.has(group));
     this.waiting = foes.filter(({ wave }) => wave);
@@ -674,6 +681,12 @@ export class World {
   /** Aqui Lucius não levanta a arma. */
   get peaceful(): boolean {
     return this.zone.haven !== undefined || this.zone.company !== undefined || this.last !== null;
+  }
+
+  /** Céu aberto e sem pressa: aqui cabe um veado com aquelas hastes. */
+  get outdoors(): boolean {
+    const { haven, wide, below, company, rush, par } = this.zone;
+    return (haven !== undefined || wide !== undefined) && !below && !company && !rush && !par && this.last === null;
   }
 
   step(dt: number, asked: PlayerIntent): void {
@@ -1598,10 +1611,10 @@ export class World {
     this.player.invulnerableLeft = Math.max(this.player.invulnerableLeft, 0.3);
     if ((this.#stride!.left -= dt) <= 0) {
       this.#stride = null;
-      this.player.halt();
+      this.player.halt(true);
       if (by && this.player.alive) this.#pass(by);
     }
-    return { ...asked, moveTo: null, steering: false, heading, attack: false, dodge: false, rewind: false, grasp: false, open: false, skill: null };
+    return { ...asked, moveTo: null, steering: false, heading, attack: false, dodge: false, rewind: false, grasp: false, open: false, ride: false, skill: null };
   }
 
   complete(): void {

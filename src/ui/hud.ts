@@ -7,7 +7,7 @@ import { type Good, type Item, nameOf, RARITIES } from '../hero/items.ts';
 import type { Find } from '../hero/journey.ts';
 import { COLD_VOICE } from '../story/cold-voice.ts';
 import { ChartView } from './chart.ts';
-import { Dial, showDodge, showGrasp, showRewind, showSkill } from './dial.ts';
+import { Dial, showDodge, showGrasp, showRewind, showRide, showSkill } from './dial.ts';
 import face from '../assets/portrait.webp?inline';
 import coldFace from '../assets/portrait-cold.webp?inline';
 import tales from '../data/happenings.json' with { type: 'json' };
@@ -114,6 +114,7 @@ export class Hud {
   readonly #dodge = new Dial('dodge', 'dodge', el('kbd', '', 'Space'));
   readonly #rewind = new Dial('rewind', 'rewind', el('kbd', '', 'E'));
   readonly #grasp = new Dial('grasp', 'grasp', el('kbd', '', 'T'));
+  readonly #ride = new Dial('ride', 'ride', el('kbd', '', 'H'));
   readonly #skills = SLOT_KEYS.map((key) => new Dial('debt', 'skill', el('kbd', '', key)));
   readonly #guards = el('div', 'guards');
   readonly #boss = new BossBar();
@@ -182,7 +183,7 @@ export class Hud {
       this.#banner,
       this.#compass,
       this.#who,
-      el('div', 'dials', this.#skills[0]!.root, this.#skills[1]!.root, this.#rewind.root, this.#skills[2]!.root, this.#dodge.root, this.#grasp.root),
+      el('div', 'dials', this.#skills[0]!.root, this.#skills[1]!.root, this.#rewind.root, this.#skills[2]!.root, this.#dodge.root, this.#grasp.root, this.#ride.root),
       this.#finds,
       this.#paper,
       this.#whisper,
@@ -364,6 +365,7 @@ export class Hud {
     showDodge(this.#dodge, world);
     showRewind(this.#rewind, world);
     showGrasp(this.#grasp, world);
+    showRide(this.#ride, world);
     this.root.classList.toggle('handed', player.cold.known);
     this.#guise(player.cold.held);
     this.#skills.forEach((dial, slot) => showSkill(dial, world, slot));

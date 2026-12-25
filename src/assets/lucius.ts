@@ -7,12 +7,15 @@ import type { Triple } from './geometry.ts';
 import { capeOf, tailor, type Wardrobe } from './lucius-body.ts';
 import { type Guise, GUISES } from './unbound.ts';
 import { type CharacterPose, type CharacterRig, HitFlash, plantFeet, reach } from './rig.ts';
+import { SADDLE } from './stag.ts';
 import { bladeAt, grasp, handAt, strokeOf, turnTo } from './swing.ts';
 
 const SCALE = 1.12;
 /** Quanto cresce de mão dada. */
 const TALLER = 1.1;
 const BLINK_EVERY = 3.7;
+/** Do assento ao osso da anca. */
+const SEATED = 0.13;
 
 /** Peso de cada arma: as leves passam mais depressa e largam o corpo mais cedo. */
 const HEFT: Record<string, number> = { hand: 1, hands: 0.72, pendulum: 1.7, astrolabe: 1.05 };
@@ -160,10 +163,12 @@ export class LuciusRig implements CharacterRig {
     else if (pose.action === 'kneel') this.#animateKneel(dt);
     else if (pose.action === 'offer') this.#animateOffer(dt);
     else if (pose.action === 'reach') this.#animateReach(dt);
+    else if (pose.action === 'ride') this.#animateRide(pose, dt);
     else this.#animateMove(pose, dt);
     const moving = pose.action === 'move' ? pose.speed : 0;
-    const height = plantFeet((name) => this.#b[name]!, LEGS, 1 - 0.45 * this.#run) + this.#float(moving);
-    hips.position.y += (height - hips.position.y) * damp(pose.action === 'dead' ? 9 : 34, dt);
+    const planted = plantFeet((name) => this.#b[name]!, LEGS, 1 - 0.45 * this.#run) + this.#float(moving);
+    const height = pose.action === 'ride' && pose.seat ? pose.seat.height / this.root.scale.x + SEATED : planted;
+    hips.position.y += (height - hips.position.y) * damp(pose.action === 'dead' ? 9 : pose.action === 'ride' ? 60 : 34, dt);
 
     const breathe = Math.sin(this.#time * 1.9);
     if (pose.action === 'move') {
@@ -182,6 +187,7 @@ export class LuciusRig implements CharacterRig {
     const { apron, legL, legR } = this.#b as Record<'apron' | 'legL' | 'legR', Bone>;
     reach(apron, Math.min(0.02, 0.88 * Math.min(legL.rotation.x, legR.rotation.x)) + 0.02 * Math.sin(this.#time * 2.3), 0, 0, 26, dt);
     hips.updateMatrixWorld();
+    this.#cape.astride = pose.action === 'ride' && pose.seat ? pose.seat.height - SADDLE : null;
     this.#cape.update(dt, this.root.scale.x);
     const { emissive, emissiveIntensity } = this.model.material;
     this.#cape.flash(emissive, emissiveIntensity);
@@ -258,6 +264,7 @@ export class LuciusRig implements CharacterRig {
     if (action === 'land') return { tip: [-0.85, 0.22, -0.5], edge: [0, 1, 0.3], rate: 26 };
     if (action === 'dodge') return { tip: [-0.34, 0.1, -1], edge: [0, 1, 0], rate: 40 };
     if (action === 'dead') return { tip: [-0.9, -0.12, 0.4], edge: [0, 0, 1], rate: 5 };
+    if (action === 'ride') return { tip: [-0.42, -0.3, -0.86], edge: [0, 1, -0.2], rate: 16 };
     if (this.#castBoth && this.#castLeft > 0.05) return { tip: [-0.25, 0.5, 0.85], edge: [1, 0, 0], rate: 26 };
     const run = this.#run;
     const mix = (a: Triple, b: Triple): Triple => [lerp(a[0], b[0], run), lerp(a[1], b[1], run), lerp(a[2], b[2], run)];
@@ -422,6 +429,23 @@ export class LuciusRig implements CharacterRig {
     this.#run += (smoothstep((speed - 0.42) / 0.36) - this.#run) * damp(9, dt);
     this.#brake += (clamp(-rushing * 0.11, -0.45, 0.6) - this.#brake) * damp(11, dt);
     this.#bank += (clamp(turning * 0.045, -0.24, 0.24) * speed - this.#bank) * damp(9, dt);
+  }
+
+  /** Montado: joelhos agarrados à sela, a esquerda nas rédeas e a arma para trás. A galope levanta-se do assento. */
+  #animateRide({ speed, seat }: CharacterPose, dt: number): void {
+    const { hips, chest, spine, head } = this.#b as Record<'hips' | 'chest' | 'spine' | 'head', Bone>;
+    const gallop = clamp((speed - 0.5) / 0.5, 0, 1);
+    const pitch = seat?.pitch ?? 0;
+    const breathe = Math.sin(this.#time * 1.9);
+    reach(hips, 0.06 + 0.34 * gallop + pitch * 0.55, 0, 0, 24, dt);
+    reach(spine, 0.05 + 0.1 * gallop - pitch * 0.5, 0, 0, 16, dt);
+    reach(chest, 0.02 * breathe + 0.06 * gallop, 0, 0, 14, dt);
+    head.rotation.set(-0.12 - 0.7 * (0.1 + 0.44 * gallop), 0.1 * Math.sin(this.#time * 0.5) * (1 - gallop), 0);
+    const low = -1.02 - 0.12 * gallop - hips.rotation.x * 0.8;
+    this.#limbs(18, dt, [
+      [[-0.62 - 0.3 * gallop + pitch * 1.2, 0, 0.1], -0.92],
+      [[0.42 + 0.12 * gallop, 0, -0.4], -0.42],
+    ], [[[low, 0, 0.5], 1.2 + 0.18 * gallop], [[low, 0, -0.5], 1.2 + 0.18 * gallop]]);
   }
 
   /** Um passo rasante, inclinado para a frente, com os braços para trás. */

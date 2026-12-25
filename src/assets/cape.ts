@@ -29,6 +29,8 @@ const TELEPORT = 2.5;
 const FLIP = Math.cos(1.7);
 /** Até onde a capa passa para a frente do corpo, em metros. */
 const FRONT = 0.06;
+/** O dorso de um animal: um rolo deitado, do assento para trás. */
+const BACK = { long: 0.86, round: 0.31 };
 
 /** Capa com física: pontos ligados por fios, presos à gola, que não atravessam o corpo nem o chão. */
 export class Cape {
@@ -44,6 +46,8 @@ export class Cape {
   readonly #scratch = new Vector3();
   #time = 0;
   #ready = false;
+  /** Montado, a altura do meio do animal: a capa assenta-lhe em cima. */
+  astride: number | null = null;
 
   constructor(options: CapeOptions) {
     this.#options = options;
@@ -216,8 +220,21 @@ export class Cape {
         p.x -= this.#ahead.x * front * 0.45;
         p.z -= this.#ahead.z * front * 0.45;
       }
+      if (this.astride !== null) this.#drape(p, this.astride);
       if (p.y < 0.04) p.y = 0.04;
     }
+  }
+
+  #drape(p: Vector3, height: number): void {
+    const [x, z, { x: ax, z: az }] = [p.x - this.#body.x, p.z - this.#body.z, this.#ahead];
+    const behind = Math.min(BACK.long, Math.max(0, -(x * ax + z * az)));
+    const [ox, oy, oz] = [x + ax * behind, p.y - height, z + az * behind];
+    const away = Math.hypot(ox, oy, oz) || 1e-5;
+    if (away >= BACK.round) return;
+    const push = (BACK.round - away) / away;
+    p.x += ox * push;
+    p.y += oy * push;
+    p.z += oz * push;
   }
 
   #upload(): void {

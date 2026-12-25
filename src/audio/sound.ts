@@ -119,6 +119,10 @@ export class Sound {
       events.on('counted', ({ seconds }) => this.#play('counted', { clip: COUNT[seconds] ?? COUNT[0] })),
       events.on('looped', ({ turns }) => turns > 0 && this.#play('counted', { clip: COUNT[0] })),
       events.on('playerDodged', () => this.#play('dodge')),
+      events.on('mountCalled', () => this.#play('rideCall')),
+      events.on('mounted', () => this.#play('rideOn')),
+      events.on('dismounted', () => this.#play('rideOff')),
+      events.on('mountDenied', () => this.#play('denied')),
       events.on('perfectDodge', () => {
         this.#safely(() => this.#mixer?.sink(perfect.slowDuration));
         this.#play('perfect', { duration: perfect.slowDuration });

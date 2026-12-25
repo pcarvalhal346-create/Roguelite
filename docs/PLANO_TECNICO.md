@@ -175,6 +175,9 @@ Para acrescentar uma: escrever o ficheiro, juntá-lo a `src/story/index.ts` e ch
 | Uma placa magoa inimigos em percentagem da vida deles | Serve do nível 6 ao 60 sem mais números |
 | Cada guardião procura caminho numa grelha da largura dele (`#vast`, em `src/world/world.ts`) | Usava a dos inimigos comuns: metia-se entre um caldeirão e a beira e lá ficava. Oito em dezassete prendiam-se, e uma luta de dois minutos durava doze |
 | Os nomes do que está no chão afastam-se com uma folga (`src/ui/stacking.ts`) | Sem ela, várias peças junto à borda do ecrã podiam empurrar-se para sempre e parar o jogo |
+| Tock vive em `Player.mount`, e não é uma entidade do mundo | Ninguém lhe bate nem ele bate em ninguém: chega saber se está a ser chamado ou montado. O que se vê (vir a galope, saltar, desfazer-se) é só da `MountView` |
+| Montado não se guarda passado para o Rewind | A essa velocidade o holograma ficava a trinta metros, e voltar era um teletransporte. O passado recomeça ao descer |
+| Um esqueleto só para bichos de quatro patas (`assets/beast.ts`) | Medidas de pernas, pescoço e cauda, e o mesmo trote e galope. Cada bicho traz as suas peças |
 
 ## Decisões do pós-campanha
 

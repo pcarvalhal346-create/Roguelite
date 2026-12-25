@@ -48,7 +48,7 @@ test('mudar a dificuldade a meio não mexe na vida de ninguém nem em como a zon
   run(world, 1);
   const { health } = enemy!;
   world.trial = TRIALS.merciless;
-  world.step(STEP, { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, skill: null, aim: vec() });
+  world.step(STEP, { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, ride: false, skill: null, aim: vec() });
   assert.equal(enemy!.health, health);
   world.hurtEnemy(enemy!, 1e6, vec(0, 1), 0);
   assert.deepEqual(seen, { zoneCleared: 1, enemyDied: 1 });

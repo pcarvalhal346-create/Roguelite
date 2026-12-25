@@ -65,6 +65,7 @@ const COMMANDS: Command[] = [
   { name: 'Time Skip', text: 'Vanish, and be farther ahead. Even across chasms.', keys: ['Space'], touch: 'dodge' },
   { name: 'Rewind', text: 'Return to your hologram and burst on arrival.', keys: ['E'], touch: 'rewind' },
   { name: 'The Cold Hand', text: 'Fill it by fighting, then take it. Again to let go.', keys: ['T'], touch: 'grasp', hand: true },
+  { name: 'Tock', text: 'Call your stag, out in the open. Attack or call again to get off.', keys: ['H'], touch: 'ride' },
   { name: 'Folio', text: 'Gear, skills, workshop, map, and town.', keys: ['I'], touch: 'satchel' },
   { name: 'Map', text: 'The whole area, and what’s left to see.', keys: ['Tab'] },
   { name: 'Pause', text: 'Time stops. Literally.', keys: ['Esc'] },
@@ -81,6 +82,9 @@ const TOUCH_TEXT: Record<string, string> = {
 
 /** Como se dá a mão, quando ela está pronta. */
 export const handHint = (touch: boolean): string => `${touch ? 'Tap the hand.' : 'Press T.'} Stronger, faster, and no way back until you let go.`;
+
+/** Como se chama o veado. */
+export const rideHint = (touch: boolean): string => `${touch ? 'Tap the stag' : 'Press H'}, and he’ll come. Attack to get off.`;
 
 /** Como se usa uma habilidade acabada de recordar. */
 export function skillHint(id: SkillId, slot: number, touch: boolean): string {

@@ -13,6 +13,7 @@ import type { Script } from '../story/script.ts';
 import { BOON, type Drop, RETURN, swingOf, type World } from '../world/world.ts';
 import { CameraRig } from './camera-rig.ts';
 import { Cutscene } from './cutscene.ts';
+import { MountView } from './mount-view.ts';
 import { CharacterView, enemyPose, playerPose } from './character-view.ts';
 import { EchoTrail } from './echo.ts';
 import { Vanguard } from './vanguard.ts';
@@ -113,6 +114,7 @@ export class GameView {
   /** Quem veio a pé com Lucius, um passo atrás dele. */
   #company: { view: CharacterView; at: Vec2; facing: number } | null = null;
   #player!: CharacterView;
+  readonly #mount: MountView;
   #echo!: EchoTrail;
   /** Quem vai à frente, enquanto Lucius está de mão dada. */
   #vanguard: Vanguard | null = null;
@@ -153,6 +155,7 @@ export class GameView {
     this.#sun.shadow.normalBias = 0.03;
     this.#scene.add(this.#sun, this.#sun.target);
     this.#effects = new Effects(this.#actors);
+    this.#mount = new MountView(this.#actors, this.#effects);
     this.#magic = new LuciusFx(this.#effects, () => this.#player.rig.body, () => this.#player.position);
     this.#foes = new FoeFx(this.#effects);
     this.#gifts = new GiftView(this.#effects, this.#actors);
@@ -508,7 +511,8 @@ export class GameView {
       this.#player.place(player.pos, player.pos, 1, PORTRAIT_FACING, 14, frameDt);
       this.#player.rig.update({ action: 'move', progress: 0, speed: 0, forward: 1 }, frameDt);
     } else this.#player.place(player.prevPos, player.pos, alpha, player.facing, player.dodging ? 60 : 22, dt);
-    const pose = scene?.pose(playerPose(player)) ?? { ...playerPose(player), hand: this.#world.last?.holding ? 1 : 0 };
+    const seat = this.#mount.update(player, this.#player, dt, scene !== null || this.camera.portrait !== null || !player.alive);
+    const pose = scene?.pose(playerPose(player)) ?? { ...playerPose(player), hand: this.#world.last?.holding ? 1 : 0, ...(seat ? { action: 'ride' as const, seat } : {}) };
     if (!this.camera.portrait) this.#player.rig.update(pose, dt);
     if (!this.#player.visible && !scene && !player.rewinding && player.dodgeLeft < player.config.dodge.duration * (1 - UNSEEN)) this.#player.visible = true;
     if (player.alive && this.#player.visible) this.#magic.idle(dt, player.mana / player.config.maxMana);
@@ -568,7 +572,7 @@ export class GameView {
     this.#effects.update(dt);
 
     // De passada larga vê-se mais do que vem à frente.
-    this.camera.update(this.#player.position, aim, dt, scene ? 0 : player.stride);
+    this.camera.update(this.#player.position, aim, dt, scene ? 0 : player.mount.riding ? 1 : player.stride);
     const focus = scene?.focus ?? this.#player.position;
     this.#zone.sky = this.camera.low;
     // Uma serra entre quem filma e quem é filmado deixa de se desenhar.

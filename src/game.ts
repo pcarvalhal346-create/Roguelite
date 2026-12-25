@@ -45,7 +45,7 @@ import { Prompt } from './ui/prompt.ts';
 import { Talk } from './ui/talk.ts';
 import { Hud } from './ui/hud.ts';
 import { lessonsEarned, recollect } from './hero/arts.ts';
-import { handHint, type Lesson, Screens, skillHint } from './ui/screens.ts';
+import { handHint, type Lesson, rideHint, Screens, skillHint } from './ui/screens.ts';
 import { TouchPad } from './ui/touch-pad.ts';
 import { type Projector, WorldLabels } from './ui/world-labels.ts';
 import { gateOf, insideOf } from './worldgen/passage.ts';
@@ -253,6 +253,9 @@ export class Game {
   readonly #voice = new ColdVoice();
   /** Já se explicou como se dá a mão? */
   #taught = false;
+  /** O veado já se apresentou nesta sessão, e Lucius já se lembrou de para quem o fez. */
+  #presented = false;
+  #recognized = false;
   #fedAt = 0;
 
   get mode(): Mode {
@@ -354,6 +357,7 @@ export class Game {
     const hand = handAt(this.#progress.story, telling);
     // O que se juntou num sítio leva-se para o seguinte; quem cai começa de mão vazia.
     const charge = this.world.phase === 'lost' ? 0 : this.world.player.cold.charge;
+    const rode = this.world.player.mount.riding;
     this.world = new World({ ...configFor(peopled(rebuilt(zone, hero.works), hero), hero), rules: { ...again.rules, ...rules, gifts: (again.rules.gifts ?? 0) + (rules.gifts ?? 0) + trial.gifts }, found: birds, ...(hand ? { hand } : {}) }, recalled, trail);
     this.world.trial = trial;
     // A primeira vez já vem cheia: acabou de a aceitar.
@@ -366,6 +370,10 @@ export class Game {
     this.world.bound = regions.find(({ chapter }) => chapter === nextPlace(this.#progress).chapter)?.id ?? null;
     this.world.roam = !above && linkOf(place) !== null && (cleared[place.id] ?? 0) > 0;
     if (by) this.world.enter(by);
+    const { mount } = this.world.player;
+    mount.known = !hour && isOpen(evenfall, this.#progress);
+    // Quem passa de um mapa para o outro montado, montado chega.
+    mount.riding = by !== null && rode && mount.known && mount.outdoors;
     // No fundo de uma masmorra não se procura a saída: pede-se.
     this.world.leavable = zone.hollow || (hour ? zone.below === true && floor + 1 >= floorsOf(hour) : place.kind === 'dungeon' && floor + 1 >= place.floors);
     this.view.warm = hand === 'warm';
@@ -386,7 +394,16 @@ export class Game {
       if (place === evenfall && isOver(this.#progress) && telling > this.#progress.told) return this.#retell();
       if (!quietly) this.#hud.announce(name, trail?.passed ? 'Nothing’s changed here.' : objective, chapter);
       if (aside) this.#hud.whisper({ text: `Tick: ${saidOf(aside)}` });
+      this.#introduce();
     });
+  }
+
+  /** Tock apresenta-se no primeiro sítio aberto por onde Lucius passa, e nunca mais depois de ele o montar. */
+  #introduce(): void {
+    const { mount } = this.world.player;
+    if (this.#progress.rides || this.#presented || !mount.known || !mount.outdoors || this.world.peaceful) return;
+    this.#presented = true;
+    this.#hud.announce('Tock', rideHint(this.#host.classList.contains('touch')), 'Something is waiting for you out there');
   }
 
   get #spot(): string {
@@ -966,6 +983,14 @@ export class Game {
       this.#taught = true;
       this.#hud.announce('Take My Hand', handHint(this.#host.classList.contains('touch')), 'It’s ready');
     };
+    events.on('mounted', () => {
+      const rides = ++this.#progress.rides;
+      // Primeiro só estranha. Depois de se lembrar dela, já sabe para quem o fez.
+      if (rides === 1) this.#hud.whisper({ text: 'He kneels before I ask. He knows me. I don’t know why.' });
+      else if (done >= 5 && !this.#recognized) this.#hud.whisper({ text: 'She wanted a deer that wouldn’t run away from her. So I built one.' });
+      if (done >= 5) this.#recognized = true;
+    });
+    events.on('mountDenied', ({ why }) => why === 'roof' && this.#hud.whisper({ text: 'No sky in here. He’ll wait outside.' }));
     events.on('handReady', teach);
     // Da primeira vez já vem cheia: explica-se quando aparecer alguém para combater.
     events.on('enemyAlerted', teach);
@@ -1243,7 +1268,7 @@ export class Game {
   }
 
   #noIntent(): PlayerIntent {
-    return { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, skill: null, aim: this.world.player.pos };
+    return { moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, ride: false, skill: null, aim: this.world.player.pos };
   }
 
   #setMode(mode: Mode): void {

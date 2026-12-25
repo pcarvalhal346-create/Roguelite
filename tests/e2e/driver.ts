@@ -26,7 +26,7 @@ export function drive(game: Game, name: string, seed: number): Promise<void> {
         bot = patient(createBot(skill, createRandom(seed)));
       }
       if (game.mode !== 'playing') {
-        act({ moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, skill: null, aim: world.player.pos });
+        act({ moveTo: null, steering: false, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, ride: false, skill: null, aim: world.player.pos });
         // As cenas passam depressa: aqui interessa o jogo.
         if (game.mode === 'story') game.view.cutscene?.update(0.2);
         if (game.mode === 'ended') return resolve();

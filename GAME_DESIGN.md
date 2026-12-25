@@ -161,6 +161,8 @@ Dentro de um capítulo passa-se de um mapa para o outro **a pé**, por um portã
 
 Nada disto é preciso para seguir a história, e nada abranda quem não quer parar. Cada etapa tem a sua hora, o seu tempo e a sua luz.
 
+**Tock, o veado de relojoaria.** Conhece-se assim que Evenfall abre, e chama-se com um botão. Vem a galope de trás de Lucius em 0,9 s, a andar devagar entretanto, e leva-o a quase o dobro da velocidade (×1,95; a passada larga a pé dá ×1,32). É para ir longe, não para lutar: um golpe dado ou levado, a esquiva, uma habilidade ou o Rewind apeiam-no, e o gesto sai no mesmo instante. Só vem onde há céu: em Evenfall, no campo e nos mapas abertos; em grutas, masmorras, à frente de guardiões, a contrarrelógio e nas noites depois do fim vai-se a pé. Quem atravessa de um mapa para o outro montado, montado chega. Lucius não sabe porque é que o veado o conhece; depois do capítulo V lembra-se: *"She wanted a deer that wouldn’t run away from her. So I built one."*
+
 ## 7. Progressão
 
 - Nível máximo 40; experiência por combate, recolha e zonas acabadas; pontos para a rede; subir de nível cura.

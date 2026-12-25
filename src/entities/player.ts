@@ -8,6 +8,7 @@ import {
 } from '../core/math.ts';
 import { Course, type FlowField } from '../world/navigation.ts';
 import type { World } from '../world/world.ts';
+import { Mount, type NoRide, RIDE_WEIGHT } from './mount.ts';
 
 /** O que o jogador quer fazer neste passo. A simulação só conhece isto, nunca o rato. */
 export interface PlayerIntent {
@@ -26,6 +27,8 @@ export interface PlayerIntent {
   grasp: boolean;
   /** Abrir a arca que está à mão. */
   open: boolean;
+  /** Chamar a montada, ou descer dela. */
+  ride: boolean;
   /** Habilidade pedida neste passo, e onde. */
   skill: { id: SkillId; at: Vec2 } | null;
   aim: Vec2;
@@ -73,6 +76,7 @@ export class Player {
   #own: AbilitiesConfig;
   traits: Traits;
   readonly cold: ColdHand;
+  readonly mount = new Mount();
   readonly pos: Vec2;
   readonly prevPos: Vec2;
   readonly velocity = vec();
@@ -193,13 +197,15 @@ export class Player {
     if (this.alive) this.health = Math.min(this.config.maxHealth, this.health + amount);
   }
 
-  /** Larga o que estava a fazer e fica quieto: começou uma cena. */
-  halt(): void {
+  /** Larga o que estava a fazer e fica quieto: começou uma cena. `seated`: se vinha montado, montado fica. */
+  halt(seated = false): void {
     copy(this.prevPos, this.pos);
     copy(this.velocity, vec());
     this.moveTarget = null;
     this.windupLeft = null;
     this.dodgeLeft = this.#dodgeBuffer = this.#skillBuffer = this.slowLeft = 0;
+    this.mount.calling = null;
+    if (!seated) this.mount.riding = false;
   }
 
   /** Aparece noutro sítio do mapa. O que ficou para trás já não serve para voltar. */
@@ -279,15 +285,51 @@ export class Player {
     if (this.cold.held) {
       if (intent.rewind) world.events.emit('neverBack', undefined);
     } else {
-      this.#remember();
+      // Em cima de Tock vai-se depressa de mais para o holograma: o passado recomeça ao descer.
+      if (!this.mount.riding) this.#remember();
       if (intent.rewind && this.#rewind(world)) return;
     }
+    this.#ride(dt, intent, world);
     this.#updateDodge(dt, intent, world);
     if (!this.dodging) {
       this.#updateSkill(dt, intent, world);
       this.#updateAttack(dt, intent, world);
       this.#updateMovement(dt, intent, world);
     }
+  }
+
+  /** Monta fora de combate. Quem luta, ou leva um golpe, luta a pé. */
+  #ride(dt: number, intent: PlayerIntent, world: World): void {
+    const { mount } = this;
+    if (!mount.known) return;
+    const acts = intent.attack || intent.dodge || intent.skill !== null || intent.grasp || intent.rewind || this.cold.held;
+    if (mount.riding) {
+      if (intent.ride || acts) this.unseat(world);
+      return;
+    }
+    if (mount.calling !== null) {
+      if (intent.ride || acts || world.inCombat) mount.calling = null;
+      else if (mount.call(dt)) {
+        this.#past = [];
+        this.#shots = [];
+        this.echo = null;
+        world.events.emit('mounted', { at: copy(vec(), this.pos) });
+      }
+      return;
+    }
+    if (!intent.ride || acts) return;
+    const no: NoRide | null = !mount.outdoors ? 'roof' : world.inCombat ? 'fight' : null;
+    if (no) return void world.events.emit('mountDenied', { why: no });
+    mount.calling = 0;
+    world.events.emit('mountCalled', { at: copy(vec(), this.pos) });
+  }
+
+  /** Desce de Tock, por querer ou à força. */
+  unseat(world: World): void {
+    this.mount.calling = null;
+    if (!this.mount.riding) return;
+    this.mount.riding = false;
+    world.events.emit('dismounted', { at: copy(vec(), this.pos), facing: this.facing, speed: length(this.velocity) });
   }
 
   /** Devolve `false` se o golpe foi evitado. */
@@ -299,6 +341,7 @@ export class Player {
     this.#wounds = [...this.#wounds.slice(-30), { at: this.#clock, amount }];
     this.invulnerableLeft = this.config.hitInvulnerability;
     this.sinceHurt = 0;
+    this.unseat(world);
     return true;
   }
 
@@ -339,7 +382,7 @@ export class Player {
 
     // Numa corrida contra o relógio o passo é o de sempre: o tempo foi contado para ele.
     const calm = !world.inCombat;
-    if (!calm || world.rushLeft !== null || this.sinceHurt < 1) this.#roaming = 0;
+    if (!calm || world.rushLeft !== null || this.sinceHurt < 1 || this.mount.riding) this.#roaming = 0;
     else this.#roaming = length(this.velocity) > 1 ? this.#roaming + dt : Math.max(0, Math.min(this.#roaming, this.config.stride.after + this.config.stride.ramp) - dt * 6);
 
     const { delay, healthPerSecond } = this.config.recovery;
@@ -584,10 +627,11 @@ export class Player {
     }
 
     // A direção muda no próprio instante; só o módulo da velocidade é suavizado.
-    const topSpeed = this.config.moveSpeed * world.swiftness * (this.slowLeft > 0 ? this.bolt.slow.multiplier : 1);
+    const { mount } = this;
+    const topSpeed = this.config.moveSpeed * mount.pace * world.swiftness * (this.slowLeft > 0 ? this.bolt.slow.multiplier : 1);
     if (!stick) this.#detour = null;
     const effort = stick ? Math.min(1, length(stick)) : this.moveTarget ? 1 : 0;
-    const pace = lerp(length(this.velocity), topSpeed * effort, damp(this.config.acceleration, dt));
+    const pace = lerp(length(this.velocity), topSpeed * effort, damp(this.config.acceleration * (mount.riding ? RIDE_WEIGHT : 1), dt));
     if (this.moveTarget) {
       const gap = distance(this.pos, this.moveTarget);
       const { radius } = this.config;

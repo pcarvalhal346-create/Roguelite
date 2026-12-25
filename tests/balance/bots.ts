@@ -239,7 +239,7 @@ export function createBot(skill: Skill, random: () => number): Bot {
       waypoint = route.reduce((best, p, i) => (distance(p, me) < distance(route[best]!, me) ? i : best), 0);
     }
     const intent: PlayerIntent = {
-      moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, skill: null, aim: add(me, vec(0, -1)),
+      moveTo: null, steering: true, heading: null, attack: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, ride: false, skill: null, aim: add(me, vec(0, -1)),
     };
     /** Com o manípulo não há destinos, só direções. */
     const walk = (to: Vec2) => {

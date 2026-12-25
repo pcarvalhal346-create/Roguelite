@@ -437,6 +437,43 @@ async function openRoads(width: number, height: number): Promise<void> {
   console.log('✓ o mundo é um só: Evenfall, o campo, uma região, e tudo de volta a pé');
 }
 
+/** Tock: chama-se com o botão ou com a tecla, atravessa-se a estrada em cima dele, e o primeiro golpe apeia. */
+async function rideOut(width: number, height: number, touch: boolean): Promise<void> {
+  const { page, problems } = await open(width, height, touch);
+  await page.evaluate(() => {
+    const game = (window as any).lucius;
+    game.play({ ...game.progress, place: 'long-green', story: 40, trail: null, rides: 0, cleared: { 'i-1': 1, 'long-green': 1 }, hero: { ...game.hero, level: 20 } });
+  });
+  await page.waitForFunction(() => { (document.querySelector('.skip') as HTMLElement | null)?.click(); return (window as any).lucius.mode === 'playing' && !(window as any).lucius.world.walkingIn; });
+  const riding = (on: boolean) => page.waitForFunction((want: boolean) => (window as any).lucius.world.player.mount.riding === want, on);
+  const call = () => touch ? page.locator('.pad .dial.ride').tap() : page.keyboard.press('KeyH');
+  await call();
+  await riding(true);
+  assert.equal(await page.evaluate(() => (window as any).lucius.progress.rides), 1);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}/montado-${width}x${height}.png` });
+  // Atravessa para a região sem descer.
+  await page.evaluate(() => {
+    const { world, view } = (window as any).lucius;
+    const { at, facing } = world.zone.sides.find((one: any) => one.place === 'i-1');
+    const inside = { x: at.x - Math.sin(facing) * 5, z: at.z - Math.cos(facing) * 5 };
+    for (const pos of [world.player.pos, world.player.prevPos]) Object.assign(pos, inside);
+    view.camera.snapTo(world.player.pos);
+    world.player.moveTarget = { ...at };
+    const step = world.step.bind(world);
+    world.step = (dt: number, intent: any) => step(dt, { ...intent, moveTo: at });
+  });
+  await page.waitForFunction(() => (window as any).lucius.progress.place === 'i-1', undefined, { timeout: 40000 });
+  assert.ok(await page.evaluate(() => (window as any).lucius.world.player.mount.riding), 'quem atravessa montado chega montado');
+  await page.waitForFunction(() => (window as any).lucius.mode === 'playing' && !(window as any).lucius.world.walkingIn);
+  if (touch) await page.locator('.pad .dial.attack').tap();
+  else await page.mouse.click(width * 0.7, height * 0.5);
+  await riding(false);
+  await page.close();
+  assert.deepEqual(problems, []);
+  console.log(`✓ Tock em ${width}×${height}: vem, leva-o de um mapa ao outro, e apeia-o ao primeiro golpe`);
+}
+
 /** O mapa do mundo: vê-se inteiro, aproxima-se uma região, escolhe-se um sítio, e vai-se. */
 async function worldMap(width: number, height: number, touch: boolean): Promise<void> {
   const { page, problems } = await open(width, height, touch);
@@ -1038,6 +1075,7 @@ const GROUPS: Record<string, (() => Promise<void>)[]> = {
   passagem: [() => foldedWay(402, 770), () => foldedWay(844, 330)],
   gruta: [() => caveWay(402, 770, true), () => caveWay(844, 330, true), () => caveWay(1024, 576, false)],
   estradas: [() => openRoads(640, 360)],
+  montada: [() => rideOut(402, 770, true), () => rideOut(844, 330, true), () => rideOut(640, 360, false)],
   mundo: [() => worldMap(402, 770, true), () => worldMap(844, 330, true), () => worldMap(1024, 576, false)],
   sons: [soundLevels],
   ...Object.fromEntries(ROUTE.flatMap((name) => [

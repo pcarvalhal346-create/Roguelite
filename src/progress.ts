@@ -51,6 +51,8 @@ export interface Progress {
   calendar: Calendar;
   /** 0 é a vida dele. A partir daí, é a quantidade de vezes que já a começou a contar; ver `campaign/telling.ts`. */
   telling: number;
+  /** Quantas vezes montou Tock. */
+  rides: number;
   /** Quantas vezes a contou até ao fim. */
   told: number;
   /** O que já se tinha gasto quando se começou a contar. */
@@ -104,7 +106,7 @@ export const noStats = (): RunStats => ({ time: 0, shots: 0, hits: 0, damageTake
 
 export const newProgress = (): Progress => ({
   version: VERSION, place: story[0]!.id, floor: 0, recalled: 0, trail: null, above: null, road: {}, story: 0, cleared: {}, birds: [], promises: {}, run: null, memoir: newMemoir(), stats: noStats(), hero: newHero(), hours: newHours(), board: newBoard(),
-  calendar: newCalendar(), telling: 0, told: 0, before: noStats(), honors: [], title: null, dye: null,
+  calendar: newCalendar(), telling: 0, rides: 0, told: 0, before: noStats(), honors: [], title: null, dye: null,
 });
 
 export function sumStats(a: RunStats, b: RunStats, sign = 1): RunStats {
@@ -145,9 +147,9 @@ export function keepMap(progress: Progress, place: Place, trail: Trail): void {
 
 /** Começa a contar tudo outra vez, com o mesmo Lucius, a mesma cidade e o mesmo diário. Só a estrada volta ao princípio. */
 export function newTelling(from: Progress): Progress {
-  const { hero, birds, promises: kept, memoir, stats, hours, board, calendar, telling, told, honors, title, dye, cleared } = structuredClone(from);
+  const { hero, birds, promises: kept, memoir, stats, hours, board, calendar, telling, rides, told, honors, title, dye, cleared } = structuredClone(from);
   const asked = Object.fromEntries(Object.entries(cleared).filter(([id]) => promises.some((place) => place.id === id)));
-  return { ...newProgress(), hero: { ...hero, borrowed: [] }, birds, promises: kept, memoir, stats, before: { ...stats }, hours: { ...hours, now: null, prize: [] }, board, calendar, telling: telling + 1, told, honors, title, dye, cleared: asked };
+  return { ...newProgress(), hero: { ...hero, borrowed: [] }, birds, promises: kept, memoir, stats, before: { ...stats }, hours: { ...hours, now: null, prize: [] }, board, calendar, telling: telling + 1, rides, told, honors, title, dye, cleared: asked };
 }
 
 const count = (value: unknown, most = Infinity): number => Math.max(0, Math.min(most, Math.floor(Number(value)) || 0));
@@ -192,7 +194,7 @@ export function restored(raw: Saved): Progress | null {
     memoir: restoredMemoir(saved.memoir),
     stats: Object.values(stats).every(Number.isFinite) ? stats : fresh.stats,
     hero: hero.worn?.weapon ? hero : fresh.hero,
-    hours, board, calendar: restoredCalendar(saved.calendar), telling, told: Math.min(telling, count(saved.told)), before: sumStats(fresh.stats, { ...fresh.stats, ...saved.before }),
+    hours, board, calendar: restoredCalendar(saved.calendar), telling, rides: count(saved.rides), told: Math.min(telling, count(saved.told)), before: sumStats(fresh.stats, { ...fresh.stats, ...saved.before }),
     honors: HONORS.map(({ id }) => id).filter((id) => saved.honors?.includes(id)), title: null, dye: null,
   };
   // Quem já jogava antes de haver feitos fica com os que já tinha merecido.

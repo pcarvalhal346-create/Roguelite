@@ -34,6 +34,7 @@ export class Controls {
   #rewind = false;
   #grasp = false;
   #open = false;
+  #ride = false;
   /** O lugar da habilidade pedida; o que lá está é Lucius quem sabe. */
   #slot = -1;
 
@@ -74,6 +75,7 @@ export class Controls {
       if (e.code === 'KeyE' && !e.repeat) this.#rewind = true;
       if (e.code === 'KeyT' && !e.repeat) this.#grasp = true;
       if (e.code === 'KeyF' && !e.repeat) this.#open = true;
+      if (e.code === 'KeyH' && !e.repeat) this.#ride = true;
       if (!e.repeat && SLOTS.includes(e.code)) this.#slot = SLOTS.indexOf(e.code);
       if (e.code !== 'Space') return;
       e.preventDefault();
@@ -108,7 +110,7 @@ export class Controls {
 
   release(): void {
     this.touch.release();
-    this.#moveHeld = this.#attackHeld = this.#dodge = this.#rewind = this.#grasp = this.#open = false;
+    this.#moveHeld = this.#attackHeld = this.#dodge = this.#rewind = this.#grasp = this.#open = this.#ride = false;
     this.#moveClick = null;
     this.#slot = -1;
     this.#attackBuffer = 0;
@@ -146,12 +148,13 @@ export class Controls {
       rewind: this.#rewind || touch?.rewind === true,
       grasp: this.#grasp || touch?.grasp === true,
       open: this.#open,
+      ride: this.#ride || touch?.ride === true,
       skill: touch?.skill ?? (skill ? { id: skill, at: picker.screenToGround(this.#cursor.x, this.#cursor.z) } : null),
       aim: this.aim(picker, world),
     };
     this.#attackBuffer = Math.max(0, this.#attackBuffer - dt);
     this.#moveClick = null;
-    this.#dodge = this.#rewind = this.#grasp = this.#open = false;
+    this.#dodge = this.#rewind = this.#grasp = this.#open = this.#ride = false;
     this.#slot = -1;
     return intent;
   }

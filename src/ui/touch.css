@@ -31,6 +31,10 @@
 /* Longe de todos os outros: é uma decisão, não um reflexo. */
 .pad .grasp { --size: 64px; right: calc(var(--right) + 14px); bottom: calc(var(--bottom) + 206px); }
 
+/* Só aparece fora de combate: não rouba o sítio a nenhum dos outros. */
+.pad .ride { --size: 58px; right: calc(var(--right) + 172px); bottom: calc(var(--bottom) + 163px); }
+.peaceful .pad .ride { --size: 74px; right: calc(var(--right) + 18px); bottom: calc(var(--bottom) + 18px); }
+
 /* Com pouca altura ficava debaixo da pausa. */
 @media (orientation: landscape) and (max-height: 372px) { .pad .grasp { right: calc(var(--right) + 204px); bottom: calc(var(--bottom) + 2px); } }
 .pause-button { top: calc(var(--top) - 6px); right: calc(var(--right) - 6px); width: 56px; height: 56px; color: var(--brass-light); }
@@ -91,6 +95,8 @@
   .touch .pad .first { --size: 76px; right: calc(var(--right) + 128px); bottom: calc(var(--bottom) + 9vh + 100px); }
   .touch .pad .second { --size: 76px; right: calc(var(--right) + 122px); bottom: calc(var(--bottom) + 9vh + 190px); }
   .touch .pad .grasp { --size: 76px; right: calc(var(--right) + 30px); bottom: calc(var(--bottom) + 9vh + 240px); }
+  .touch .pad .ride { --size: 70px; right: calc(var(--right) + 218px); bottom: calc(var(--bottom) + 9vh + 194px); }
+  .peaceful.touch .pad .ride { --size: 90px; right: calc(var(--right) + 34px); bottom: calc(var(--bottom) + 9vh + 16px); }
   .touch .pad .third { --size: 76px; right: calc(var(--right) + 220px); bottom: calc(var(--bottom) + 9vh + 100px); }
   .touch .stick { translate: calc(var(--left) + 110px) calc(100dvh - var(--bottom) - 9vh - 60px); }
 }

@@ -421,6 +421,13 @@ def apanha(i): return mix((clip('money-coin-stack', [1.1, 1.25][i], 500, length=
 def reliquia(_): return mix((clip(f'{S}-long-sparkle', 1, 700), .6), (instrument(score.CELESTA, ['D5', 'A5', 'E6', 'F#6'], 1.6, 100, spread=.09), .9), (clip('boom-hit-soft', 1.1), .5), (instrument(score.OOH, ['D4', 'A4', 'F#5'], 1.6, 85), .5))
 @sound(-19)
 def arca(_): return mix((clip('props-box-open', .8), 1), (clip(f'{M}-lock-heavy', .9), .7), (clip(f'{S}-medium-soft', .9, 800), .4, .45))
+# Tock: duas notas de ocarina que o chamam, corda a apertar, e uma harpa que sobe quando Lucius monta.
+@sound(-21)
+def tock_chama(_): return mix((instrument(score.OCARINA, ['D5'], .3, 84, .16), .9), (instrument(score.OCARINA, ['A5'], .75, 92, .42), 1, .17), (clip(f'{M}-ratchet-light', .9, 500, 5200, length=.55), .32, .3), (clip(f'{S}-short-soft', 1, 900), .3, .5))
+@sound(-21)
+def tock_monta(_): return mix((instrument(score.HARP, ['D4', 'A4', 'D5', 'F#5'], 1.1, 86, spread=.045), 1), (clip(f'{F}-fabric-slide', 1.1, 250), .4), (clip(f'{M}-latch-heavy', .9, 300), .3, .1), (instrument(score.CELESTA, ['D6'], .9, 70), .35, .18))
+@sound(-24)
+def tock_parte(_): return mix((instrument(score.CELESTA, ['A5', 'F#5', 'D5'], 1, 74, spread=.07), 1), (clip(f'{F}-fabric-slide', 1.2, 250), .4), (clip(f'{S}-medium-soft', 1.1, 900), .45, .1))
 @sound(-21, 2)
 def recolhe(i): return mix((clip(f'{F}-wood-touch', [.9, .8][i]), .9), (clip(f'{I}-light-firm', .9), .7), (grains(.25, 30, 1500, 7000), .4, .02))
 @sound(-26)

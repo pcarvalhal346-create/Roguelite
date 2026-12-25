@@ -77,6 +77,16 @@ export function showGrasp(dial: Dial, { player: { cold } }: World): void {
   dial.set(cold.held ? Math.min(0.999, cold.charge) : cold.charge, true, cold.held ? cold.left : 0);
 }
 
+/** Tock: só se mostra onde ele pode vir, e desaparece enquanto se luta. O anel enche enquanto não chega. */
+export function showRide(dial: Dial, world: World): void {
+  const { mount, alive } = world.player;
+  const shown = alive && mount.known && mount.outdoors && (mount.riding || !world.inCombat);
+  dial.root.hidden = !shown;
+  if (!shown) return;
+  dial.root.classList.toggle('riding', mount.riding);
+  dial.set(mount.calling === null ? 1 : Math.min(0.999, mount.ready), true);
+}
+
 /** Um lugar só aparece depois de lá estar uma habilidade que Lucius já saiba. */
 export function showSkill(dial: Dial, world: World, slot: number): void {
   const { player } = world;

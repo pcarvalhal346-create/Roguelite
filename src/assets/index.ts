@@ -8,6 +8,7 @@ import { LuciusRig } from './lucius.ts';
 import type { Wardrobe } from './lucius-body.ts';
 import type { Guise } from './unbound.ts';
 import type { CharacterRig } from './rig.ts';
+import { StagRig } from './stag.ts';
 import { WarriorRig } from './warrior.ts';
 
 /** Nome usado nos dados → modelo. Trocar um modelo provisório por um definitivo é mudar uma linha aqui. */
@@ -20,6 +21,7 @@ const CHARACTERS: Record<string, (worn?: Wardrobe, guise?: Guise) => CharacterRi
   errant: () => new ErrantRig(),
   guardian: () => new GuardianRig(),
   father: () => new FatherRig(),
+  tock: () => new StagRig(),
   ...Object.fromEntries(Object.entries(CAST as Record<string, Folk>).map(([name, folk]) => [name, () => new FolkRig(folk)])),
 };
 

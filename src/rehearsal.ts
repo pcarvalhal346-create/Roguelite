@@ -127,7 +127,7 @@ export class Rehearsal {
     if (again) this.#again = true;
     const [from, to, r, u] = scene.walk ?? [0, 0, 0, 0];
     return {
-      moveTo: null, steering: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false,
+      moveTo: null, steering: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, ride: false,
       heading: time >= from && time < to ? mark(r, u) : null,
       attack: scene.attack !== undefined && nearest !== undefined && time >= scene.attack[0] && time < scene.attack[1],
       skill: use ? { id: this.#id, at } : null,
@@ -161,7 +161,7 @@ export class Exhibit {
 
   step(): void {
     const [foe] = this.world.enemies;
-    this.world.step(STEP, { moveTo: null, steering: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, heading: null, attack: false, skill: null, aim: vec() });
+    this.world.step(STEP, { moveTo: null, steering: false, dodge: false, dodgeDir: null, rewind: false, grasp: false, open: false, ride: false, heading: null, attack: false, skill: null, aim: vec() });
     if (foe) foe.facing = TOWARDS + Math.sin(this.#time * 0.55) * SWAY;
     this.#time += STEP;
   }
