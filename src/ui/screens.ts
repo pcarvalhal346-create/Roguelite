@@ -6,7 +6,7 @@ import type { Settings } from '../settings.ts';
 import type { RunStats } from '../world/world.ts';
 import { type Item, nameOf, RARITIES, ratingOf, type Slot } from '../hero/items.ts';
 import type { Mods } from '../hero/stats.ts';
-import { credits, licenses } from './credits.ts';
+import { byline, credits, licenses } from './credits.ts';
 import { el } from './dom.ts';
 import { crown, logo, rule } from './engraving.ts';
 import { artOf, plate } from './folio/art.ts';
@@ -212,7 +212,7 @@ export class Screens {
       // Com duas histórias guardadas há mais uma opção: apertam-se, para não subirem para cima do nome do jogo.
       wheel: { pitch: second.length ? Math.min(62, innerHeight * 0.128) : 62, at: second.length ? 0.7 : 0.66, selected },
       around: [
-        el('header', 'brand', logo()),
+        el('header', 'brand', logo(), byline()),
         el('p', 'epigraph', epigraph),
         ...(info.copies.kept ? [] : [el('p', 'unkept', 'This browser won’t keep your progress. Before you close it, make a copy in Settings, under Save File.')]),
       ],
@@ -357,7 +357,7 @@ export class Screens {
       figure('Accuracy', `${accuracy}%`),
       figure('Paper birds', `${found} of ${birds}`, found < birds ? 'She left more' : 'Every one'),
     );
-    this.#end('victory', 'Four', 'The city is awake. It’s eight o’clock, and then it’s one second past.', [results], [
+    this.#end('victory', 'Four', 'The city is awake. It’s eight o’clock, and then it’s one second past.', [results, byline()], [
       option('Walk Home', actions.home),
       option('Quit to Title', actions.leave),
     ]);

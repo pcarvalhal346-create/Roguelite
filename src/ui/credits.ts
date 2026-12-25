@@ -3,6 +3,9 @@ import three from '../../docs/licencas/three.txt?raw';
 import { el } from './dom.ts';
 import ofl from './fonts/LICENSE-Grenze.txt?raw';
 
+/** Quem assina o jogo. Aparece no título, no fim da história e à cabeça dos créditos. */
+export const byline = (): HTMLElement => el('p', 'byline', 'A game by ', el('b', '', 'KarVa'));
+
 /** Quem fez o que não foi feito aqui. As licenças pedem que os nomes e os textos vão em cada cópia do jogo. */
 const CREDITS: readonly [work: string, name: string, by: string][] = [
   ['Orchestra', 'VSCO 2: Community Edition', 'Versilian Studios, Sam Gossner, Ivy Audio and Simon Dalzell'],
@@ -22,6 +25,7 @@ const FONTS = [
 export function credits(): HTMLElement {
   return el(
     'div', 'credits',
+    byline(),
     el('dl', '', ...CREDITS.map(([work, name, by]) => el('div', '', el('dt', '', work), el('dd', '', el('b', '', name), el('span', '', by))))),
     el('p', '', 'Everything else was drawn, written and scored for this game. Thank you for counting to four.'),
   );

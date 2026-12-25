@@ -115,6 +115,9 @@
 
 /* Fim --------------------------------------------------------------------- */
 /* Quem fez o quê: uma coluna à direita da roda. */
+/* Quem assina: discreto no título e no fim, à cabeça nos créditos. */
+.byline { margin: 0; font: 500 19px/1 var(--carved); color: #e2dbef; text-shadow: var(--shade), 0 0 8px var(--ink); } .byline b { font-weight: 700; color: var(--brass-light); }
+.brand .byline { width: max-content; margin: 2px 0 0 38%; } .credits > .byline { margin: 0 0 clamp(12px, 2.6vh, 24px); font: 500 24px/1 var(--carved); }
 .credits { position: absolute; left: calc(var(--column) + 210px); right: max(var(--right), 5vw); top: calc(var(--top) + 15vh); bottom: calc(var(--bottom) + 56px); overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8a6a3c transparent; pointer-events: auto; }
 .credits dl { display: grid; gap: clamp(8px, 2.2vh, 20px); margin: 0; }
 .credits dt { font: 500 17px/1.2 var(--carved); color: var(--brass-light); }
